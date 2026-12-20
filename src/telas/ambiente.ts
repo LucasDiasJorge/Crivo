@@ -3,7 +3,7 @@
  *
  * - Variáveis: o `.memoria/ambiente/comum.env`, fora do Git. Segredos aparecem
  *   escondidos até você clicar em "mostrar".
- * - Dados de teste: os arquivos de `.memoria/dados/` (versionados, sem segredo).
+ * - Dados de teste: os arquivos de `.memoria/dados/` (sem segredo; fora do Git, como toda a .memoria).
  *
  * As variáveis de uma task só ficam no cartão "Ambiente de teste" da própria task
  * (componentes/ambiente-task.ts).
@@ -158,7 +158,7 @@ export function cartaoDados(dados: ArquivoDado[], taskId: string | null): HTMLEl
       "div",
       { class: "cartao-topo" },
       h("span", { class: "rotulo" }, "Dados de teste"),
-      h("span", { class: "caminho" }, taskId ? `tasks/${taskId}/dados + .memoria/dados` : ".memoria/dados · versionado"),
+      h("span", { class: "caminho" }, taskId ? `tasks/${taskId}/dados + .memoria/dados` : ".memoria/dados"),
     ),
     proprios.length
       ? h(

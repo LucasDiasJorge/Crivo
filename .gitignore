@@ -10,3 +10,6 @@ src-tauri/gen/
 .DS_Store
 Thumbs.db
 *.log
+
+# Memória do Crivo (se este repositório for aberto nele)
+.memoria/

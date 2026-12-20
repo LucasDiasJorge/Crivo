@@ -10,6 +10,7 @@ import {
   novaTask,
   prepararProjeto,
 } from "../acoes.js";
+import { avisar, avisarErro } from "../componentes/avisos.js";
 import { custo, dataCurta, h } from "../dom.js";
 import { estado } from "../estado.js";
 import type { ResumoProjeto } from "../tipos.js";
@@ -38,6 +39,7 @@ export function desenharProjeto(): HTMLElement {
         h("span", null, `${p.decisoes} decisão(ões) registrada(s)`),
       ),
     ),
+    p.memoria_no_git.length ? cartaoMemoriaNoGit(p) : null,
     p.preparado ? null : cartaoPreparar(p),
     h(
       "div",
@@ -59,6 +61,42 @@ export function desenharProjeto(): HTMLElement {
   );
 }
 
+/**
+ * Aviso: a .memoria deve ficar fora do Git, mas há arquivos dela já commitados
+ * (de antes do .memoria/.gitignore). O .gitignore não tira o que o Git já
+ * rastreia, e o app não escreve no Git (só lê): quem roda o comando é você.
+ */
+function cartaoMemoriaNoGit(p: ResumoProjeto): HTMLElement {
+  const comando = "git rm -r --cached .memoria";
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(comando);
+      avisar("Comando copiado.");
+    } catch (erro) {
+      avisarErro(erro);
+    }
+  };
+  const n = p.memoria_no_git.length;
+  return h(
+    "section",
+    { class: "cartao atencao", style: "margin-bottom:24px" },
+    h("h2", null, "A .memoria está no Git"),
+    h(
+      "p",
+      { class: "suave-texto" },
+      `${n} arquivo(s) da .memoria já estão no repositório, de antes do .gitignore. Ele impede arquivos novos, mas não tira os que o Git já rastreia. No terminal do projeto, rode:`,
+    ),
+    h("div", { class: "botoes" }, h("code", { class: "mono" }, comando), h("button", { class: "botao secundario pequeno", onclick: copiar }, "Copiar")),
+    h("p", { class: "suave-texto" }, "Depois, commite. Os arquivos continuam no seu disco; só saem do Git."),
+    h(
+      "details",
+      null,
+      h("summary", null, "Ver os arquivos"),
+      h("ul", { class: "mono" }, p.memoria_no_git.slice(0, 20).map((a) => h("li", null, a)), n > 20 ? h("li", null, `… e mais ${n - 20}`) : null),
+    ),
+  );
+}
+
 function cartaoPreparar(p: ResumoProjeto): HTMLElement {
   const temClaudeMd = p.arquivos_contexto.some(
     (a) => a.caminho === "CLAUDE.md" && a.existe,
@@ -75,7 +113,7 @@ function cartaoPreparar(p: ResumoProjeto): HTMLElement {
     h(
       "p",
       { class: "suave-texto" },
-      "O Crivo guarda tudo dentro do projeto, em .memoria/ (versione junto com o código). Nada é sobrescrito. Vai criar:",
+      "O Crivo guarda tudo dentro do projeto, em .memoria/, que fica sempre fora do Git (o .gitignore lá dentro cuida disso). Nada é sobrescrito. Vai criar:",
     ),
     h(
       "ul",

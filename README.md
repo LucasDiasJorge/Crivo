@@ -22,8 +22,8 @@ Na [última release](https://github.com/LucasDiasJorge/crivo/releases/latest):
 
 | Arquivo | Para | Observação |
 |---|---|---|
-| `Crivo_1.0.0_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
-| `Crivo_1.0.0_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi. É um APK de depuração: instale permitindo "fontes desconhecidas" |
+| `Crivo_1.0.1_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
+| `Crivo_1.0.1_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi. É um APK de depuração: instale permitindo "fontes desconhecidas" |
 
 ## Telas
 
@@ -224,7 +224,7 @@ O que o QA e o Desenvolvedor precisam para testar de verdade (**Ajustes do proje
 - **Variáveis** (URLs, usuários, senhas de homologação) em `.memoria/ambiente/comum.env` e `<task>.env` (o da task vale por cima). A pasta tem um `.gitignore` com `*`: nada vai para o Git.
 - **Os valores nunca vão para o prompt.** Chegam como variáveis de ambiente do processo do Desenvolvedor e do QA (e do comando de teste): os comandos de terminal deles enxergam `$BASE_URL`. O prompt leva só os nomes. Os outros funcionários nem recebem os valores.
 - **Segredos** (nomes com SENHA, TOKEN, SECRET, KEY, CHAVE, PASS…) ficam escondidos na tela, são **mascarados** (`‹NOME›`) em tudo o que volta (resposta, progresso, saída dos testes) e o gate os **caça no código** da task.
-- **Dados de teste** sem segredo (payloads, massas, coleções `.http`) em `.memoria/dados/` (do projeto) e `.memoria/tasks/<id>/dados/` (da task), versionados. Os funcionários recebem a lista e leem o que precisarem.
+- **Dados de teste** sem segredo (payloads, massas, coleções `.http`) em `.memoria/dados/` (do projeto) e `.memoria/tasks/<id>/dados/` (da task), fora do Git como toda a `.memoria`. Os funcionários recebem a lista e leem o que precisarem.
 
 ## A memória do projeto
 
@@ -233,20 +233,21 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
 ```text
 <seu-projeto>/
   CLAUDE.md                  (opcional, enxuto) regras do projeto: o Claude Code lê em toda execução
-  .memoria/
+  .memoria/                  sempre fora do Git
+    .gitignore               "*": a pasta inteira fica fora do Git (o app garante)
     README.md                o que é a pasta
     projeto.json             comando de teste, branch base, nota mínima, modelos
     decisoes.md              decisões do projeto, com o porquê
     constituicao.md          artigos do projeto e arquivos protegidos
     ambiente/                variáveis de teste (fora do Git: .gitignore com *)
-    dados/                   dados de teste sem segredo (versionado)
+    dados/                   dados de teste sem segredo
     skills/<nome>.md         (opcional) suas versões das skills
     tasks/<NNN-slug>/
       spec.md                a spec da task: sua, editável
       estado.json            etapa, QA, revisões, custo, histórico (do app)
 ```
 
-- **Versione a `.memoria/`** junto com o código: specs e decisões são conhecimento do projeto.
+- **A `.memoria/` nunca vai para o Git.** O app grava um `.memoria/.gitignore` com `*` ao preparar o projeto, ao abri-lo e em toda gravação lá dentro, sem mexer no `.gitignore` do projeto. Se a pasta já tinha arquivos commitados (de antes dessa regra), a Visão geral avisa e mostra o comando que os tira do Git sem apagar do disco (`git rm -r --cached .memoria`); o app não roda nada no Git, só lê. O `CLAUDE.md` fica na raiz e é versionado normalmente.
 - A memória **só cresce no fim da task, a pedido seu**: na etapa Concluída, o Arquivista sugere (ou você escreve) itens; **decisões** vão para `decisoes.md` e **aprendizados** para a seção `## Aprendizados` do `CLAUDE.md`. O backend recusa gravar memória em qualquer outra etapa.
 - O Planejador e o Revisor recebem as decisões no prompt: o review aponta quando o código contraria uma decisão registrada.
 
@@ -342,7 +343,7 @@ npm run build        # gera o instalador em src-tauri/target/release/bundle/
 Testes:
 
 ```powershell
-npm run check                                                     # tsc + os 108 testes do Rust
+npm run check                                                     # tsc + os 110 testes do Rust
 cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
 cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 5 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, máscara de segredo no QA, harness, regras de negócio e QA com navegador
 ```

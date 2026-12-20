@@ -67,6 +67,18 @@ pub struct ResumoProjeto {
     /// Tasks de outros projetos que também mexem neste (preenchido por quem
     /// conhece os recentes: comandos::abrir_projeto).
     pub tasks_de_outros: Vec<crate::multiprojeto::TaskDeOutroProjeto>,
+    /// Arquivos da `.memoria` que já estão no Git (commitados antes do
+    /// `.gitignore`). O `.gitignore` não os tira: a tela avisa e mostra o comando.
+    pub memoria_no_git: Vec<String>,
+}
+
+/// Abre o projeto: garante a `.memoria` fora do Git e lê o resumo.
+/// Usado pela janela (comandos::abrir_projeto) e pelo celular (remoto.rs).
+pub fn abrir(pasta: &Path) -> ResumoProjeto {
+    if let Err(e) = armazem::garantir_fora_do_git(&armazem::pasta_memoria(pasta)) {
+        eprintln!("Não consegui gravar o .memoria/.gitignore: {e}");
+    }
+    resumo(pasta)
 }
 
 /// Lê tudo o que a tela do projeto precisa.
@@ -93,12 +105,14 @@ pub fn resumo(pasta: &Path) -> ResumoProjeto {
         decisoes,
         a_criar: a_criar(pasta),
         tasks_de_outros: Vec::new(),
+        memoria_no_git: git::arquivos_da_memoria(pasta),
     }
 }
 
 /// O que `preparar` criaria nesta pasta (o que já existe fica de fora).
 fn a_criar(pasta: &Path) -> Vec<String> {
     let candidatos = [
+        format!("{PASTA_MEMORIA}/.gitignore"),
         format!("{PASTA_MEMORIA}/README.md"),
         format!("{PASTA_MEMORIA}/projeto.json"),
         format!("{PASTA_MEMORIA}/decisoes.md"),
@@ -113,6 +127,10 @@ pub fn preparar(pasta: &Path, criar_claude_md: bool) -> Resultado<Vec<String>> {
     let mut criados = Vec::new();
     let memoria = armazem::pasta_memoria(pasta);
     std::fs::create_dir_all(armazem::pasta_tasks(pasta))?;
+    // Primeiro de tudo: a .memoria nasce fora do Git.
+    if armazem::garantir_fora_do_git(&memoria)? {
+        criados.push(format!("{PASTA_MEMORIA}/.gitignore"));
+    }
 
     let readme = memoria.join("README.md");
     if !readme.exists() {
@@ -219,6 +237,37 @@ mod testes {
         assert_eq!(armazem::ler_config(&dir).comando_teste, "cargo test");
 
         assert!(preparar(&dir, true).unwrap().is_empty(), "segunda vez não cria nada");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Roda `git` no teste (o app só lê o Git; aqui o teste monta o cenário).
+    fn git_teste(dir: &Path, args: &[&str]) -> String {
+        let saida = std::process::Command::new("git").args(args).current_dir(dir).output().expect("git instalado");
+        String::from_utf8_lossy(&saida.stdout).into_owned()
+    }
+
+    #[test]
+    fn memoria_fica_fora_do_git_de_verdade() {
+        let dir = std::env::temp_dir().join(format!("tfl-memoria-git-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        git_teste(&dir, &["init", "-q"]);
+        std::fs::write(dir.join("app.py"), "print(1)").unwrap();
+
+        // Projeto preparado agora: a .memoria nem aparece no `git status`.
+        let criados = preparar(&dir, false).unwrap();
+        assert_eq!(criados.first().map(String::as_str), Some(".memoria/.gitignore"));
+        armazem::gravar(&armazem::pasta_tasks(&dir).join("001-a").join("spec.md"), "# A").unwrap();
+        let status = git_teste(&dir, &["status", "--porcelain", "--untracked-files=all"]);
+        assert!(status.contains("app.py"), "{status}");
+        assert!(!status.contains(".memoria"), "{status}");
+
+        // Projeto de antes da regra: sem o .gitignore e com a .memoria já no Git.
+        std::fs::remove_file(armazem::pasta_memoria(&dir).join(".gitignore")).unwrap();
+        git_teste(&dir, &["add", ".memoria/decisoes.md"]);
+        let resumo = abrir(&dir);
+        assert!(armazem::pasta_memoria(&dir).join(".gitignore").exists(), "abrir recria o .gitignore");
+        assert_eq!(resumo.memoria_no_git, vec![".memoria/decisoes.md".to_string()], "e avisa o que já está no Git");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

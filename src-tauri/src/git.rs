@@ -106,6 +106,15 @@ pub fn arquivos_alterados(pasta: &Path, base: &str) -> Vec<String> {
     lista
 }
 
+/// Os arquivos da `.memoria` que o Git rastreia (foram commitados ou adicionados
+/// antes do `.memoria/.gitignore`). Vazio fora de um repositório.
+pub fn arquivos_da_memoria(pasta: &Path) -> Vec<String> {
+    if !eh_repositorio(pasta) {
+        return Vec::new();
+    }
+    git(pasta, &["ls-files", "--", ".memoria"]).unwrap_or_default().lines().map(str::to_string).collect()
+}
+
 /// Corta em `limite` caracteres, sem partir um caractere acentuado ao meio.
 fn cortar(texto: &str, limite: usize) -> (String, bool) {
     if texto.len() <= limite {

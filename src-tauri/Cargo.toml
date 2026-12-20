@@ -1,6 +1,6 @@
 [package]
 name = "crivo"
-version = "1.0.0"
+version = "1.0.1"
 description = "Crivo: SDD, gates de qualidade, QA e code review por IA"
 edition = "2021"
 rust-version = "1.80"

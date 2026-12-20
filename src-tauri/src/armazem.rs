@@ -5,20 +5,23 @@
 //! ```text
 //! <projeto>/
 //!   CLAUDE.md                     instruções do projeto (o Claude Code lê sozinho)
-//!   .memoria/
+//!   .memoria/                     local: nunca vai para o Git (veja `garantir_fora_do_git`)
+//!     .gitignore                  "*": tira a pasta inteira do Git, ele mesmo incluído
 //!     README.md                   o que é esta pasta
 //!     projeto.json                configuração (comando de teste, modelos…)
 //!     decisoes.md                 decisões do projeto (só cresce no fim das tasks)
 //!     constituicao.md             artigos do projeto e arquivos protegidos
 //!     ambiente/                   variáveis de teste (fora do Git: veja ambiente.rs)
-//!     dados/                      dados de teste versionados (payloads, massas)
+//!     dados/                      dados de teste (payloads, massas)
 //!     skills/<nome>.md            (opcional) skill personalizada de um funcionário
 //!     tasks/<NNN-slug>/
 //!       spec.md                   a spec SDD: é do dev, editável
 //!       estado.json               o que o app controla: etapa, QA, revisões, custo
 //! ```
 //!
-//! Duas proteções:
+//! Três proteções:
+//! - **a `.memoria` fica fora do Git, sempre**: toda gravação lá dentro (e abrir
+//!   o projeto) garante o `.memoria/.gitignore` com `*`;
 //! - **ids validados**: o id de task vindo do front não pode ter `..` nem `/`,
 //!   então nunca aponta para fora de `.memoria/tasks`;
 //! - **gravação atômica**: grava num `.tmp` e renomeia. Se o app cair no meio,
@@ -104,10 +107,40 @@ pub fn slug(titulo: &str) -> String {
     if cortado.is_empty() { "task".into() } else { cortado.to_string() }
 }
 
+/// O `.gitignore` da `.memoria`: `*` ignora tudo lá dentro, ele mesmo incluído,
+/// então a pasta some do Git sem mexer no `.gitignore` do projeto.
+const GITIGNORE_MEMORIA: &str = "# Crivo: a .memoria é local e nunca vai para o Git (nem este arquivo).\n*\n";
+
+/// Garante que a `.memoria` fique fora do Git: cria (ou conserta) o
+/// `.memoria/.gitignore` com `*`. Se a pasta ainda não existe, não faz nada.
+/// Devolve `true` quando precisou gravar.
+///
+/// Roda ao abrir o projeto e em toda gravação dentro da `.memoria` (`gravar`),
+/// então vale também para projetos preparados antes desta regra existir.
+/// O que já foi commitado continua no Git: `.gitignore` não tira arquivo
+/// rastreado. Para isso a tela mostra o aviso (`git::arquivos_da_memoria`).
+pub fn garantir_fora_do_git(memoria: &Path) -> Resultado<bool> {
+    if !memoria.is_dir() {
+        return Ok(false);
+    }
+    let arquivo = memoria.join(".gitignore");
+    let ja_ignora = fs::read_to_string(&arquivo).map(|t| t.lines().any(|l| l.trim() == "*")).unwrap_or(false);
+    if ja_ignora {
+        return Ok(false);
+    }
+    // fs::write direto (e não `gravar`): `gravar` chama esta função.
+    fs::write(&arquivo, GITIGNORE_MEMORIA)?;
+    Ok(true)
+}
+
 /// Grava texto de forma atômica (arquivo temporário + rename).
+/// Dentro da `.memoria`, garante antes que ela esteja fora do Git.
 pub fn gravar(caminho: &Path, conteudo: &str) -> Resultado<()> {
     if let Some(pai) = caminho.parent() {
         fs::create_dir_all(pai)?;
+    }
+    if let Some(memoria) = caminho.ancestors().find(|a| a.file_name().is_some_and(|n| n == PASTA_MEMORIA)) {
+        garantir_fora_do_git(memoria)?;
     }
     let tmp = caminho.with_extension("tmp");
     fs::write(&tmp, conteudo)?;
@@ -221,6 +254,29 @@ mod testes {
         assert!(validar_id("../../etc").is_err());
         assert!(validar_id("001-a/b").is_err());
         assert!(validar_id("abc-def").is_err());
+    }
+
+    #[test]
+    fn gravar_na_memoria_tira_a_pasta_do_git_e_conserta_o_ignore() {
+        let dir = std::env::temp_dir().join(format!("tfl-ignore-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let ignore = pasta_memoria(&dir).join(".gitignore");
+
+        // Fora da .memoria: nada de .gitignore.
+        gravar(&dir.join("CLAUDE.md"), "x").unwrap();
+        assert!(!ignore.exists());
+
+        // Qualquer gravação lá dentro cria o .gitignore com "*".
+        gravar(&pasta_tasks(&dir).join("001-a").join("spec.md"), "# A").unwrap();
+        assert!(fs::read_to_string(&ignore).unwrap().lines().any(|l| l == "*"));
+
+        // Alguém mudou o .gitignore: a próxima gravação conserta.
+        fs::write(&ignore, "decisoes.md\n").unwrap();
+        gravar(&arquivo_decisoes(&dir), "# Decisões").unwrap();
+        assert!(fs::read_to_string(&ignore).unwrap().lines().any(|l| l == "*"));
+        assert!(!garantir_fora_do_git(&pasta_memoria(&dir)).unwrap(), "já certo: não regrava");
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

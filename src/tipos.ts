@@ -476,6 +476,8 @@ export interface ResumoProjeto {
   a_criar: string[];
   /** Tasks de outros projetos que também mexem neste. */
   tasks_de_outros: TaskDeOutroProjeto[];
+  /** Arquivos da .memoria que já estão no Git (commitados antes do .gitignore). */
+  memoria_no_git: string[];
 }
 
 export interface VisaoFuncionario {

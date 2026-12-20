@@ -71,7 +71,7 @@ pub fn abrir_projeto(app: AppHandle, pasta: String) -> Resultado<ResumoProjeto> 
     let p = armazem::validar_projeto(&pasta)?;
     let dir = dir_app(&app)?;
     armazem::lembrar_recente(&dir, &pasta)?;
-    let mut resumo = projeto::resumo(&p);
+    let mut resumo = projeto::abrir(&p);
     // Tasks de outros projetos (recentes) que também mexem neste.
     resumo.tasks_de_outros = crate::multiprojeto::tasks_relacionadas(&dir, &p);
     // A Entrada passa a acompanhar este projeto (Jira e GitHub, ao vivo).

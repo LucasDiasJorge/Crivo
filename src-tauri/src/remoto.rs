@@ -324,7 +324,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
     let task_id: String = arg(args, "task_id").unwrap_or_default();
     let resposta = match comando {
         "projetos_recentes" => json_de(Ok(armazem::ler_recentes(&app.path().app_config_dir()?))),
-        "abrir_projeto" => json_de(Ok(projeto::resumo(&projeto_permitido(app, args)?))),
+        "abrir_projeto" => json_de(Ok(projeto::abrir(&projeto_permitido(app, args)?))),
         "listar_equipe" => json_de(Ok(fluxo::listar_equipe(&projeto_permitido(app, args)?))),
         "ler_constituicao" => json_de(Ok(fluxo::ler_constituicao(&projeto_permitido(app, args)?))),
         "criar_task" => json_de(fluxo::criar_task(&projeto_permitido(app, args)?, &arg::<String>(args, "titulo")?)),

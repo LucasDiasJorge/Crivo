@@ -18,7 +18,7 @@
 //!    o valor de um segredo vira `‹NOME›`;
 //! 5. o gate confere se algum segredo foi parar no código (`segredos_no_texto`).
 //!
-//! **Dados de teste** (payloads, massas, coleções `.http`): arquivos versionados,
+//! **Dados de teste** (payloads, massas, coleções `.http`): arquivos locais (a `.memoria` inteira fica fora do Git),
 //! sem segredo, em `.memoria/dados/` (do projeto) e `.memoria/tasks/<id>/dados/`
 //! (da task). Os funcionários recebem a lista de caminhos e leem o que precisarem.
 

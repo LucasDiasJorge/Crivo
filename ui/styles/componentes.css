@@ -105,6 +105,12 @@
   box-shadow: 0 0 0 3px var(--destaque-suave);
 }
 
+/* Algo a resolver fora do app (ex.: a .memoria já commitada). */
+.cartao.atencao {
+  border-color: var(--aviso);
+  border-left-width: 4px;
+}
+
 .cartao-topo {
   display: flex;
   justify-content: space-between;
