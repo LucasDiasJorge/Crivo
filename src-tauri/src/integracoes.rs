@@ -28,8 +28,6 @@ use crate::regra;
 
 /// Nome do "serviço" no Gerenciador de Credenciais do Windows.
 const SERVICO_COFRE: &str = "Crivo · Jira";
-/// O nome do cofre quando o app se chamava TaskFlow Lite (veja `ler_token`).
-const SERVICO_COFRE_ANTIGO: &str = "TaskFlow Lite · Jira";
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -107,16 +105,7 @@ pub fn esquecer_token(jira_url: &str) {
 }
 
 fn ler_token(jira_url: &str) -> Option<String> {
-    if let Ok(token) = entrada_cofre(jira_url).ok()?.get_password() {
-        return Some(token);
-    }
-    // Guardado quando o app se chamava TaskFlow Lite: passa para o nome novo.
-    let antigo = keyring::Entry::new(SERVICO_COFRE_ANTIGO, jira_url.trim()).ok()?;
-    let token = antigo.get_password().ok()?;
-    if guardar_token(jira_url, &token).is_ok() {
-        let _ = antigo.delete_credential();
-    }
-    Some(token)
+    entrada_cofre(jira_url).ok()?.get_password().ok()
 }
 
 pub fn visao(dir_app: &Path) -> VisaoIntegracoes {

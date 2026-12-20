@@ -9,8 +9,8 @@
 //!   grava o JSON num arquivo combinado (`.memoria/tasks/<id>/.resposta-<ação>.json`)
 //!   e o app espera o arquivo aparecer. Você acompanha e aprova no VS Code.
 //!
-//! Os comandos de Git proibidos viram `--deny-tool=shell(git …)` na CLI (como no
-//! TaskFlow). Quem só lê também recebe `--deny-tool=write`.
+//! Os comandos de Git proibidos viram `--deny-tool=shell(git …)` na CLI.
+//! Quem só lê também recebe `--deny-tool=write`.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};

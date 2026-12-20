@@ -41,7 +41,6 @@ mod gates;
 mod git;
 mod integracoes;
 mod memoria;
-mod migracao;
 mod modelo;
 mod multiprojeto;
 mod processo;
@@ -74,11 +73,7 @@ fn main() {
         // barra de título é da própria tela: src/componentes/barra-titulo.ts) e
         // já recebe a aparência salva, antes da primeira pintura.
         .setup(|app| {
-            // O app se chamava TaskFlow Lite: na primeira vez, traz a configuração de lá.
             let dir_config = app.path().app_config_dir()?;
-            if let Err(e) = migracao::trazer_configuracao_antiga(&dir_config) {
-                eprintln!("Não consegui trazer a configuração do TaskFlow Lite: {e}");
-            }
             let salva = aparencia::ler(&dir_config);
             let construtor = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Crivo")

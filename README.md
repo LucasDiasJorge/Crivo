@@ -342,7 +342,7 @@ npm run build        # gera o instalador em src-tauri/target/release/bundle/
 Testes:
 
 ```powershell
-npm run check                                                     # tsc + os 110 testes do Rust
+npm run check                                                     # tsc + os 108 testes do Rust
 cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
 cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 5 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, máscara de segredo no QA, harness, regras de negócio e QA com navegador
 ```
@@ -371,7 +371,7 @@ src-tauri/      backend em Rust
   src/            main, comandos (ponte), fluxo (casos de uso), regras e infraestrutura;
                   remoto.rs (servidor do celular), ferramentas.rs + copilot.rs, multiprojeto.rs,
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
-                  rodando.rs (o projeto no ar para o QA), migracao.rs (copia a configuração de uma pasta de dados antiga)
+                  rodando.rs (o projeto no ar para o QA)
   skills/         o prompt de cada funcionário (+ regras comuns)
   schemas/        o JSON Schema da resposta de cada funcionário
   modelos/        modelos de spec.md, CLAUDE.md e da .memoria; conceitos/ (exemplos da biblioteca)
