@@ -1,12 +1,10 @@
 # Crivo
 
-> Antes se chamava **TaskFlow Lite**. Na primeira vez que abre, o Crivo traz a sua configuração de lá (projetos recentes, aparência, integrações, biblioteca de conceitos e o token do Jira); veja `src-tauri/src/migracao.rs`.
-
 App de mesa para **padronizar entregas** com IA: spec primeiro (SDD), um **gate de qualidade** em cada etapa, um **QA** que testa cada critério de aceite e devolve a **tabela de evidências**, e um **code review** que lê o diff contra as regras e as decisões do seu projeto.
 
-Nasceu do TaskFlow, com três problemas resolvidos de propósito:
+Ele foi feito para resolver, de propósito, três problemas comuns de quem desenvolve com IA:
 
-| Problema no TaskFlow | Como o Crivo resolve |
+| Problema | Como o Crivo resolve |
 |---|---|
 | Gasto alto de tokens | Sem chat longo: cada funcionário roda uma vez, com o contexto mínimo montado pelo app, só as ferramentas do papel, sem MCP (a única exceção é o navegador do QA, se você ligar), e o custo de cada execução à vista |
 | Documentação demais | Por task, **dois arquivos**: `spec.md` (seu) e `estado.json` (do app). Os funcionários respondem em JSON por schema; nenhum gera `.md` |
@@ -144,7 +142,7 @@ Cada funcionário pode trabalhar com uma ferramenta diferente, e o modelo se esc
 
 O que é do app vale para as três: o prompt (Constituição, skills, conceitos, ambiente pelo nome), a máscara de segredos no que volta, a leitura da resposta e os gates. Ex.: Revisor no Copilot com um modelo de outra família, para uma revisão independente.
 
-**Não testado de ponta a ponta:** o Copilot CLI não estava instalado nesta máquina (`npm install -g @github/copilot` e o login), e o chat do VS Code não foi acionado de verdade. Os argumentos do CLI seguem os que o TaskFlow já usa (`--model`, `--reasoning-effort`, `--allow-all`, `--deny-tool=shell(git …)`), e a leitura da resposta tem testes.
+**Não testado de ponta a ponta:** o Copilot CLI não estava instalado nesta máquina (`npm install -g @github/copilot` e o login), e o chat do VS Code não foi acionado de verdade. Os argumentos usados no CLI são `--model`, `--reasoning-effort`, `--allow-all` e `--deny-tool=shell(git …)`, e a leitura da resposta tem testes.
 
 ## Jira e GitHub (a Entrada)
 
@@ -373,7 +371,7 @@ src-tauri/      backend em Rust
   src/            main, comandos (ponte), fluxo (casos de uso), regras e infraestrutura;
                   remoto.rs (servidor do celular), ferramentas.rs + copilot.rs, multiprojeto.rs,
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
-                  rodando.rs (o projeto no ar para o QA), migracao.rs (configurações do TaskFlow Lite)
+                  rodando.rs (o projeto no ar para o QA), migracao.rs (copia a configuração de uma pasta de dados antiga)
   skills/         o prompt de cada funcionário (+ regras comuns)
   schemas/        o JSON Schema da resposta de cada funcionário
   modelos/        modelos de spec.md, CLAUDE.md e da .memoria; conceitos/ (exemplos da biblioteca)
