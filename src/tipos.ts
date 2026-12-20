@@ -1,0 +1,567 @@
+/**
+ * Espelho, em TypeScript, dos tipos que o Rust manda para a tela.
+ *
+ * A fonte da verdade é o Rust (`src-tauri/src/modelo.rs` e as structs `Visao*`).
+ * Os nomes dos campos são iguais (snake_case) porque o serde grava assim.
+ * Mudou um campo lá? Mude aqui também: o compilador do TS aponta onde quebrou.
+ */
+
+// --- Enums do Rust viram uniões de strings -----------------------------------
+
+export type Etapa =
+  "especificar" | "planejar" | "implementar" | "revisar" | "qa" | "concluida";
+export type Papel =
+  | "especificador"
+  | "planejador"
+  | "desenvolvedor"
+  | "revisor"
+  | "qa"
+  | "arquivista"
+  | "harness"
+  | "analista";
+export type Acao =
+  | "especificar"
+  | "planejar"
+  | "implementar"
+  | "corrigir_verificacao"
+  | "revisar"
+  | "corrigir_revisao"
+  | "qa"
+  | "retestar_qa"
+  | "corrigir_qa"
+  | "memoria";
+export type Severidade = "bloqueia" | "importante" | "sugestao";
+
+/** Como cada severidade aparece na tela (o id não tem acento; o nome tem). */
+export const NOME_SEVERIDADE: Record<Severidade, string> = { bloqueia: "bloqueia", importante: "importante", sugestao: "sugestão" };
+export type DecisaoAchado = "pendente" | "aceito" | "descartado" | "corrigido" | "adiado";
+/** O seu ajuste num critério que o QA não aprovou. */
+export type AjusteCriterio = "nenhum" | "conferido_a_mao" | "adiado";
+/** De onde vem uma pendência: algo de fora ou uma decisão de negócio. */
+export type TipoPendencia = "externa" | "negocio";
+export type StatusCriterio = "passou" | "falhou" | "nao_testado";
+export type TipoMemoria = "decisao" | "aprendizado";
+/** Espelho de `modelo::Ferramenta`. */
+export type Ferramenta = "claude_code" | "copilot_cli" | "copilot_vscode";
+export type Nivel = "bloqueia" | "aviso";
+
+// --- Configuração ------------------------------------------------------------
+
+export interface ConfigFuncionario {
+  ferramenta: Ferramenta;
+  modelo: string;
+  esforco: string;
+  /** A "constituição do funcionário": artigos só dele (DEV1, QA1…). */
+  artigos: string[];
+  /** Ids dos conceitos da biblioteca que ele aplica. */
+  conceitos: string[];
+}
+
+export interface ConfigProjeto {
+  versao: number;
+  comando_teste: string;
+  branch_base: string;
+  nota_minima: number;
+  limite_diff: number;
+  executavel_claude: string;
+  executavel_copilot: string;
+  fontes: FontesDoProjeto;
+  qa_rodando: QaRodando;
+  /** `Partial<Record<...>>`: um objeto com as chaves de Papel, todas opcionais. */
+  equipe: Partial<Record<Papel, ConfigFuncionario>>;
+}
+
+// --- Task ----------------------------------------------------------------------
+
+export interface Verificacao {
+  comando: string;
+  ok: boolean;
+  codigo_saida: number | null;
+  saida: string;
+  em: string;
+  duracao_ms: number;
+}
+
+export interface RelatoImplementacao {
+  resumo: string;
+  arquivos_alterados: string[];
+  testes_rodados: string;
+  pendencias: string[];
+  correcao: boolean;
+  em: string;
+}
+
+export interface Achado {
+  id: string;
+  severidade: Severidade;
+  arquivo: string;
+  linha: number | null;
+  problema: string;
+  cenario: string;
+  sugestao: string;
+  regra: string;
+  decisao: DecisaoAchado;
+  motivo_descarte: string;
+  /** Sua dica para a correção (vai para o Desenvolvedor). */
+  orientacao: string;
+}
+
+export interface Revisao {
+  rodada: number;
+  em: string;
+  nota: number;
+  resumo: string;
+  achados: Achado[];
+}
+
+export interface ResultadoCriterio {
+  id: string;
+  criterio: string;
+  status: StatusCriterio;
+  como: string;
+  evidencia: string;
+  observacao: string;
+  orientacao: string;
+  ajuste: AjusteCriterio;
+  /** A sua prova (conferido à mão) ou o motivo (adiado). */
+  nota_ajuste: string;
+}
+
+export interface RodadaQa {
+  rodada: number;
+  em: string;
+  resultados: ResultadoCriterio[];
+}
+
+export interface ItemMemoria {
+  tipo: TipoMemoria;
+  titulo: string;
+  texto: string;
+  motivo: string;
+}
+
+/**
+ * União discriminada: o campo `tipo` diz qual das formas é. Depois de um
+ * `if (p.tipo === "spec")`, o TypeScript sabe que `p.mudancas` existe.
+ * (No Rust é o enum `Proposta` com `#[serde(tag = "tipo")]`.)
+ */
+export type Proposta =
+  | { tipo: "spec"; texto: string; mudancas: string[] }
+  | { tipo: "plano"; texto: string }
+  | { tipo: "memoria"; itens: ItemMemoria[] };
+
+export interface Execucao {
+  papel: Papel;
+  ferramenta: Ferramenta;
+  acao: string;
+  em: string;
+  modelo: string;
+  ok: boolean;
+  custo_usd: number;
+  tokens_entrada: number;
+  tokens_saida: number;
+  duracao_ms: number;
+  erro: string;
+}
+
+export interface Evento {
+  em: string;
+  texto: string;
+}
+
+export interface Task {
+  id: string;
+  titulo: string;
+  criada_em: string;
+  etapa: Etapa;
+  plano_aprovado: boolean;
+  codigo_alterado_em: string | null;
+  verificacao: Verificacao | null;
+  implementacao: RelatoImplementacao | null;
+  revisoes: Revisao[];
+  qa: RodadaQa[];
+  proposta: Proposta | null;
+  execucoes: Execucao[];
+  historico: Evento[];
+  /** Os outros projetos desta task (o principal é o que tem a .memoria). */
+  projetos: ProjetoDaTask[];
+  /** A task do Jira ou a issue do GitHub de onde esta nasceu. */
+  origem: VinculoExterno | null;
+  pendencias: Pendencia[];
+  notas: Nota[];
+}
+
+/** Algo que ficou para depois sem travar a task (P1, P2…). */
+export interface Pendencia {
+  id: string;
+  tipo: TipoPendencia;
+  texto: string;
+  /** "R1-03", "CA-02", "gate:<checagem>" ou "" (avulsa). */
+  refere: string;
+  etapa: Etapa;
+  criada_em: string;
+  resolvida_em: string | null;
+  resolucao: string;
+}
+
+/** Uma intervenção sua no meio da task (N1, N2…). */
+export interface Nota {
+  id: string;
+  em: string;
+  etapa: Etapa;
+  texto: string;
+  na_spec: boolean;
+  ativa: boolean;
+}
+
+// --- Jira e GitHub ---------------------------------------------------------------------
+
+export type OrigemExterna = "jira" | "github";
+
+export interface VinculoExterno {
+  origem: OrigemExterna;
+  chave: string;
+  url: string;
+}
+
+/** O QA com o projeto no ar (o app sobe e derruba; navegador opcional). */
+export interface QaRodando {
+  comando: string;
+  url: string;
+  navegador: boolean;
+  navegador_visivel: boolean;
+  espera_segundos: number;
+}
+
+export interface FontesDoProjeto {
+  jira_quadro: string;
+  jira_jql: string;
+  github_repositorio: string;
+  github_filtro: string;
+}
+
+export interface ConfigIntegracoes {
+  jira_url: string;
+  jira_autenticacao: "bearer" | "basico";
+  jira_email: string;
+  intervalo_segundos: number;
+}
+
+export interface VisaoIntegracoes {
+  config: ConfigIntegracoes;
+  jira_token_guardado: boolean;
+  github: string;
+  github_pronto: boolean;
+}
+
+export interface ItemExterno {
+  origem: OrigemExterna;
+  chave: string;
+  titulo: string;
+  estado: string;
+  tipo: string;
+  responsavel: string;
+  etiquetas: string[];
+  atualizado_em: string;
+  url: string;
+  descricao: string;
+}
+
+/** Um item da Entrada: o item + a task que já nasceu dele + se mudou. */
+export interface ItemDaEntrada extends ItemExterno {
+  task_id: string | null;
+  mudou: boolean;
+}
+
+export interface VisaoEntrada {
+  pasta: string;
+  itens: ItemDaEntrada[];
+  erros: string[];
+  atualizado_em: string;
+  configurada: boolean;
+  intervalo_segundos: number;
+}
+
+export interface ProjetoDaTask {
+  pasta: string;
+  /** O que ele é na task (ex.: "API do backend"). */
+  papel: string;
+}
+
+export interface VisaoProjetoDaTask {
+  pasta: string;
+  nome: string;
+  papel: string;
+  existe: boolean;
+  branch: string | null;
+  diff_estatistica: string;
+  comando_teste: string;
+}
+
+export interface TaskDeOutroProjeto {
+  projeto_pasta: string;
+  projeto_nome: string;
+  id: string;
+  titulo: string;
+  etapa: Etapa;
+  papel: string;
+}
+
+// --- Visões montadas pelo Rust ---------------------------------------------------
+
+export interface Criterio {
+  id: string;
+  texto: string;
+}
+
+export interface Checagem {
+  descricao: string;
+  ok: boolean;
+  nivel: Nivel;
+  detalhe: string;
+  /** A pendência que deixou esta checagem de travar. */
+  pendencia: string | null;
+}
+
+export interface Gate {
+  etapa: Etapa;
+  passou: boolean;
+  checagens: Checagem[];
+}
+
+export interface VisaoTask {
+  task: Task;
+  spec_md: string;
+  criterios: Criterio[];
+  gate: Gate;
+  custo_usd: number;
+  tokens: number;
+  branch: string | null;
+  diff_estatistica: string;
+  comando_teste: string;
+  ambiente: NomeVariavel[];
+  dados: ArquivoDado[];
+  projetos: VisaoProjetoDaTask[];
+}
+
+// --- Ferramentas de IA ------------------------------------------------------------
+
+export interface InfoFerramenta {
+  id: Ferramenta;
+  nome: string;
+  descricao: string;
+  /** [id, rótulo] dos modelos sugeridos. */
+  modelos: [string, string][];
+  /** O que ela não garante (vazio = tudo). */
+  limites: string;
+  instalada: boolean;
+}
+
+// --- Biblioteca de conceitos e prompt de cada funcionário ---------------------------
+
+export interface Conceito {
+  id: string;
+  titulo: string;
+  fonte: string;
+  texto: string;
+}
+
+export interface VisaoBiblioteca {
+  conceitos: Conceito[];
+  /** Exemplos que ainda não estão na sua biblioteca. */
+  exemplos: Conceito[];
+}
+
+export interface ParteDoPrompt {
+  nome: string;
+  tokens: number;
+}
+
+export interface PromptMontado {
+  texto: string;
+  tokens: number;
+  partes: ParteDoPrompt[];
+  conceitos_faltando: string[];
+}
+
+// --- Acesso pelo celular ----------------------------------------------------------
+
+export interface SituacaoRemoto {
+  ligado: boolean;
+  /** Ex.: 192.168.0.12:7420 (o que se digita no celular). */
+  endereco: string;
+  codigo: string;
+  aviso: string;
+  /** QR code (SVG em data URI) com endereço e código: o celular lê e conecta. */
+  qr: string;
+}
+
+/** O que o Rust avisa à janela quando algo acontece pelo celular. */
+export interface EventoRemoto {
+  tipo: "inicio" | "fim" | "mudou" | "desligado";
+  titulo?: string;
+  task_id?: string;
+  erro?: string;
+}
+
+// --- Constituição, ambiente e dados de teste ---------------------------------------
+
+/** Variável de ambiente sem o valor (vem na VisaoTask). */
+export interface NomeVariavel {
+  nome: string;
+  segredo: boolean;
+  da_task: boolean;
+}
+
+/** Variável com o valor (só na tela de Ambiente, para editar). */
+export interface Variavel {
+  nome: string;
+  valor: string;
+  segredo: boolean;
+}
+
+export interface ArquivoDado {
+  caminho: string;
+  bytes: number;
+  da_task: boolean;
+}
+
+export interface VisaoAmbiente {
+  texto: string;
+  variaveis: Variavel[];
+  erros: string[];
+  herdadas: string[];
+  dados: ArquivoDado[];
+}
+
+export interface ArtigoFixo {
+  id: string;
+  texto: string;
+  garantido: boolean;
+}
+
+export interface VisaoConstituicao {
+  texto: string;
+  existe: boolean;
+  fixos: ArtigoFixo[];
+  artigos: string[];
+  protegidos: string[];
+}
+
+export interface ArquivoContexto {
+  caminho: string;
+  descricao: string;
+  existe: boolean;
+  linhas: number;
+}
+
+export interface ItemTask {
+  id: string;
+  titulo: string;
+  etapa: Etapa;
+  criada_em: string;
+  custo_usd: number;
+}
+
+export interface ResumoProjeto {
+  nome: string;
+  pasta: string;
+  preparado: boolean;
+  repositorio_git: boolean;
+  branch: string | null;
+  arquivos_contexto: ArquivoContexto[];
+  tasks: ItemTask[];
+  config: ConfigProjeto;
+  decisoes: number;
+  a_criar: string[];
+  /** Tasks de outros projetos que também mexem neste. */
+  tasks_de_outros: TaskDeOutroProjeto[];
+}
+
+export interface VisaoFuncionario {
+  papel: Papel;
+  nome: string;
+  descricao: string;
+  ferramentas: string[];
+  edita_codigo: boolean;
+  config: ConfigFuncionario;
+  skill_personalizada: boolean;
+  arquivo_skill: string;
+}
+
+// --- Dados fixos da tela -----------------------------------------------------------
+
+/** As etapas na ordem, com o nome e quem trabalha em cada uma. */
+export const ETAPAS: ReadonlyArray<{ id: Etapa; nome: string; quem: string }> =
+  [
+    { id: "especificar", nome: "Especificar", quem: "Especificador" },
+    { id: "planejar", nome: "Planejar", quem: "Planejador" },
+    { id: "implementar", nome: "Implementar", quem: "Desenvolvedor" },
+    { id: "revisar", nome: "Revisar", quem: "Revisor" },
+    { id: "qa", nome: "QA", quem: "QA" },
+    { id: "concluida", nome: "Concluída", quem: "Você" },
+  ];
+
+export function indiceEtapa(etapa: Etapa): number {
+  return ETAPAS.findIndex((e) => e.id === etapa);
+}
+
+export function nomeEtapa(etapa: Etapa): string {
+  return ETAPAS[indiceEtapa(etapa)]?.nome ?? etapa;
+}
+
+// --- Análises do projeto (analises.rs) --------------------------------------------------
+
+export type Analise = "harness" | "regras_de_negocio";
+
+export interface PropostaHarness {
+  resumo: string;
+  stack: string;
+  comandos: { build: string; testar: string; rodar: string; lint: string };
+  baseline: {
+    comando: string;
+    resultado: "passou" | "falhou" | "nao_rodado";
+    evidencia: string;
+  }[];
+  claude_md: string;
+  permissoes: { permitir: string[]; negar: string[] };
+  protegidos: string[];
+  observacoes: string[];
+}
+
+export interface RegistroAnalise {
+  em: string;
+  ferramenta: Ferramenta;
+  modelo: string;
+  custo_usd: number;
+  tokens: number;
+  duracao_ms: number;
+}
+
+export interface HarnessSalvo {
+  proposta: PropostaHarness;
+  registro: RegistroAnalise;
+  aplicado_em: string;
+  aplicado: string[];
+}
+
+export interface ResumoRegras {
+  em: string;
+  titulo: string;
+  fluxos: number;
+  regras: number;
+  atencao_alta: number;
+  html: string;
+}
+
+export interface VisaoAnalises {
+  harness: HarnessSalvo | null;
+  regras: ResumoRegras | null;
+}
+
+export interface PartesHarness {
+  claude_md: boolean;
+  permissoes: boolean;
+  comando_teste: boolean;
+  protegidos: boolean;
+}

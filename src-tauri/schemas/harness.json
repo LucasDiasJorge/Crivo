@@ -1,0 +1,45 @@
+{
+  "type": "object",
+  "properties": {
+    "resumo": { "type": "string" },
+    "stack": { "type": "string" },
+    "comandos": {
+      "type": "object",
+      "properties": {
+        "build": { "type": "string" },
+        "testar": { "type": "string" },
+        "rodar": { "type": "string" },
+        "lint": { "type": "string" }
+      },
+      "required": ["build", "testar", "rodar", "lint"],
+      "additionalProperties": false
+    },
+    "baseline": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "comando": { "type": "string" },
+          "resultado": { "type": "string", "enum": ["passou", "falhou", "nao_rodado"] },
+          "evidencia": { "type": "string" }
+        },
+        "required": ["comando", "resultado", "evidencia"],
+        "additionalProperties": false
+      }
+    },
+    "claude_md": { "type": "string" },
+    "permissoes": {
+      "type": "object",
+      "properties": {
+        "permitir": { "type": "array", "items": { "type": "string" } },
+        "negar": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["permitir", "negar"],
+      "additionalProperties": false
+    },
+    "protegidos": { "type": "array", "items": { "type": "string" } },
+    "observacoes": { "type": "array", "items": { "type": "string" }, "maxItems": 5 }
+  },
+  "required": ["resumo", "stack", "comandos", "baseline", "claude_md", "permissoes", "protegidos", "observacoes"],
+  "additionalProperties": false
+}

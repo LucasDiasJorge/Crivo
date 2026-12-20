@@ -1,0 +1,1065 @@
+/*
+ * componentes.css: as peças reutilizáveis (botão, cartão, selo, tabela…).
+ * Cada bloco começa com o nome da classe que o TypeScript usa.
+ */
+
+/* --- Botões ---------------------------------------------------------------- */
+
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--raio-m);
+  padding: 7px 14px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  background: var(--texto);
+  color: var(--fundo-solido);
+  transition:
+    background var(--transicao),
+    border-color var(--transicao),
+    opacity var(--transicao);
+}
+
+.botao:hover {
+  opacity: 0.88;
+}
+
+.botao.primario {
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+}
+
+.botao.primario:hover {
+  background: var(--destaque-forte);
+  opacity: 1;
+}
+
+.botao.secundario {
+  background: var(--superficie);
+  color: var(--texto);
+  border-color: var(--borda-forte);
+}
+
+.botao.secundario:hover {
+  background: var(--superficie-2);
+  opacity: 1;
+}
+
+.botao.fantasma {
+  background: none;
+  color: var(--texto-2);
+  padding: 5px 8px;
+}
+
+.botao.fantasma:hover {
+  background: var(--superficie-3);
+  color: var(--texto);
+  opacity: 1;
+}
+
+.botao.perigo {
+  background: var(--superficie);
+  color: var(--erro);
+  border-color: var(--erro-suave);
+}
+
+.botao.pequeno {
+  padding: 4px 10px;
+  font-size: var(--tamanho-p);
+}
+
+.botao:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2);
+  align-items: center;
+}
+
+/* --- Cartão ---------------------------------------------------------------- */
+
+.cartao {
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: var(--e5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--e3);
+}
+
+.cartao.suave {
+  background: var(--superficie-2);
+}
+
+.cartao.destaque {
+  border-color: var(--destaque);
+  box-shadow: 0 0 0 3px var(--destaque-suave);
+}
+
+.cartao-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--e3);
+}
+
+.rotulo {
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 500;
+}
+
+.suave-texto {
+  color: var(--texto-2);
+}
+
+.pequeno-texto {
+  font-size: var(--tamanho-p);
+  color: var(--texto-3);
+}
+
+.mono {
+  font-family: var(--fonte-mono);
+  font-size: var(--tamanho-p);
+}
+
+.vazio {
+  color: var(--texto-3);
+  font-style: italic;
+}
+
+/* --- Selos (badges) -------------------------------------------------------- */
+
+.selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-size: var(--tamanho-pp);
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--superficie-3);
+  color: var(--texto-2);
+}
+
+.selo.ok {
+  background: var(--ok-suave);
+  color: var(--ok);
+}
+
+.selo.erro {
+  background: var(--erro-suave);
+  color: var(--erro);
+}
+
+.selo.aviso {
+  background: var(--aviso-suave);
+  color: var(--aviso);
+}
+
+.selo.destaque {
+  background: var(--destaque-suave);
+  color: var(--destaque-forte);
+}
+
+/* --- Etapas (stepper) ------------------------------------------------------ */
+
+.etapas {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  list-style: none;
+  margin: var(--e4) 0 var(--e6);
+  padding: 0;
+}
+
+.etapa {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-right: var(--e3);
+}
+
+/* A linha que liga uma etapa à seguinte. */
+.etapa::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: 34px;
+  right: 8px;
+  height: 1px;
+  background: var(--borda-forte);
+}
+
+.etapa:last-child::after {
+  display: none;
+}
+
+.etapa .bolinha {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: var(--tamanho-p);
+  font-weight: 600;
+  border: 1px solid var(--borda-forte);
+  background: var(--superficie);
+  color: var(--texto-3);
+}
+
+.etapa.feita .bolinha {
+  background: var(--superficie-3);
+  border-color: var(--superficie-3);
+  color: var(--texto-2);
+}
+
+.etapa.atual .bolinha {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--sobre-destaque);
+  box-shadow: 0 0 0 4px var(--destaque-suave);
+}
+
+.etapa .nome-etapa {
+  font-weight: 500;
+}
+
+.etapa.futura .nome-etapa {
+  color: var(--texto-3);
+}
+
+.etapa .quem {
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+}
+
+/* --- Gate ------------------------------------------------------------------ */
+
+.checagens {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.checagem {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.checagem .icone {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  margin-top: 1px;
+}
+
+.checagem.ok .icone {
+  background: var(--ok-suave);
+  color: var(--ok);
+}
+
+.checagem.falha .icone {
+  background: var(--erro-suave);
+  color: var(--erro);
+}
+
+.checagem.alerta .icone {
+  background: var(--aviso-suave);
+  color: var(--aviso);
+}
+
+.checagem .detalhe {
+  display: block;
+  font-size: var(--tamanho-p);
+  color: var(--texto-2);
+}
+
+/* --- Editor da spec -------------------------------------------------------- */
+
+.editor {
+  width: 100%;
+  min-height: 62vh;
+  font-family: var(--fonte-mono);
+  font-size: 13px;
+  line-height: 1.65;
+  padding: var(--e4);
+  border-radius: var(--raio-m);
+  background: var(--superficie);
+  tab-size: 2;
+}
+
+/* --- Tabelas --------------------------------------------------------------- */
+
+.tabela-envoltorio {
+  overflow-x: auto;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tamanho-p);
+}
+
+.tabela th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--texto-3);
+  background: var(--superficie-2);
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--borda);
+  white-space: nowrap;
+}
+
+.tabela td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--borda);
+  vertical-align: top;
+}
+
+.tabela tr:last-child td {
+  border-bottom: none;
+}
+
+.tabela .mono {
+  word-break: break-word;
+}
+
+/* --- Achados do code review ------------------------------------------------ */
+
+.achado {
+  border: 1px solid var(--borda);
+  border-left: 3px solid var(--borda-forte);
+  border-radius: var(--raio-m);
+  padding: var(--e3) var(--e4);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--superficie);
+}
+
+.achado.bloqueia {
+  border-left-color: var(--erro);
+}
+
+.achado.importante {
+  border-left-color: var(--aviso);
+}
+
+.achado.descartado {
+  opacity: 0.55;
+}
+
+.achado .linha-topo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2);
+  align-items: center;
+}
+
+.achado dl {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 2px var(--e3);
+  margin: 0;
+  font-size: var(--tamanho-p);
+}
+
+.achado dt {
+  color: var(--texto-3);
+}
+
+.achado dd {
+  margin: 0;
+}
+
+/* --- Itens simples (listas de arquivos, histórico) ------------------------ */
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lista li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--e3);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--borda);
+}
+
+.lista li:last-child {
+  border-bottom: none;
+}
+
+.linha-do-tempo li {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: start;
+  font-size: var(--tamanho-p);
+}
+
+.numero-grande {
+  font-family: var(--fonte-titulo);
+  font-size: 34px;
+  line-height: 1;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.campo > span {
+  font-size: var(--tamanho-p);
+  color: var(--texto-2);
+}
+
+.campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--e3);
+}
+
+.marcar {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  cursor: pointer;
+}
+
+.marcar input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--destaque);
+}
+
+details > summary {
+  cursor: pointer;
+  color: var(--texto-2);
+  font-size: var(--tamanho-p);
+}
+
+.saida {
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+  padding: var(--e3);
+  max-height: 320px;
+  overflow: auto;
+  font-size: 12px;
+}
+
+/* --- Painel de execução (canto inferior direito) --------------------------- */
+
+.execucao {
+  position: fixed;
+  right: var(--e5);
+  bottom: 76px;
+  width: 460px;
+  max-height: 46vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--superficie-flutuante);
+  backdrop-filter: blur(24px);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+  z-index: 20;
+  overflow: hidden;
+}
+
+.execucao-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+  padding: var(--e3) var(--e4);
+  border-bottom: 1px solid var(--borda);
+}
+
+.execucao-log {
+  list-style: none;
+  margin: 0;
+  padding: var(--e3) var(--e4);
+  overflow-y: auto;
+  font-family: var(--fonte-mono);
+  font-size: 11.5px;
+  color: var(--texto-2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.giro {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--destaque-suave);
+  border-top-color: var(--destaque);
+  animation: girar 0.8s linear infinite;
+  display: inline-block;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --- Avisos (toasts) ------------------------------------------------------- */
+
+.avisos {
+  position: fixed;
+  top: var(--e4);
+  right: var(--e4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+  z-index: 30;
+  max-width: 420px;
+}
+
+.aviso-toast {
+  background: var(--texto);
+  color: var(--fundo-solido);
+  border-radius: var(--raio-m);
+  padding: 10px 14px;
+  box-shadow: var(--sombra);
+  font-size: var(--tamanho-p);
+  animation: entrar 160ms ease;
+}
+
+/* Erro: fundo sólido e texto/borda na cor de erro (legível em qualquer tema). */
+.aviso-toast.erro {
+  background: var(--fundo-solido);
+  color: var(--erro);
+  box-shadow:
+    inset 0 0 0 1px var(--erro),
+    var(--sombra);
+}
+
+@keyframes entrar {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+
+/* --- Diálogo --------------------------------------------------------------- */
+
+dialog {
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: var(--e5);
+  width: min(520px, 92vw);
+  background: var(--superficie-flutuante);
+  backdrop-filter: blur(24px);
+  color: var(--texto);
+  box-shadow: var(--sombra);
+}
+
+dialog::backdrop {
+  background: rgba(31, 30, 29, 0.28);
+}
+
+dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e4);
+}
+
+/* --- Início ---------------------------------------------------------------- */
+
+.inicio {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: var(--e7);
+}
+
+.inicio-caixa {
+  width: min(620px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--e5);
+}
+
+.inicio h1 {
+  font-size: 40px;
+}
+
+.principios {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--e3);
+}
+
+.principios div {
+  border-top: 1px solid var(--borda-forte);
+  padding-top: var(--e3);
+  font-size: var(--tamanho-p);
+  color: var(--texto-2);
+}
+
+.principios strong {
+  display: block;
+  color: var(--texto);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+/* --- Ajustes finos --------------------------------------------------------- */
+
+/* Campos com rótulos de alturas diferentes: os inputs alinham pela base. */
+.campos {
+  align-items: end;
+}
+
+/* Botões soltos dentro de um achado não esticam na largura toda. */
+.achado > .botao,
+.achado > .botoes {
+  align-self: flex-start;
+}
+
+/* A parte da direita de um item de lista não encolhe (ex.: "28 linhas · Abrir").
+   Só quando há duas partes: item com um filho só precisa quebrar a linha. */
+.lista li > :last-child:not(:first-child) {
+  flex-shrink: 0;
+}
+
+/* Saída do `git diff --stat`: uma linha por arquivo, com rolagem lateral. */
+.estatistica {
+  white-space: pre;
+  overflow-x: auto;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.tabela .mono {
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+/* Caminho de arquivo como rótulo: sem caixa-alta. */
+.caminho {
+  font-family: var(--fonte-mono);
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+}
+
+/* --- Aparência (diálogo de temas) ----------------------------------------- */
+
+.temas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--e3);
+}
+
+.tema-opcao {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  padding: var(--e3);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  cursor: pointer;
+  transition:
+    border-color var(--transicao),
+    box-shadow var(--transicao);
+}
+
+.tema-opcao:hover {
+  border-color: var(--borda-forte);
+}
+
+.tema-opcao.escolhido {
+  border-color: var(--destaque);
+  box-shadow: 0 0 0 3px var(--destaque-suave);
+}
+
+/* A janelinha de prévia: as cores vêm inline de cada tema (não do tema atual). */
+.miniatura {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  width: 100%;
+  height: 62px;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 6px;
+  box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.25);
+}
+
+.mini-conteudo {
+  display: grid;
+  padding: 8px;
+}
+
+.mini-cartao {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.2);
+  display: flex;
+  align-items: flex-end;
+  padding: 6px;
+}
+
+.mini-botao {
+  width: 22px;
+  height: 7px;
+  border-radius: 3px;
+}
+
+/* Controle segmentado: botões lado a lado, um escolhido. */
+.segmentado {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--raio-m);
+  background: var(--superficie-3);
+}
+
+.segmentado button {
+  border: none;
+  background: none;
+  padding: 5px 14px;
+  border-radius: calc(var(--raio-m) - 2px);
+  cursor: pointer;
+  color: var(--texto-2);
+}
+
+/* Contorno além do fundo: no modo escuro, só a diferença de fundo quase não aparece. */
+.segmentado button.escolhido {
+  background: var(--superficie);
+  color: var(--texto);
+  box-shadow:
+    0 0 0 1px var(--borda-forte),
+    0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+/* --- Funcionário e biblioteca --------------------------------------------- */
+
+/* No cartão da Equipe: "Constituição própria: N artigos · M conceitos  [Abrir]". */
+.resumo-funcionario {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--e3);
+  padding: 10px 12px;
+  border-radius: var(--raio-m);
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  font-size: var(--tamanho-p);
+  color: var(--texto-2);
+}
+
+/* Um conceito atribuído: o nome e o × para tirar. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: var(--destaque-suave);
+  color: var(--texto);
+  font-size: var(--tamanho-p);
+}
+
+.chip button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--texto-3);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  line-height: 1;
+}
+
+.chip button:hover {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+
+.chip.faltando {
+  background: var(--erro-suave);
+  text-decoration: line-through;
+}
+
+/* As partes do prompt de sistema, com uma barra do tamanho relativo. */
+.partes-prompt {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.partes-prompt li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  font-size: var(--tamanho-p);
+}
+
+.partes-prompt .barra {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--superficie-3);
+  overflow: hidden;
+}
+
+.partes-prompt .barra span {
+  display: block;
+  height: 100%;
+  background: var(--destaque);
+}
+
+/* --- Markdown formatado (src/markdown.ts) ---------------------------------- */
+
+.markdown {
+  line-height: 1.65;
+  color: var(--texto);
+  overflow-wrap: anywhere;
+}
+
+.markdown > * + * {
+  margin-top: 0.7em;
+}
+
+.markdown h1 {
+  font-size: 24px;
+}
+
+.markdown h2 {
+  font-size: 18px;
+  margin-top: 1.3em;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--borda);
+}
+
+.markdown h3,
+.markdown h4 {
+  font-size: 15px;
+  margin-top: 1.1em;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-left: 1.4em;
+  margin: 0.4em 0 0;
+}
+
+.markdown li + li {
+  margin-top: 0.25em;
+}
+
+.markdown li.tarefa {
+  list-style: none;
+  margin-left: -1.2em;
+}
+
+.markdown li.tarefa .caixa {
+  color: var(--texto-3);
+}
+
+.markdown li.tarefa.feita {
+  color: var(--texto-2);
+}
+
+.markdown pre {
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+  padding: var(--e3);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.markdown pre code {
+  background: none;
+  padding: 0;
+}
+
+.markdown blockquote {
+  margin: 0.6em 0 0;
+  padding: 2px 0 2px var(--e3);
+  border-left: 3px solid var(--borda-forte);
+  color: var(--texto-2);
+}
+
+.markdown hr {
+  border: none;
+  border-top: 1px solid var(--borda);
+}
+
+.markdown .link {
+  color: var(--destaque-forte);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+details.cartao > summary {
+  font-weight: 500;
+  color: var(--texto);
+}
+
+details.cartao[open] > summary {
+  margin-bottom: var(--e3);
+}
+
+/* Ponto que pulsa: a Entrada se atualiza sozinha. */
+.ponto-vivo {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: pulsar 2s ease-in-out infinite;
+}
+
+@keyframes pulsar {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* Harness e regras de negócio (telas/analises.ts) */
+.opcao {
+  display: flex;
+  gap: var(--e2);
+  align-items: baseline;
+  cursor: pointer;
+}
+
+.opcao input {
+  accent-color: var(--destaque);
+}
+
+.lista-simples {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--texto-2);
+}
+
+.numeros {
+  display: flex;
+  gap: 28px;
+}
+
+.numeros > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.numeros strong {
+  font-family: var(--fonte-titulo);
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+/* Faixa "Pendências e intervenções" (componentes/pendencias.ts) */
+.faixa-pendencias {
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: var(--e3) var(--e4);
+  margin: var(--e4) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+}
+
+.faixa-pendencias.vazia {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  border-style: dashed;
+  padding: var(--e2) var(--e4);
+}
+
+.lista-pendencias {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lista-pendencias li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--e3);
+  align-items: center;
+}
+
+/* Um botão que parece link (ex.: "Não travar…" no gate). */
+.link-acao {
+  display: block;
+  margin-top: 2px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--texto-2);
+  font-size: var(--tamanho-pp);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.link-acao:hover {
+  color: var(--texto);
+}
+
+/* Ajustes de um achado ou critério reprovado: dica para a correção. */
+.campo-dica {
+  width: 100%;
+  font-size: var(--tamanho-p);
+}
+
+/* Diálogo Celular: QR code ao lado do endereço e do código. */
+.conexao-celular {
+  display: flex;
+  gap: var(--e4);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.conexao-celular .qr {
+  border-radius: var(--raio-m);
+  background: #ffffff;
+  padding: 6px;
+}

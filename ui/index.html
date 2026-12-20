@@ -1,0 +1,40 @@
+<!doctype html>
+<!--
+  A única página do app. Ela só tem a moldura: o conteúdo é desenhado pelo
+  TypeScript (src/main.ts, compilado para js/main.js) dentro de #lateral e #conteudo.
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crivo</title>
+    <!-- Script comum (não módulo) e antes do CSS: põe data-tema/data-modo no <html>
+         antes da primeira pintura, para a tela não piscar no tema padrão. -->
+    <script src="js/tema-inicial.js"></script>
+    <!-- A ordem importa: tokens (tema padrão) → temas (variações) → base → layout → componentes. -->
+    <link rel="stylesheet" href="styles/tokens.css" />
+    <link rel="stylesheet" href="styles/temas.css" />
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/layout.css" />
+    <link rel="stylesheet" href="styles/componentes.css" />
+    <!-- type="module": o navegador carrega os imports de cada arquivo sozinho, sem bundler. -->
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <div class="janela">
+      <!-- A barra de título é da tela (a janela não tem a moldura do Windows).
+           data-tauri-drag-region="deep": arrastar em qualquer ponto dela move a
+           janela (os botões continuam clicáveis), e o duplo clique maximiza. -->
+      <header class="barra-titulo" id="barra-titulo" data-tauri-drag-region="deep"></header>
+      <div class="app">
+        <aside class="lateral" id="lateral"></aside>
+        <main class="conteudo" id="conteudo"></main>
+      </div>
+    </div>
+
+    <!-- Peças que flutuam por cima da tela. -->
+    <section class="execucao" id="execucao" hidden></section>
+    <div class="avisos" id="avisos" aria-live="polite"></div>
+    <dialog id="dialogo"></dialog>
+  </body>
+</html>

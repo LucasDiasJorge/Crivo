@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "properties": {
+    "nota": { "type": "number", "minimum": 0, "maximum": 10 },
+    "resumo": { "type": "string" },
+    "achados": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "properties": {
+          "severidade": { "type": "string", "enum": ["bloqueia", "importante", "sugestao"] },
+          "arquivo": { "type": "string" },
+          "linha": { "type": "integer", "minimum": 0 },
+          "problema": { "type": "string" },
+          "cenario": { "type": "string" },
+          "sugestao": { "type": "string" },
+          "regra": { "type": "string" }
+        },
+        "required": ["severidade", "arquivo", "linha", "problema", "cenario", "sugestao", "regra"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["nota", "resumo", "achados"],
+  "additionalProperties": false
+}

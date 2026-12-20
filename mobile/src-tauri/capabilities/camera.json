@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "camera",
+  "description": "Ler o QR code do PC (Celular › Ligar) com a câmera. Só no celular: o plugin não existe no PC.",
+  "platforms": ["android", "iOS"],
+  "windows": ["main"],
+  "permissions": ["barcode-scanner:default"]
+}

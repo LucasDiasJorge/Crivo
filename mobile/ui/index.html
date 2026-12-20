@@ -1,0 +1,28 @@
+<!doctype html>
+<!--
+  A página do app do celular. O conteúdo é desenhado por mobile/src/main.ts
+  (compilado para js/mobile/src/main.js). O CSS de base é o mesmo do app do PC
+  (copiado para base/ por `npm run build:mobile`); mobile.css adapta à tela pequena.
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <!-- viewport-fit=cover: a tela vai até as bordas; mobile.css respeita o entalhe. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Crivo</title>
+    <script src="js/src/tema-inicial.js"></script>
+    <link rel="stylesheet" href="base/tokens.css" />
+    <link rel="stylesheet" href="base/temas.css" />
+    <link rel="stylesheet" href="base/base.css" />
+    <link rel="stylesheet" href="base/componentes.css" />
+    <link rel="stylesheet" href="mobile.css" />
+    <script type="module" src="js/mobile/src/main.js"></script>
+  </head>
+  <body>
+    <header class="topo" id="topo"></header>
+    <main class="tela" id="tela"></main>
+    <section class="folha-progresso" id="progresso" hidden></section>
+    <div class="avisos" id="avisos" aria-live="polite"></div>
+    <dialog id="dialogo"></dialog>
+  </body>
+</html>

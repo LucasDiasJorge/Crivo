@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "properties": {
+    "resumo": { "type": "string" },
+    "arquivos_alterados": { "type": "array", "items": { "type": "string" } },
+    "testes_rodados": { "type": "string" },
+    "pendencias": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["resumo", "arquivos_alterados", "testes_rodados", "pendencias"],
+  "additionalProperties": false
+}

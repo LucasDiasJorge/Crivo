@@ -1,0 +1,670 @@
+<!doctype html>
+<!--
+  Análise do projeto Crivo: onde está cada pedaço e como eles se ligam.
+  Página única, sem dependências: abra direto no navegador.
+  Mantenha em dia quando criar, renomear ou apagar um arquivo.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Crivo · Análise do projeto</title>
+<style>
+  :root {
+    --fundo: #faf9f5; --superficie: #fff; --superficie-2: #f3f1ea; --borda: #e6e3d9; --borda-forte: #d3cfc2;
+    --texto: #1f1e1d; --texto-2: #5e5d59; --texto-3: #8f8d85;
+    --destaque: #d97757; --destaque-suave: #f7e6dd; --ok: #4c7a50; --ok-suave: #e3ede1; --azul: #4a6b8a; --azul-suave: #e2eaf1;
+    --serifa: "Tiempos Headline", "Source Serif 4", Cambria, Georgia, serif;
+    --sans: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fundo: #1d1c1a; --superficie: #262523; --superficie-2: #22211f; --borda: #363531; --borda-forte: #4a4843;
+      --texto: #f2f0ea; --texto-2: #b9b6ad; --texto-3: #8a877f; --destaque: #e08a6c; --destaque-suave: #3b2a23;
+      --ok: #8cba8f; --ok-suave: #243226; --azul: #8fb0cf; --azul-suave: #232d36; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 14.5px/1.6 var(--sans); }
+  .moldura { display: grid; grid-template-columns: 240px 1fr; }
+  nav { position: sticky; top: 0; height: 100vh; overflow: auto; padding: 28px 18px; border-right: 1px solid var(--borda); background: var(--superficie-2); }
+  nav .marca { font-family: var(--serifa); font-size: 19px; display: flex; gap: 8px; align-items: center; margin-bottom: 18px; }
+  nav .marca::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--destaque); }
+  nav a { display: block; color: var(--texto-2); text-decoration: none; padding: 5px 8px; border-radius: 6px; font-size: 13.5px; }
+  nav a:hover { background: var(--borda); color: var(--texto); }
+  main { max-width: 1120px; padding: 48px 56px 120px; }
+  h1, h2, h3 { font-family: var(--serifa); font-weight: 500; letter-spacing: -0.01em; line-height: 1.2; }
+  h1 { font-size: 38px; margin: 6px 0 10px; }
+  h2 { font-size: 25px; margin: 64px 0 8px; padding-top: 8px; border-top: 1px solid var(--borda); }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 8px 0; color: var(--texto-2); max-width: 78ch; }
+  .rotulo { font-size: 11.5px; color: var(--texto-3); text-transform: uppercase; letter-spacing: .07em; font-weight: 500; }
+  code, pre { font-family: var(--mono); font-size: 12.5px; }
+  code { background: var(--superficie-2); border: 1px solid var(--borda); padding: 0 5px; border-radius: 4px; }
+  pre { background: var(--superficie); border: 1px solid var(--borda); border-radius: 10px; padding: 14px 16px; overflow: auto; line-height: 1.5; }
+  .cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin: 18px 0; }
+  .cartao { background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; padding: 16px 18px; }
+  .cartao strong { display: block; margin-bottom: 4px; }
+  .cartao p { margin: 0; font-size: 13.5px; }
+  .numeros { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 22px 0; }
+  .numeros div { background: var(--superficie); border: 1px solid var(--borda); border-radius: 10px; padding: 12px 14px; }
+  .numeros b { display: block; font-family: var(--serifa); font-size: 26px; font-weight: 500; }
+  .numeros span { font-size: 12px; color: var(--texto-3); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--superficie); border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; margin: 12px 0; }
+  th { text-align: left; font-weight: 500; color: var(--texto-3); background: var(--superficie-2); padding: 9px 12px; border-bottom: 1px solid var(--borda); }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--borda); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  td:first-child { white-space: nowrap; }
+  .camada { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--superficie-2); color: var(--texto-2); white-space: nowrap; }
+  .camada.ponte { background: var(--destaque-suave); color: var(--destaque); }
+  .camada.caso { background: var(--azul-suave); color: var(--azul); }
+  .camada.regra { background: var(--ok-suave); color: var(--ok); }
+  .busca { width: 100%; max-width: 460px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--borda-forte); background: var(--superficie); color: var(--texto); font: inherit; margin: 8px 0; }
+  .passos { counter-reset: passo; list-style: none; padding: 0; margin: 14px 0; }
+  .passos li { counter-increment: passo; position: relative; padding: 10px 14px 10px 48px; border-left: 1px solid var(--borda-forte); margin-left: 14px; }
+  .passos li::before { content: counter(passo); position: absolute; left: -14px; top: 9px; width: 27px; height: 27px; border-radius: 50%; background: var(--superficie); border: 1px solid var(--borda-forte); display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--texto-2); }
+  .passos li.destaque::before { background: var(--destaque); border-color: var(--destaque); color: #fff; }
+  .passos small { color: var(--texto-3); display: block; }
+  .diagrama { background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; padding: 18px; margin: 16px 0; overflow-x: auto; }
+  .diagrama svg { display: block; width: 100%; min-width: 820px; height: auto; }
+  .diagrama text { font-family: var(--sans); fill: var(--texto); }
+  .lado { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .nota { border-left: 3px solid var(--destaque); background: var(--superficie); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 14px 0; }
+  .nota p { margin: 0; }
+  @media (max-width: 960px) { .moldura { grid-template-columns: 1fr; } nav { display: none; } main { padding: 28px 22px; } .numeros { grid-template-columns: repeat(3, 1fr); } .lado { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="moldura">
+<nav>
+  <div class="marca">Crivo</div>
+  <a href="#visao">Em 30 segundos</a>
+  <a href="#arquitetura">Arquitetura</a>
+  <a href="#fluxo">Fluxo de uma task</a>
+  <a href="#clique">O caminho de um clique</a>
+  <a href="#mapa">Mapa de arquivos</a>
+  <a href="#contrato">Contrato Rust ⇄ TS</a>
+  <a href="#dados">Dados em disco</a>
+  <a href="#ia">Como a IA é chamada</a>
+  <a href="#conceitos">Rust e TS: onde ver cada conceito</a>
+  <a href="#roteiro">Roteiro de estudo</a>
+  <a href="#receitas">Receitas para estender</a>
+  <a href="#comandos">Comandos</a>
+</nav>
+
+<main>
+<span class="rotulo">Análise do projeto</span>
+<h1>Onde está cada pedaço, e por quê</h1>
+<p>Este documento é o mapa do Crivo para quem vai manter o código sem IA. Cada seção responde a uma pergunta: <em>o que existe</em>, <em>como as peças se falam</em>, <em>onde mexer</em> para mudar algo.</p>
+
+<div class="numeros">
+  <div><b>31</b><span>arquivos Rust no PC (com testes) + 3 no celular</span></div>
+  <div><b>49</b><span>arquivos TypeScript (41 do PC, 8 do celular)</span></div>
+  <div><b>5</b><span>arquivos CSS · 3 temas × claro/escuro</span></div>
+  <div><b>9</b><span>skills (prompts) + 8 schemas + 5 conceitos de exemplo</span></div>
+  <div><b>117</b><span>testes Rust (110 + 5 de ponta a ponta + 2 do celular)</span></div>
+  <div><b>0</b><span>frameworks no front</span></div>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="visao">Em 30 segundos</h2>
+<div class="cartoes">
+  <div class="cartao"><strong>O que é</strong><p>Um app de mesa (Tauri) que conduz uma task por 6 etapas SDD, com um gate determinístico em cada uma, funcionários de IA em papéis fechados e uma tabela de evidências no fim.</p></div>
+  <div class="cartao"><strong>Quem faz o quê</strong><p><b>Rust</b>: regras, disco, Git (só leitura), processos (Claude Code, testes). <b>TypeScript</b>: desenhar a tela e chamar o Rust. <b>Claude Code CLI</b>: o trabalho de IA.</p></div>
+  <div class="cartao"><strong>Onde ficam os dados</strong><p>Dentro de cada projeto, em <code>.memoria/</code>. Por task: <code>spec.md</code> (seu) e <code>estado.json</code> (do app). Nada em banco, nada na nuvem.</p></div>
+  <div class="cartao"><strong>Princípio de desenho</strong><p>Camadas finas por fora e regras puras por dentro: dá para testar o coração (gates, spec, prompts, saídas) sem janela e sem IA.</p></div>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="arquitetura">Arquitetura</h2>
+<p>De fora para dentro. As setas cheias são chamadas; a tracejada é o evento de progresso que o Rust emite enquanto a IA trabalha.</p>
+<div class="diagrama">
+<svg viewBox="0 0 1000 580" role="img" aria-label="Diagrama das camadas do Crivo">
+  <defs>
+    <marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f8d85"/></marker>
+  </defs>
+  <style>
+    .caixa { fill: var(--superficie-2); stroke: var(--borda-forte); }
+    .caixa-ts { fill: var(--superficie); stroke: var(--borda-forte); }
+    .caixa-ponte { fill: var(--destaque-suave); stroke: var(--destaque); }
+    .caixa-caso { fill: var(--azul-suave); stroke: var(--azul); }
+    .caixa-regra { fill: var(--ok-suave); stroke: var(--ok); }
+    .caixa-fora { fill: none; stroke: var(--borda-forte); stroke-dasharray: 5 4; }
+    .t { font-size: 14px; font-weight: 600; }
+    .s { font-size: 11.5px; fill: var(--texto-2) !important; }
+    .linha { stroke: #8f8d85; stroke-width: 1.4; fill: none; marker-end: url(#seta); }
+    .evento { stroke: var(--destaque); stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; marker-end: url(#seta); }
+  </style>
+
+  <!-- Front -->
+  <rect class="caixa-ts" x="20" y="20" width="960" height="86" rx="12"/>
+  <text class="t" x="40" y="46">Tela · TypeScript puro (src/ → ui/js/)</text>
+  <text class="s" x="40" y="68">telas/ · etapas/ · componentes/  →  acoes.ts (o que cada clique faz)  →  estado.ts (redesenha)</text>
+  <text class="s" x="40" y="88">api.ts: um invoke() por comando · escuta o evento "progresso"</text>
+
+  <!-- Ponte -->
+  <rect class="caixa-ponte" x="320" y="138" width="360" height="62" rx="12"/>
+  <text class="t" x="340" y="164">comandos.rs · a ponte Tauri</text>
+  <text class="s" x="340" y="184">valida a pasta, chama o fluxo, emite progresso</text>
+
+  <!-- Casos de uso -->
+  <rect class="caixa-caso" x="320" y="232" width="360" height="62" rx="12"/>
+  <text class="t" x="340" y="258">fluxo.rs · casos de uso</text>
+  <text class="s" x="340" y="278">ler → validar → mudar → gravar → devolver a visão</text>
+
+  <!-- Regras puras -->
+  <rect class="caixa-regra" x="20" y="330" width="460" height="124" rx="12"/>
+  <text class="t" x="40" y="356">Regras puras (sem E/S, com testes)</text>
+  <text class="s" x="40" y="378">spec.rs (ler o spec.md) · gates.rs (checagens) · modelo.rs (tipos)</text>
+  <text class="s" x="40" y="398">prompts.rs (pedido) · saidas.rs (resposta) · biblioteca.rs (conceitos)</text>
+  <text class="s" x="40" y="418">equipe.rs (perfis) · memoria.rs · constituicao.rs (regras, globs)</text>
+  <text class="s" x="40" y="438">relatorio.rs (o HTML do relatório de regras de negócio)</text>
+
+  <!-- Infra -->
+  <rect class="caixa" x="520" y="330" width="460" height="124" rx="12"/>
+  <text class="t" x="540" y="356">Infraestrutura (fala com o mundo)</text>
+  <text class="s" x="540" y="378">armazem.rs (disco) · projeto.rs · ambiente.rs (variáveis, máscara)</text>
+  <text class="s" x="540" y="398">claude.rs (CLI) · git.rs (só leitura) · verificacao.rs (testes)</text>
+  <text class="s" x="540" y="418">processo.rs (uma por vez, parar) · aparencia.rs (tema e efeito da janela)</text>
+  <text class="s" x="540" y="438">integracoes.rs + entrada.rs (Jira/GitHub ao vivo) · analises.rs</text>
+
+  <!-- Externos -->
+  <rect class="caixa-fora" x="20" y="490" width="225" height="70" rx="12"/>
+  <text class="t" x="40" y="518">.memoria/ e CLAUDE.md</text>
+  <text class="s" x="40" y="540">no projeto do dev</text>
+  <rect class="caixa-fora" x="265" y="490" width="225" height="70" rx="12"/>
+  <text class="t" x="285" y="518">Claude Code CLI</text>
+  <text class="s" x="285" y="540">claude -p, stream-json</text>
+  <rect class="caixa-fora" x="510" y="490" width="225" height="70" rx="12"/>
+  <text class="t" x="530" y="518">git</text>
+  <text class="s" x="530" y="540">diff, branch (nunca escreve)</text>
+  <rect class="caixa-fora" x="755" y="490" width="225" height="70" rx="12"/>
+  <text class="t" x="775" y="518">shell</text>
+  <text class="s" x="775" y="540">cargo test, npm test…</text>
+
+  <!-- Setas -->
+  <path class="linha" d="M500,106 L500,136"/>
+  <path class="evento" d="M680,168 C760,168 780,120 760,108"/>
+  <text class="s" x="770" y="140">evento "progresso"</text>
+  <path class="linha" d="M500,200 L500,230"/>
+  <path class="linha" d="M420,294 L300,328"/>
+  <path class="linha" d="M580,294 L700,328"/>
+  <path class="linha" d="M600,454 L132,488"/>
+  <path class="linha" d="M680,454 L378,488"/>
+  <path class="linha" d="M760,454 L622,488"/>
+  <path class="linha" d="M860,454 L866,488"/>
+</svg>
+</div>
+
+<h3>As regras das camadas</h3>
+<table>
+  <tr><th>Camada</th><th>Pode</th><th>Não pode</th></tr>
+  <tr><td><span class="camada">tela (TS)</span></td><td>Desenhar, guardar estado de tela, chamar <code>api.ts</code></td><td>Regra de negócio (ex.: decidir se um gate passou). O gate vem pronto do Rust.</td></tr>
+  <tr><td><span class="camada ponte">ponte</span></td><td>Converter argumentos, validar a pasta, <code>spawn_blocking</code>, emitir eventos</td><td>Ter <code>if</code> de regra. Se cresceu, a lógica vai para o <code>fluxo.rs</code>.</td></tr>
+  <tr><td><span class="camada caso">casos de uso</span></td><td>Orquestrar: ler, chamar regras, gravar</td><td>Conhecer o Tauri (nada de <code>AppHandle</code> aqui)</td></tr>
+  <tr><td><span class="camada regra">regras puras</span></td><td>Receber dados, devolver dados</td><td>Ler disco, rodar processo, pegar a hora (exceto <code>modelo::agora</code>, chamado por quem aplica)</td></tr>
+  <tr><td><span class="camada">infraestrutura</span></td><td>Disco, processos, Git (leitura)</td><td>Decidir regra de negócio</td></tr>
+</table>
+
+<!-- ====================================================================== -->
+<h2 id="fluxo">Fluxo de uma task</h2>
+<p>Cada etapa tem um painel na tela, um funcionário, ações e um gate. A tabela diz onde cada coisa mora.</p>
+<table>
+  <tr><th>Etapa</th><th>Painel (TS)</th><th>Ações (<code>prompts::Acao</code>)</th><th>Gate (<code>gates.rs</code>)</th><th>O que muda no disco</th></tr>
+  <tr><td>1 · Especificar</td><td><code>etapas/especificar.ts</code></td><td><code>especificar</code> → proposta de spec</td><td><code>gate_especificar</code></td><td><code>spec.md</code> (só ao aplicar)</td></tr>
+  <tr><td>2 · Planejar</td><td><code>etapas/planejar.ts</code></td><td><code>planejar</code> → proposta de plano</td><td><code>gate_planejar</code></td><td>seção <code>## Plano</code> do <code>spec.md</code>; <code>plano_aprovado</code></td></tr>
+  <tr><td>3 · Implementar</td><td><code>etapas/implementar.ts</code></td><td><code>implementar</code>, <code>corrigir_verificacao</code> + verificação (sem IA)</td><td><code>gate_implementar</code></td><td>código do projeto; <code>verificacao</code>, <code>codigo_alterado_em</code></td></tr>
+  <tr><td>4 · Revisar</td><td><code>etapas/revisar.ts</code></td><td><code>revisar</code>, <code>corrigir_revisao</code></td><td><code>gate_revisar</code></td><td><code>revisoes[]</code> (uma por rodada), decisão de cada achado (aceito, descartado, corrigido à mão, adiado) e a <code>orientacao</code> para a correção</td></tr>
+  <tr><td>5 · QA</td><td><code>etapas/qa.ts</code></td><td><code>qa</code>, <code>corrigir_qa</code>, <code>retestar_qa</code> (só os que faltavam; os outros trazem a prova da rodada anterior)</td><td><code>gate_qa</code></td><td><code>qa[]</code> (uma rodada por execução); <code>ajuste</code> e <code>orientacao</code> de cada critério</td></tr>
+  <tr><td>6 · Concluída</td><td><code>etapas/concluida.ts</code></td><td><code>memoria</code> → proposta de itens</td><td>—</td><td><code>.memoria/decisoes.md</code>, <code>CLAUDE.md</code> (só no "Gravar")</td></tr>
+</table>
+<div class="nota"><p><b>Em qualquer etapa</b>: <code>notas[]</code> (intervenções N1…, entram em todo prompt enquanto ativas) e <code>pendencias[]</code> (P1…, o que depende de fora ou de negócio). Uma checagem que <b>bloqueia</b> e tem pendência aberta, na mesma etapa e com o mesmo <code>refere</code> (id do achado, do critério ou <code>gate:&lt;descrição&gt;</code>), vira <b>aviso</b> em <code>gates::avaliar</code>. Resolver a pendência a faz travar de novo.</p></div>
+<div class="nota"><p><b>"Ficou velho"</b>: toda ação do Desenvolvedor grava <code>codigo_alterado_em</code>. Verificação, revisão e QA comparam a própria data com essa (texto RFC 3339, comparado com <code>&gt;=</code>). Mudou o código depois? O gate pede para rodar de novo.</p></div>
+
+<!-- ====================================================================== -->
+<h2 id="clique">O caminho de um clique</h2>
+<h3>"Testar os critérios" (QA)</h3>
+<ol class="passos">
+  <li><b>Botão</b> no cartão do funcionário <small><code>src/componentes/funcionario.ts</code> → <code>onclick: executarAcao("qa", instrucao)</code></small></li>
+  <li><b>Ação</b>: trava os botões, abre o painel de progresso <small><code>src/acoes.ts</code> → <code>executarAcao</code> → <code>comPainel</code> · <code>componentes/execucao.ts</code> → <code>abrirPainel</code></small></li>
+  <li><b>Ponte TS</b>: <code>invoke("executar", { pasta, task_id, acao, instrucao })</code> <small><code>src/api.ts</code> → <code>api.executar</code></small></li>
+  <li class="destaque"><b>Comando Rust</b>: valida a pasta e manda o trabalho para uma thread de bloqueio <small><code>src-tauri/src/comandos.rs</code> → <code>executar</code> (<code>spawn_blocking</code>, <code>ProcessoAtual::reservar</code>)</small></li>
+  <li><b>Caso de uso</b>: confere a etapa e as pré-condições (sem gastar token) <small><code>fluxo.rs</code> → <code>executar</code> → <code>conferir_pre_condicoes</code></small></li>
+  <li><b>Perfil do funcionário</b>: skill (do projeto ou padrão), ferramentas, schema, modelo, teto <small><code>equipe.rs</code> → <code>perfil</code>, <code>config_de</code> · <code>armazem.rs</code> → <code>ler_skill_personalizada</code></small></li>
+  <li><b>Prompt</b>: no sistema, Constituição do projeto → a do QA (QA1…) → regras → skill → conceitos; na mensagem, spec + lista de critérios <small><code>fluxo::montar_sistema</code> → <code>prompts::sistema(PartesDoSistema)</code>, <code>mensagem(Acao::Qa, …)</code></small></li>
+  <li class="destaque"><b>Claude Code</b>: <code>claude -p --output-format stream-json --json-schema … --tools Read,Glob,Grep,Bash</code> <small><code>claude.rs</code> → <code>executar</code> (argumentos em <code>argumentos</code>)</small></li>
+  <li><b>Progresso ao vivo</b>: cada linha JSON vira uma frase → evento "progresso" → painel <small><code>claude.rs</code> → <code>descrever_evento</code> · <code>comandos.rs</code> → <code>emit</code> · <code>main.ts</code> → <code>aoProgresso(adicionarLinha)</code></small></li>
+  <li><b>Resposta</b>: o evento <code>result</code> traz <code>structured_output</code>, custo e tokens <small><code>claude.rs</code> → <code>ler_resultado</code></small></li>
+  <li><b>Aplicar na task</b>: relê a task do disco, vira uma <code>RodadaQa</code>, registra a execução e o histórico <small><code>saidas.rs</code> → <code>aplicar</code> · <code>armazem.rs</code> → <code>gravar_task</code> (gravação atômica)</small></li>
+  <li><b>Devolver a visão</b>: task + spec + gate reavaliado <small><code>fluxo.rs</code> → <code>visao</code> · <code>gates.rs</code> → <code>avaliar</code></small></li>
+  <li><b>Tela</b>: libera os botões e redesenha; a tabela de evidências aparece <small><code>acoes.ts</code> → <code>mostrarTask</code> → <code>estado.definir</code> → <code>main.ts</code> → <code>desenhar</code> → <code>etapas/qa.ts</code></small></li>
+</ol>
+
+<h3>"Adiar…" num critério do QA (vira pendência)</h3>
+<ol class="passos">
+  <li><b>Botão</b> na coluna Ajustar <small><code>etapas/qa.ts</code> → <code>ajustarCriterio(id, "adiado")</code></small></li>
+  <li><b>Diálogo</b> pede do que depende e a origem (de fora / negócio) <small><code>acoes.ts</code> → <code>ajustarCriterio</code> → <code>componentes/dialogo.ts</code> → <code>perguntarMais</code></small></li>
+  <li><b>Ponte</b> <small><code>api.ajustarCriterio</code> → <code>comandos::ajustar_criterio</code></small></li>
+  <li class="destaque"><b>Caso de uso</b>: marca o critério como <code>Adiado</code> e cria a pendência P<i>n</i> com <code>refere = "CA-03"</code> <small><code>fluxo::ajustar_criterio</code> → <code>Task::nova_pendencia</code></small></li>
+  <li><b>Gate</b>: "Todos os critérios passaram" já não conta o adiado (<code>ResultadoCriterio::precisa_correcao</code>); "Sem pendências em aberto" vira aviso <small><code>gates::gate_qa</code></small></li>
+  <li><b>Tela</b>: a faixa mostra P<i>n</i> com <b>Resolver</b>; a tabela, "adiado (pendência)" com <b>Desfazer</b> <small><code>componentes/pendencias.ts</code> → <code>faixaPendencias</code></small></li>
+</ol>
+
+<h3>Digitar na spec</h3>
+<ol class="passos">
+  <li><b>Tecla</b> no <code>&lt;textarea&gt;</code> reinicia um cronômetro de 700 ms (debounce) <small><code>componentes/editor.ts</code> → <code>editorSpec</code></small></li>
+  <li><b>Salvar</b>: <code>api.salvarSpec</code> → <code>comandos::salvar_spec</code> → <code>fluxo::salvar_spec</code> (se o plano mudou, a aprovação cai)</li>
+  <li><b>Gate ao vivo</b>: só o cartão do gate e o dos critérios são trocados; o editor fica intacto (o cursor não pula) <small><code>estado.definir(…, false)</code> + <code>replaceWith(cartaoGate(...))</code></small></li>
+</ol>
+
+<!-- ====================================================================== -->
+<h2 id="mapa">Mapa de arquivos</h2>
+<p>Filtre por nome, camada ou assunto (ex.: "gate", "memória", "diff").</p>
+<input class="busca" id="busca" type="search" placeholder="Filtrar arquivos…" />
+
+<h3>Backend · <code>src-tauri/src/</code></h3>
+<table class="mapa">
+  <tr><th>Arquivo</th><th>Camada</th><th>O que faz</th><th>Peças principais</th><th>Mexa aqui quando…</th></tr>
+  <tr><td><code>main.rs</code></td><td><span class="camada">entrada</span></td><td>Monta o app Tauri: plugins, estado global, lista de comandos e, no <code>setup</code>, cria a janela (transparente, com a aparência injetada)</td><td><code>main()</code>, <code>setup</code>, <code>WebviewWindowBuilder</code>, <code>generate_handler!</code></td><td>criar um comando novo (registrar); mudar tamanho ou opções da janela</td></tr>
+  <tr><td><code>comandos.rs</code></td><td><span class="camada ponte">ponte</span></td><td>Cada <code>#[tauri::command]</code> que o front chama. Fino: valida e delega</td><td><code>executar</code>, <code>rodar_verificacao</code>, <code>escolher_pasta</code>, <code>parar_execucao</code></td><td>expor algo novo ao front; mudar evento de progresso</td></tr>
+  <tr><td><code>fluxo.rs</code></td><td><span class="camada caso">casos de uso</span></td><td>As ações do dev: criar/abrir task, salvar spec, avançar/voltar, rodar funcionário (subindo o projeto para o QA, se configurado), aplicar proposta, decidir achado, ajustar critério, intervir, pendências, gravar memória</td><td><code>VisaoTask</code>, <code>executar</code>, <code>avancar</code>, <code>decidir_achado</code>, <code>ajustar_criterio</code>, <code>intervir</code>, <code>nova_pendencia</code>, <code>resolver_pendencia</code>, <code>tabela_markdown</code></td><td>mudar o que acontece numa ação (ordem, validação, o que grava)</td></tr>
+  <tr><td><code>modelo.rs</code></td><td><span class="camada regra">regra</span></td><td>Todos os tipos gravados e enviados: <code>Task</code>, <code>Etapa</code>, <code>Papel</code>, <code>Achado</code>, <code>RodadaQa</code>, <code>Proposta</code>, <code>ConfigProjeto</code>, <code>Pendencia</code>, <code>Nota</code>, <code>AjusteCriterio</code>, <code>QaRodando</code></td><td><code>Etapa::proxima</code>, <code>Task::registrar</code>, <code>Task::nova_pendencia</code>, <code>ResultadoCriterio::precisa_correcao</code>, <code>agora()</code></td><td>novo campo no estado da task ou na config (espelhe em <code>tipos.ts</code>)</td></tr>
+  <tr><td><code>spec.rs</code></td><td><span class="camada regra">regra</span></td><td>Lê o <code>spec.md</code>: título, seções, critérios <code>CA-xx</code>, perguntas abertas; troca uma seção</td><td><code>analisar</code>, <code>normalizar</code>, <code>substituir_secao</code>, <code>ler_criterio</code></td><td>mudar o formato aceito da spec</td></tr>
+  <tr><td><code>gates.rs</code></td><td><span class="camada regra">regra</span></td><td>As checagens de cada etapa (bloqueia/aviso). Determinístico, sem IA. Uma checagem com pendência aberta vira aviso</td><td><code>avaliar</code>, <code>gate_*</code>, <code>referencia_checagem</code>, <code>TERMOS_VAGOS</code></td><td>criar ou afrouxar um critério de qualidade</td></tr>
+  <tr><td><code>equipe.rs</code></td><td><span class="camada regra">regra</span></td><td>Os 8 funcionários (6 das etapas + harness e analista, do projeto): skill e schema embutidos, ferramentas, se edita, modelo padrão, o prefixo dos artigos próprios (DEV, QA…), quem recebe o ambiente; comandos proibidos</td><td><code>EQUIPE</code>, <code>PROIBIDOS</code>, <code>perfil</code>, <code>config_de</code>, <code>texto_do_funcionario</code></td><td>mudar ferramentas/padrões de um papel; criar um papel</td></tr>
+  <tr><td><code>prompts.rs</code></td><td><span class="camada regra">regra</span></td><td>O que cada ação manda à IA. Define o enum <code>Acao</code> (quem faz, em que etapa) e a ordem das partes do prompt de sistema</td><td><code>Acao</code>, <code>PartesDoSistema</code>, <code>sistema</code>, <code>mensagem</code>, <code>bloco_diff</code></td><td>mudar o contexto enviado (economia de tokens começa aqui)</td></tr>
+  <tr><td><code>saidas.rs</code></td><td><span class="camada regra">regra</span></td><td>Converte o JSON de cada funcionário em dados da task</td><td><code>aplicar</code>, structs <code>Saida*</code></td><td>mudou um schema</td></tr>
+  <tr><td><code>biblioteca.rs</code></td><td><span class="camada regra">regra</span> + disco</td><td>A biblioteca pessoal de conceitos (TDD, AAA…): um <code>.md</code> por conceito na pasta de dados do app, os exemplos embutidos, o bloco do prompt e a estimativa de tokens</td><td><code>Conceito</code>, <code>listar</code>, <code>buscar</code>, <code>salvar</code>, <code>exemplos</code>, <code>texto_para_prompt</code>, <code>estimar_tokens</code></td><td>outro formato de conceito; novo exemplo embutido</td></tr>
+  <tr><td><code>constituicao.rs</code></td><td><span class="camada regra">regra</span></td><td>A Constituição: artigos fixos (F1–F6), leitura do <code>constituicao.md</code>, texto do prompt, regras de bloqueio do CLI, padrões estilo .gitignore e quais arquivos alterados ferem um protegido</td><td><code>ARTIGOS_FIXOS</code>, <code>analisar</code>, <code>texto_para_prompt</code>, <code>regras_de_bloqueio</code>, <code>violacoes</code>, <code>casa</code></td><td>novo artigo fixo; outra sintaxe de padrão</td></tr>
+  <tr><td><code>ambiente.rs</code></td><td><span class="camada regra">regra</span> + disco</td><td>Variáveis de teste (<code>.env</code> comum e da task, fora do Git), o que é segredo, a máscara <code>‹NOME›</code>, a caça de segredo no código e a lista dos dados de teste</td><td><code>analisar</code>, <code>carregar</code>, <code>mascarar</code>, <code>mascarar_json</code>, <code>segredos_no_texto</code>, <code>listar_dados</code></td><td>outra pista de segredo no nome; outro formato de arquivo</td></tr>
+  <tr><td><code>memoria.rs</code></td><td><span class="camada regra">regra</span> + disco</td><td>Formata e grava decisões (<code>decisoes.md</code>) e aprendizados (<code>CLAUDE.md</code>)</td><td><code>gravar</code>, <code>formatar_decisao</code>, <code>acrescentar_aprendizados</code></td><td>mudar o formato da memória</td></tr>
+  <tr><td><code>armazem.rs</code></td><td><span class="camada">infra</span></td><td>Todo acesso a disco: caminhos da <code>.memoria</code>, ids validados, gravação atômica, recentes</td><td><code>ler_task</code>, <code>gravar_task</code>, <code>gravar</code>, <code>validar_id</code>, <code>slug</code></td><td>mudar onde/como os arquivos ficam</td></tr>
+  <tr><td><code>projeto.rs</code></td><td><span class="camada">infra</span></td><td>Abrir e preparar um projeto; achar CLAUDE.md e afins; detectar o comando de teste</td><td><code>resumo</code>, <code>preparar</code>, <code>detectar_comando_teste</code>, <code>ARQUIVOS_DE_CONTEXTO</code></td><td>novo arquivo de contexto conhecido; nova linguagem detectada</td></tr>
+  <tr><td><code>claude.rs</code></td><td><span class="camada">infra</span></td><td>Roda o Claude Code (<code>claude -p</code>), lê o stream, devolve resposta, custo e tokens</td><td><code>localizar</code>, <code>argumentos</code>, <code>executar</code>, <code>ler_resultado</code>, <code>descrever_evento</code></td><td>mudar flags do CLI; trocar de ferramenta de IA</td></tr>
+  <tr><td><code>git.rs</code></td><td><span class="camada">infra</span></td><td>Git somente leitura (lista branca de subcomandos): branch, diff da task, <code>--stat</code></td><td><code>diff_da_task</code>, <code>estatistica</code>, <code>LEITURA</code></td><td>mudar como o diff do Revisor é montado</td></tr>
+  <tr><td><code>verificacao.rs</code></td><td><span class="camada">infra</span></td><td>Roda o comando de teste do projeto no shell e guarda o fim da saída</td><td><code>rodar</code>, <code>MAX_SAIDA</code></td><td>mudar como a verificação roda</td></tr>
+  <tr><td><code>processo.rs</code></td><td><span class="camada">infra</span></td><td>Uma execução por vez (RAII), PID para o "Parar", sem janela de console</td><td><code>ProcessoAtual</code>, <code>Reserva</code> (<code>Drop</code>), <code>sem_janela</code></td><td>permitir execuções paralelas (cuidado)</td></tr>
+  <tr><td><code>aparencia.rs</code></td><td><span class="camada">infra</span></td><td>Tema, modo e efeito: grava <code>aparencia.json</code>, monta o script injetado na página e aplica na janela o tema da barra de título e o Mica/Acrílico</td><td><code>Aparencia</code>, <code>script_inicial</code>, <code>efeito_da_janela</code>, <code>aplicar</code></td><td>novo tema; outro efeito do Windows</td></tr>
+  <tr><td><code>erro.rs</code></td><td><span class="camada">infra</span></td><td>O tipo de erro único e a macro <code>regra!</code></td><td><code>Erro</code>, <code>Resultado&lt;T&gt;</code></td><td>novo tipo de falha</td></tr>
+</table>
+
+<h3>Prompts e modelos embutidos · <code>src-tauri/</code></h3>
+<table class="mapa">
+  <tr><th>Caminho</th><th>O que é</th><th>Quem usa</th><th>Mexa aqui quando…</th></tr>
+  <tr><td><code>skills/_regras.md</code></td><td>Regras anti-ruído que valem para todos os funcionários</td><td><code>equipe::REGRAS</code> → <code>prompts::sistema</code></td><td>quer mudar o comportamento de todos</td></tr>
+  <tr><td><code>skills/especificar.md</code> · <code>planejar.md</code> · <code>implementar.md</code> · <code>revisar.md</code> · <code>qa.md</code> · <code>memoria.md</code></td><td>A skill (prompt) de cada papel</td><td><code>equipe::EQUIPE</code> (<code>include_str!</code>)</td><td>um funcionário faz algo errado ou demais</td></tr>
+  <tr><td><code>schemas/*.json</code></td><td>JSON Schema da resposta de cada papel (<code>--json-schema</code>)</td><td><code>equipe.rs</code>, espelhados em <code>saidas.rs</code></td><td>quer um campo novo na resposta</td></tr>
+  <tr><td><code>modelos/spec.md</code></td><td>O modelo da spec de uma task nova</td><td><code>fluxo::criar_task</code></td><td>quer outra estrutura de spec</td></tr>
+  <tr><td><code>modelos/conceitos/*.md</code></td><td>Os 5 conceitos de exemplo da biblioteca (TDD, AAA, valores-limite, caracterização, revisão por risco), resumos curtos escritos para o app</td><td><code>biblioteca::EXEMPLOS</code> (<code>include_str!</code>)</td><td>quer outro exemplo de fábrica</td></tr>
+  <tr><td><code>modelos/constituicao.md</code></td><td>O modelo da Constituição do projeto (artigos e arquivos protegidos, com exemplos comentados)</td><td><code>projeto::preparar</code>, <code>fluxo::ler_constituicao</code></td><td>quer outros exemplos iniciais</td></tr>
+  <tr><td><code>modelos/CLAUDE.md</code> · <code>decisoes.md</code> · <code>memoria-README.md</code></td><td>O que "Preparar projeto" cria</td><td><code>projeto::preparar</code></td><td>quer outro conteúdo inicial</td></tr>
+  <tr><td><code>tauri.conf.json</code> · <code>capabilities/default.json</code> · <code>Cargo.toml</code> · <code>build.rs</code></td><td>Configuração do Tauri, permissões, dependências. A lista <code>windows</code> fica vazia: a janela é criada em <code>main.rs</code></td><td>build</td><td>CSP, ícones, versões</td></tr>
+</table>
+
+<h3>Backend · novos módulos</h3>
+<table class="mapa">
+  <tr><th>Arquivo</th><th>Camada</th><th>O que faz</th><th>Peças principais</th><th>Mexa aqui quando…</th></tr>
+  <tr><td><code>ferramentas.rs</code></td><td><span class="camada">infra</span></td><td>As ferramentas de IA (Claude Code, Copilot CLI, Copilot no VS Code): catálogo de modelos, o que cada uma não garante e o despacho da execução</td><td><code>catalogo</code>, <code>executar</code>, <code>InfoFerramenta</code></td><td>nova ferramenta ou modelo sugerido</td></tr>
+  <tr><td><code>copilot.rs</code></td><td><span class="camada">infra</span></td><td>Copilot CLI (<code>copilot -p</code>, resposta no último bloco ```json) e chat do VS Code (<code>code chat -m agent</code>, resposta por arquivo); acha o script por trás do <code>.cmd</code> do npm</td><td><code>executar_cli</code>, <code>executar_vscode</code>, <code>extrair_json</code>, <code>argumentos_cli</code></td><td>mudar argumentos do Copilot</td></tr>
+  <tr><td><code>multiprojeto.rs</code></td><td><span class="camada caso">casos de uso</span> + disco</td><td>Task com vários projetos: membros, bloco do prompt (com as decisões de cada um), diff combinado, verificação de todos, fatos dos gates em todos e as tasks de outros projetos que mexem neste</td><td><code>membros</code>, <code>bloco_para_prompt</code>, <code>diff_combinado</code>, <code>verificar_todos</code>, <code>fatos</code>, <code>tasks_relacionadas</code></td><td>o que um projeto extra muda no fluxo</td></tr>
+  <tr><td><code>remoto.rs</code></td><td><span class="camada ponte">ponte</span></td><td>Servidor HTTP do celular (Wi-Fi, porta 7420 ou a próxima livre até 7429): código de pareamento, QR code do convite (<code>crivo://conectar?e=…&amp;c=…</code>, SVG pelo crate <code>qrcode</code>), lista fechada de comandos, só projetos recentes, nunca o ambiente; o diário das execuções</td><td><code>Remoto</code>, <code>abrir_servidor</code>, <code>convite</code>, <code>qr_svg</code>, <code>Diario</code>, <code>despachar</code>, <code>atender</code></td><td>liberar outro comando para o celular</td></tr>
+  <tr><td><code>rodando.rs</code></td><td><span class="camada">infra</span></td><td>O projeto no ar para o QA: sobe o comando configurado (com o ambiente de teste), espera o endereço responder, guarda as últimas linhas da saída e, ao sair de escopo (<code>Drop</code>), derruba a árvore de processos. Monta o MCP do navegador (Playwright, perfil isolado)</td><td><code>ProjetoNoAr</code>, <code>subir</code>, <code>bloco_para_prompt</code>, <code>mcp_navegador</code></td><td>mudar como o projeto sobe ou o navegador do QA</td></tr>
+  <tr><td><code>migracao.rs</code></td><td><span class="camada">infra</span></td><td>O app se chamava TaskFlow Lite (<code>dev.taskflow.lite</code>): na primeira vez como Crivo, copia a configuração antiga para a pasta nova (<code>dev.crivo</code>), sem apagar a antiga. O token do Jira passa de nome no cofre em <code>integracoes::ler_token</code></td><td><code>trazer_configuracao_antiga</code></td><td>pode ser apagado quando ninguém mais tiver o TaskFlow Lite</td></tr>
+  <tr><td><code>integracoes.rs</code></td><td><span class="camada">infra</span></td><td>Jira e GitHub: sua configuração (<code>integracoes.json</code>), o token do Jira no Gerenciador de Credenciais do Windows (<code>keyring</code>), a busca no Jira (quadro ou JQL; Bearer ou e-mail + token; wiki e ADF viram Markdown) e no GitHub (pelo <code>gh</code>)</td><td><code>ConfigIntegracoes</code>, <code>ItemExterno</code>, <code>buscar_jira</code>, <code>buscar_github</code>, <code>adf_para_markdown</code>, <code>guardar_token</code></td><td>nova fonte de tasks; mudar campos trazidos</td></tr>
+  <tr><td><code>entrada.rs</code></td><td><span class="camada ponte">ponte</span> + thread</td><td>A Entrada ao vivo: uma thread que busca as fontes do projeto aberto a cada intervalo (ou já, no "Atualizar"), marca o que é novo ou mudou e emite o evento <code>entrada</code>. O celular pede a de qualquer projeto: se não for o da janela, busca uma vez na hora</td><td><code>Entrada</code>, <code>iniciar</code>, <code>acompanhar</code>, <code>ver_projeto</code>, <code>buscar_fontes</code>, <code>VisaoEntrada</code></td><td>mudar a frequência ou o que conta como "mudou"</td></tr>
+  <tr><td><code>analises.rs</code></td><td><span class="camada caso">casos de uso</span></td><td>As análises do projeto, fora das tasks: roda o Engenheiro de harness e o Analista de negócio, guarda a proposta e o relatório, aplica as partes do harness escolhidas (CLAUDE.md, permissões juntadas no <code>.claude/settings.json</code>, comando de teste, protegidos)</td><td><code>Analise</code>, <code>executar</code>, <code>aplicar_harness</code>, <code>mesclar_permissoes</code>, <code>ler_relatorio</code></td><td>nova análise; mudar o que o harness aplica</td></tr>
+  <tr><td><code>relatorio.rs</code></td><td><span class="camada regra">regra</span></td><td>Monta o HTML do relatório de regras de negócio a partir do JSON (fluxograma por fluxo, regras, positivos, atenção, prioridades), com o CSS embutido; e as regras em linhas curtas para o prompt</td><td><code>RelatorioDeNegocio</code>, <code>html</code>, <code>regras_para_prompt</code>, <code>esc</code></td><td>mudar o desenho do relatório (sem rodar a IA de novo)</td></tr>
+</table>
+
+<h3>Front · <code>src/</code> (TypeScript) e <code>ui/</code> (HTML/CSS)</h3>
+<table class="mapa">
+  <tr><th>Arquivo</th><th>O que faz</th><th>Peças principais</th><th>Mexa aqui quando…</th></tr>
+  <tr><td><code>main.ts</code></td><td>Entrada: liga o progresso, desenha conforme <code>estado.tela</code>, mantém a rolagem</td><td><code>desenhar</code></td><td>nova tela</td></tr>
+  <tr><td><code>api.ts</code></td><td>Um <code>invoke</code> por comando do Rust; erros viram <code>Error</code></td><td><code>api</code>, <code>chamar</code>, <code>aoProgresso</code></td><td>novo comando no Rust</td></tr>
+  <tr><td><code>acoes.ts</code></td><td>O que cada clique faz: chama a api, atualiza o estado, trata erro, abre diálogos</td><td><code>executarAcao</code>, <code>comPainel</code>, <code>avancar</code>, <code>decidirAchado</code></td><td>mudar o comportamento de um botão</td></tr>
+  <tr><td><code>estado.ts</code></td><td>Estado da tela + ouvintes</td><td><code>estado</code>, <code>definir</code>, <code>aoMudar</code></td><td>novo dado de tela global</td></tr>
+  <tr><td><code>tipos.ts</code></td><td>Espelho dos tipos do Rust; lista <code>ETAPAS</code></td><td><code>VisaoTask</code>, <code>Proposta</code> (união discriminada)</td><td>mudou um struct no Rust</td></tr>
+  <tr><td><code>dom.ts</code></td><td><code>h()</code> para criar elementos (texto sempre como texto), formatadores</td><td><code>h</code>, <code>trocar</code>, <code>custo</code>, <code>tokens</code>, <code>duracao</code></td><td>novo formatador</td></tr>
+  <tr><td><code>tema-inicial.ts</code></td><td>Script comum (não módulo), carregado antes do CSS: lê <code>window.__APARENCIA__</code> e põe <code>data-tema</code>/<code>data-modo</code> no <code>&lt;html&gt;</code> antes da primeira pintura. Seus tipos e a função ficam globais</td><td><code>Aparencia</code>, <code>aplicarAparenciaNaPagina</code></td><td>novo tema (o tipo <code>TemaApp</code>)</td></tr>
+  <tr><td><code>componentes/barra-titulo.ts</code></td><td>A barra de título embutida: marca, trilha (projeto › tela › task/funcionário) e os botões minimizar, maximizar/restaurar e fechar (pergunta antes se há execução rodando). Arrastar e duplo clique vêm do <code>data-tauri-drag-region="deep"</code></td><td><code>desenharBarraTitulo</code>, <code>iniciarBarraTitulo</code>, <code>ICONES</code></td><td>outro botão na barra; outra trilha</td></tr>
+  <tr><td><code>componentes/aparencia.ts</code></td><td>Diálogo de Aparência: temas com miniatura, modo, efeito; prévia ao vivo e gravação</td><td><code>abrirAparencia</code>, <code>iniciarAparencia</code>, <code>TEMAS</code></td><td>novo tema (a miniatura)</td></tr>
+  <tr><td><code>tauri.d.ts</code></td><td>Tipos do <code>window.__TAURI__</code></td><td>—</td><td>usar outra parte da API global do Tauri</td></tr>
+  <tr><td><code>telas/lateral.ts</code></td><td>Barra lateral enxuta: o projeto (clique para trocar), Visão geral, Ajustes do projeto, as tasks em andamento (concluídas recolhidas) e os ícones Biblioteca, Celular e Aparência. Também as abas dos Ajustes</td><td><code>desenharLateral</code>, <code>ABAS_AJUSTES</code>, <code>abasAjustes</code></td><td>novo item de navegação ou aba de ajuste</td></tr>
+  <tr><td><code>telas/inicio.ts</code></td><td>Abrir projeto, recentes</td><td><code>desenharInicio</code></td><td>—</td></tr>
+  <tr><td><code>telas/projeto.ts</code></td><td>Preparar a .memoria, tasks, arquivos de contexto, como uma task anda</td><td><code>cartaoPreparar</code>, <code>cartaoContexto</code></td><td>mostrar algo novo do projeto</td></tr>
+  <tr><td><code>telas/equipe.ts</code></td><td>Config do projeto e de cada funcionário; personalizar skill; o cartão "QA com o projeto rodando" (comando, endereço, espera, navegador)</td><td><code>cartaoMembro</code>, <code>cartaoQaRodando</code></td><td>novo campo de config</td></tr>
+  <tr><td><code>telas/funcionario.ts</code></td><td>Um funcionário: os artigos próprios (DEV1…), os conceitos da biblioteca que aplica, a skill e a prévia do prompt de sistema com os tokens de cada parte</td><td><code>desenharFuncionario</code>, <code>cartaoPrevia</code>, <code>EXEMPLOS_DE_ARTIGO</code></td><td>—</td></tr>
+  <tr><td><code>telas/biblioteca.ts</code></td><td>A biblioteca pessoal: lista (com quem usa cada conceito no projeto), editor de conceito e os exemplos para adicionar</td><td><code>desenharBiblioteca</code>, <code>editor</code>, <code>cartaoExemplos</code></td><td>—</td></tr>
+  <tr><td><code>telas/constituicao.ts</code></td><td>Artigos fixos (só leitura), editor do <code>constituicao.md</code> e o resumo do que o Rust entendeu</td><td><code>desenharConstituicao</code>, <code>cartaoDoProjeto</code></td><td>—</td></tr>
+  <tr><td><code>telas/integracoes.ts</code></td><td>Tela "Jira e GitHub" (sua conta e as fontes do projeto) e o cartão da Entrada na Visão do projeto, trocado a cada evento <code>entrada</code></td><td><code>desenharIntegracoes</code>, <code>cartaoEntrada</code>, <code>iniciarEntrada</code></td><td>—</td></tr>
+  <tr><td><code>telas/analises.ts</code></td><td>Tela "Harness e regras de negócio": gerar, ver o baseline, marcar o que aplicar do harness, abrir o relatório</td><td><code>desenharAnalises</code>, <code>cartaoHarness</code>, <code>cartaoRegras</code></td><td>—</td></tr>
+  <tr><td><code>telas/ambiente.ts</code></td><td>Variáveis do <code>comum.env</code> (segredos escondidos até "mostrar") e dados de teste do projeto</td><td><code>tabelaVariaveis</code>, <code>cartaoDados</code></td><td>—</td></tr>
+  <tr><td><code>componentes/ambiente-task.ts</code></td><td>Cartão "Ambiente de teste" no Implementar e no QA: nomes das variáveis, editar as da task, dados da task</td><td><code>cartaoAmbienteTask</code></td><td>—</td></tr>
+  <tr><td><code>telas/task.ts</code></td><td>Moldura da task: cabeçalho, etapas, painel da etapa, rodapé (voltar/gate/avançar)</td><td><code>painelDaEtapa</code>, <code>rodape</code></td><td>nova etapa (um <code>case</code>)</td></tr>
+  <tr><td><code>etapas/especificar.ts</code> · <code>planejar.ts</code></td><td>Editor da spec + gate + funcionário (+ aprovar plano)</td><td><code>desenharEspecificar</code>, <code>desenharPlanejar</code></td><td>mudar a tela dessas etapas</td></tr>
+  <tr><td><code>etapas/implementar.ts</code></td><td>Desenvolvedor, relato, verificação, mudanças (<code>--stat</code>)</td><td><code>cartaoVerificacao</code>, <code>cartaoMudancas</code></td><td>—</td></tr>
+  <tr><td><code>etapas/revisar.ts</code></td><td>Rodadas de revisão; cada achado com Aceitar (e dica para a correção), Já corrigi, Não procede…, Adiar…; "Aceitar os N sem decisão"; corrigir aceitos</td><td><code>cartaoRevisao</code>, <code>cartaoAchado</code></td><td>outra decisão para um achado</td></tr>
+  <tr><td><code>etapas/qa.ts</code></td><td>Tabela de evidências por rodada, com a coluna Ajustar (dica, Conferi à mão…, Adiar…, Desfazer); copiar em Markdown; corrigir; testar de novo só os que faltam</td><td><code>tabelaEvidencias</code>, <code>precisaCorrecao</code></td><td>nova coluna na tabela</td></tr>
+  <tr><td><code>etapas/concluida.ts</code></td><td>Resumo, evidências, memória (rascunho editável), execuções, histórico</td><td><code>cartaoMemoria</code>, <code>editorItem</code></td><td>—</td></tr>
+  <tr><td><code>componentes/gate.ts</code></td><td>Cartão do gate (função pura, usada também no celular): cada checagem que trava tem "Não travar…"; a presa a uma pendência mostra o selo P<i>n</i></td><td><code>cartaoGate</code></td><td>outro visual de checagem</td></tr>
+  <tr><td><code>componentes/editor.ts</code></td><td>Editor da spec com autosave e gate ao vivo</td><td><code>editorSpec</code>, <code>cartaoCriterios</code></td><td>mudar o tempo de autosave</td></tr>
+  <tr><td><code>componentes/funcionario.ts</code></td><td>Cartão de chamar um funcionário (modelo, teto, instrução)</td><td><code>cartaoFuncionario</code></td><td>—</td></tr>
+  <tr><td><code>componentes/proposta.ts</code></td><td>Proposta de spec/plano: aplicar ou descartar</td><td><code>cartaoProposta</code></td><td>—</td></tr>
+  <tr><td><code>componentes/execucao.ts</code></td><td>Painel de progresso com tempo, "Intervir" e "Parar"</td><td><code>abrirPainel</code>, <code>adicionarLinha</code></td><td>—</td></tr>
+  <tr><td><code>componentes/etapas.ts</code></td><td>Barra de etapas</td><td><code>barraEtapas</code></td><td>—</td></tr>
+  <tr><td><code>componentes/dialogo.ts</code> · <code>avisos.ts</code></td><td>Diálogo modal com Promise (texto, uma escolha entre opções e caixas de marcar); avisos rápidos</td><td><code>perguntarMais</code>, <code>perguntar</code>, <code>confirmar</code>, <code>avisar</code></td><td>—</td></tr>
+  <tr><td><code>ui/index.html</code></td><td>A moldura da página; carrega CSS e <code>js/main.js</code></td><td><code>#lateral</code>, <code>#conteudo</code>, <code>#execucao</code></td><td>novo elemento flutuante</td></tr>
+  <tr><td><code>ui/styles/tokens.css</code></td><td>O tema padrão (Quente claro) e os tokens comuns: fontes, espaços, raios</td><td>variáveis <code>--*</code></td><td>mudar a cara do app</td></tr>
+  <tr><td><code>ui/styles/temas.css</code></td><td>As variações: Quente escuro, Preto e branco (claro/escuro, estados por forma) e Vidro (claro/escuro, Fluent)</td><td><code>:root[data-tema=…][data-modo=…]</code></td><td>ajustar ou criar um tema</td></tr>
+  <tr><td><code>ui/styles/base.css</code> · <code>layout.css</code> · <code>componentes.css</code></td><td>Elementos HTML · grades e moldura · peças (botão, cartão, selo, tabela…)</td><td><code>.cartao</code>, <code>.botao</code>, <code>.grade-task</code></td><td>novo componente visual</td></tr>
+</table>
+
+<!-- ====================================================================== -->
+<h3>Front · novos arquivos</h3>
+<table class="mapa">
+  <tr><th>Arquivo</th><th>O que faz</th><th>Peças principais</th><th>Mexa aqui quando…</th></tr>
+  <tr><td><code>src/markdown.ts</code></td><td>Leitor de Markdown seguro (sem <code>innerHTML</code>): títulos, listas com ☐/☑, tabelas, código, citações</td><td><code>renderizarMarkdown</code></td><td>a spec usa algo que ainda não aparece formatado</td></tr>
+  <tr><td><code>src/componentes/projetos-task.ts</code></td><td>Barra dos projetos da task e o diálogo para incluir/tirar projetos com o papel de cada um</td><td><code>barraProjetos</code></td><td>—</td></tr>
+  <tr><td><code>src/componentes/pendencias.ts</code></td><td>A faixa "Pendências e intervenções" no topo da task (função pura, usada também no celular): Intervir, + pendência, Resolver, Tirar</td><td><code>faixaPendencias</code></td><td>outra ação na faixa</td></tr>
+  <tr><td><code>src/componentes/icones.ts</code></td><td>Ícones de traço em SVG (biblioteca, celular, aparência…), montados com <code>createElementNS</code></td><td><code>icone</code></td><td>novo ícone</td></tr>
+  <tr><td><code>src/componentes/celular.ts</code></td><td>Diálogo "Celular" (ligar, QR code, endereço, código) e a reação da janela ao que o celular faz</td><td><code>abrirCelular</code>, <code>iniciarCelular</code></td><td>—</td></tr>
+  <tr><td><code>mobile/src/api.ts</code></td><td>Ponte do celular: <code>invoke</code> no app Android (o Rust faz o HTTP) ou <code>fetch</code> no navegador. Se o PC recusar o código (religou o acesso), volta sozinho para Conectar</td><td><code>pc</code>, <code>conectar</code>, <code>progresso</code>, <code>comCodigoValido</code>, <code>quandoRecusarCodigo</code></td><td>comando novo no celular</td></tr>
+  <tr><td><code>mobile/src/qr.ts</code></td><td>Ler o QR code do PC com a câmera (plugin <code>barcode-scanner</code>, só no Android) e entender o convite</td><td><code>temCamera</code>, <code>lerConviteQr</code></td><td>—</td></tr>
+  <tr><td><code>mobile/src/aparencia.ts</code></td><td>Pega o tema escolhido no PC e aplica no celular (Vidro vira Quente); guarda no <code>localStorage</code> para abrir já no tema</td><td><code>sincronizarAparencia</code>, <code>aplicarAparencia</code></td><td>—</td></tr>
+  <tr><td><code>mobile/src/telas/*.ts</code>, <code>progresso.ts</code></td><td>Telas do celular (conectar com QR, projetos, projeto com tasks + Entrada + análises, task com todas as etapas, pendências e ajustes) e a folha de progresso (pergunta ao PC a cada 1,5 s, com Intervir)</td><td><code>telaConectar</code>, <code>telaTasks</code>, <code>telaTask</code>, <code>acompanhar</code></td><td>—</td></tr>
+  <tr><td><code>mobile/src-tauri/src/cliente.rs</code></td><td>HTTP até o PC (<code>ureq</code>, sem TLS) e a conexão guardada no celular</td><td><code>Conexao</code>, <code>tratar</code></td><td>—</td></tr>
+</table>
+
+<h2 id="contrato">Contrato Rust ⇄ TS</h2>
+<p>Todos os comandos usam <code>rename_all = "snake_case"</code>: os nomes dos argumentos no JS são iguais aos do Rust. O erro de qualquer comando chega como a mensagem (texto) da promise rejeitada.</p>
+<table>
+  <tr><th>Comando (Rust)</th><th>Argumentos</th><th>Devolve</th><th>No TS</th></tr>
+  <tr><td><code>escolher_pasta</code></td><td>—</td><td><code>string | null</code></td><td><code>api.escolherPasta</code></td></tr>
+  <tr><td><code>projetos_recentes</code></td><td>—</td><td><code>string[]</code></td><td><code>api.projetosRecentes</code></td></tr>
+  <tr><td><code>abrir_projeto</code> · <code>preparar_projeto</code></td><td><code>pasta</code> (+ <code>criar_claude_md</code>)</td><td><code>ResumoProjeto</code></td><td><code>api.abrirProjeto</code> · <code>api.prepararProjeto</code></td></tr>
+  <tr><td><code>salvar_config</code></td><td><code>pasta, config</code></td><td><code>ConfigProjeto</code></td><td><code>api.salvarConfig</code></td></tr>
+  <tr><td><code>listar_equipe</code></td><td><code>pasta</code></td><td><code>VisaoFuncionario[]</code></td><td><code>api.listarEquipe</code></td></tr>
+  <tr><td><code>personalizar_skill</code> · <code>restaurar_skill</code></td><td><code>pasta, papel</code></td><td>caminho · nada</td><td><code>api.personalizarSkill</code> · <code>api.restaurarSkill</code></td></tr>
+  <tr><td><code>abrir_arquivo</code></td><td><code>pasta, relativo</code></td><td>nada</td><td><code>api.abrirArquivo</code></td></tr>
+  <tr><td><code>criar_task</code> · <code>abrir_task</code></td><td><code>pasta, titulo</code> · <code>pasta, task_id</code></td><td><code>VisaoTask</code></td><td><code>api.criarTask</code> · <code>api.abrirTask</code></td></tr>
+  <tr><td><code>salvar_spec</code></td><td><code>pasta, task_id, texto</code></td><td><code>VisaoTask</code></td><td><code>api.salvarSpec</code></td></tr>
+  <tr><td><code>aprovar_plano</code></td><td><code>pasta, task_id, aprovado</code></td><td><code>VisaoTask</code></td><td><code>api.aprovarPlano</code></td></tr>
+  <tr><td><code>avancar</code> · <code>voltar</code></td><td><code>pasta, task_id</code> (+ <code>justificativa</code>)</td><td><code>VisaoTask</code></td><td><code>api.avancar</code> · <code>api.voltar</code></td></tr>
+  <tr><td><code>executar</code></td><td><code>pasta, task_id, acao, instrucao</code></td><td><code>VisaoTask</code> (+ eventos "progresso")</td><td><code>api.executar</code></td></tr>
+  <tr><td><code>rodar_verificacao</code></td><td><code>pasta, task_id</code></td><td><code>VisaoTask</code></td><td><code>api.rodarVerificacao</code></td></tr>
+  <tr><td><code>parar_execucao</code></td><td>—</td><td><code>boolean</code></td><td><code>api.pararExecucao</code></td></tr>
+  <tr><td><code>aplicar_proposta</code> · <code>descartar_proposta</code></td><td><code>pasta, task_id</code></td><td><code>VisaoTask</code></td><td><code>api.aplicarProposta</code> · <code>api.descartarProposta</code></td></tr>
+  <tr><td><code>decidir_achado</code></td><td><code>pasta, task_id, achado_id, decisao, motivo, tipo</code> (o tipo só no "adiado")</td><td><code>VisaoTask</code></td><td><code>api.decidirAchado</code></td></tr>
+  <tr><td><code>orientar</code></td><td><code>pasta, task_id, item_id, texto</code> (achado ou critério)</td><td><code>VisaoTask</code></td><td><code>api.orientar</code></td></tr>
+  <tr><td><code>ajustar_criterio</code></td><td><code>pasta, task_id, criterio_id, ajuste, texto, tipo</code></td><td><code>VisaoTask</code></td><td><code>api.ajustarCriterio</code></td></tr>
+  <tr><td><code>adiar_checagem</code></td><td><code>pasta, task_id, descricao, tipo, texto</code></td><td><code>VisaoTask</code></td><td><code>api.adiarChecagem</code></td></tr>
+  <tr><td><code>nova_pendencia</code> · <code>resolver_pendencia</code></td><td><code>pasta, task_id, tipo, texto</code> · <code>pasta, task_id, pendencia_id, resolucao</code></td><td><code>VisaoTask</code></td><td><code>api.novaPendencia</code> · <code>api.resolverPendencia</code></td></tr>
+  <tr><td><code>intervir</code> · <code>desativar_nota</code></td><td><code>pasta, task_id, texto, na_spec</code> · <code>pasta, task_id, nota_id</code></td><td><code>VisaoTask</code></td><td><code>api.intervir</code> · <code>api.desativarNota</code></td></tr>
+  <tr><td><code>gravar_memoria</code></td><td><code>pasta, task_id, itens</code></td><td><code>VisaoTask</code></td><td><code>api.gravarMemoria</code></td></tr>
+  <tr><td><code>tabela_evidencias</code></td><td><code>pasta, task_id</code></td><td>Markdown</td><td><code>api.tabelaEvidencias</code></td></tr>
+  <tr><td><code>listar_biblioteca</code> · <code>salvar_conceito</code> · <code>apagar_conceito</code> · <code>adicionar_exemplo</code></td><td>— · <code>conceito</code> · <code>id</code> · <code>id</code></td><td><code>VisaoBiblioteca</code></td><td><code>api.listarBiblioteca</code> · <code>api.salvarConceito</code> · <code>api.apagarConceito</code> · <code>api.adicionarExemplo</code></td></tr>
+  <tr><td><code>previa_prompt</code></td><td><code>pasta, papel</code></td><td><code>PromptMontado</code></td><td><code>api.previaPrompt</code></td></tr>
+  <tr><td><code>janela_minimizar</code> · <code>janela_alternar_maximizar</code> · <code>janela_maximizada</code> · <code>janela_fechar</code></td><td>— (o Tauri injeta a janela)</td><td>nada · <code>boolean</code> · <code>boolean</code> · nada</td><td><code>api.janelaMinimizar</code> · <code>api.janelaAlternarMaximizar</code> · <code>api.janelaMaximizada</code> · <code>api.janelaFechar</code></td></tr>
+  <tr><td><code>ler_constituicao</code> · <code>salvar_constituicao</code></td><td><code>pasta</code> (+ <code>texto</code>)</td><td><code>VisaoConstituicao</code></td><td><code>api.lerConstituicao</code> · <code>api.salvarConstituicao</code></td></tr>
+  <tr><td><code>ler_ambiente</code> · <code>salvar_ambiente</code></td><td><code>pasta, task_id | null</code> (+ <code>texto</code>)</td><td><code>VisaoAmbiente</code></td><td><code>api.lerAmbiente</code> · <code>api.salvarAmbiente</code></td></tr>
+  <tr><td><code>abrir_pasta_dados</code></td><td><code>pasta, task_id | null</code></td><td>nada (abre o Explorer)</td><td><code>api.abrirPastaDados</code></td></tr>
+  <tr><td><code>listar_ferramentas</code></td><td><code>pasta</code></td><td><code>InfoFerramenta[]</code></td><td><code>api.listarFerramentas</code></td></tr>
+  <tr><td><code>definir_projetos_da_task</code></td><td><code>pasta, task_id, projetos</code></td><td><code>VisaoTask</code></td><td><code>api.definirProjetosDaTask</code></td></tr>
+  <tr><td><code>remoto_situacao</code> · <code>remoto_ligar</code> · <code>remoto_desligar</code></td><td>—</td><td><code>SituacaoRemoto</code></td><td><code>api.remotoSituacao</code> · <code>api.remotoLigar</code> · <code>api.remotoDesligar</code></td></tr>
+  <tr><td><code>ler_analises</code> · <code>executar_analise</code></td><td><code>pasta</code> · <code>pasta, analise, instrucao</code></td><td><code>VisaoAnalises</code> (+ eventos "progresso")</td><td><code>api.lerAnalises</code> · <code>api.executarAnalise</code></td></tr>
+  <tr><td><code>aplicar_harness</code> · <code>abrir_relatorio</code></td><td><code>pasta, partes</code> · <code>pasta</code></td><td>o que mudou · nada (abre no navegador)</td><td><code>api.aplicarHarness</code> · <code>api.abrirRelatorio</code></td></tr>
+  <tr><td><code>ler_integracoes</code> · <code>salvar_integracoes</code> · <code>guardar_token_jira</code> · <code>esquecer_token_jira</code></td><td>— · <code>config</code> · <code>token</code> · —</td><td><code>VisaoIntegracoes</code> (o token nunca volta)</td><td><code>api.lerIntegracoes</code> · <code>api.salvarIntegracoes</code> · <code>api.guardarTokenJira</code> · <code>api.esquecerTokenJira</code></td></tr>
+  <tr><td><code>ler_entrada</code> · <code>atualizar_entrada</code> · <code>criar_task_de_item</code></td><td>— · — · <code>pasta, item</code></td><td><code>VisaoEntrada</code> (+ evento "entrada") · nada · <code>VisaoTask</code></td><td><code>api.lerEntrada</code> · <code>api.atualizarEntrada</code> · <code>api.criarTaskDeItem</code></td></tr>
+  <tr><td><code>ler_aparencia</code> · <code>definir_aparencia</code></td><td>— · <code>aparencia</code></td><td><code>Aparencia</code></td><td><code>api.lerAparencia</code> · <code>api.definirAparencia</code></td></tr>
+</table>
+
+<!-- ====================================================================== -->
+<h2 id="dados">Dados em disco</h2>
+<div class="lado">
+<div>
+<h3>No projeto do dev</h3>
+<pre>&lt;projeto&gt;/
+  CLAUDE.md               regras do projeto (Claude Code lê sozinho)
+  .memoria/
+    README.md
+    projeto.json          ConfigProjeto
+    decisoes.md           decisões (fim da task, a pedido)
+    constituicao.md       artigos do projeto + arquivos protegidos
+    harness.json          a última proposta do Engenheiro de harness (e o que foi aplicado)
+    regras-de-negocio.json  o relatório do Analista (vai para o prompt das etapas)
+    regras-de-negocio.html  o mesmo relatório, para ler e compartilhar
+    ambiente/             .gitignore (*), comum.env, &lt;task&gt;.env  · fora do Git
+    dados/                dados de teste sem segredo (versionado)
+    skills/&lt;nome&gt;.md      skill personalizada (opcional)
+    tasks/003-login-com-google/
+      spec.md             a spec SDD (sua)
+      estado.json         Task (do app)
+      dados/              (opcional) dados de teste só desta task
+      evidencias/         (opcional) prints do navegador do QA</pre>
+<h3>Na pasta do app (por usuário)</h3>
+<pre>%APPDATA%\dev.crivo\recentes.json
+%APPDATA%\dev.crivo\aparencia.json   tema, modo, efeito
+%APPDATA%\dev.crivo\integracoes.json endereço do Jira, autenticação, e-mail, intervalo
+Gerenciador de Credenciais do Windows    "Crivo · Jira": o token (nunca em arquivo)
+%APPDATA%\dev.crivo\biblioteca\      seus conceitos, um &lt;id&gt;.md cada (todos os projetos)</pre>
+<p>As fontes de tasks do projeto (quadro/JQL do Jira, repositório/filtro do GitHub) ficam no <code>projeto.json</code>, em <code>fontes</code>; a task criada a partir de um item guarda o vínculo em <code>estado.json › origem</code>.</p>
+<p>Os artigos próprios e os conceitos escolhidos de cada funcionário ficam no <code>projeto.json</code> do projeto, em <code>equipe › &lt;papel&gt; › artigos</code> e <code>conceitos</code> (só os ids; o texto vem da biblioteca).</p>
+</div>
+<div>
+<h3><code>estado.json</code> (resumido)</h3>
+<pre>{
+  "id": "003-login-com-google",
+  "titulo": "Login com Google",
+  "etapa": "revisar",
+  "plano_aprovado": true,
+  "codigo_alterado_em": "2026-12-20T09:00:00-03:00",
+  "verificacao": { "comando": "cargo test", "ok": true, … },
+  "revisoes": [{ "rodada": 1, "nota": 5.5, "achados": [
+     { "id": "R1-01", "severidade": "bloqueia",
+       "arquivo": "src/auth/google.ts", "linha": 42,
+       "cenario": "…", "decisao": "aceito" } ] }],
+  "qa": [],
+  "pendencias": [{ "id": "P1", "tipo": "externa", "refere": "CA-03",
+     "texto": "Sandbox do parceiro voltar ao ar", "etapa": "qa",
+     "resolvida_em": null }],
+  "notas": [{ "id": "N1", "etapa": "qa", "ativa": true, "na_spec": true,
+     "texto": "O desconto passa a valer a partir de R$ 400." }],
+  "proposta": null,
+  "execucoes": [{ "papel": "revisor", "custo_usd": 0.18, … }],
+  "historico": [{ "em": "…", "texto": "Especificar → Planejar." }]
+}</pre>
+</div>
+</div>
+<p>Campos novos entram sem quebrar arquivos antigos: as structs têm <code>#[serde(default)]</code> (veja o teste <code>task_antiga_sem_campos_novos_ainda_abre</code> em <code>modelo.rs</code>).</p>
+
+<!-- ====================================================================== -->
+<h2 id="ia">Como a IA é chamada</h2>
+<p>Uma execução = um processo <code>claude -p</code> na pasta do projeto, montado em <code>claude.rs → argumentos</code>:</p>
+<pre>claude -p --output-format stream-json --verbose
+       --model sonnet
+       --append-system-prompt-file &lt;temp&gt;.md      # _regras.md + skill do papel
+       --tools Read,Glob,Grep,Bash  --allowedTools Read,Glob,Grep,Bash
+       --disallowedTools "Bash(git commit:*)" … "Edit(migrations/**)" "Write(migrations/**)" "Read(.memoria/ambiente/**)"
+       --strict-mcp-config --disable-slash-commands --no-session-persistence
+       [--mcp-config '{"mcpServers":{"playwright":…}}']   # só o QA, com o navegador ligado
+       --permission-mode default                    # acceptEdits só no Desenvolvedor
+       --json-schema '{…schema do papel…}'
+       [--effort high]
+       &lt; mensagem (stdin)                           # prompts::mensagem</pre>
+<table>
+  <tr><th>Flag</th><th>Por quê</th></tr>
+  <tr><td><code>--tools</code></td><td>Menos ferramentas = menos tokens de definição e menos chance de sair do papel</td></tr>
+  <tr><td><code>--disallowedTools</code></td><td>O Git é do dev e os protegidos da Constituição não se editam: a proibição é do CLI, não só um pedido no prompt (testado: <code>git commit</code>, <code>Write</code> num protegido e <code>Read</code> no ambiente são negados). Uma regra por argumento, porque um padrão pode ter vírgula</td></tr>
+  <tr><td>variáveis do processo</td><td>Os valores do <code>.memoria/ambiente</code> vão para o processo do Desenvolvedor e do QA (<code>Command::envs</code>); o prompt leva só os nomes, e o que volta passa por <code>ambiente::mascarar</code></td></tr>
+  <tr><td><code>--strict-mcp-config</code> · <code>--disable-slash-commands</code></td><td>Sem os MCPs e as skills do usuário no contexto. A única exceção é do app: o QA com navegador recebe o Playwright MCP por <code>--mcp-config</code> (perfil isolado) e <code>mcp__playwright</code> em <code>--allowedTools</code> (<code>rodando::mcp_navegador</code>)</td></tr>
+  <tr><td><code>--json-schema</code></td><td>A resposta é validada pelo CLI e chega em <code>structured_output</code>; nada de prosa</td></tr>
+  <tr><td>sem <code>--max-budget-usd</code></td><td>Sem teto de gasto, de propósito: o custo de cada execução aparece na tela, e quem interrompe é você (Parar)</td></tr>
+  <tr><td>stdin + arquivo de sistema</td><td>Nada de texto longo na linha de comando (aspas e quebras de linha quebram no Windows)</td></tr>
+</table>
+<div class="nota"><p>No Windows o <code>npm</code> instala um <code>claude.cmd</code>; o app prefere o <code>claude.exe</code> de dentro de <code>node_modules</code> (<code>claude::localizar</code>), porque passar o JSON Schema por um <code>.cmd</code> é frágil.</p></div>
+
+<h3>Constituição e segredos: as camadas</h3>
+<table>
+  <tr><th>Camada</th><th>Onde</th><th>O que garante</th></tr>
+  <tr><td>Prompt</td><td><code>constituicao::texto_para_prompt</code> → <code>prompts::sistema</code></td><td>Todo funcionário lê F1–F6 e A1… antes de qualquer outra instrução; depois, os artigos só dele (DEV1…, <code>equipe::texto_do_funcionario</code>), as regras, a skill e os conceitos</td></tr>
+  <tr><td>Bloqueio</td><td><code>constituicao::regras_de_bloqueio</code> → <code>--disallowedTools</code></td><td>Sem <code>Edit</code>/<code>Write</code> em protegidos e na <code>.memoria</code>; sem <code>Read</code> no ambiente</td></tr>
+  <tr><td>Processo</td><td><code>Perfil::recebe_ambiente</code> + <code>claude::Pedido::ambiente</code></td><td>Só quem tem o terminal recebe os valores (Desenvolvedor, QA e Engenheiro de harness), e só no processo</td></tr>
+  <tr><td>Máscara</td><td><code>ambiente::mascarar</code>, <code>mascarar_json</code> em <code>fluxo::executar</code> e <code>rodar_verificacao</code></td><td>O valor de um segredo vira <code>‹NOME›</code> na resposta, no progresso e na saída dos testes</td></tr>
+  <tr><td>Gate</td><td><code>fluxo::fatos_do_disco</code> → <code>gates::gate_constituicao</code></td><td>Barra protegido alterado (F4) e segredo no código (F3), do Implementar ao QA</td></tr>
+</table>
+
+<!-- ====================================================================== -->
+<h2 id="conceitos">Rust e TS: onde ver cada conceito</h2>
+<div class="lado">
+<table>
+  <tr><th>Rust</th><th>Onde</th></tr>
+  <tr><td><code>Result</code>, <code>?</code>, <code>#[from]</code></td><td><code>erro.rs</code>, qualquer função de <code>armazem.rs</code></td></tr>
+  <tr><td>Macro própria (<code>macro_rules!</code>)</td><td><code>regra!</code> em <code>erro.rs</code></td></tr>
+  <tr><td><code>enum</code> + <code>match</code> exaustivo</td><td><code>Etapa</code> (<code>modelo.rs</code>), <code>gates::avaliar</code>, <code>prompts::mensagem</code></td></tr>
+  <tr><td>serde: derive, <code>rename_all</code>, <code>tag</code>, <code>default</code></td><td><code>modelo.rs</code> (<code>Proposta</code> com <code>tag = "tipo"</code>)</td></tr>
+  <tr><td>Lifetimes explícitos</td><td><code>Spec::secao&lt;'a&gt;</code>, <code>prompts::Contexto&lt;'a&gt;</code>, <code>Reserva&lt;'a&gt;</code></td></tr>
+  <tr><td>RAII / <code>Drop</code></td><td><code>processo.rs</code> (<code>Reserva</code>), teste <code>ProjetoTeste</code> em <code>fluxo.rs</code></td></tr>
+  <tr><td><code>Mutex</code> e estado global</td><td><code>processo::ProcessoAtual</code> + <code>.manage()</code> em <code>main.rs</code></td></tr>
+  <tr><td>Closures <code>FnOnce</code>/<code>FnMut</code>, <code>impl Trait</code></td><td><code>claude::executar</code>, <code>fluxo::executar</code></td></tr>
+  <tr><td>Genéricos com trait bound</td><td><code>saidas::ler&lt;T: DeserializeOwned&gt;</code></td></tr>
+  <tr><td>Threads, pipes, processos</td><td><code>claude::executar</code>, <code>verificacao::rodar</code></td></tr>
+  <tr><td><code>async</code> + <code>spawn_blocking</code></td><td><code>comandos::executar</code></td></tr>
+  <tr><td><code>#[cfg(windows)]</code></td><td><code>processo::sem_janela</code>, <code>matar_arvore</code>, a janela em <code>main.rs</code></td></tr>
+  <tr><td>Builder e <code>setup</code></td><td><code>main.rs</code> (<code>WebviewWindowBuilder</code>)</td></tr>
+  <tr><td>Turbofish <code>::&lt;T&gt;</code></td><td><code>aparencia::aplicar</code> (<code>None::&lt;WindowEffectsConfig&gt;</code>)</td></tr>
+  <tr><td>Iteradores (<code>filter_map</code>, <code>windows</code>…)</td><td><code>gates::gate_especificar</code>, <code>armazem::listar_tasks</code></td></tr>
+  <tr><td><code>include_str!</code></td><td><code>equipe.rs</code>, <code>projeto.rs</code></td></tr>
+  <tr><td>Testes (<code>#[cfg(test)]</code>, <code>#[ignore]</code>)</td><td>fim de cada arquivo; <code>especificador_de_verdade</code></td></tr>
+</table>
+<table>
+  <tr><th>TypeScript / front</th><th>Onde</th></tr>
+  <tr><td>Módulos ES sem bundler</td><td><code>index.html</code> (<code>type="module"</code>), imports com <code>.js</code></td></tr>
+  <tr><td>Genéricos e tipos mapeados</td><td><code>dom.ts → h&lt;K extends keyof HTMLElementTagNameMap&gt;</code></td></tr>
+  <tr><td>União discriminada</td><td><code>Proposta</code> em <code>tipos.ts</code>, uso em <code>proposta.ts</code></td></tr>
+  <tr><td><code>Record</code>, <code>Partial</code>, <code>ReadonlyArray</code></td><td><code>tipos.ts</code>, <code>acoes.ts → TITULOS</code></td></tr>
+  <tr><td><code>async/await</code> e <code>Promise</code> manual</td><td><code>acoes.ts</code>; <code>dialogo.ts → perguntar</code></td></tr>
+  <tr><td>Arquivo de declaração <code>.d.ts</code></td><td><code>tauri.d.ts</code></td></tr>
+  <tr><td>Script global × módulo</td><td><code>tema-inicial.ts</code> (sem import/export: vira script comum)</td></tr>
+  <tr><td><code>dataset</code> + seletor de atributo no CSS</td><td><code>tema-inicial.ts</code> + <code>temas.css</code></td></tr>
+  <tr><td><code>matchMedia</code> (claro/escuro do sistema)</td><td><code>tema-inicial.ts</code>, <code>componentes/aparencia.ts</code></td></tr>
+  <tr><td>Padrão store (estado + ouvintes)</td><td><code>estado.ts</code></td></tr>
+  <tr><td>Debounce</td><td><code>componentes/editor.ts</code></td></tr>
+  <tr><td>DOM sem <code>innerHTML</code> (seguro)</td><td><code>dom.ts → h</code></td></tr>
+  <tr><td><code>&lt;dialog&gt;</code> nativo</td><td><code>componentes/dialogo.ts</code></td></tr>
+  <tr><td>CSS: variáveis, tema escuro, grid, sticky</td><td><code>tokens.css</code>, <code>layout.css</code></td></tr>
+  <tr><td><code>color-mix</code>, <code>backdrop-filter</code></td><td><code>.rodape-etapa</code> em <code>layout.css</code></td></tr>
+</table>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="roteiro">Roteiro de estudo</h2>
+<p>Uma ordem que vai do simples ao que junta tudo. Leia o arquivo e os testes no fim dele.</p>
+<ol class="passos">
+  <li><b><code>modelo.rs</code></b>: os dados. Tudo o resto gira em torno deles. <small>Conceitos: struct, enum, derive, serde.</small></li>
+  <li><b><code>spec.rs</code></b>: parsing de texto com funções puras. <small>Conceitos: <code>&amp;str</code> vs <code>String</code>, <code>Option</code>, iteradores. Rode <code>cargo test spec</code>.</small></li>
+  <li><b><code>gates.rs</code></b>: regras de negócio testáveis. <small>Tente criar uma checagem nova e o teste dela.</small></li>
+  <li><b><code>erro.rs</code> + <code>armazem.rs</code></b>: erros e disco. <small>Conceitos: <code>Result</code>, <code>?</code>, gravação atômica.</small></li>
+  <li><b><code>prompts.rs</code> + <code>saidas.rs</code> + <code>equipe.rs</code></b>: o contrato com a IA.</li>
+  <li><b><code>processo.rs</code> + <code>claude.rs</code></b>: processos, threads, RAII.</li>
+  <li><b><code>fluxo.rs</code></b>: como as peças se juntam. <small>Os testes criam projetos temporários de verdade.</small></li>
+  <li><b><code>comandos.rs</code> + <code>main.rs</code></b>: a ponte com o Tauri.</li>
+  <li><b><code>dom.ts</code> → <code>estado.ts</code> → <code>api.ts</code> → <code>acoes.ts</code></b>: a base do front.</li>
+  <li><b><code>telas/task.ts</code> e uma etapa</b> (ex.: <code>etapas/qa.ts</code>): uma tela completa.</li>
+  <li><b><code>ui/styles/tokens.css</code></b>: mude uma cor e veja o app inteiro mudar.</li>
+</ol>
+
+<!-- ====================================================================== -->
+<h2 id="receitas">Receitas para estender</h2>
+<h3>Uma checagem nova no gate</h3>
+<pre>// src-tauri/src/gates.rs, dentro de gate_especificar():
+c.push(aviso("Contexto preenchido", !spec.texto_da_secao("contexto").is_empty(), "Diga onde no código."));
+// e um #[test] no fim do arquivo. A tela mostra sozinha.</pre>
+<h3>Uma fonte de tasks nova (GitLab, Azure Boards…)</h3>
+<ol class="passos">
+  <li>Uma variante em <code>OrigemExterna</code> e os campos em <code>FontesDoProjeto</code> (<code>modelo.rs</code>; espelhe em <code>tipos.ts</code>).</li>
+  <li><code>buscar_&lt;fonte&gt;</code> em <code>integracoes.rs</code>, devolvendo <code>Vec&lt;ItemExterno&gt;</code> (com teste da conversão).</li>
+  <li>A chamada em <code>entrada::buscar</code> (o erro de uma fonte não esconde as outras).</li>
+  <li>Os campos no <code>cartaoFontes</code> de <code>telas/integracoes.ts</code>.</li>
+</ol>
+<h3>Uma análise nova do projeto</h3>
+<ol class="passos">
+  <li>Skill e schema em <code>src-tauri/skills/</code> e <code>schemas/</code>; um <code>Perfil</code> em <code>EQUIPE</code> e a variante em <code>Papel</code>.</li>
+  <li>A variante em <code>Analise</code> e o que fazer com a resposta em <code>analises::executar</code>.</li>
+  <li>Um cartão em <code>telas/analises.ts</code>.</li>
+</ol>
+<h3>Um comando novo</h3>
+<ol class="passos">
+  <li>A lógica em <code>fluxo.rs</code> (com teste).</li>
+  <li>A ponte em <code>comandos.rs</code>: <code>#[tauri::command(async, rename_all = "snake_case")]</code>.</li>
+  <li>Registrar em <code>main.rs</code> → <code>generate_handler![…]</code>.</li>
+  <li>A chamada em <code>src/api.ts</code> e, se precisar, a ação em <code>src/acoes.ts</code>.</li>
+</ol>
+<h3>Um campo novo na resposta de um funcionário</h3>
+<ol class="passos">
+  <li><code>schemas/&lt;papel&gt;.json</code> (em <code>properties</code> e <code>required</code>).</li>
+  <li>O struct <code>Saida*</code> em <code>saidas.rs</code> e onde ele é aplicado.</li>
+  <li>O tipo em <code>modelo.rs</code> (se for guardado) e em <code>src/tipos.ts</code>.</li>
+  <li>A skill (<code>skills/&lt;papel&gt;.md</code>) explicando o campo.</li>
+</ol>
+<h3>Ensinar algo a um funcionário (artigo próprio ou conceito)</h3>
+<ol class="passos">
+  <li>Regra só dele: Equipe › <b>Abrir</b> no cartão do funcionário › "Constituição do …", um artigo por linha. Vai para <code>projeto.json</code>.</li>
+  <li>Conhecimento que serve para vários projetos: <b>Biblioteca de conceitos</b> › Novo conceito (título, fonte, instruções curtas), e depois, na tela do funcionário, <b>Adicionar</b>.</li>
+  <li>Confira a prévia do prompt na tela do funcionário: a ordem e o tamanho de cada parte.</li>
+  <li>Exemplo de fábrica (para todo mundo que instalar o app): um <code>.md</code> em <code>src-tauri/modelos/conceitos/</code> e um item em <code>EXEMPLOS</code> (<code>biblioteca.rs</code>); o teste <code>todo_exemplo_tem_titulo_fonte_e_texto</code> confere o formato e o tamanho.</li>
+</ol>
+<h3>Proteger um arquivo ou criar um artigo</h3>
+<ol class="passos">
+  <li>Do projeto: um item em <code>## Arquivos protegidos</code> ou <code>## Artigos</code> do <code>.memoria/constituicao.md</code> (tela Constituição). Vale na próxima execução.</li>
+  <li>Fixo (para todo projeto): um item em <code>ARTIGOS_FIXOS</code> (<code>constituicao.rs</code>); se o app puder garantir, a garantia em <code>regras_de_bloqueio</code> ou em <code>gates::gate_constituicao</code>, com teste.</li>
+</ol>
+<h3>Outra ação para um achado ou critério reprovado</h3>
+<ol class="passos">
+  <li>A variante em <code>DecisaoAchado</code> ou <code>AjusteCriterio</code> (<code>modelo.rs</code>; espelhe em <code>tipos.ts</code>).</li>
+  <li>O que ela muda em <code>fluxo::decidir_achado</code> / <code>ajustar_criterio</code>, e se ela trava ou não em <code>gates::gate_revisar</code> / <code>precisa_correcao</code> (com teste).</li>
+  <li>Como ela aparece para o próximo funcionário: o histórico em <code>prompts.rs</code>.</li>
+  <li>O botão em <code>etapas/revisar.ts</code> ou <code>etapas/qa.ts</code>, e o mesmo em <code>mobile/src/telas/task.ts</code>.</li>
+</ol>
+<h3>Um tema novo</h3>
+<ol class="passos">
+  <li>Um bloco por modo em <code>ui/styles/temas.css</code>: <code>:root[data-tema="meu"][data-modo="claro"]</code> e <code>…"escuro"</code>, redefinindo as variáveis de cor.</li>
+  <li>A variante em <code>Tema</code> (<code>src-tauri/src/aparencia.rs</code>) e em <code>TemaApp</code> (<code>src/tema-inicial.ts</code>).</li>
+  <li>Um item em <code>TEMAS</code> (<code>src/componentes/aparencia.ts</code>), com as cores da miniatura.</li>
+</ol>
+<h3>Uma etapa nova</h3>
+<ol class="passos">
+  <li>Variante em <code>Etapa</code> + <code>TODAS</code> + <code>nome()</code> (<code>modelo.rs</code>).</li>
+  <li><code>gate_&lt;etapa&gt;</code> e o braço no <code>match</code> de <code>gates::avaliar</code>.</li>
+  <li>Se tiver funcionário: <code>Acao</code> (<code>prompts.rs</code>), <code>Perfil</code> (<code>equipe.rs</code>), skill, schema, <code>saidas::aplicar</code>.</li>
+  <li>Front: item em <code>ETAPAS</code> (<code>tipos.ts</code>), arquivo em <code>src/etapas/</code>, <code>case</code> em <code>telas/task.ts</code>, coluna a mais em <code>.etapas</code> (CSS).</li>
+</ol>
+
+<!-- ====================================================================== -->
+<h2 id="comandos">Comandos</h2>
+<table>
+  <tr><th>Comando</th><th>O que faz</th></tr>
+  <tr><td><code>npm install</code></td><td>Instala o TypeScript e o CLI do Tauri (só desenvolvimento)</td></tr>
+  <tr><td><code>npm run dev</code></td><td>tsc em modo watch + compila o Rust + abre o app</td></tr>
+  <tr><td><code>npm run build</code></td><td>Instalador em <code>src-tauri/target/release/bundle/</code></td></tr>
+  <tr><td><code>npm run check</code></td><td>Confere os tipos do TS e roda os testes do Rust</td></tr>
+  <tr><td><code>cargo test --manifest-path src-tauri/Cargo.toml gates</code></td><td>Só os testes de um módulo</td></tr>
+  <tr><td><code>cargo test … -- --ignored --nocapture especificador_de_verdade</code></td><td>Ponta a ponta com o Claude real (centavos)</td></tr>
+  <tr><td><code>cargo test … -- --ignored --nocapture qa_com_navegador_de_verdade</code></td><td>QA de ponta a ponta com o projeto no ar e o navegador (baixa o <code>@playwright/mcp</code> na primeira vez)</td></tr>
+  <tr><td><code>cargo clippy --manifest-path src-tauri/Cargo.toml</code></td><td>Lint do Rust</td></tr>
+  <tr><td><code>npm run build:mobile</code></td><td>Compila a tela do celular (e copia o CSS do PC para <code>mobile/ui/base</code>); sirva <code>mobile/ui</code> para testar no navegador</td></tr>
+</table>
+</main>
+</div>
+
+<script>
+  // Filtro do mapa de arquivos: esconde as linhas que não contêm o texto digitado.
+  const busca = document.getElementById("busca");
+  busca.addEventListener("input", () => {
+    const termo = busca.value.trim().toLowerCase();
+    document.querySelectorAll("table.mapa tr").forEach((linha) => {
+      if (linha.querySelector("th")) return; // cabeçalho fica
+      linha.hidden = termo !== "" && !linha.textContent.toLowerCase().includes(termo);
+    });
+  });
+</script>
+</body>
+</html>

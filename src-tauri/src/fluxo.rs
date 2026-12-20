@@ -1,0 +1,1315 @@
+//! Os casos de uso do app: cada função pública aqui é uma ação do dev.
+//!
+//! Esta camada junta as peças (armazém, spec, gates, prompts, claude, saídas)
+//! e não conhece o Tauri: recebe caminhos e valores simples, devolve dados.
+//! Por isso dá para testar e reusar sem a janela. O `comandos.rs` é só a ponte.
+//!
+//! Padrão de quase toda função: **ler → validar → mudar → gravar → devolver a visão**.
+
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+
+use crate::ambiente::{self, ArquivoDado, Variavel};
+use crate::armazem;
+use crate::biblioteca::{self, Conceito};
+use crate::claude;
+use crate::ferramentas;
+use crate::constituicao::{self, Constituicao};
+use crate::equipe::{self, VisaoFuncionario};
+use crate::erro::{Erro, Resultado};
+use crate::gates::{self, Fatos, Gate, Nivel};
+use crate::git;
+use crate::memoria;
+use crate::multiprojeto::{self, Membro};
+use crate::modelo::{
+    agora, AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, Execucao, ItemMemoria, Nota, Papel, ProjetoDaTask, Proposta, RodadaQa, StatusCriterio, Task,
+    TipoPendencia,
+};
+use crate::prompts::{self, Acao, Contexto, PartesDoSistema};
+use crate::regra;
+use crate::rodando;
+use crate::saidas;
+use crate::spec::{self, Criterio};
+use crate::projeto::MODELO_CONSTITUICAO;
+
+const MODELO_SPEC: &str = include_str!("../modelos/spec.md");
+
+/// Tudo o que a tela de uma task precisa, de uma vez.
+#[derive(Serialize, Clone, Debug)]
+pub struct VisaoTask {
+    pub task: Task,
+    pub spec_md: String,
+    pub criterios: Vec<Criterio>,
+    pub gate: Gate,
+    pub custo_usd: f64,
+    pub tokens: u64,
+    pub branch: Option<String>,
+    /// `git diff --stat` da task (vazio antes de Implementar ou fora do Git).
+    pub diff_estatistica: String,
+    pub comando_teste: String,
+    /// Variáveis de ambiente da task: só nome, se é segredo e de onde vem (sem valor).
+    pub ambiente: Vec<NomeVariavel>,
+    /// Dados de teste da task e do projeto.
+    pub dados: Vec<ArquivoDado>,
+    /// Os outros projetos da task, com a branch e o que mudou em cada um.
+    pub projetos: Vec<VisaoProjetoDaTask>,
+}
+
+/// Um outro projeto da task, para a tela.
+#[derive(Serialize, Clone, Debug)]
+pub struct VisaoProjetoDaTask {
+    pub pasta: String,
+    pub nome: String,
+    pub papel: String,
+    pub existe: bool,
+    pub branch: Option<String>,
+    pub diff_estatistica: String,
+    pub comando_teste: String,
+}
+
+/// Uma variável de ambiente sem o valor (para a tela da task).
+#[derive(Serialize, Clone, Debug)]
+pub struct NomeVariavel {
+    pub nome: String,
+    pub segredo: bool,
+    /// `true` se vem do arquivo da task; `false` se vem do comum.
+    pub da_task: bool,
+}
+
+/// Monta a visão a partir da task (lê a spec e avalia o gate).
+fn visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
+    let config = armazem::ler_config(projeto);
+    let spec_md = armazem::ler_spec(projeto, &task.id)?;
+    let spec = spec::analisar(&spec_md);
+    let gate = avaliar_gate(projeto, &task, &spec, &config)?;
+    let (da_task, _) = ambiente::analisar(&ambiente::ler_texto(projeto, Some(&task.id))?);
+    let ambiente_da_task = ambiente::carregar(projeto, &task.id)?
+        .into_iter()
+        .map(|v| NomeVariavel { da_task: da_task.iter().any(|t| t.nome == v.nome), nome: v.nome, segredo: v.segredo })
+        .collect();
+    let dados = ambiente::listar_dados(projeto, Some(&task.id))?;
+    let membros = multiprojeto::membros(projeto, &task);
+    let projetos = task
+        .projetos
+        .iter()
+        .map(|p| {
+            let m = membros.iter().find(|m| !m.principal && m.pasta == std::path::Path::new(&p.pasta));
+            VisaoProjetoDaTask {
+                pasta: p.pasta.clone(),
+                nome: std::path::Path::new(&p.pasta).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                papel: p.papel.clone(),
+                existe: m.is_some(),
+                branch: m.and_then(|m| git::branch_atual(&m.pasta)),
+                diff_estatistica: match m {
+                    Some(m) if task.etapa >= Etapa::Implementar => multiprojeto::estatistica(m),
+                    _ => String::new(),
+                },
+                comando_teste: m.map(|m| m.config.comando_teste.clone()).unwrap_or_default(),
+            }
+        })
+        .collect();
+    // O diff só interessa depois que há código.
+    let diff_estatistica = if task.etapa >= Etapa::Implementar { git::estatistica(projeto, &config.branch_base) } else { String::new() };
+    Ok(VisaoTask {
+        custo_usd: task.custo_total(),
+        tokens: task.tokens_total(),
+        branch: git::branch_atual(projeto),
+        criterios: spec.criterios,
+        comando_teste: config.comando_teste,
+        task,
+        spec_md,
+        gate,
+        diff_estatistica,
+        ambiente: ambiente_da_task,
+        dados,
+        projetos,
+    })
+}
+
+/// Avalia o gate com os fatos que só o disco sabe: arquivos protegidos alterados
+/// e segredos no código (em todos os projetos da task, do Implementar ao QA), e
+/// os projetos que o plano não cita (no Planejar).
+fn avaliar_gate(projeto: &Path, task: &Task, spec: &spec::Spec, config: &ConfigProjeto) -> Resultado<Gate> {
+    let membros = multiprojeto::membros(projeto, task);
+    let mut fatos = if (Etapa::Implementar..=Etapa::Qa).contains(&task.etapa) {
+        multiprojeto::fatos(&membros, &ambiente::carregar(projeto, &task.id)?)
+    } else {
+        Fatos::default()
+    };
+    if task.etapa == Etapa::Planejar {
+        let plano = spec::normalizar(spec.texto_da_secao(spec::PLANO));
+        fatos.projetos_fora_do_plano = membros.iter().filter(|m| !m.principal && !plano.contains(&spec::normalizar(&m.nome))).map(|m| m.nome.clone()).collect();
+    }
+    Ok(gates::avaliar(task, spec, config, &fatos))
+}
+
+/// A Constituição do projeto (vazia se o arquivo não existe).
+fn ler_constituicao_do_projeto(projeto: &Path) -> Constituicao {
+    constituicao::analisar(&armazem::ler_ou_vazio(&armazem::arquivo_constituicao(projeto)))
+}
+
+// ---------------------------------------------------------------------------
+// Task: criar, abrir, editar a spec, andar pelas etapas
+// ---------------------------------------------------------------------------
+
+pub fn criar_task(projeto: &Path, titulo: &str) -> Resultado<VisaoTask> {
+    let titulo = titulo.trim();
+    if titulo.is_empty() {
+        return Err(regra!("Dê um título à task."));
+    }
+    if !armazem::pasta_memoria(projeto).is_dir() {
+        return Err(regra!("Prepare o projeto antes de criar tasks."));
+    }
+    let id = format!("{:03}-{}", armazem::proximo_numero(projeto), armazem::slug(titulo));
+    let mut task = Task { id: id.clone(), titulo: titulo.to_string(), criada_em: agora(), ..Default::default() };
+    task.registrar("Task criada.");
+    armazem::gravar_spec(projeto, &id, &MODELO_SPEC.replace("{{titulo}}", titulo))?;
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+pub fn abrir_task(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
+    visao(projeto, armazem::ler_task(projeto, id)?)
+}
+
+/// Grava o texto da spec. Se o plano mudou depois de aprovado, a aprovação cai:
+/// você aprovou outro plano.
+pub fn salvar_spec(projeto: &Path, id: &str, texto: &str) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    let antes = spec::analisar(&armazem::ler_spec(projeto, id)?);
+    let depois = spec::analisar(texto);
+    armazem::gravar_spec(projeto, id, texto)?;
+    if task.plano_aprovado && antes.texto_da_secao(spec::PLANO) != depois.texto_da_secao(spec::PLANO) {
+        task.plano_aprovado = false;
+        task.registrar("O plano mudou: aprovação retirada.");
+        armazem::gravar_task(projeto, &task)?;
+    }
+    visao(projeto, task)
+}
+
+pub fn aprovar_plano(projeto: &Path, id: &str, aprovado: bool) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    task.plano_aprovado = aprovado;
+    task.registrar(if aprovado { "Plano aprovado." } else { "Aprovação do plano retirada." });
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Vai para a próxima etapa. Sem passar no gate, só com justificativa (que fica
+/// no histórico: pular um gate é uma decisão sua, e fica registrada).
+pub fn avancar(projeto: &Path, id: &str, justificativa: &str) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    let proxima = task.etapa.proxima().ok_or_else(|| regra!("A task já está concluída."))?;
+    let spec = spec::analisar(&armazem::ler_spec(projeto, id)?);
+    let gate = avaliar_gate(projeto, &task, &spec, &armazem::ler_config(projeto))?;
+
+    if gate.passou {
+        task.registrar(format!("{} → {}.", task.etapa.nome(), proxima.nome()));
+    } else {
+        if justificativa.trim().is_empty() {
+            return Err(regra!("O gate de {} não passou. Para avançar mesmo assim, escreva o motivo.", task.etapa.nome()));
+        }
+        let falhas: Vec<String> = gate.checagens.iter().filter(|c| !c.ok && c.nivel == Nivel::Bloqueia).map(|c| c.descricao.clone()).collect();
+        task.registrar(format!(
+            "{} → {} SEM passar no gate ({}). Motivo: {}",
+            task.etapa.nome(),
+            proxima.nome(),
+            falhas.join("; "),
+            justificativa.trim()
+        ));
+    }
+    // Proposta é da etapa: não faz sentido levá-la para a próxima.
+    if task.proposta.take().is_some() {
+        task.registrar("Proposta pendente descartada ao avançar.");
+    }
+    task.etapa = proxima;
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+pub fn voltar(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    let anterior = task.etapa.anterior().ok_or_else(|| regra!("A task já está na primeira etapa."))?;
+    task.registrar(format!("Voltou de {} para {}.", task.etapa.nome(), anterior.nome()));
+    task.proposta = None;
+    task.etapa = anterior;
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+// ---------------------------------------------------------------------------
+// Funcionários de IA
+// ---------------------------------------------------------------------------
+
+/// Roda um funcionário para a ação pedida e aplica a resposta na task.
+///
+/// Os dois parâmetros genéricos são closures do `comandos.rs`: uma anota o PID
+/// (para o botão Parar), a outra manda cada linha de progresso para a tela.
+// Oito parâmetros: os três últimos são os "ganchos" (PID, parar, progresso).
+// Agrupá-los num struct genérico deixaria a assinatura mais difícil de ler.
+#[allow(clippy::too_many_arguments)]
+pub fn executar(
+    projeto: &Path,
+    dir_app: &Path,
+    id: &str,
+    acao: Acao,
+    instrucao: &str,
+    ao_iniciar: impl FnOnce(u32),
+    deve_parar: impl Fn() -> bool,
+    ao_progresso: impl FnMut(String),
+) -> Resultado<VisaoTask> {
+    let task = armazem::ler_task(projeto, id)?;
+    if task.etapa != acao.etapa() {
+        return Err(regra!("Esta ação é da etapa {}; a task está em {}.", acao.etapa().nome(), task.etapa.nome()));
+    }
+    let config = armazem::ler_config(projeto);
+    let spec_md = armazem::ler_spec(projeto, id)?;
+    let spec = spec::analisar(&spec_md);
+    conferir_pre_condicoes(acao, &task, &spec)?;
+
+    let membros = multiprojeto::membros(projeto, &task);
+    let diff = if acao.precisa_diff() { Some(multiprojeto::diff_combinado(&membros, config.limite_diff)?) } else { None };
+    if acao == Acao::Revisar && diff.as_ref().map(|d| d.texto.trim().is_empty() && d.novos.is_empty()).unwrap_or(true) {
+        return Err(regra!("Não há mudanças para revisar (diff vazio contra `{}`).", config.branch_base));
+    }
+
+    let papel = acao.papel();
+    let perfil = equipe::perfil(papel);
+    let ajustes = equipe::config_de(papel, &config);
+    let sistema = montar_sistema(projeto, dir_app, papel, &config);
+    let decisoes = armazem::ler_ou_vazio(&armazem::arquivo_decisoes(projeto));
+    let constituicao = ler_constituicao_do_projeto(projeto);
+    // Ambiente: os nomes vão para o prompt; os valores, só para o processo de quem testa.
+    let vars = ambiente::carregar(projeto, id)?;
+    // O chat do VS Code já está aberto: as variáveis não chegam até ele (nem os nomes vão).
+    let vscode = ajustes.ferramenta == crate::modelo::Ferramenta::CopilotVscode;
+    let nomes: Vec<String> = if vscode { Vec::new() } else { vars.iter().map(|v| v.nome.clone()).collect() };
+    let dados: Vec<String> = ambiente::listar_dados(projeto, Some(id))?.into_iter().map(|d| d.caminho).collect();
+    let bloco_projetos = multiprojeto::bloco_para_prompt(&membros);
+    // QA com o projeto no ar: o app sobe antes e derruba no fim (Drop do `no_ar`).
+    let mut ao_progresso = ao_progresso;
+    let qa = &config.qa_rodando;
+    let no_ar = if matches!(acao, Acao::Qa | Acao::RetestarQa) && !qa.comando.trim().is_empty() {
+        let envs = if vscode { Vec::new() } else { pares(&vars) };
+        let mascara = vars.clone();
+        Some(rodando::subir(projeto, qa, &envs, &deve_parar, &mut |l| ao_progresso(ambiente::mascarar(&l, &mascara)))?)
+    } else {
+        None
+    };
+    // O navegador só com o Claude Code (é ele quem recebe o `--mcp-config`).
+    let navegador = no_ar.is_some() && qa.navegador && ajustes.ferramenta == crate::modelo::Ferramenta::ClaudeCode;
+    let bloco_no_ar = no_ar.as_ref().map(|n| rodando::bloco_para_prompt(n, navegador)).unwrap_or_default();
+    // As regras de negócio mapeadas (no máximo 40 linhas: vão em toda execução).
+    let regras = crate::analises::ler_relatorio(projeto).map(|r| r.regras_para_prompt(40)).unwrap_or_default();
+    let ctx = Contexto {
+        task: &task,
+        spec_md: &spec_md,
+        spec: &spec,
+        config: &config,
+        decisoes: &decisoes,
+        diff: diff.as_ref(),
+        instrucao,
+        variaveis: &nomes,
+        dados: &dados,
+        projetos: &bloco_projetos,
+        regras_de_negocio: &regras,
+        qa_rodando: &bloco_no_ar,
+    };
+    // Bloqueios do CLI: os comandos de Git proibidos + o que a Constituição protege.
+    let negar = equipe::PROIBIDOS.iter().map(|s| s.to_string()).chain(constituicao::regras_de_bloqueio(&constituicao)).collect();
+
+    let pedido = claude::Pedido {
+        pasta: projeto.to_path_buf(),
+        executavel: config.executavel_claude.clone(),
+        modelo: ajustes.modelo.clone(),
+        esforco: ajustes.esforco.clone(),
+        sistema: sistema.texto,
+        mensagem: prompts::mensagem(acao, &ctx),
+        ferramentas: perfil.ferramentas.iter().map(|s| s.to_string()).collect(),
+        negar,
+        edita: perfil.edita_codigo,
+        schema: minificar(perfil.schema)?,
+        ambiente: if perfil.recebe_ambiente && !vscode { pares(&vars) } else { Vec::new() },
+        diretorios_extras: multiprojeto::pastas_extras(&membros),
+        mcp: if navegador { Some(rodando::mcp_navegador(qa, &armazem::pasta_task(projeto, id)?.join("evidencias"))) } else { None },
+        permitir_extra: if navegador { vec!["mcp__playwright".into()] } else { Vec::new() },
+    };
+    // Onde o chat do VS Code grava a resposta (as outras ferramentas não usam).
+    let arquivo_resposta = armazem::pasta_task(projeto, id)?.join(format!(".resposta-{}.json", acao.id()));
+    // Tudo o que volta passa pela máscara: o valor de um segredo vira ‹NOME›.
+    let mascara = vars.clone();
+    let resultado = ferramentas::executar(ajustes.ferramenta, pedido, &arquivo_resposta, ao_iniciar, deve_parar, move |linha| {
+        ao_progresso(ambiente::mascarar(&linha, &mascara))
+    });
+    // O QA terminou: o projeto sai do ar agora.
+    drop(no_ar);
+
+    // Relê a task e a spec: enquanto a IA trabalhava, você pode ter mudado algo
+    // (decidido um achado, editado a spec). Aplicamos a resposta sobre o atual.
+    let mut task = armazem::ler_task(projeto, id)?;
+    let spec = spec::analisar(&armazem::ler_spec(projeto, id)?);
+    if perfil.edita_codigo {
+        // Mesmo que falhe no meio, o Desenvolvedor pode ter mexido no código.
+        task.codigo_alterado_em = Some(agora());
+    }
+
+    let saida = match resultado {
+        Ok(mut s) => {
+            if let Some(valor) = s.estruturado.as_mut() {
+                ambiente::mascarar_json(valor, &vars);
+            }
+            s.texto = ambiente::mascarar(&s.texto, &vars);
+            s.erro = ambiente::mascarar(&s.erro, &vars);
+            s
+        }
+        Err(e) => {
+            task.registrar(format!("{} não rodou: {e}", perfil.nome));
+            armazem::gravar_task(projeto, &task)?;
+            return Err(e);
+        }
+    };
+
+    let mut execucao = Execucao {
+        papel,
+        ferramenta: ajustes.ferramenta,
+        acao: acao.id().into(),
+        em: agora(),
+        modelo: ajustes.modelo,
+        ok: saida.ok,
+        custo_usd: saida.custo_usd,
+        tokens_entrada: saida.tokens_entrada,
+        tokens_saida: saida.tokens_saida,
+        duracao_ms: saida.duracao_ms,
+        erro: saida.erro.clone(),
+    };
+
+    let mut falha: Option<Erro> = None;
+    match (&saida.estruturado, saida.ok) {
+        (Some(valor), true) => match saidas::aplicar(acao, valor, &mut task, &spec) {
+            Ok(frase) => task.registrar(frase),
+            Err(e) => {
+                execucao.ok = false;
+                execucao.erro = e.to_string();
+                task.registrar(format!("{}: {e}", perfil.nome));
+                falha = Some(e);
+            }
+        },
+        _ => {
+            let motivo = if !saida.erro.is_empty() {
+                saida.erro.clone()
+            } else if !saida.texto.trim().is_empty() {
+                // Respondeu em texto livre em vez do JSON: mostra o começo.
+                let inicio: String = saida.texto.chars().take(200).collect();
+                format!("respondeu fora do formato pedido: \"{}\"", inicio.trim())
+            } else {
+                "a resposta não veio no formato pedido".to_string()
+            };
+            task.registrar(format!("{} não entregou: {motivo}", perfil.nome));
+            falha = Some(regra!("O {} não entregou a resposta: {motivo}", perfil.nome));
+        }
+    }
+    task.execucoes.push(execucao);
+    armazem::gravar_task(projeto, &task)?;
+    match falha {
+        Some(e) => Err(e),
+        None => visao(projeto, task),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// O prompt de sistema de cada funcionário
+// ---------------------------------------------------------------------------
+
+/// Uma parte do prompt de sistema e o tamanho dela (para a tela mostrar o custo).
+#[derive(Serialize, Clone, Debug)]
+pub struct ParteDoPrompt {
+    pub nome: String,
+    pub tokens: usize,
+}
+
+/// O prompt de sistema montado, com o tamanho de cada parte.
+#[derive(Serialize, Clone, Debug)]
+pub struct PromptMontado {
+    pub texto: String,
+    pub tokens: usize,
+    pub partes: Vec<ParteDoPrompt>,
+    /// Conceitos atribuídos que não existem mais na biblioteca (ficam de fora).
+    pub conceitos_faltando: Vec<String>,
+}
+
+/// Monta o prompt de sistema de um funcionário: Constituição do projeto, a dele,
+/// regras comuns, skill e conceitos. Usado na execução e na prévia da tela.
+pub fn montar_sistema(projeto: &Path, dir_app: &Path, papel: Papel, config: &ConfigProjeto) -> PromptMontado {
+    let perfil = equipe::perfil(papel);
+    let ajustes = equipe::config_de(papel, config);
+    let constituicao = constituicao::texto_para_prompt(&ler_constituicao_do_projeto(projeto));
+    let do_funcionario = equipe::texto_do_funcionario(perfil, &ajustes.artigos);
+    let skill = armazem::ler_skill_personalizada(projeto, perfil.skill).unwrap_or_else(|| perfil.skill_padrao.to_string());
+    let (conceitos, conceitos_faltando) = biblioteca::buscar(dir_app, &ajustes.conceitos);
+    let conceitos = biblioteca::texto_para_prompt(&conceitos);
+
+    let texto = prompts::sistema(&PartesDoSistema { constituicao: &constituicao, do_funcionario: &do_funcionario, skill: &skill, conceitos: &conceitos });
+    let partes = [
+        ("Constituição do projeto", constituicao.as_str()),
+        ("Constituição do funcionário", do_funcionario.as_str()),
+        ("Regras comuns", equipe::REGRAS),
+        ("Skill", skill.as_str()),
+        ("Conceitos", conceitos.as_str()),
+    ]
+    .into_iter()
+    .filter(|(_, t)| !t.trim().is_empty())
+    .map(|(nome, t)| ParteDoPrompt { nome: nome.into(), tokens: biblioteca::estimar_tokens(t) })
+    .collect();
+    PromptMontado { tokens: biblioteca::estimar_tokens(&texto), texto, partes, conceitos_faltando }
+}
+
+/// A prévia do prompt de sistema de um funcionário (tela Funcionário).
+pub fn previa_prompt(projeto: &Path, dir_app: &Path, papel: Papel) -> PromptMontado {
+    montar_sistema(projeto, dir_app, papel, &armazem::ler_config(projeto))
+}
+
+// ---------------------------------------------------------------------------
+// Biblioteca de conceitos (pessoal: vale para todos os projetos)
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Clone, Debug)]
+pub struct VisaoBiblioteca {
+    pub conceitos: Vec<Conceito>,
+    /// Os exemplos que ainda não estão na sua biblioteca.
+    pub exemplos: Vec<Conceito>,
+}
+
+pub fn listar_biblioteca(dir_app: &Path) -> VisaoBiblioteca {
+    let conceitos = biblioteca::listar(dir_app);
+    let exemplos = biblioteca::exemplos().into_iter().filter(|e| !conceitos.iter().any(|c| c.id == e.id)).collect();
+    VisaoBiblioteca { conceitos, exemplos }
+}
+
+pub fn salvar_conceito(dir_app: &Path, conceito: Conceito) -> Resultado<VisaoBiblioteca> {
+    biblioteca::salvar(dir_app, conceito)?;
+    Ok(listar_biblioteca(dir_app))
+}
+
+pub fn apagar_conceito(dir_app: &Path, id: &str) -> Resultado<VisaoBiblioteca> {
+    biblioteca::apagar(dir_app, id)?;
+    Ok(listar_biblioteca(dir_app))
+}
+
+pub fn adicionar_exemplo(dir_app: &Path, id: &str) -> Resultado<VisaoBiblioteca> {
+    biblioteca::adicionar_exemplo(dir_app, id)?;
+    Ok(listar_biblioteca(dir_app))
+}
+
+/// O que precisa existir antes de cada ação (falhar aqui não gasta token).
+fn conferir_pre_condicoes(acao: Acao, task: &Task, spec: &spec::Spec) -> Resultado<()> {
+    match acao {
+        Acao::Qa if spec.criterios.is_empty() => Err(regra!("A spec não tem critérios de aceite para testar.")),
+        Acao::CorrigirVerificacao if task.verificacao.as_ref().map(|v| v.ok).unwrap_or(true) => {
+            Err(regra!("Não há verificação falhando para corrigir."))
+        }
+        Acao::CorrigirRevisao => {
+            let aceitos = task.revisoes.last().map(|r| r.achados.iter().filter(|a| a.decisao == DecisaoAchado::Aceito).count()).unwrap_or(0);
+            if aceitos == 0 {
+                Err(regra!("Aceite ao menos um achado da revisão para corrigir."))
+            } else {
+                Ok(())
+            }
+        }
+        Acao::CorrigirQa | Acao::RetestarQa => {
+            let falhas = task.qa.last().map(|r| r.resultados.iter().any(|x| x.precisa_correcao())).unwrap_or(false);
+            if falhas {
+                Ok(())
+            } else {
+                Err(regra!("Nenhum critério do último QA precisa de correção (os ajustados por você ficam de fora)."))
+            }
+        }
+        _ => Ok(()),
+    }
+}
+
+/// As variáveis como pares (nome, valor), o formato do `Command::envs`.
+fn pares(vars: &[Variavel]) -> Vec<(String, String)> {
+    vars.iter().map(|v| (v.nome.clone(), v.valor.clone())).collect()
+}
+
+/// O schema vai numa linha só na linha de comando.
+fn minificar(schema: &str) -> Resultado<String> {
+    Ok(serde_json::to_string(&serde_json::from_str::<serde_json::Value>(schema)?)?)
+}
+
+/// Roda o comando de teste do projeto (gate da etapa Implementar).
+/// Com mais de um projeto, roda o comando de teste de cada um (multiprojeto.rs).
+pub fn rodar_verificacao(projeto: &Path, id: &str, ao_iniciar: impl Fn(u32)) -> Resultado<VisaoTask> {
+    let vars = ambiente::carregar(projeto, id)?;
+    let membros: Vec<Membro> = multiprojeto::membros(projeto, &armazem::ler_task(projeto, id)?);
+    let mut resultado = multiprojeto::verificar_todos(&membros, &pares(&vars), ao_iniciar)?;
+    resultado.saida = ambiente::mascarar(&resultado.saida, &vars);
+    let mut task = armazem::ler_task(projeto, id)?;
+    task.registrar(format!("Verificação `{}`: {}.", resultado.comando, if resultado.ok { "passou" } else { "falhou" }));
+    task.verificacao = Some(resultado);
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Cria uma task a partir de uma task do Jira ou de uma issue do GitHub: o
+/// título vem com a chave, e a descrição vai para o Contexto da spec.
+pub fn criar_task_de_item(projeto: &Path, item: &crate::integracoes::ItemExterno) -> Resultado<VisaoTask> {
+    if let Some(t) = armazem::listar_tasks(projeto).into_iter().find(|t| t.origem.as_ref().map(|o| o.chave == item.chave).unwrap_or(false)) {
+        return Err(regra!("{} já virou a task {}.", item.chave, t.id));
+    }
+    let v = criar_task(projeto, &format!("{} · {}", item.chave, item.titulo))?;
+    let id = v.task.id.clone();
+    // A descrição entra no Contexto (cortada: specs longas custam token em toda execução).
+    let descricao: String = item.descricao.chars().take(6000).collect();
+    let contexto = format!("Origem: [{}]({}) · {} · {}\n\n{}", item.chave, item.url, item.tipo, item.estado, descricao.trim());
+    let spec_md = spec::substituir_secao(&v.spec_md, "Contexto", &contexto);
+    armazem::gravar_spec(projeto, &id, &spec_md)?;
+    let mut task = armazem::ler_task(projeto, &id)?;
+    task.origem = Some(crate::modelo::VinculoExterno { origem: item.origem, chave: item.chave.clone(), url: item.url.clone() });
+    task.registrar(format!("Criada a partir de {} ({}).", item.chave, item.url));
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Define os outros projetos da task (substitui a lista).
+pub fn definir_projetos_da_task(projeto: &Path, id: &str, projetos: Vec<ProjetoDaTask>) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    let principal = projeto.canonicalize().unwrap_or_else(|_| projeto.to_path_buf());
+    let mut limpos: Vec<ProjetoDaTask> = Vec::new();
+    for p in projetos {
+        let pasta = PathBuf::from(p.pasta.trim());
+        if !pasta.is_dir() {
+            return Err(regra!("A pasta não existe: {}", pasta.display()));
+        }
+        if pasta.canonicalize().unwrap_or_else(|_| pasta.clone()) == principal {
+            return Err(regra!("Esse já é o projeto principal da task."));
+        }
+        if limpos.iter().any(|l| Path::new(&l.pasta) == pasta) {
+            continue;
+        }
+        limpos.push(ProjetoDaTask { pasta: pasta.display().to_string(), papel: p.papel.trim().to_string() });
+    }
+    let nomes: Vec<String> = limpos.iter().map(|p| Path::new(&p.pasta).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()).collect();
+    task.registrar(if nomes.is_empty() { "A task voltou a ter um projeto só.".to_string() } else { format!("Projetos da task: {}.", nomes.join(", ")) });
+    task.projetos = limpos;
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+// ---------------------------------------------------------------------------
+// Propostas, achados e memória
+// ---------------------------------------------------------------------------
+
+/// Aplica a proposta de spec ou de plano no `spec.md`.
+pub fn aplicar_proposta(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    match task.proposta.take() {
+        Some(Proposta::Spec { texto, .. }) => {
+            armazem::gravar_spec(projeto, id, &texto)?;
+            task.registrar("Spec proposta aplicada.");
+        }
+        Some(Proposta::Plano { texto }) => {
+            let atual = armazem::ler_spec(projeto, id)?;
+            armazem::gravar_spec(projeto, id, &spec::substituir_secao(&atual, "Plano", &texto))?;
+            task.plano_aprovado = false;
+            task.registrar("Plano proposto aplicado (aguarda sua aprovação).");
+        }
+        Some(p @ Proposta::Memoria { .. }) => {
+            task.proposta = Some(p); // devolve: a memória é gravada por gravar_memoria
+            return Err(regra!("Revise os itens e use \"Gravar na memória\"."));
+        }
+        None => return Err(regra!("Não há proposta para aplicar.")),
+    }
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+pub fn descartar_proposta(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if task.proposta.take().is_some() {
+        task.registrar("Proposta descartada.");
+        armazem::gravar_task(projeto, &task)?;
+    }
+    visao(projeto, task)
+}
+
+/// Aceitar ou descartar um achado da última revisão. Descartar exige motivo.
+pub fn decidir_achado(projeto: &Path, id: &str, achado_id: &str, decisao: DecisaoAchado, motivo: &str, tipo: TipoPendencia) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    let revisao = task.revisoes.last_mut().ok_or_else(|| regra!("Não há revisão."))?;
+    let achado = revisao.achados.iter_mut().find(|a| a.id == achado_id).ok_or_else(|| regra!("Achado {achado_id} não está na última revisão."))?;
+    if decisao == DecisaoAchado::Descartado && motivo.trim().is_empty() {
+        return Err(regra!("Diga por que o achado {achado_id} não vale (fica registrado e o Revisor não repete)."));
+    }
+    if decisao == DecisaoAchado::Adiado && motivo.trim().is_empty() {
+        return Err(regra!("Diga do que o achado {achado_id} depende."));
+    }
+    let antes = achado.decisao;
+    achado.decisao = decisao;
+    achado.motivo_descarte = if matches!(decisao, DecisaoAchado::Descartado | DecisaoAchado::Adiado) { motivo.trim().to_string() } else { String::new() };
+    match decisao {
+        DecisaoAchado::Descartado => task.registrar(format!("Achado {achado_id} descartado: {}", motivo.trim())),
+        DecisaoAchado::Corrigido => task.registrar(format!("Achado {achado_id} corrigido à mão.")),
+        DecisaoAchado::Adiado => {
+            let p = task.nova_pendencia(tipo, motivo, achado_id);
+            task.registrar(format!("Achado {achado_id} adiado como pendência {p}: {}", motivo.trim()));
+        }
+        _ => {}
+    }
+    if antes == DecisaoAchado::Adiado && decisao != DecisaoAchado::Adiado {
+        encerrar_pendencias(&mut task, achado_id, "decisão desfeita");
+    }
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+// ---------------------------------------------------------------------------
+// Ajustes das rejeições, pendências e intervenções
+// ---------------------------------------------------------------------------
+
+/// Sua dica para a correção de um achado (`R1-03`) ou critério (`CA-02`):
+/// vai junto para o Desenvolvedor.
+pub fn orientar(projeto: &Path, id: &str, item_id: &str, texto: &str) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    let texto = texto.trim().to_string();
+    if let Some(a) = task.revisoes.last_mut().and_then(|r| r.achados.iter_mut().find(|a| a.id == item_id)) {
+        a.orientacao = texto;
+    } else if let Some(r) = task.qa.last_mut().and_then(|q| q.resultados.iter_mut().find(|r| r.id == item_id)) {
+        r.orientacao = texto;
+    } else {
+        return Err(regra!("{item_id} não está na última revisão nem no último QA."));
+    }
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// O seu ajuste num critério que o QA não aprovou: conferido à mão (com a
+/// evidência), adiado (vira pendência) ou desfazer.
+pub fn ajustar_criterio(projeto: &Path, id: &str, criterio_id: &str, ajuste: AjusteCriterio, texto: &str, tipo: TipoPendencia) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if ajuste != AjusteCriterio::Nenhum && texto.trim().is_empty() {
+        return Err(regra!(
+            "{}",
+            if ajuste == AjusteCriterio::ConferidoAMao { "Diga como você conferiu (vai na tabela de evidências)." } else { "Diga do que o critério depende." }
+        ));
+    }
+    let r = task.qa.last_mut().and_then(|q| q.resultados.iter_mut().find(|r| r.id == criterio_id)).ok_or_else(|| regra!("{criterio_id} não está no último QA."))?;
+    let antes = r.ajuste;
+    r.ajuste = ajuste;
+    r.nota_ajuste = texto.trim().to_string();
+    let texto_hist = match ajuste {
+        AjusteCriterio::ConferidoAMao => format!("{criterio_id} conferido à mão: {}", texto.trim()),
+        AjusteCriterio::Adiado => {
+            let p = task.nova_pendencia(tipo, texto, criterio_id);
+            format!("{criterio_id} adiado como pendência {p}: {}", texto.trim())
+        }
+        AjusteCriterio::Nenhum => format!("Ajuste de {criterio_id} desfeito."),
+    };
+    // Desfez um adiamento: a pendência dele se encerra junto.
+    if antes == AjusteCriterio::Adiado && ajuste != AjusteCriterio::Adiado {
+        encerrar_pendencias(&mut task, criterio_id, "ajuste desfeito");
+    }
+    task.registrar(texto_hist);
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Deixa uma checagem do gate (pela descrição) como pendência: ela deixa de
+/// travar a etapa atual.
+pub fn adiar_checagem(projeto: &Path, id: &str, descricao: &str, tipo: TipoPendencia, texto: &str) -> Resultado<VisaoTask> {
+    if texto.trim().is_empty() {
+        return Err(regra!("Diga do que \"{descricao}\" depende."));
+    }
+    let mut task = armazem::ler_task(projeto, id)?;
+    let p = task.nova_pendencia(tipo, texto, &gates::referencia_checagem(descricao));
+    task.registrar(format!("\"{descricao}\" virou a pendência {p}: {}", texto.trim()));
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Uma pendência avulsa (não ligada a nenhum item): só fica registrada.
+pub fn nova_pendencia(projeto: &Path, id: &str, tipo: TipoPendencia, texto: &str) -> Resultado<VisaoTask> {
+    if texto.trim().is_empty() {
+        return Err(regra!("Descreva a pendência."));
+    }
+    let mut task = armazem::ler_task(projeto, id)?;
+    let p = task.nova_pendencia(tipo, texto, "");
+    task.registrar(format!("Pendência {p}: {}", texto.trim()));
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Resolve uma pendência. O item que ela segurava volta a valer: o achado
+/// volta para decidir, o critério volta a precisar de correção (ou reteste) e
+/// a checagem do gate volta a travar até passar.
+pub fn resolver_pendencia(projeto: &Path, id: &str, pendencia_id: &str, resolucao: &str) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    let p = task.pendencias.iter_mut().find(|p| p.id == pendencia_id && p.aberta()).ok_or_else(|| regra!("A pendência {pendencia_id} não está aberta."))?;
+    p.resolvida_em = Some(agora());
+    p.resolucao = resolucao.trim().to_string();
+    let refere = p.refere.clone();
+    if let Some(a) = task.revisoes.last_mut().and_then(|r| r.achados.iter_mut().find(|a| a.id == refere && a.decisao == DecisaoAchado::Adiado)) {
+        a.decisao = DecisaoAchado::Pendente;
+    }
+    if let Some(r) = task.qa.last_mut().and_then(|q| q.resultados.iter_mut().find(|r| r.id == refere && r.ajuste == AjusteCriterio::Adiado)) {
+        r.ajuste = AjusteCriterio::Nenhum;
+    }
+    task.registrar(format!("Pendência {pendencia_id} resolvida{}", if resolucao.trim().is_empty() { ".".to_string() } else { format!(": {}", resolucao.trim()) }));
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Encerra as pendências abertas que seguram `refere` (o item foi decidido de outro jeito).
+fn encerrar_pendencias(task: &mut Task, refere: &str, motivo: &str) {
+    for p in task.pendencias.iter_mut().filter(|p| p.aberta() && p.refere == refere) {
+        p.resolvida_em = Some(agora());
+        p.resolucao = motivo.to_string();
+    }
+}
+
+/// Uma intervenção sua no meio da etapa (mudança de negócio ou de rumo).
+/// Vira uma nota ativa (vai no prompt de todos, acima do plano) e, se
+/// `na_spec`, também uma linha na seção "Mudanças durante a task" da spec.
+pub fn intervir(projeto: &Path, id: &str, texto: &str, na_spec: bool) -> Resultado<VisaoTask> {
+    let texto = texto.trim();
+    if texto.is_empty() {
+        return Err(regra!("Escreva a intervenção."));
+    }
+    let mut task = armazem::ler_task(projeto, id)?;
+    let nota_id = format!("N{}", task.notas.len() + 1);
+    if na_spec {
+        let spec_md = armazem::ler_spec(projeto, id)?;
+        let linha = format!("- {} ({}): {texto}", &agora()[..10], task.etapa.nome());
+        let analisada = spec::analisar(&spec_md);
+        let atual = analisada.texto_da_secao("mudanças durante a task");
+        let novo = if atual.trim().is_empty() { linha } else { format!("{}\n{linha}", atual.trim_end()) };
+        armazem::gravar_spec(projeto, id, &spec::substituir_secao(&spec_md, "Mudanças durante a task", &novo))?;
+    }
+    task.notas.push(Nota { id: nota_id.clone(), em: agora(), etapa: task.etapa, texto: texto.to_string(), na_spec, ativa: true });
+    task.registrar(format!("Intervenção {nota_id}{}: {texto}", if na_spec { " (também na spec)" } else { "" }));
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Tira uma intervenção dos próximos prompts (ela fica no histórico).
+pub fn desativar_nota(projeto: &Path, id: &str, nota_id: &str) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    let n = task.notas.iter_mut().find(|n| n.id == nota_id).ok_or_else(|| regra!("A intervenção {nota_id} não existe."))?;
+    n.ativa = false;
+    task.registrar(format!("Intervenção {nota_id} desativada."));
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Grava decisões e aprendizados. Só na etapa Concluída: a memória do projeto
+/// cresce no fim da task, quando você pede, e não durante o trabalho.
+pub fn gravar_memoria(projeto: &Path, id: &str, itens: &[ItemMemoria]) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if task.etapa != Etapa::Concluida {
+        return Err(regra!("A memória só é gravada no fim da task (etapa Concluída)."));
+    }
+    let alterados = memoria::gravar(projeto, id, &agora(), itens)?;
+    if matches!(task.proposta, Some(Proposta::Memoria { .. })) {
+        task.proposta = None;
+    }
+    task.registrar(format!("Memória: {} item(ns) gravado(s) em {}.", itens.len(), alterados.join(" e ")));
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// A tabela de evidências do último QA, em Markdown (para colar no PR).
+pub fn tabela_evidencias(projeto: &Path, id: &str) -> Resultado<String> {
+    let task = armazem::ler_task(projeto, id)?;
+    let rodada = task.qa.last().ok_or_else(|| regra!("O QA ainda não rodou."))?;
+    Ok(tabela_markdown(&task, rodada))
+}
+
+fn tabela_markdown(task: &Task, rodada: &RodadaQa) -> String {
+    // Célula de tabela Markdown não pode ter `|` nem quebra de linha.
+    let celula = |s: &str| s.replace('|', "\\|").replace('\n', " ");
+    let mut t = format!("### Evidências dos testes · {} (QA rodada {}, {})\n\n", task.titulo, rodada.rodada, rodada.em.get(..16).unwrap_or(&rodada.em).replace('T', " "));
+    t.push_str("| Critério | Status | Como foi testado | Evidência |\n|---|---|---|---|\n");
+    for r in &rodada.resultados {
+        let status = match (r.ajuste, r.status) {
+            // O seu ajuste aparece como tal: honesto com quem lê o PR.
+            (AjusteCriterio::ConferidoAMao, _) => "✅ Conferido à mão",
+            (AjusteCriterio::Adiado, _) => "⏸ Pendente (depende de fora)",
+            (_, StatusCriterio::Passou) => "✅ Passou",
+            (_, StatusCriterio::Falhou) => "❌ Falhou",
+            (_, StatusCriterio::NaoTestado) => "⚪ Não testado",
+        };
+        let evidencia = if r.ajuste == AjusteCriterio::Nenhum { r.evidencia.clone() } else { format!("{} (QA: {})", r.nota_ajuste, r.evidencia) };
+        t.push_str(&format!("| **{}** {} | {status} | `{}` | {} |\n", r.id, celula(&r.criterio), celula(&r.como), celula(&evidencia)));
+    }
+    let abertas: Vec<&crate::modelo::Pendencia> = task.pendencias.iter().filter(|p| p.aberta()).collect();
+    if !abertas.is_empty() {
+        t.push_str("\n**Pendências** (não travaram a entrega; dependem de fora):\n\n");
+        for p in abertas {
+            let tipo = if p.tipo == TipoPendencia::Negocio { "decisão de negócio" } else { "dependência externa" };
+            t.push_str(&format!("- {} ({tipo}): {}\n", p.id, celula(&p.texto)));
+        }
+    }
+    t
+}
+
+// ---------------------------------------------------------------------------
+// Constituição
+// ---------------------------------------------------------------------------
+
+/// Um artigo fixo, para a tela.
+#[derive(Serialize, Clone, Debug)]
+pub struct ArtigoFixo {
+    pub id: String,
+    pub texto: String,
+    /// O app garante (bloqueio ou gate), além de pedir no prompt.
+    pub garantido: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct VisaoConstituicao {
+    /// O `constituicao.md` (ou o modelo, se ainda não existe).
+    pub texto: String,
+    pub existe: bool,
+    pub fixos: Vec<ArtigoFixo>,
+    pub artigos: Vec<String>,
+    pub protegidos: Vec<String>,
+}
+
+pub fn ler_constituicao(projeto: &Path) -> VisaoConstituicao {
+    let caminho = armazem::arquivo_constituicao(projeto);
+    let existe = caminho.exists();
+    let texto = if existe { armazem::ler_ou_vazio(&caminho) } else { MODELO_CONSTITUICAO.to_string() };
+    let c = constituicao::analisar(&texto);
+    VisaoConstituicao {
+        fixos: constituicao::ARTIGOS_FIXOS
+            .iter()
+            .map(|(id, texto, garantido)| ArtigoFixo { id: id.to_string(), texto: texto.to_string(), garantido: *garantido })
+            .collect(),
+        artigos: c.artigos,
+        protegidos: c.protegidos,
+        texto,
+        existe,
+    }
+}
+
+pub fn salvar_constituicao(projeto: &Path, texto: &str) -> Resultado<VisaoConstituicao> {
+    if !armazem::pasta_memoria(projeto).is_dir() {
+        return Err(regra!("Prepare o projeto antes."));
+    }
+    armazem::gravar(&armazem::arquivo_constituicao(projeto), texto)?;
+    Ok(ler_constituicao(projeto))
+}
+
+// ---------------------------------------------------------------------------
+// Ambiente e dados de teste
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Clone, Debug)]
+pub struct VisaoAmbiente {
+    /// O conteúdo do `.env` (comum ou da task).
+    pub texto: String,
+    pub variaveis: Vec<Variavel>,
+    /// Linhas com problema no `.env`.
+    pub erros: Vec<String>,
+    /// Na visão da task: os nomes que vêm do comum e não foram sobrescritos.
+    pub herdadas: Vec<String>,
+    pub dados: Vec<ArquivoDado>,
+}
+
+/// `task_id = None` → o `comum.env` e os dados do projeto.
+pub fn ler_ambiente(projeto: &Path, task_id: Option<&str>) -> Resultado<VisaoAmbiente> {
+    let texto = ambiente::ler_texto(projeto, task_id)?;
+    let (variaveis, erros) = ambiente::analisar(&texto);
+    let herdadas = match task_id {
+        None => Vec::new(),
+        Some(_) => {
+            let (comum, _) = ambiente::analisar(&ambiente::ler_texto(projeto, None)?);
+            comum.into_iter().filter(|c| !variaveis.iter().any(|v| v.nome == c.nome)).map(|c| c.nome).collect()
+        }
+    };
+    Ok(VisaoAmbiente { texto, variaveis, erros, herdadas, dados: ambiente::listar_dados(projeto, task_id)? })
+}
+
+pub fn salvar_ambiente(projeto: &Path, task_id: Option<&str>, texto: &str) -> Resultado<VisaoAmbiente> {
+    if !armazem::pasta_memoria(projeto).is_dir() {
+        return Err(regra!("Prepare o projeto antes."));
+    }
+    ambiente::gravar(projeto, task_id, texto)?;
+    ler_ambiente(projeto, task_id)
+}
+
+/// Cria (se faltar) e devolve a pasta de dados de teste, para abrir no Explorer.
+pub fn pasta_dados(projeto: &Path, task_id: Option<&str>) -> Resultado<PathBuf> {
+    let pasta = ambiente::pasta_dados(projeto, task_id)?;
+    std::fs::create_dir_all(&pasta)?;
+    Ok(pasta)
+}
+
+// ---------------------------------------------------------------------------
+// Equipe e configuração
+// ---------------------------------------------------------------------------
+
+pub fn listar_equipe(projeto: &Path) -> Vec<VisaoFuncionario> {
+    let config = armazem::ler_config(projeto);
+    equipe::EQUIPE
+        .iter()
+        .map(|p| VisaoFuncionario {
+            papel: p.papel,
+            nome: p.nome.into(),
+            descricao: p.descricao.into(),
+            ferramentas: p.ferramentas.iter().map(|s| s.to_string()).collect(),
+            edita_codigo: p.edita_codigo,
+            config: equipe::config_de(p.papel, &config),
+            skill_personalizada: armazem::ler_skill_personalizada(projeto, p.skill).is_some(),
+            arquivo_skill: format!(".memoria/skills/{}.md", p.skill),
+        })
+        .collect()
+}
+
+/// Copia a skill padrão para `.memoria/skills/` (se ainda não houver) e devolve o caminho.
+pub fn personalizar_skill(projeto: &Path, papel: Papel) -> Resultado<PathBuf> {
+    let perfil = equipe::perfil(papel);
+    let caminho = armazem::arquivo_skill(projeto, perfil.skill);
+    if !caminho.exists() {
+        armazem::gravar(&caminho, perfil.skill_padrao)?;
+    }
+    Ok(caminho)
+}
+
+/// Apaga a skill personalizada: o funcionário volta a usar a padrão.
+pub fn restaurar_skill(projeto: &Path, papel: Papel) -> Resultado<()> {
+    let caminho = armazem::arquivo_skill(projeto, equipe::perfil(papel).skill);
+    if caminho.exists() {
+        std::fs::remove_file(caminho)?;
+    }
+    Ok(())
+}
+
+pub fn salvar_config(projeto: &Path, config: ConfigProjeto) -> Resultado<ConfigProjeto> {
+    if !(0.0..=10.0).contains(&config.nota_minima) {
+        return Err(regra!("A nota mínima vai de 0 a 10."));
+    }
+    if config.limite_diff < 2_000 {
+        return Err(regra!("O limite do diff precisa ser de pelo menos 2000 caracteres."));
+    }
+    armazem::gravar_config(projeto, &config)?;
+    Ok(config)
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::modelo::ResultadoCriterio;
+
+    /// Um projeto preparado numa pasta temporária, apagado no fim (Drop).
+    struct ProjetoTeste(PathBuf);
+    impl ProjetoTeste {
+        fn novo(nome: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("tfl-fluxo-{nome}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            crate::projeto::preparar(&dir, false).unwrap();
+            ProjetoTeste(dir)
+        }
+    }
+    impl Drop for ProjetoTeste {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn task_nova_nasce_na_especificacao_com_o_modelo() {
+        let p = ProjetoTeste::novo("criar");
+        let v = criar_task(&p.0, "Login com Google").unwrap();
+        assert_eq!(v.task.id, "001-login-com-google");
+        assert_eq!(v.task.etapa, Etapa::Especificar);
+        assert!(v.spec_md.starts_with("# Login com Google"));
+        assert!(!v.gate.passou, "o modelo vazio não passa no gate");
+    }
+
+    #[test]
+    fn avancar_sem_gate_exige_motivo_e_registra() {
+        let p = ProjetoTeste::novo("avancar");
+        let id = criar_task(&p.0, "X").unwrap().task.id;
+        assert!(avancar(&p.0, &id, "").is_err());
+        let v = avancar(&p.0, &id, "spike, sem critério ainda").unwrap();
+        assert_eq!(v.task.etapa, Etapa::Planejar);
+        assert!(v.task.historico.last().unwrap().texto.contains("SEM passar no gate"));
+    }
+
+    #[test]
+    fn mudar_o_plano_retira_a_aprovacao() {
+        let p = ProjetoTeste::novo("plano");
+        let id = criar_task(&p.0, "X").unwrap().task.id;
+        aprovar_plano(&p.0, &id, true).unwrap();
+        let spec = armazem::ler_spec(&p.0, &id).unwrap();
+        let v = salvar_spec(&p.0, &id, &spec::substituir_secao(&spec, "Plano", "novo")).unwrap();
+        assert!(!v.task.plano_aprovado);
+    }
+
+    #[test]
+    fn memoria_so_na_etapa_concluida() {
+        let p = ProjetoTeste::novo("memoria");
+        let id = criar_task(&p.0, "X").unwrap().task.id;
+        let item = ItemMemoria { tipo: crate::modelo::TipoMemoria::Decisao, titulo: "T".into(), texto: "x".into(), motivo: String::new() };
+        assert!(gravar_memoria(&p.0, &id, std::slice::from_ref(&item)).is_err());
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.etapa = Etapa::Concluida;
+        armazem::gravar_task(&p.0, &t).unwrap();
+        gravar_memoria(&p.0, &id, &[item]).unwrap();
+        assert!(armazem::ler_ou_vazio(&armazem::arquivo_decisoes(&p.0)).contains("· T"));
+    }
+
+    /// Teste de ponta a ponta com o Claude de verdade (gasta alguns centavos).
+    /// Não roda no `cargo test` normal; rode com:
+    /// `cargo test -- --ignored --nocapture especificador_de_verdade`
+    #[test]
+    #[ignore]
+    fn especificador_de_verdade() {
+        let p = ProjetoTeste::novo("claude");
+        let mut config = armazem::ler_config(&p.0);
+        config.equipe.insert(Papel::Especificador, crate::modelo::ConfigFuncionario { modelo: "haiku".into(), ..Default::default() });
+        armazem::gravar_config(&p.0, &config).unwrap();
+        let id = criar_task(&p.0, "Somar dois números").unwrap().task.id;
+        salvar_spec(&p.0, &id, "# Somar dois números\n\n## Objetivo\nUma função soma(a, b) que devolve a soma.\n\n## Critérios de aceite\n- CA-01: soma rápida\n").unwrap();
+
+        let mut linhas = Vec::new();
+        let v = executar(&p.0, &p.0, &id, Acao::Especificar, "", |_| {}, || false, |l| linhas.push(l)).expect("o Especificador deveria responder");
+        println!("progresso: {linhas:#?}");
+        println!("custo: US$ {:.4}, tokens: {}", v.custo_usd, v.tokens);
+        match v.task.proposta {
+            Some(Proposta::Spec { texto, mudancas }) => {
+                println!("mudanças: {mudancas:#?}\n---\n{texto}");
+                assert!(texto.contains("CA-01"));
+            }
+            outra => panic!("esperava proposta de spec, veio {outra:?}"),
+        }
+    }
+
+    #[test]
+    fn visao_da_task_traz_nomes_do_ambiente_sem_valores() {
+        let p = ProjetoTeste::novo("ambiente");
+        let id = criar_task(&p.0, "X").unwrap().task.id;
+        salvar_ambiente(&p.0, None, "BASE_URL=http://h\nSENHA=s3gr3d0\n").unwrap();
+        salvar_ambiente(&p.0, Some(&id), "BASE_URL=http://outro\n").unwrap();
+        let v = abrir_task(&p.0, &id).unwrap();
+        let senha = v.ambiente.iter().find(|n| n.nome == "SENHA").unwrap();
+        assert!(senha.segredo && !senha.da_task);
+        assert!(v.ambiente.iter().find(|n| n.nome == "BASE_URL").unwrap().da_task);
+        let json = serde_json::to_string(&v).unwrap();
+        assert!(!json.contains("s3gr3d0"), "o valor do segredo não vai para a tela da task");
+        let a = ler_ambiente(&p.0, Some(&id)).unwrap();
+        assert_eq!(a.herdadas, vec!["SENHA"]);
+    }
+
+    #[test]
+    fn constituicao_nasce_do_modelo_e_salva() {
+        let p = ProjetoTeste::novo("constituicao");
+        let c = ler_constituicao(&p.0);
+        assert!(c.existe, "o preparar já cria");
+        assert_eq!(c.fixos.len(), constituicao::ARTIGOS_FIXOS.len());
+        let c = salvar_constituicao(&p.0, "## Artigos\n- Regra.\n## Arquivos protegidos\n- *.lock\n").unwrap();
+        assert_eq!(c.artigos, vec!["Regra."]);
+        assert_eq!(c.protegidos, vec!["*.lock"]);
+    }
+
+    /// Ponta a ponta: o QA de verdade recebe o segredo no terminal, e o valor não
+    /// aparece em nada que o app grava ou mostra. Gasta centavos; rode com:
+    /// `cargo test -- --ignored --nocapture qa_mascara_segredo_de_verdade`
+    #[test]
+    #[ignore]
+    fn qa_mascara_segredo_de_verdade() {
+        const SEGREDO: &str = "tk-9f8e7d6c5b4a";
+        let p = ProjetoTeste::novo("segredo");
+        let mut config = armazem::ler_config(&p.0);
+        config.equipe.insert(Papel::Qa, crate::modelo::ConfigFuncionario { modelo: "haiku".into(), ..Default::default() });
+        armazem::gravar_config(&p.0, &config).unwrap();
+        salvar_ambiente(&p.0, None, &format!("TFL_TOKEN={SEGREDO}\n")).unwrap();
+        let id = criar_task(&p.0, "Token disponível").unwrap().task.id;
+        salvar_spec(
+            &p.0,
+            &id,
+            "# Token disponível\n\n## Objetivo\nO token de teste está disponível no ambiente.\n\n## Critérios de aceite\n- CA-01: Dado o ambiente de teste, quando se roda `printf %s \"$TFL_TOKEN\"`, então a saída começa com tk-\n",
+        )
+        .unwrap();
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.etapa = Etapa::Qa;
+        armazem::gravar_task(&p.0, &t).unwrap();
+
+        let mut linhas = Vec::new();
+        let v = executar(&p.0, &p.0, &id, Acao::Qa, "", |_| {}, || false, |l| linhas.push(l)).expect("o QA deveria responder");
+        let estado = armazem::ler_ou_vazio(&armazem::pasta_task(&p.0, &id).unwrap().join("estado.json"));
+        println!("progresso: {linhas:#?}");
+        println!("resultado: {:#?}", v.task.qa.last().map(|r| &r.resultados));
+        println!("custo: US$ {:.4}", v.custo_usd);
+        assert!(!estado.contains(SEGREDO), "o segredo vazou para o estado.json");
+        assert!(!linhas.iter().any(|l| l.contains(SEGREDO)), "o segredo vazou no progresso");
+        assert_eq!(v.task.qa.len(), 1);
+    }
+
+    #[test]
+    fn previa_do_prompt_junta_artigos_e_conceitos_do_funcionario() {
+        let p = ProjetoTeste::novo("previa");
+        let dir_app = p.0.join("app");
+        biblioteca::adicionar_exemplo(&dir_app, "tdd").unwrap();
+        let mut config = armazem::ler_config(&p.0);
+        config.equipe.insert(
+            Papel::Desenvolvedor,
+            crate::modelo::ConfigFuncionario { artigos: vec!["Nunca use unwrap fora dos testes.".into()], conceitos: vec!["tdd".into(), "sumiu".into()], ..Default::default() },
+        );
+        armazem::gravar_config(&p.0, &config).unwrap();
+        let previa = previa_prompt(&p.0, &dir_app, Papel::Desenvolvedor);
+        assert!(previa.texto.contains("**DEV1.** Nunca use unwrap"));
+        assert!(previa.texto.contains("vermelho, verde, refatorar"));
+        assert_eq!(previa.conceitos_faltando, vec!["sumiu"]);
+        assert!(previa.partes.iter().any(|p| p.nome == "Conceitos" && p.tokens > 0));
+        // Ordem de autoridade: Constituição do projeto antes da do funcionário, conceitos no fim.
+        let (c, d, k) = (previa.texto.find("**F1.**").unwrap(), previa.texto.find("**DEV1.**").unwrap(), previa.texto.find("# Conceitos").unwrap());
+        assert!(c < d && d < k);
+        // Outro funcionário não recebe nada disso.
+        assert!(!previa_prompt(&p.0, &dir_app, Papel::Qa).texto.contains("DEV1"));
+    }
+
+    #[test]
+    fn task_com_dois_projetos_ve_os_dois_e_o_plano_precisa_citar() {
+        let p = ProjetoTeste::novo("multi");
+        let outro = p.0.join("api");
+        std::fs::create_dir_all(&outro).unwrap();
+        let id = criar_task(&p.0, "Pedido com frete").unwrap().task.id;
+        assert!(definir_projetos_da_task(&p.0, &id, vec![ProjetoDaTask { pasta: p.0.display().to_string(), papel: String::new() }]).is_err(), "o principal não entra de novo");
+        let v = definir_projetos_da_task(&p.0, &id, vec![ProjetoDaTask { pasta: outro.display().to_string(), papel: "API".into() }]).unwrap();
+        assert_eq!(v.projetos.len(), 1);
+        assert_eq!(v.projetos[0].nome, "api");
+        // No Planejar, o plano que não cita "api" ganha o aviso.
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.etapa = Etapa::Planejar;
+        armazem::gravar_task(&p.0, &t).unwrap();
+        let v = salvar_spec(&p.0, &id, "## Critérios de aceite\n- CA-01: Dado x, então y\n## Plano\nMudar o front.\n").unwrap();
+        let aviso = v.gate.checagens.iter().find(|c| c.descricao.contains("todos os projetos")).unwrap();
+        assert!(!aviso.ok && aviso.detalhe.contains("api"));
+        let v = salvar_spec(&p.0, &id, "## Critérios de aceite\n- CA-01: Dado x, então y\n## Plano\nMudar o front e a API (CA-01).\n").unwrap();
+        assert!(v.gate.checagens.iter().find(|c| c.descricao.contains("todos os projetos")).unwrap().ok);
+    }
+
+    #[test]
+    fn tabela_escapa_barra_vertical() {
+        let task = Task { titulo: "T".into(), ..Default::default() };
+        let rodada = RodadaQa {
+            rodada: 1,
+            em: "2026-12-20T10:00:00-03:00".into(),
+            resultados: vec![ResultadoCriterio {
+                id: "CA-01".into(),
+                criterio: "a | b".into(),
+                status: StatusCriterio::Passou,
+                como: "cargo test".into(),
+                evidencia: "ok".into(),
+                observacao: String::new(),
+                orientacao: String::new(),
+                ajuste: Default::default(),
+                nota_ajuste: String::new(),
+            }],
+        };
+        let t = tabela_markdown(&task, &rodada);
+        assert!(t.contains("a \\| b"));
+        assert!(t.contains("✅ Passou"));
+    }
+
+    #[test]
+    fn adiar_e_resolver_um_criterio_devolve_ele_para_a_correcao() {
+        let p = ProjetoTeste::novo("pendencia");
+        let id = criar_task(&p.0, "X").unwrap().task.id;
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.etapa = Etapa::Qa;
+        t.qa.push(RodadaQa {
+            rodada: 1,
+            em: agora(),
+            resultados: vec![crate::modelo::ResultadoCriterio {
+                id: "CA-01".into(),
+                criterio: "c".into(),
+                status: StatusCriterio::Falhou,
+                como: "x".into(),
+                evidencia: "y".into(),
+                observacao: String::new(),
+                orientacao: String::new(),
+                ajuste: AjusteCriterio::Nenhum,
+                nota_ajuste: String::new(),
+            }],
+        });
+        armazem::gravar_task(&p.0, &t).unwrap();
+
+        assert!(ajustar_criterio(&p.0, &id, "CA-01", AjusteCriterio::Adiado, "  ", TipoPendencia::Externa).is_err(), "adiar pede o motivo");
+        let v = ajustar_criterio(&p.0, &id, "CA-01", AjusteCriterio::Adiado, "depende do time de pagamentos", TipoPendencia::Externa).unwrap();
+        assert_eq!(v.task.pendencias.len(), 1);
+        assert_eq!(v.task.pendencias[0].refere, "CA-01");
+        assert!(!v.task.qa[0].resultados[0].precisa_correcao());
+
+        let v = resolver_pendencia(&p.0, &id, "P1", "o time liberou").unwrap();
+        assert!(!v.task.pendencias[0].aberta());
+        assert!(v.task.qa[0].resultados[0].precisa_correcao(), "voltou a valer");
+    }
+
+    #[test]
+    fn intervencao_vai_para_a_spec_e_para_o_prompt() {
+        let p = ProjetoTeste::novo("intervir");
+        let id = criar_task(&p.0, "X").unwrap().task.id;
+        let v = intervir(&p.0, &id, "O desconto agora é 15%, não 10%.", true).unwrap();
+        assert_eq!(v.task.notas[0].id, "N1");
+        assert!(v.spec_md.contains("## Mudanças durante a task"));
+        assert!(v.spec_md.contains("O desconto agora é 15%"));
+        let v = intervir(&p.0, &id, "Use a lib de datas que já existe.", false).unwrap();
+        assert_eq!(v.spec_md.matches("Mudanças durante a task").count(), 1, "só a primeira foi para a spec");
+
+        let task = armazem::ler_task(&p.0, &id).unwrap();
+        let spec_md = armazem::ler_spec(&p.0, &id).unwrap();
+        let s = spec::analisar(&spec_md);
+        let config = ConfigProjeto::default();
+        let ctx = Contexto { task: &task, spec_md: &spec_md, spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "" };
+        let m = prompts::mensagem(Acao::Especificar, &ctx);
+        assert!(m.contains("[N2] Use a lib de datas"));
+
+        desativar_nota(&p.0, &id, "N2").unwrap();
+        let task = armazem::ler_task(&p.0, &id).unwrap();
+        let ctx = Contexto { task: &task, ..ctx };
+        assert!(!prompts::mensagem(Acao::Especificar, &ctx).contains("[N2]"));
+    }
+
+    /// QA com o projeto no ar e o navegador (Playwright MCP), com o Claude real.
+    /// Na primeira vez, o npx baixa o @playwright/mcp.
+    /// `cargo test -- --ignored --nocapture qa_com_navegador_de_verdade`
+    #[test]
+    #[ignore]
+    fn qa_com_navegador_de_verdade() {
+        let p = ProjetoTeste::novo("navegador");
+        std::fs::write(p.0.join("index.html"), "<!doctype html><html><head><title>Loja</title></head><body><h1>Loja Exemplo</h1><p>3 produtos</p></body></html>").unwrap();
+        let porta = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let mut config = armazem::ler_config(&p.0);
+        config.equipe.insert(Papel::Qa, crate::modelo::ConfigFuncionario { modelo: "haiku".into(), ..Default::default() });
+        config.qa_rodando = crate::modelo::QaRodando {
+            comando: format!("python -m http.server {porta} --bind 127.0.0.1"),
+            url: format!("http://127.0.0.1:{porta}/"),
+            navegador: true,
+            espera_segundos: 30,
+            ..Default::default()
+        };
+        armazem::gravar_config(&p.0, &config).unwrap();
+        let id = criar_task(&p.0, "Página inicial").unwrap().task.id;
+        salvar_spec(&p.0, &id, "# Página inicial\n\n## Objetivo\nMostrar a loja.\n\n## Critérios de aceite\n- CA-01: Dado a página inicial, quando ela abre no navegador, então o título principal (h1) é \"Loja Exemplo\"\n").unwrap();
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.etapa = Etapa::Qa;
+        armazem::gravar_task(&p.0, &t).unwrap();
+
+        let mut linhas = Vec::new();
+        let v = executar(&p.0, &p.0, &id, Acao::Qa, "", |_| {}, || false, |l| linhas.push(l)).expect("o QA deveria responder");
+        println!("progresso: {linhas:#?}");
+        println!("resultado: {:#?}", v.task.qa.last().map(|r| &r.resultados));
+        println!("custo: US$ {:.4}", v.custo_usd);
+        assert!(linhas.iter().any(|l| l.contains("Projeto no ar")));
+        assert!(linhas.iter().any(|l| l.contains("playwright")), "o QA deveria ter usado o navegador");
+        assert_eq!(v.task.qa.last().unwrap().resultados[0].status, StatusCriterio::Passou);
+        // O projeto saiu do ar no fim.
+        assert!(std::net::TcpStream::connect(("127.0.0.1", porta)).is_err(), "o servidor deveria ter sido derrubado");
+    }
+}
+

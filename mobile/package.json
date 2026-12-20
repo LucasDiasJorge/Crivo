@@ -1,0 +1,8 @@
+{
+  "name": "crivo-mobile",
+  "private": true,
+  "description": "App do celular. Existe para o Gradle do Android achar este projeto Tauri: ele roda `npm run tauri` a partir de src-tauri/, e o npm sobe até este package.json (o CLI do Tauri vem do node_modules da raiz).",
+  "scripts": {
+    "tauri": "tauri"
+  }
+}

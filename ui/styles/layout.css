@@ -1,0 +1,422 @@
+/*
+ * layout.css: a moldura do app (barra lateral + conteúdo) e as grades das telas.
+ */
+
+/* A janela inteira: a barra de título em cima, o app embaixo. */
+.janela {
+  display: grid;
+  grid-template-rows: var(--altura-barra) minmax(0, 1fr);
+  height: 100vh;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 252px 1fr;
+  min-height: 0;
+}
+
+/* --- Barra de título (embutida: a janela não tem a moldura do sistema) ---- */
+
+.barra-titulo {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr) auto;
+  align-items: stretch;
+  background: var(--fundo);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* A parte da esquerda continua a barra lateral, sem emenda. */
+.barra-titulo .marca {
+  background: var(--lateral-fundo);
+  border-right: 1px solid var(--borda);
+  padding: 0 var(--e4);
+  align-items: center;
+}
+
+.barra-titulo .trilha {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--e5);
+  font-size: var(--tamanho-p);
+  color: var(--texto-3);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.barra-titulo .trilha strong {
+  color: var(--texto-2);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Os botões no tamanho e no jeito do Windows 11. */
+.controles-janela {
+  display: flex;
+}
+
+.controles-janela button {
+  width: 46px;
+  border: none;
+  background: transparent;
+  color: var(--texto);
+  display: grid;
+  place-items: center;
+  cursor: default;
+  transition: background var(--transicao);
+}
+
+.controles-janela button:hover {
+  background: var(--superficie-3);
+}
+
+.controles-janela button.fechar:hover {
+  background: #c42b1c;
+  color: #ffffff;
+}
+
+.controles-janela svg {
+  width: 10px;
+  height: 10px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+/* --- Barra lateral --------------------------------------------------------- */
+
+.lateral {
+  background: var(--lateral-fundo);
+  border-right: 1px solid var(--borda);
+  display: flex;
+  flex-direction: column;
+  gap: var(--e5);
+  padding: var(--e5) var(--e3) var(--e4);
+  overflow-y: auto;
+}
+
+.marca {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 var(--e2);
+  font-family: var(--fonte-titulo);
+  font-size: 20px;
+}
+
+.marca small {
+  font-family: var(--fonte);
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.marca .ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--destaque);
+  align-self: center;
+}
+
+.lateral-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lateral-titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 0 4px var(--e2);
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.lateral-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e2);
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: var(--raio-m);
+  padding: 7px var(--e2);
+  cursor: pointer;
+  color: var(--texto-2);
+  transition: background var(--transicao), color var(--transicao);
+}
+
+.lateral-item:hover {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+
+.lateral-item.ativo {
+  background: var(--superficie);
+  color: var(--texto);
+  box-shadow: inset 0 0 0 1px var(--borda);
+}
+
+.lateral-item .nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* O projeto: um botão (nome + branch) que leva à troca de projeto. */
+.lateral-projeto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e2);
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+  padding: 8px 10px;
+  cursor: pointer;
+  color: var(--texto-3);
+}
+
+.lateral-projeto:hover,
+.lateral-projeto.ativo {
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.lateral-projeto .nome {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lateral-projeto strong {
+  color: var(--texto);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lateral-projeto .mono {
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+  white-space: nowrap;
+}
+
+/* A etapa de cada task: texto discreto, sem selo. */
+.etapa-mini {
+  flex-shrink: 0;
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+}
+
+.lateral-item.ativo .etapa-mini {
+  color: var(--texto-2);
+}
+
+.lateral-vazio {
+  margin: 0;
+  padding: 4px var(--e2);
+  font-size: var(--tamanho-p);
+  color: var(--texto-3);
+}
+
+.lateral-concluidas {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 6px var(--e2);
+  font-size: var(--tamanho-p);
+  color: var(--texto-3);
+  cursor: pointer;
+  text-align: left;
+}
+
+.lateral-concluidas:hover {
+  color: var(--texto);
+}
+
+.lateral-concluidas svg {
+  transition: transform var(--transicao);
+}
+
+.lateral-concluidas.aberto svg {
+  transform: rotate(90deg);
+}
+
+/* Rodapé: três ícones em linha. */
+.lateral-icones {
+  margin-top: auto;
+  display: flex;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.icone-botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--raio-m);
+  background: none;
+  color: var(--texto-3);
+  cursor: pointer;
+  transition: background var(--transicao), color var(--transicao);
+}
+
+.icone-botao:hover,
+.icone-botao.ativo {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+
+/* As abas de "Ajustes do projeto", no topo dessas telas. */
+.abas-ajustes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: var(--e5);
+  padding-bottom: var(--e2);
+  border-bottom: 1px solid var(--borda);
+}
+
+.abas-ajustes .aba {
+  background: none;
+  border: none;
+  border-radius: var(--raio-m);
+  padding: 6px 12px;
+  color: var(--texto-2);
+  cursor: pointer;
+}
+
+.abas-ajustes .aba:hover {
+  color: var(--texto);
+  background: var(--superficie-3);
+}
+
+.abas-ajustes .aba.ativa {
+  color: var(--texto);
+  background: var(--superficie);
+  box-shadow: inset 0 0 0 1px var(--borda);
+}
+
+/* --- Conteúdo -------------------------------------------------------------- */
+
+.conteudo {
+  overflow-y: auto;
+  position: relative;
+}
+
+.pagina {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 40px 48px 140px;
+}
+
+.pagina-estreita {
+  max-width: 760px;
+}
+
+.cabecalho {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+  margin-bottom: var(--e6);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2) var(--e4);
+  color: var(--texto-3);
+  font-size: var(--tamanho-p);
+}
+
+/* Duas colunas: o trabalho à esquerda, o gate e as ações à direita. */
+.grade-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--e5);
+  align-items: start;
+}
+
+.coluna {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e4);
+  min-width: 0;
+}
+
+.coluna-lateral {
+  position: sticky;
+  top: var(--e4);
+}
+
+.grade-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--e5);
+  align-items: start;
+}
+
+.grade-cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: var(--e4);
+}
+
+/* Barra fixa no pé da tela da task: voltar / gate / avançar. */
+.rodape-etapa {
+  position: fixed;
+  /* (A barra de título não interfere: o rodapé é preso ao pé da janela.) */
+  left: 252px;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e4);
+  padding: var(--e3) 48px;
+  background: var(--rodape-fundo);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--borda);
+  z-index: 5;
+}
+
+.rodape-etapa .direita {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+}
+
+@media (max-width: 1100px) {
+  .grade-task,
+  .grade-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .coluna-lateral {
+    position: static;
+  }
+
+  .pagina {
+    padding: 32px 28px 140px;
+  }
+}

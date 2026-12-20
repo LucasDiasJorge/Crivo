@@ -1,0 +1,45 @@
+[package]
+name = "crivo"
+version = "1.0.0"
+description = "Crivo: SDD, gates de qualidade, QA e code review por IA"
+edition = "2021"
+rust-version = "1.80"
+
+# O binário é um app de mesa só. Não há biblioteca separada (lib.rs) porque não
+# temos alvo mobile: tudo começa em src/main.rs.
+
+[build-dependencies]
+# Gera o contexto do Tauri (ícones, config, permissões) em tempo de compilação.
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# O framework da janela: WebView do sistema + ponte de comandos Rust <-> JS.
+tauri = { version = "2", features = [] }
+# Diálogo nativo de "escolher pasta" (chamado do Rust, não do JS).
+tauri-plugin-dialog = "2"
+# Abrir um arquivo no programa padrão do sistema (ex.: CLAUDE.md no editor).
+tauri-plugin-opener = "2"
+# Serialização: structs Rust <-> JSON (arquivos e a ponte com o front).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Tipo de erro com mensagem legível, sem boilerplate.
+thiserror = "2"
+# Data e hora local para o histórico das tasks.
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# Servidor HTTP pequeno e síncrono, para o acesso pelo celular (remoto.rs).
+tiny_http = "0.12"
+# Números aleatórios do sistema operacional (o código de pareamento do celular).
+getrandom = "0.3"
+# Cliente HTTPS (rustls) para o Jira. O GitHub vai pelo CLI `gh`, já logado.
+ureq = { version = "2", features = ["json"] }
+# Cofre de senhas do sistema (Gerenciador de Credenciais do Windows): o token do
+# Jira fica lá, nunca num arquivo.
+keyring = { version = "3", features = ["windows-native"] }
+qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
+
+[profile.release]
+# Binário menor e mais rápido no release; o dev continua compilando rápido.
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

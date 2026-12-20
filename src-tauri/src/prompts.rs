@@ -1,0 +1,414 @@
+//! Monta o que cada funcionário recebe: o prompt de sistema (regras + skill) e a
+//! mensagem com o contexto da task.
+//!
+//! Economia de tokens começa aqui: cada ação leva só o que precisa. O Revisor
+//! recebe o diff pronto (não precisa explorar o repositório); a correção recebe
+//! só os itens a corrigir; ninguém recebe o histórico de conversas, porque não há
+//! conversa: cada execução é independente.
+
+use serde::{Deserialize, Serialize};
+
+use crate::equipe::REGRAS;
+use crate::git::Diff;
+use crate::modelo::{ConfigProjeto, DecisaoAchado, Etapa, Papel, Task};
+use crate::spec::Spec;
+
+/// O que o dev pediu para um funcionário fazer. Cada ação pertence a uma etapa
+/// e é feita por um papel.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Acao {
+    Especificar,
+    Planejar,
+    Implementar,
+    CorrigirVerificacao,
+    Revisar,
+    CorrigirRevisao,
+    Qa,
+    /// Testa de novo só os critérios que ainda precisam de correção.
+    RetestarQa,
+    CorrigirQa,
+    Memoria,
+}
+
+impl Acao {
+    /// Quem faz.
+    pub fn papel(self) -> Papel {
+        match self {
+            Acao::Especificar => Papel::Especificador,
+            Acao::Planejar => Papel::Planejador,
+            Acao::Implementar | Acao::CorrigirVerificacao | Acao::CorrigirRevisao | Acao::CorrigirQa => Papel::Desenvolvedor,
+            Acao::Revisar => Papel::Revisor,
+            Acao::Qa | Acao::RetestarQa => Papel::Qa,
+            Acao::Memoria => Papel::Arquivista,
+        }
+    }
+
+    /// Em que etapa a ação é permitida. A memória só no fim (pedido do dev).
+    pub fn etapa(self) -> Etapa {
+        match self {
+            Acao::Especificar => Etapa::Especificar,
+            Acao::Planejar => Etapa::Planejar,
+            Acao::Implementar | Acao::CorrigirVerificacao => Etapa::Implementar,
+            Acao::Revisar | Acao::CorrigirRevisao => Etapa::Revisar,
+            Acao::Qa | Acao::RetestarQa | Acao::CorrigirQa => Etapa::Qa,
+            Acao::Memoria => Etapa::Concluida,
+        }
+    }
+
+    /// Identificador gravado no registro de execuções.
+    pub fn id(self) -> &'static str {
+        match self {
+            Acao::Especificar => "especificar",
+            Acao::Planejar => "planejar",
+            Acao::Implementar => "implementar",
+            Acao::CorrigirVerificacao => "corrigir_verificacao",
+            Acao::Revisar => "revisar",
+            Acao::CorrigirRevisao => "corrigir_revisao",
+            Acao::Qa => "qa",
+            Acao::RetestarQa => "retestar_qa",
+            Acao::CorrigirQa => "corrigir_qa",
+            Acao::Memoria => "memoria",
+        }
+    }
+
+    /// O diff entra no prompt?
+    pub fn precisa_diff(self) -> bool {
+        matches!(self, Acao::Revisar | Acao::Memoria)
+    }
+}
+
+/// Tudo o que um prompt pode usar. `'a` = as referências vivem enquanto o
+/// chamador mantiver os dados; nada é copiado para montar o contexto.
+pub struct Contexto<'a> {
+    pub task: &'a Task,
+    pub spec_md: &'a str,
+    pub spec: &'a Spec,
+    pub config: &'a ConfigProjeto,
+    /// Conteúdo de `.memoria/decisoes.md`.
+    pub decisoes: &'a str,
+    pub diff: Option<&'a Diff>,
+    /// Texto livre que o dev digitou junto do pedido ("foque em segurança").
+    pub instrucao: &'a str,
+    /// Nomes das variáveis de ambiente da task (os valores nunca vêm para o prompt).
+    pub variaveis: &'a [String],
+    /// Caminhos dos dados de teste (`.memoria/dados/…`).
+    pub dados: &'a [String],
+    /// O bloco "Projetos desta task" (vazio com um projeto só; veja multiprojeto.rs).
+    pub projetos: &'a str,
+    /// As regras de negócio mapeadas pelo Analista (uma por linha; vazio se não houver).
+    pub regras_de_negocio: &'a str,
+    /// O bloco "O projeto está rodando" do QA (vazio se o app não subiu o projeto).
+    pub qa_rodando: &'a str,
+}
+
+/// As partes do prompt de sistema, na ordem de autoridade.
+pub struct PartesDoSistema<'a> {
+    /// A Constituição do projeto (F e A): acima de tudo.
+    pub constituicao: &'a str,
+    /// Os artigos próprios do funcionário (DEV1, QA1…).
+    pub do_funcionario: &'a str,
+    /// A skill do papel (padrão ou personalizada no projeto).
+    pub skill: &'a str,
+    /// Os conceitos da biblioteca que ele aplica.
+    pub conceitos: &'a str,
+}
+
+/// Prompt de sistema: Constituição → do funcionário → regras comuns → skill → conceitos.
+/// Partes vazias ficam de fora.
+pub fn sistema(p: &PartesDoSistema) -> String {
+    [p.constituicao, p.do_funcionario, REGRAS, p.skill, p.conceitos]
+        .iter()
+        .map(|parte| parte.trim())
+        .filter(|parte| !parte.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+/// A mensagem com o contexto da task para a ação.
+pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
+    let mut m = String::new();
+    let comando = if ctx.config.comando_teste.trim().is_empty() { "nenhum configurado" } else { ctx.config.comando_teste.as_str() };
+
+    m.push_str(&format!("# Task {}: {}\n\n", ctx.task.id, ctx.task.titulo));
+    m.push_str(&format!("Comando de teste do projeto: `{comando}`\n\n"));
+    m.push_str("## Spec (spec.md)\n\n");
+    m.push_str(ctx.spec_md.trim());
+    m.push_str("\n\n");
+    m.push_str(ctx.projetos);
+    bloco_intervencoes(&mut m, ctx.task);
+
+    match acao {
+        Acao::Especificar => {
+            bloco_regras(&mut m, ctx.regras_de_negocio);
+            m.push_str("## Pedido\n\nReescreva a spec seguindo a sua skill.\n");
+        }
+        Acao::Planejar => {
+            bloco_decisoes(&mut m, ctx.decisoes);
+            bloco_regras(&mut m, ctx.regras_de_negocio);
+            bloco_ambiente(&mut m, ctx, false);
+            m.push_str("## Pedido\n\nEscreva o plano de implementação.\n");
+        }
+        Acao::Implementar => {
+            bloco_ambiente(&mut m, ctx, true);
+            m.push_str("## Pedido\n\nImplemente a task conforme a spec e o plano.\n");
+        }
+        Acao::CorrigirVerificacao => {
+            bloco_ambiente(&mut m, ctx, true);
+            m.push_str("## O que corrigir\n\n");
+            match &ctx.task.verificacao {
+                Some(v) => m.push_str(&format!(
+                    "O comando `{}` falhou (código {:?}). Final da saída:\n\n```text\n{}\n```\n",
+                    v.comando, v.codigo_saida, v.saida.trim()
+                )),
+                None => m.push_str("Rode o comando de teste e corrija o que falhar.\n"),
+            }
+        }
+        Acao::CorrigirRevisao => {
+            m.push_str("## O que corrigir (achados aceitos no code review)\n\n");
+            if let Some(r) = ctx.task.revisoes.last() {
+                for a in r.achados.iter().filter(|a| a.decisao == DecisaoAchado::Aceito) {
+                    let onde = match a.linha {
+                        Some(l) => format!("{}:{l}", a.arquivo),
+                        None => a.arquivo.clone(),
+                    };
+                    m.push_str(&format!("- [{}] {onde}: {}\n  Cenário: {}\n  Sugestão: {}\n", a.id, a.problema, a.cenario, a.sugestao));
+                    if !a.orientacao.trim().is_empty() {
+                        m.push_str(&format!("  Orientação do dev (siga): {}\n", a.orientacao.trim()));
+                    }
+                }
+            }
+        }
+        Acao::CorrigirQa => {
+            bloco_ambiente(&mut m, ctx, true);
+            m.push_str("## O que corrigir (critérios que não passaram no QA)\n\n");
+            if let Some(r) = ctx.task.qa.last() {
+                // Só o que ainda precisa: o que você conferiu à mão ou adiou fica de fora.
+                for res in r.resultados.iter().filter(|r| r.precisa_correcao()) {
+                    m.push_str(&format!("- {}: {}\n  Como testou: {}\n  Evidência: {}\n  Obs.: {}\n", res.id, res.criterio, res.como, res.evidencia, res.observacao));
+                    if !res.orientacao.trim().is_empty() {
+                        m.push_str(&format!("  Orientação do dev (siga): {}\n", res.orientacao.trim()));
+                    }
+                }
+            }
+        }
+        Acao::Revisar => {
+            bloco_decisoes(&mut m, ctx.decisoes);
+            bloco_regras(&mut m, ctx.regras_de_negocio);
+            bloco_rodadas_anteriores(&mut m, ctx.task);
+            bloco_diff(&mut m, ctx.diff);
+            m.push_str("## Pedido\n\nRevise o diff seguindo a sua skill.\n");
+        }
+        Acao::Qa | Acao::RetestarQa => {
+            bloco_ambiente(&mut m, ctx, true);
+            bloco_regras(&mut m, ctx.regras_de_negocio);
+            m.push_str(ctx.qa_rodando);
+            // No reteste, só os critérios que ainda precisam (os outros já têm prova).
+            let precisam: Vec<&str> = if acao == Acao::RetestarQa {
+                ctx.task.qa.last().map(|r| r.resultados.iter().filter(|x| x.precisa_correcao()).map(|x| x.id.as_str()).collect()).unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            m.push_str("## Critérios a testar\n\n");
+            for k in ctx.spec.criterios.iter().filter(|k| precisam.is_empty() || precisam.contains(&k.id.as_str())) {
+                m.push_str(&format!("- {}: {}\n", k.id, k.texto));
+            }
+            m.push_str("\n## Pedido\n\nTeste cada critério e devolva a evidência.\n");
+        }
+        Acao::Memoria => {
+            bloco_decisoes(&mut m, ctx.decisoes);
+            if let Some(i) = &ctx.task.implementacao {
+                m.push_str(&format!("## Relato do Desenvolvedor\n\n{}\n\n", i.resumo));
+            }
+            if let Some(r) = ctx.task.revisoes.last() {
+                m.push_str(&format!("## Última revisão\n\nNota {:.1}. {}\n\n", r.nota, r.resumo));
+            }
+            if let Some(d) = ctx.diff {
+                m.push_str(&format!("## Arquivos alterados\n\n```text\n{}\n```\n\n", d.estatistica.trim()));
+            }
+            m.push_str("## Pedido\n\nProponha o que vale registrar na memória do projeto.\n");
+        }
+    }
+
+    if !ctx.instrucao.trim().is_empty() {
+        m.push_str(&format!("\n## Pedido do dev\n\n{}\n", ctx.instrucao.trim()));
+    }
+    m
+}
+
+/// Nomes das variáveis (nunca os valores) e a lista dos dados de teste.
+/// `disponiveis`: o processo deste funcionário recebeu as variáveis? (Dev e QA sim.)
+fn bloco_ambiente(m: &mut String, ctx: &Contexto, disponiveis: bool) {
+    if ctx.variaveis.is_empty() && ctx.dados.is_empty() {
+        return;
+    }
+    m.push_str("## Ambiente de teste\n\n");
+    if !ctx.variaveis.is_empty() {
+        let nomes = ctx.variaveis.iter().map(|n| format!("`${n}`")).collect::<Vec<_>>().join(", ");
+        if disponiveis {
+            m.push_str(&format!("Variáveis de ambiente já definidas nos seus comandos de terminal: {nomes}. Use pelo nome; nunca imprima nem grave o valor (Constituição F3).\n"));
+        } else {
+            m.push_str(&format!("Variáveis de ambiente que o Desenvolvedor e o QA terão: {nomes}.\n"));
+        }
+    }
+    if !ctx.dados.is_empty() {
+        m.push_str(&format!("Dados de teste (leia o que precisar, não altere): {}\n", ctx.dados.join(", ")));
+    }
+    m.push('\n');
+}
+
+/// Suas intervenções ativas e as pendências em aberto. Valem acima do plano:
+/// uma mudança de negócio no meio da task ou algo que depende de fora.
+fn bloco_intervencoes(m: &mut String, task: &Task) {
+    let notas: Vec<&crate::modelo::Nota> = task.notas.iter().filter(|n| n.ativa).collect();
+    if !notas.is_empty() {
+        m.push_str("## Intervenções do dev (valem acima da spec e do plano)\n\n");
+        for n in notas {
+            m.push_str(&format!("- [{}] {}\n", n.id, n.texto));
+        }
+        m.push('\n');
+    }
+    let abertas: Vec<&crate::modelo::Pendencia> = task.pendencias.iter().filter(|p| p.aberta()).collect();
+    if !abertas.is_empty() {
+        m.push_str("## Pendências em aberto (dependem de fora: não tente resolver nem aponte como erro)\n\n");
+        for p in abertas {
+            let refere = if p.refere.is_empty() { String::new() } else { format!(" (sobre {})", p.refere.trim_start_matches("gate:")) };
+            m.push_str(&format!("- [{}]{refere} {}\n", p.id, p.texto));
+        }
+        m.push('\n');
+    }
+}
+
+/// As regras de negócio do projeto (`.memoria/regras-de-negocio.json`): o que a
+/// task não pode quebrar sem querer.
+fn bloco_regras(m: &mut String, regras: &str) {
+    if !regras.trim().is_empty() {
+        m.push_str("## Regras de negócio do projeto (.memoria/regras-de-negocio.json)\n\nSe a task mudar uma delas, diga isso explicitamente.\n\n");
+        m.push_str(regras.trim());
+        m.push_str("\n\n");
+    }
+}
+
+fn bloco_decisoes(m: &mut String, decisoes: &str) {
+    // Só as entradas (## ...) importam; o cabeçalho do arquivo é explicação.
+    let entradas = decisoes.find("\n## ").map(|i| &decisoes[i + 1..]).unwrap_or("");
+    if !entradas.trim().is_empty() {
+        m.push_str("## Decisões do projeto (.memoria/decisoes.md)\n\n");
+        m.push_str(entradas.trim());
+        m.push_str("\n\n");
+    }
+}
+
+fn bloco_rodadas_anteriores(m: &mut String, task: &Task) {
+    if task.revisoes.is_empty() {
+        return;
+    }
+    m.push_str("## Rodadas anteriores de revisão\n\n");
+    for r in &task.revisoes {
+        m.push_str(&format!("Rodada {} (nota {:.1}):\n", r.rodada, r.nota));
+        for a in &r.achados {
+            let decisao = match a.decisao {
+                DecisaoAchado::Pendente => "sem decisão".to_string(),
+                DecisaoAchado::Aceito => "aceito pelo dev (deveria estar corrigido)".to_string(),
+                DecisaoAchado::Descartado => format!("descartado pelo dev: {}", a.motivo_descarte),
+                DecisaoAchado::Corrigido => "corrigido à mão pelo dev (confira)".to_string(),
+                DecisaoAchado::Adiado => format!("adiado como pendência (não repita): {}", a.motivo_descarte),
+            };
+            m.push_str(&format!("- [{}] {}: {} — {decisao}\n", a.id, a.arquivo, a.problema));
+        }
+    }
+    m.push('\n');
+}
+
+fn bloco_diff(m: &mut String, diff: Option<&Diff>) {
+    let Some(d) = diff else { return };
+    m.push_str("## Diff da task\n\n");
+    m.push_str(&format!("```text\n{}\n```\n\n", d.estatistica.trim()));
+    if !d.novos.is_empty() {
+        m.push_str(&format!("Arquivos novos (ainda fora do Git; leia se precisar): {}\n\n", d.novos.join(", ")));
+    }
+    m.push_str("```diff\n");
+    m.push_str(&d.texto);
+    m.push_str("\n```\n");
+    if d.truncado {
+        m.push_str("\n(O diff foi cortado no limite do projeto. Leia os arquivos do fim da lista se precisar.)\n");
+    }
+    m.push('\n');
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::modelo::{Achado, Revisao, Severidade};
+    use crate::spec;
+
+    #[test]
+    fn correcao_de_revisao_leva_so_os_aceitos() {
+        let mut task = Task { id: "001-a".into(), titulo: "A".into(), ..Default::default() };
+        let achado = |id: &str, decisao| Achado {
+            id: id.into(),
+            severidade: Severidade::Importante,
+            arquivo: "a.rs".into(),
+            linha: Some(3),
+            problema: format!("problema {id}"),
+            cenario: "c".into(),
+            sugestao: "s".into(),
+            regra: String::new(),
+            decisao,
+            motivo_descarte: String::new(),
+            orientacao: String::new(),
+        };
+        task.revisoes.push(Revisao {
+            rodada: 1,
+            em: "x".into(),
+            nota: 6.0,
+            resumo: String::new(),
+            achados: vec![achado("R1-01", DecisaoAchado::Aceito), achado("R1-02", DecisaoAchado::Descartado)],
+        });
+        let s = spec::analisar("");
+        let config = ConfigProjeto::default();
+        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "" };
+        let m = mensagem(Acao::CorrigirRevisao, &ctx);
+        assert!(m.contains("problema R1-01"));
+        assert!(m.contains("a.rs:3"));
+        assert!(!m.contains("problema R1-02"));
+    }
+
+    #[test]
+    fn decisoes_sem_entradas_nao_entram() {
+        let mut m = String::new();
+        bloco_decisoes(&mut m, "# Decisões\n\nExplicação do arquivo.\n");
+        assert!(m.is_empty());
+        bloco_decisoes(&mut m, "# Decisões\n\n## 2026-01-01 · Usar SQLite\n- motivo\n");
+        assert!(m.contains("Usar SQLite"));
+    }
+
+    #[test]
+    fn qa_recebe_so_os_nomes_das_variaveis() {
+        let task = Task { id: "001-a".into(), titulo: "A".into(), ..Default::default() };
+        let s = spec::analisar("## Critérios de aceite\n- CA-01: Dado x, então y\n");
+        let config = ConfigProjeto::default();
+        let nomes = vec!["BASE_URL".to_string(), "SENHA_QA".to_string()];
+        let dados = vec![".memoria/dados/pedido.json".to_string()];
+        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &nomes, dados: &dados, projetos: "", regras_de_negocio: "", qa_rodando: "" };
+        let m = mensagem(Acao::Qa, &ctx);
+        assert!(m.contains("`$SENHA_QA`"));
+        assert!(m.contains(".memoria/dados/pedido.json"));
+        // O Especificador não precisa de ambiente.
+        assert!(!mensagem(Acao::Especificar, &ctx).contains("Ambiente de teste"));
+    }
+
+    #[test]
+    fn sistema_segue_a_ordem_e_pula_vazios() {
+        let t = sistema(&PartesDoSistema { constituicao: "CONST", do_funcionario: "", skill: "SKILL", conceitos: "CONCEITOS" });
+        let (c, s, k) = (t.find("CONST").unwrap(), t.find("SKILL").unwrap(), t.find("CONCEITOS").unwrap());
+        assert!(c < s && s < k);
+        assert!(!t.contains("\n\n\n\n"), "parte vazia não deixa buraco");
+    }
+
+    #[test]
+    fn memoria_so_na_etapa_concluida() {
+        assert_eq!(Acao::Memoria.etapa(), Etapa::Concluida);
+        assert_eq!(Acao::CorrigirQa.papel(), Papel::Desenvolvedor);
+    }
+}

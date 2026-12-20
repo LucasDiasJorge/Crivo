@@ -1,0 +1,12 @@
+# Dependências e saídas geradas
+node_modules/
+ui/js/
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Sistema
+.DS_Store
+Thumbs.db
+*.log

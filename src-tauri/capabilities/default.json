@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissões da janela principal. Os comandos do próprio app (comandos.rs) já são liberados por padrão; aqui entra só o núcleo do Tauri (eventos, janela) e o arrastar da janela pela barra de título da tela (data-tauri-drag-region). O diálogo e o opener são chamados do Rust, então o JS não precisa de permissão para eles.",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:window:allow-start-dragging"]
+}

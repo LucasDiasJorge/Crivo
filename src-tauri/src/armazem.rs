@@ -1,0 +1,238 @@
+//! Tudo o que o app lê e grava em disco passa por aqui.
+//!
+//! Layout dentro de cada projeto (o mínimo de arquivos possível):
+//!
+//! ```text
+//! <projeto>/
+//!   CLAUDE.md                     instruções do projeto (o Claude Code lê sozinho)
+//!   .memoria/
+//!     README.md                   o que é esta pasta
+//!     projeto.json                configuração (comando de teste, modelos…)
+//!     decisoes.md                 decisões do projeto (só cresce no fim das tasks)
+//!     constituicao.md             artigos do projeto e arquivos protegidos
+//!     ambiente/                   variáveis de teste (fora do Git: veja ambiente.rs)
+//!     dados/                      dados de teste versionados (payloads, massas)
+//!     skills/<nome>.md            (opcional) skill personalizada de um funcionário
+//!     tasks/<NNN-slug>/
+//!       spec.md                   a spec SDD: é do dev, editável
+//!       estado.json               o que o app controla: etapa, QA, revisões, custo
+//! ```
+//!
+//! Duas proteções:
+//! - **ids validados**: o id de task vindo do front não pode ter `..` nem `/`,
+//!   então nunca aponta para fora de `.memoria/tasks`;
+//! - **gravação atômica**: grava num `.tmp` e renomeia. Se o app cair no meio,
+//!   o arquivo antigo continua inteiro.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use crate::erro::Resultado;
+use crate::modelo::{ConfigProjeto, Task};
+use crate::regra;
+
+pub const PASTA_MEMORIA: &str = ".memoria";
+
+pub fn pasta_memoria(projeto: &Path) -> PathBuf {
+    projeto.join(PASTA_MEMORIA)
+}
+
+pub fn arquivo_config(projeto: &Path) -> PathBuf {
+    pasta_memoria(projeto).join("projeto.json")
+}
+
+pub fn arquivo_decisoes(projeto: &Path) -> PathBuf {
+    pasta_memoria(projeto).join("decisoes.md")
+}
+
+pub fn arquivo_constituicao(projeto: &Path) -> PathBuf {
+    pasta_memoria(projeto).join("constituicao.md")
+}
+
+pub fn pasta_skills(projeto: &Path) -> PathBuf {
+    pasta_memoria(projeto).join("skills")
+}
+
+pub fn pasta_tasks(projeto: &Path) -> PathBuf {
+    pasta_memoria(projeto).join("tasks")
+}
+
+/// Pasta de uma task, depois de conferir o id.
+pub fn pasta_task(projeto: &Path, id: &str) -> Resultado<PathBuf> {
+    validar_id(id)?;
+    Ok(pasta_tasks(projeto).join(id))
+}
+
+/// Confere que a pasta do projeto existe. Todo comando que recebe uma pasta do
+/// front começa por aqui.
+pub fn validar_projeto(pasta: &str) -> Resultado<PathBuf> {
+    let p = PathBuf::from(pasta);
+    if !p.is_dir() {
+        return Err(regra!("A pasta do projeto não existe: {pasta}"));
+    }
+    Ok(p)
+}
+
+/// Id de task: `NNN-` + letras minúsculas, números e hífens.
+pub fn validar_id(id: &str) -> Resultado<()> {
+    let ok = id.len() >= 5
+        && id.len() <= 80
+        && id[..3].chars().all(|c| c.is_ascii_digit())
+        && id.as_bytes()[3] == b'-'
+        && id[4..].chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    if ok {
+        Ok(())
+    } else {
+        Err(regra!("Id de task inválido: {id}"))
+    }
+}
+
+/// "Login com Google!" → "login-com-google".
+pub fn slug(titulo: &str) -> String {
+    let normal = crate::spec::normalizar(titulo);
+    let mut s = String::new();
+    for c in normal.chars() {
+        if c.is_ascii_alphanumeric() {
+            s.push(c);
+        } else if !s.ends_with('-') && !s.is_empty() {
+            s.push('-');
+        }
+    }
+    let s = s.trim_end_matches('-');
+    // Limita o tamanho sem cortar no meio de uma palavra, se der.
+    let cortado = if s.len() > 50 { s[..50].rsplit_once('-').map(|(a, _)| a).unwrap_or(&s[..50]) } else { s };
+    if cortado.is_empty() { "task".into() } else { cortado.to_string() }
+}
+
+/// Grava texto de forma atômica (arquivo temporário + rename).
+pub fn gravar(caminho: &Path, conteudo: &str) -> Resultado<()> {
+    if let Some(pai) = caminho.parent() {
+        fs::create_dir_all(pai)?;
+    }
+    let tmp = caminho.with_extension("tmp");
+    fs::write(&tmp, conteudo)?;
+    fs::rename(&tmp, caminho)?;
+    Ok(())
+}
+
+/// Lê texto; arquivo que não existe vira `""`.
+pub fn ler_ou_vazio(caminho: &Path) -> String {
+    fs::read_to_string(caminho).unwrap_or_default()
+}
+
+// --- Configuração ----------------------------------------------------------
+
+pub fn ler_config(projeto: &Path) -> ConfigProjeto {
+    let texto = ler_ou_vazio(&arquivo_config(projeto));
+    // Config ilegível não pode travar o app: volta ao padrão (e o dev vê na tela).
+    serde_json::from_str(&texto).unwrap_or_default()
+}
+
+pub fn gravar_config(projeto: &Path, config: &ConfigProjeto) -> Resultado<()> {
+    gravar(&arquivo_config(projeto), &serde_json::to_string_pretty(config)?)
+}
+
+// --- Tasks -----------------------------------------------------------------
+
+pub fn ler_task(projeto: &Path, id: &str) -> Resultado<Task> {
+    let caminho = pasta_task(projeto, id)?.join("estado.json");
+    let texto = fs::read_to_string(&caminho).map_err(|_| regra!("A task {id} não existe neste projeto."))?;
+    Ok(serde_json::from_str(&texto)?)
+}
+
+pub fn gravar_task(projeto: &Path, task: &Task) -> Resultado<()> {
+    let caminho = pasta_task(projeto, &task.id)?.join("estado.json");
+    gravar(&caminho, &serde_json::to_string_pretty(task)?)
+}
+
+pub fn ler_spec(projeto: &Path, id: &str) -> Resultado<String> {
+    Ok(ler_ou_vazio(&pasta_task(projeto, id)?.join("spec.md")))
+}
+
+pub fn gravar_spec(projeto: &Path, id: &str, texto: &str) -> Resultado<()> {
+    gravar(&pasta_task(projeto, id)?.join("spec.md"), texto)
+}
+
+/// Todas as tasks do projeto, da mais nova para a mais antiga.
+pub fn listar_tasks(projeto: &Path) -> Vec<Task> {
+    let Ok(entradas) = fs::read_dir(pasta_tasks(projeto)) else { return Vec::new() };
+    let mut tasks: Vec<Task> = entradas
+        .filter_map(|e| e.ok())
+        .filter_map(|e| e.file_name().to_str().map(str::to_string))
+        .filter(|nome| validar_id(nome).is_ok())
+        .filter_map(|id| ler_task(projeto, &id).ok())
+        .collect();
+    tasks.sort_by(|a, b| b.id.cmp(&a.id));
+    tasks
+}
+
+/// Próximo número livre: maior `NNN` existente + 1.
+pub fn proximo_numero(projeto: &Path) -> u32 {
+    let Ok(entradas) = fs::read_dir(pasta_tasks(projeto)) else { return 1 };
+    entradas
+        .filter_map(|e| e.ok())
+        .filter_map(|e| e.file_name().to_str().and_then(|n| n.get(..3)).and_then(|n| n.parse::<u32>().ok()))
+        .max()
+        .map(|n| n + 1)
+        .unwrap_or(1)
+}
+
+// --- Skills personalizadas -------------------------------------------------
+
+pub fn arquivo_skill(projeto: &Path, skill: &str) -> PathBuf {
+    pasta_skills(projeto).join(format!("{skill}.md"))
+}
+
+/// A skill do projeto, se existir.
+pub fn ler_skill_personalizada(projeto: &Path, skill: &str) -> Option<String> {
+    fs::read_to_string(arquivo_skill(projeto, skill)).ok().filter(|s| !s.trim().is_empty())
+}
+
+// --- Projetos recentes (fora dos projetos: na pasta de dados do app) -------
+
+pub fn ler_recentes(dir_app: &Path) -> Vec<String> {
+    let texto = ler_ou_vazio(&dir_app.join("recentes.json"));
+    serde_json::from_str::<Vec<String>>(&texto).unwrap_or_default().into_iter().filter(|p| Path::new(p).is_dir()).collect()
+}
+
+/// Põe a pasta no topo da lista (máximo 8).
+pub fn lembrar_recente(dir_app: &Path, pasta: &str) -> Resultado<()> {
+    let mut lista = ler_recentes(dir_app);
+    lista.retain(|p| p != pasta);
+    lista.insert(0, pasta.to_string());
+    lista.truncate(8);
+    gravar(&dir_app.join("recentes.json"), &serde_json::to_string_pretty(&lista)?)
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn slug_sem_acento_e_sem_simbolos() {
+        assert_eq!(slug("Login com Google!"), "login-com-google");
+        assert_eq!(slug("  Ação: rápida  "), "acao-rapida");
+        assert_eq!(slug("!!!"), "task");
+    }
+
+    #[test]
+    fn id_que_sai_da_pasta_e_recusado() {
+        assert!(validar_id("001-login").is_ok());
+        assert!(validar_id("../../etc").is_err());
+        assert!(validar_id("001-a/b").is_err());
+        assert!(validar_id("abc-def").is_err());
+    }
+
+    #[test]
+    fn grava_e_le_task_numa_pasta_temporaria() {
+        let dir = std::env::temp_dir().join(format!("tfl-teste-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let t = Task { id: "001-teste".into(), titulo: "Teste".into(), ..Default::default() };
+        gravar_task(&dir, &t).unwrap();
+        assert_eq!(ler_task(&dir, "001-teste").unwrap().titulo, "Teste");
+        assert_eq!(proximo_numero(&dir), 2);
+        assert_eq!(listar_tasks(&dir).len(), 1);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+}

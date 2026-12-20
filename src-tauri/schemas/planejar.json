@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "plano": { "type": "string", "description": "Markdown do plano, sem o título ## Plano" }
+  },
+  "required": ["plano"],
+  "additionalProperties": false
+}

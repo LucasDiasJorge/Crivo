@@ -1,0 +1,33 @@
+{
+  // O app do celular reaproveita arquivos da tela do PC sem copiá-los: dom.ts,
+  // tipos.ts, tema-inicial.ts, o diálogo e os avisos. Por isso o rootDir é a raiz
+  // do repositório: o tsc gera ui/js/src/... (os do PC) e ui/js/mobile/src/...
+  // (os daqui), e os imports relativos continuam valendo no JavaScript gerado.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "rootDir": "..",
+    "outDir": "ui/js",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "sourceMap": true
+  },
+  "include": [
+    "src/**/*.ts",
+    "../src/dom.ts",
+    "../src/tipos.ts",
+    "../src/markdown.ts",
+    "../src/tema-inicial.ts",
+    "../src/tauri.d.ts",
+    "../src/componentes/avisos.ts",
+    "../src/componentes/dialogo.ts",
+    "../src/componentes/gate.ts",
+    "../src/componentes/etapas.ts",
+    "../src/componentes/pendencias.ts"
+  ]
+}

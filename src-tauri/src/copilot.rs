@@ -1,0 +1,351 @@
+//! GitHub Copilot como ferramenta de um funcionário: a CLI e o chat do VS Code.
+//!
+//! O Copilot não tem resposta por JSON Schema nem relatório de custo. O app pede
+//! a resposta no formato do schema e a lê de um jeito que cada um permite:
+//!
+//! - **CLI** (`copilot -p`): a última mensagem traz o JSON num bloco ```json;
+//!   o app lê da saída do processo (`extrair_json`).
+//! - **VS Code** (`code chat -m agent`): não há saída para ler, então o agente
+//!   grava o JSON num arquivo combinado (`.memoria/tasks/<id>/.resposta-<ação>.json`)
+//!   e o app espera o arquivo aparecer. Você acompanha e aprova no VS Code.
+//!
+//! Os comandos de Git proibidos viram `--deny-tool=shell(git …)` na CLI (como no
+//! TaskFlow). Quem só lê também recebe `--deny-tool=write`.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+use crate::claude::{Pedido, Saida};
+use crate::erro::Resultado;
+use crate::processo::sem_janela;
+use crate::regra;
+
+/// Quanto tempo esperar o chat do VS Code responder.
+const ESPERA_MAXIMA_VSCODE: Duration = Duration::from_secs(2 * 60 * 60);
+
+// ---------------------------------------------------------------------------
+// Achar os executáveis
+// ---------------------------------------------------------------------------
+
+/// Um programa a rodar: o executável e os argumentos que vêm antes dos nossos
+/// (ex.: `node caminho/do/copilot.js`).
+pub struct Programa {
+    pub executavel: PathBuf,
+    pub prefixo: Vec<String>,
+}
+
+impl Programa {
+    fn comando(&self) -> Command {
+        let mut c = Command::new(&self.executavel);
+        c.args(&self.prefixo);
+        c
+    }
+}
+
+/// Procura `nome.exe` e `nome.cmd` no PATH.
+fn no_path(nome: &str) -> Option<PathBuf> {
+    let caminhos = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&caminhos) {
+        for ext in ["exe", "cmd", ""] {
+            let candidato = if ext.is_empty() { dir.join(nome) } else { dir.join(format!("{nome}.{ext}")) };
+            if candidato.is_file() {
+                return Some(candidato);
+            }
+        }
+    }
+    None
+}
+
+/// Um `.cmd` do npm chama um script de `node_modules`. Rodar o script direto
+/// (com o `node`) evita as regras de aspas do cmd.exe com textos longos.
+fn script_do_atalho_npm(atalho: &Path) -> Option<PathBuf> {
+    let texto = std::fs::read_to_string(atalho).ok()?;
+    let inicio = texto.find("%dp0%\\node_modules\\")? + "%dp0%\\".len();
+    let fim = texto[inicio..].find('"')? + inicio;
+    let relativo = &texto[inicio..fim];
+    let caminho = atalho.parent()?.join(relativo);
+    caminho.is_file().then_some(caminho)
+}
+
+/// A CLI do Copilot (`copilot`). `configurado` = caminho escolhido pelo dev.
+pub fn localizar_cli(configurado: &str) -> Resultado<Programa> {
+    let caminho = if configurado.trim().is_empty() {
+        no_path("copilot").ok_or_else(|| regra!("Não achei o GitHub Copilot CLI (`copilot`). Instale com `npm install -g @github/copilot` e faça o login (`copilot` e depois /login)."))?
+    } else {
+        PathBuf::from(configurado.trim())
+    };
+    if !caminho.exists() {
+        return Err(regra!("O executável do Copilot configurado não existe: {}", caminho.display()));
+    }
+    let eh_cmd = caminho.extension().map(|e| e.eq_ignore_ascii_case("cmd")).unwrap_or(false);
+    let eh_js = caminho.extension().map(|e| e == "js" || e == "mjs").unwrap_or(false);
+    Ok(match (eh_cmd, eh_js) {
+        (true, _) => match script_do_atalho_npm(&caminho) {
+            Some(script) if script.extension().map(|e| e != "exe").unwrap_or(true) => Programa { executavel: "node".into(), prefixo: vec![script.display().to_string()] },
+            Some(exe) => Programa { executavel: exe, prefixo: vec![] },
+            None => Programa { executavel: caminho, prefixo: vec![] },
+        },
+        (_, true) => Programa { executavel: "node".into(), prefixo: vec![caminho.display().to_string()] },
+        _ => Programa { executavel: caminho, prefixo: vec![] },
+    })
+}
+
+/// O `code` do VS Code.
+pub fn localizar_vscode() -> Resultado<Programa> {
+    let caminho = no_path("code").ok_or_else(|| regra!("Não achei o VS Code (`code`) no PATH."))?;
+    Ok(Programa { executavel: caminho, prefixo: vec![] })
+}
+
+// ---------------------------------------------------------------------------
+// O prompt (as duas ferramentas recebem tudo numa mensagem só)
+// ---------------------------------------------------------------------------
+
+/// Sistema + mensagem + como entregar a resposta.
+fn prompt_completo(p: &Pedido, entrega: &str) -> String {
+    let schema = serde_json::from_str::<Value>(&p.schema).map(|v| serde_json::to_string_pretty(&v).unwrap_or_default()).unwrap_or_else(|_| p.schema.clone());
+    format!(
+        "{}\n\n---\n\n{}\n\n## Como entregar a resposta\n\n{entrega}\n\nO JSON segue exatamente este JSON Schema:\n\n```json\n{schema}\n```\n",
+        p.sistema.trim(),
+        p.mensagem.trim()
+    )
+}
+
+/// Acha o JSON da resposta num texto: o último bloco ```json, ou o último `{…}` que fecha.
+pub fn extrair_json(texto: &str) -> Option<Value> {
+    // 1. O último bloco ```json … ```
+    let mut resto = texto;
+    let mut ultimo = None;
+    while let Some(i) = resto.find("```json") {
+        let depois = &resto[i + 7..];
+        if let Some(f) = depois.find("```") {
+            ultimo = Some(depois[..f].trim().to_string());
+            resto = &depois[f + 3..];
+        } else {
+            break;
+        }
+    }
+    if let Some(bloco) = ultimo.and_then(|b| serde_json::from_str::<Value>(&b).ok()) {
+        return Some(bloco);
+    }
+    // 2. O último objeto { … } que o serde consegue ler.
+    let inicios: Vec<usize> = texto.match_indices('{').map(|(i, _)| i).collect();
+    for &i in inicios.iter().rev() {
+        let mut leitor = serde_json::Deserializer::from_str(&texto[i..]).into_iter::<Value>();
+        if let Some(Ok(v @ Value::Object(_))) = leitor.next() {
+            return Some(v);
+        }
+    }
+    None
+}
+
+/// "Bash(git commit:*)" → "shell(git commit)" (a sintaxe de permissão do Copilot CLI).
+fn proibicao_para_copilot(regra_claude: &str) -> Option<String> {
+    let dentro = regra_claude.strip_prefix("Bash(")?.strip_suffix(')')?;
+    Some(format!("shell({})", dentro.trim_end_matches(":*").trim()))
+}
+
+// ---------------------------------------------------------------------------
+// CLI
+// ---------------------------------------------------------------------------
+
+/// Os argumentos do `copilot`. Separado para poder testar.
+pub fn argumentos_cli(p: &Pedido, prompt: &str) -> Vec<String> {
+    let mut a = vec!["-p".to_string(), prompt.to_string(), "--allow-all".to_string()];
+    if !p.modelo.trim().is_empty() {
+        a.push("--model".into());
+        a.push(p.modelo.trim().into());
+    }
+    if !p.esforco.trim().is_empty() {
+        a.push("--reasoning-effort".into());
+        a.push(p.esforco.trim().into());
+    }
+    for regra in &p.negar {
+        if let Some(r) = proibicao_para_copilot(regra) {
+            a.push(format!("--deny-tool={r}"));
+        }
+    }
+    if !p.edita {
+        // Quem só lê não escreve arquivos.
+        a.push("--deny-tool=write".into());
+    }
+    for dir in &p.diretorios_extras {
+        a.push("--add-dir".into());
+        a.push(dir.display().to_string());
+    }
+    a
+}
+
+pub fn executar_cli(p: Pedido, ao_iniciar: impl FnOnce(u32), mut ao_progresso: impl FnMut(String)) -> Resultado<Saida> {
+    let programa = localizar_cli(&p.executavel)?;
+    let prompt = prompt_completo(
+        &p,
+        "Sua ÚLTIMA mensagem deve ser só o JSON da resposta, dentro de um bloco ```json … ```. Nada depois dele. Não grave a resposta em arquivo.",
+    );
+    let inicio = Instant::now();
+    let mut cmd = programa.comando();
+    cmd.args(argumentos_cli(&p, &prompt))
+        .current_dir(&p.pasta)
+        .envs(p.ambiente.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut filho = sem_janela(&mut cmd).spawn().map_err(|e| regra!("Não consegui iniciar o Copilot CLI: {e}"))?;
+    ao_iniciar(filho.id());
+
+    let mut erro_padrao = filho.stderr.take();
+    let leitor_erro = std::thread::spawn(move || {
+        let mut s = String::new();
+        if let Some(e) = erro_padrao.as_mut() {
+            let _ = e.read_to_string(&mut s);
+        }
+        s
+    });
+    let mut saida_completa = String::new();
+    if let Some(stdout) = filho.stdout.take() {
+        for linha in BufReader::new(stdout).lines().map_while(Result::ok) {
+            let t = linha.trim();
+            if !t.is_empty() && !t.starts_with('{') && !t.starts_with('"') && !t.starts_with('}') {
+                ao_progresso(t.chars().take(140).collect());
+            }
+            saida_completa.push_str(&linha);
+            saida_completa.push('\n');
+        }
+    }
+    let status = filho.wait()?;
+    let stderr = leitor_erro.join().unwrap_or_default();
+
+    let estruturado = extrair_json(&saida_completa);
+    let erro = if estruturado.is_some() {
+        String::new()
+    } else if !status.success() {
+        format!("o Copilot saiu com código {:?}: {}", status.code(), stderr.lines().rev().take(5).collect::<Vec<_>>().join(" / "))
+    } else {
+        String::new()
+    };
+    Ok(Saida {
+        ok: estruturado.is_some(),
+        estruturado,
+        texto: saida_completa.chars().rev().take(400).collect::<String>().chars().rev().collect(),
+        duracao_ms: inicio.elapsed().as_millis() as u64,
+        erro,
+        ..Default::default()
+    })
+}
+
+// ---------------------------------------------------------------------------
+// VS Code
+// ---------------------------------------------------------------------------
+
+pub fn executar_vscode(p: Pedido, arquivo: &Path, deve_parar: impl Fn() -> bool, mut ao_progresso: impl FnMut(String)) -> Resultado<Saida> {
+    let code = localizar_vscode()?;
+    let _ = std::fs::remove_file(arquivo); // uma resposta velha não pode valer
+    let relativo = arquivo.strip_prefix(&p.pasta).unwrap_or(arquivo).display().to_string().replace('\\', "/");
+    let prompt = prompt_completo(
+        &p,
+        &format!(
+            "Ao terminar, grave a resposta JSON no arquivo `{relativo}` (exceção ao artigo F5: é o único arquivo da .memoria que você pode criar). O Crivo está esperando esse arquivo. Não escreva mais nada nele."
+        ),
+    );
+
+    // 1. Abre (ou traz para a frente) a janela do VS Code com o projeto.
+    let mut abrir = code.comando();
+    abrir.arg(&p.pasta);
+    let _ = sem_janela(&mut abrir).status();
+    std::thread::sleep(Duration::from_millis(1500));
+
+    // 2. Manda o pedido ao chat, em modo agente. O texto vai pela entrada padrão
+    //    (o `-` no fim): longo e com quebras de linha, não cabe na linha de comando.
+    let mut chat = code.comando();
+    chat.args(["chat", "-m", "agent", "-r", "Pedido do Crivo (detalhes abaixo)", "-"])
+        .current_dir(&p.pasta)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let mut filho = sem_janela(&mut chat).spawn().map_err(|e| regra!("Não consegui abrir o chat do VS Code: {e}"))?;
+    if let Some(mut entrada) = filho.stdin.take() {
+        entrada.write_all(prompt.as_bytes())?;
+    }
+    let _ = filho.wait();
+    ao_progresso("Pedido enviado ao chat do Copilot no VS Code. Acompanhe e aprove lá.".into());
+
+    // 3. Espera o arquivo da resposta.
+    let inicio = Instant::now();
+    let mut ultimo_aviso = Instant::now();
+    loop {
+        if deve_parar() {
+            return Err(regra!("Espera pelo VS Code cancelada."));
+        }
+        if let Ok(texto) = std::fs::read_to_string(arquivo) {
+            if let Some(valor) = extrair_json(&texto) {
+                let _ = std::fs::remove_file(arquivo);
+                return Ok(Saida { ok: true, estruturado: Some(valor), duracao_ms: inicio.elapsed().as_millis() as u64, ..Default::default() });
+            }
+        }
+        if inicio.elapsed() > ESPERA_MAXIMA_VSCODE {
+            return Err(regra!("O VS Code não gravou a resposta em 2 horas."));
+        }
+        if ultimo_aviso.elapsed() > Duration::from_secs(60) {
+            ao_progresso(format!("Esperando o chat do VS Code… ({} min)", inicio.elapsed().as_secs() / 60));
+            ultimo_aviso = Instant::now();
+        }
+        std::thread::sleep(Duration::from_secs(2));
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    fn pedido() -> Pedido {
+        Pedido {
+            pasta: ".".into(),
+            executavel: String::new(),
+            modelo: "gpt-6.2-sol".into(),
+            esforco: String::new(),
+            sistema: "S".into(),
+            mensagem: "M".into(),
+            ferramentas: vec![],
+            negar: vec!["Bash(git commit:*)".into(), "Edit(.memoria/**)".into()],
+            edita: false,
+            schema: "{\"type\":\"object\"}".into(),
+            ambiente: vec![],
+            diretorios_extras: vec![],
+            mcp: None,
+            permitir_extra: vec![],
+        }
+    }
+
+    #[test]
+    fn json_do_ultimo_bloco_ou_do_ultimo_objeto() {
+        let t = "Pensando…\n```json\n{\"a\":1}\n```\nmais\n```json\n{\"a\":2}\n```\n";
+        assert_eq!(extrair_json(t).unwrap()["a"], 2);
+        assert_eq!(extrair_json("fim: {\"ok\": true} pronto").unwrap()["ok"], true);
+        assert!(extrair_json("nada aqui").is_none());
+    }
+
+    #[test]
+    fn argumentos_traduzem_proibicoes_e_quem_so_le() {
+        let a = argumentos_cli(&pedido(), "P");
+        assert_eq!(&a[..3], &["-p", "P", "--allow-all"]);
+        assert!(a.contains(&"--deny-tool=shell(git commit)".to_string()));
+        assert!(a.contains(&"--deny-tool=write".to_string()), "o Revisor/QA não escreve");
+        assert!(!a.iter().any(|x| x.contains("Edit(")), "regra de arquivo do Claude não vai para o Copilot");
+        assert!(a.windows(2).any(|w| w == ["--model", "gpt-6.2-sol"]));
+    }
+
+    #[test]
+    fn atalho_npm_aponta_para_o_script() {
+        let dir = std::env::temp_dir().join(format!("tfl-shim-{}", std::process::id()));
+        let script = dir.join("node_modules").join("@github").join("copilot").join("index.js");
+        std::fs::create_dir_all(script.parent().unwrap()).unwrap();
+        std::fs::write(&script, "").unwrap();
+        let atalho = dir.join("copilot.cmd");
+        std::fs::write(&atalho, "@ECHO off\r\n\"%_prog%\"  \"%dp0%\\node_modules\\@github\\copilot\\index.js\" %*\r\n").unwrap();
+        assert_eq!(script_do_atalho_npm(&atalho).unwrap(), script);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

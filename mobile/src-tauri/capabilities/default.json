@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "default",
+  "description": "A tela do celular só chama os comandos deste app (lib.rs), que já são liberados por padrão.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

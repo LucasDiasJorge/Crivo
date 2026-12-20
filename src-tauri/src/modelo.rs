@@ -1,0 +1,632 @@
+//! Os tipos de dados do app: o que fica gravado em `.memoria/` e o que vai para o front.
+//!
+//! Só dados aqui, sem E/S e quase sem lógica. Cada `struct` deriva:
+//! - `Serialize`/`Deserialize` (serde): vira JSON no disco e na ponte com o front;
+//! - `Clone`: para copiar quando preciso (são dados pequenos);
+//! - `Debug`: para `{:?}` em logs e testes.
+//!
+//! O espelho destes tipos no TypeScript fica em `src/tipos.ts`. Mudou um campo
+//! aqui? Mude lá também.
+//!
+//! `#[serde(default)]` em uma struct faz o campo que falta no JSON ganhar o valor
+//! de `Default`. É o que deixa um `estado.json` antigo continuar abrindo depois
+//! que um campo novo é criado.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+// ---------------------------------------------------------------------------
+// Etapas do fluxo
+// ---------------------------------------------------------------------------
+
+/// As etapas de uma task, em ordem. Cada uma tem um gate (veja `gates.rs`).
+///
+/// `Copy` porque é só um número por baixo: passar por valor é barato.
+/// `#[serde(rename_all = "snake_case")]` grava `"especificar"`, `"qa"`… no JSON.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub enum Etapa {
+    /// `#[default]`: a etapa de uma task nova (usada pelo `Default` da `Task`).
+    #[default]
+    Especificar,
+    Planejar,
+    Implementar,
+    Revisar,
+    Qa,
+    Concluida,
+}
+
+impl Etapa {
+    /// Todas, na ordem do fluxo.
+    pub const TODAS: [Etapa; 6] = [
+        Etapa::Especificar,
+        Etapa::Planejar,
+        Etapa::Implementar,
+        Etapa::Revisar,
+        Etapa::Qa,
+        Etapa::Concluida,
+    ];
+
+    /// Posição da etapa em `TODAS` (0 a 5).
+    pub fn indice(self) -> usize {
+        Self::TODAS.iter().position(|e| *e == self).unwrap_or(0)
+    }
+
+    /// A etapa seguinte, ou `None` se já é a última.
+    pub fn proxima(self) -> Option<Etapa> {
+        Self::TODAS.get(self.indice() + 1).copied()
+    }
+
+    /// A etapa anterior, ou `None` se já é a primeira.
+    pub fn anterior(self) -> Option<Etapa> {
+        self.indice().checked_sub(1).map(|i| Self::TODAS[i])
+    }
+
+    /// Nome para mostrar ao dev.
+    pub fn nome(self) -> &'static str {
+        match self {
+            Etapa::Especificar => "Especificar",
+            Etapa::Planejar => "Planejar",
+            Etapa::Implementar => "Implementar",
+            Etapa::Revisar => "Revisar",
+            Etapa::Qa => "QA",
+            Etapa::Concluida => "Concluída",
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// A equipe (funcionários de IA)
+// ---------------------------------------------------------------------------
+
+/// O papel de cada funcionário de IA. O perfil completo (skill, ferramentas,
+/// schema da resposta) fica em `equipe.rs`.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum Papel {
+    Especificador,
+    Planejador,
+    Desenvolvedor,
+    Revisor,
+    Qa,
+    Arquivista,
+    /// Fora das tasks: prepara o projeto para a IA (analises.rs).
+    Harness,
+    /// Fora das tasks: mapeia fluxos e regras de negócio (analises.rs).
+    Analista,
+}
+
+/// A ferramenta de IA que um funcionário usa (veja `ferramentas.rs`).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Ferramenta {
+    /// Claude Code CLI (`claude -p`): resposta por JSON Schema, custo, bloqueios no CLI e ambiente.
+    #[default]
+    ClaudeCode,
+    /// GitHub Copilot CLI (`copilot -p`): roda no terminal, sem custo nem schema.
+    CopilotCli,
+    /// Chat do GitHub Copilot no VS Code (modo agente): você acompanha e aprova lá.
+    CopilotVscode,
+}
+
+/// O que o dev pode ajustar em cada funcionário, por projeto.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct ConfigFuncionario {
+    /// Com que ferramenta ele trabalha.
+    pub ferramenta: Ferramenta,
+    /// Modelo: `haiku`, `sonnet`, `opus` ou um id completo (depende da ferramenta;
+    /// no chat do VS Code vale o que estiver escolhido lá).
+    pub modelo: String,
+    /// Esforço de raciocínio (`low`, `medium`, `high`). Vazio = padrão do CLI.
+    pub esforco: String,
+    /// A "constituição do funcionário": artigos que só ele cumpre (DEV1, QA1…).
+    /// Valem depois da Constituição do projeto e antes da skill.
+    pub artigos: Vec<String>,
+    /// Ids dos conceitos da biblioteca pessoal que ele aplica (TDD, AAA…).
+    pub conceitos: Vec<String>,
+}
+
+impl Default for ConfigFuncionario {
+    fn default() -> Self {
+        Self {
+            ferramenta: Ferramenta::ClaudeCode,
+            modelo: "sonnet".into(),
+            esforco: String::new(),
+            artigos: Vec::new(),
+            conceitos: Vec::new(),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Configuração do projeto (.memoria/projeto.json)
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct ConfigProjeto {
+    /// Versão do formato, para migrações futuras.
+    pub versao: u32,
+    /// Comando que prova que o código está são (gate da etapa Implementar).
+    /// Ex.: `cargo test`, `npm test`. Vazio = sem verificação automática.
+    pub comando_teste: String,
+    /// Branch de onde a task saiu: o diff do Revisor é contra ela.
+    pub branch_base: String,
+    /// Nota mínima (0 a 10) do Revisor para passar no gate.
+    pub nota_minima: f64,
+    /// Máximo de caracteres do diff mandados ao Revisor (economia de tokens).
+    pub limite_diff: usize,
+    /// Caminho do executável `claude`, se não estiver no PATH.
+    pub executavel_claude: String,
+    /// Caminho do executável `copilot` (GitHub Copilot CLI), se não estiver no PATH.
+    pub executavel_copilot: String,
+    /// De onde vêm as tasks deste projeto (Jira, GitHub). Veja `integracoes.rs`.
+    pub fontes: FontesDoProjeto,
+    /// Como o QA testa com o projeto rodando (opcional; veja `rodando.rs`).
+    pub qa_rodando: QaRodando,
+    /// Ajustes por funcionário. O que faltar usa o padrão de `equipe.rs`.
+    pub equipe: BTreeMap<Papel, ConfigFuncionario>,
+}
+
+impl Default for ConfigProjeto {
+    fn default() -> Self {
+        Self {
+            versao: 1,
+            comando_teste: String::new(),
+            branch_base: "main".into(),
+            nota_minima: 7.0,
+            limite_diff: 60_000,
+            executavel_claude: String::new(),
+            executavel_copilot: String::new(),
+            fontes: FontesDoProjeto::default(),
+            qa_rodando: QaRodando::default(),
+            equipe: BTreeMap::new(),
+        }
+    }
+}
+
+/// O QA com o projeto no ar: o app sobe o projeto antes do QA (e derruba
+/// depois) e, se pedido, dá ao QA um navegador (Playwright MCP).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct QaRodando {
+    /// Comando que sobe o projeto (ex.: `npm run dev`). Vazio = o app não sobe nada.
+    pub comando: String,
+    /// Endereço que responde quando o projeto está no ar (ex.: `http://localhost:5173`).
+    pub url: String,
+    /// Dar ao QA um navegador (Playwright MCP, só com o Claude Code).
+    pub navegador: bool,
+    /// Mostrar a janela do navegador enquanto o QA testa (senão, invisível).
+    pub navegador_visivel: bool,
+    /// Quanto esperar o projeto responder, em segundos.
+    pub espera_segundos: u64,
+}
+
+impl Default for QaRodando {
+    fn default() -> Self {
+        Self { comando: String::new(), url: String::new(), navegador: false, navegador_visivel: false, espera_segundos: 90 }
+    }
+}
+
+/// O quadro/JQL do Jira e o repositório do GitHub de onde vêm as tasks do projeto.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct FontesDoProjeto {
+    /// Id do quadro (board) do Jira. Vazio = usar só a JQL.
+    pub jira_quadro: String,
+    /// JQL (filtro). Ex.: `project = ABC AND assignee = currentUser()`.
+    pub jira_jql: String,
+    /// `dono/repositorio` no GitHub.
+    pub github_repositorio: String,
+    /// Busca do GitHub. Ex.: `is:open assignee:@me`.
+    pub github_filtro: String,
+}
+
+/// De que sistema veio uma task.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum OrigemExterna {
+    Jira,
+    Github,
+}
+
+/// A task nasceu de uma task do Jira ou de uma issue do GitHub.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct VinculoExterno {
+    pub origem: OrigemExterna,
+    /// `ABC-123` ou `#42`.
+    pub chave: String,
+    pub url: String,
+}
+
+// ---------------------------------------------------------------------------
+// A task (.memoria/tasks/<id>/estado.json)
+// ---------------------------------------------------------------------------
+
+/// Estado de uma task. O texto da spec fica à parte, em `spec.md`, porque é o
+/// dev quem escreve e edita: aqui só o que o app controla.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Task {
+    /// `NNN-slug`, ex.: `003-login-com-google`. É também o nome da pasta.
+    pub id: String,
+    pub titulo: String,
+    /// Data e hora em RFC 3339 (ex.: `2026-12-20T10:31:00-03:00`).
+    pub criada_em: String,
+    pub etapa: Etapa,
+    /// O dev aprovou o plano (gate humano da etapa Planejar).
+    pub plano_aprovado: bool,
+    /// Quando o código foi alterado por último por um funcionário.
+    /// Serve para saber se o QA e a revisão ficaram velhos.
+    pub codigo_alterado_em: Option<String>,
+    /// Último resultado do comando de teste do projeto.
+    pub verificacao: Option<Verificacao>,
+    /// O que o Desenvolvedor relatou na última implementação ou correção.
+    pub implementacao: Option<RelatoImplementacao>,
+    /// Rodadas de code review, da primeira à última.
+    pub revisoes: Vec<Revisao>,
+    /// Rodadas de QA, da primeira à última.
+    pub qa: Vec<RodadaQa>,
+    /// Sugestão de um funcionário esperando o dev aplicar ou descartar.
+    pub proposta: Option<Proposta>,
+    /// Resumo de cada execução de IA: custo, tokens, duração.
+    pub execucoes: Vec<Execucao>,
+    /// Linha do tempo legível: avanços, gates pulados, decisões.
+    pub historico: Vec<Evento>,
+    /// Os outros projetos desta task (o principal é o que tem a `.memoria`).
+    pub projetos: Vec<ProjetoDaTask>,
+    /// A task do Jira ou a issue do GitHub de onde esta task nasceu.
+    pub origem: Option<VinculoExterno>,
+    /// O que ficou para depois sem travar a task (P1, P2…).
+    pub pendencias: Vec<Pendencia>,
+    /// Suas intervenções no meio da task (N1, N2…): vão no prompt de todos.
+    pub notas: Vec<Nota>,
+}
+
+/// De onde vem uma pendência.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TipoPendencia {
+    /// Depende de algo de fora: outro time, outro sistema, ambiente, acesso.
+    #[default]
+    Externa,
+    /// Depende de uma decisão de negócio que ainda não veio.
+    Negocio,
+}
+
+/// Algo que ficou para depois sem travar a próxima etapa. Fica à vista no
+/// cabeçalho, vai no prompt (para ninguém "consertar" o que depende de fora) e
+/// na descrição do PR. Quando resolve, o item volta a valer.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct Pendencia {
+    /// `P1`, `P2`…
+    pub id: String,
+    pub tipo: TipoPendencia,
+    /// O que falta e de quem depende.
+    pub texto: String,
+    /// O que ela deixa de travar: um achado (`R1-03`), um critério (`CA-02`)
+    /// ou uma checagem do gate (`gate:<descrição>`). Vazio = só um registro.
+    pub refere: String,
+    /// Em que etapa foi criada (uma checagem do gate só vale na etapa dela).
+    pub etapa: Etapa,
+    pub criada_em: String,
+    pub resolvida_em: Option<String>,
+    pub resolucao: String,
+}
+
+impl Pendencia {
+    pub fn aberta(&self) -> bool {
+        self.resolvida_em.is_none()
+    }
+}
+
+/// Uma intervenção sua no meio da task: mudança de rumo ou de negócio. As
+/// ativas vão no prompt de todo funcionário, acima do plano.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct Nota {
+    /// `N1`, `N2`…
+    pub id: String,
+    pub em: String,
+    pub etapa: Etapa,
+    pub texto: String,
+    /// Também foi escrita na spec (seção "Mudanças durante a task")?
+    pub na_spec: bool,
+    pub ativa: bool,
+}
+
+/// Um outro projeto que a task também altera (veja `multiprojeto.rs`).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct ProjetoDaTask {
+    /// Caminho da pasta do projeto.
+    pub pasta: String,
+    /// O que ele é nesta task (ex.: "API do backend"): vai para o prompt.
+    pub papel: String,
+}
+
+/// Resultado de rodar o `comando_teste` do projeto.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Verificacao {
+    pub comando: String,
+    pub ok: bool,
+    pub codigo_saida: Option<i32>,
+    /// Final da saída (stdout + stderr), cortado para não pesar.
+    pub saida: String,
+    pub em: String,
+    pub duracao_ms: u64,
+}
+
+/// O que o Desenvolvedor disse que fez.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct RelatoImplementacao {
+    pub resumo: String,
+    pub arquivos_alterados: Vec<String>,
+    pub testes_rodados: String,
+    pub pendencias: Vec<String>,
+    /// `true` quando foi uma correção (de verificação, revisão ou QA).
+    pub correcao: bool,
+    pub em: String,
+}
+
+// --- Code review -----------------------------------------------------------
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Severidade {
+    /// Bug, critério de aceite violado ou regra do projeto quebrada.
+    Bloqueia,
+    /// Deveria ser corrigido, mas não impede o merge sozinho.
+    Importante,
+    /// Melhoria opcional.
+    Sugestao,
+}
+
+/// O que o dev decidiu sobre um achado do Revisor.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum DecisaoAchado {
+    /// Ainda não decidiu.
+    #[default]
+    Pendente,
+    /// Vai corrigir: entra no "Corrigir aceitos".
+    Aceito,
+    /// Falso positivo ou não vale a pena (com motivo).
+    Descartado,
+    /// Você mesmo corrigiu: não precisa do Desenvolvedor nem trava o gate.
+    Corrigido,
+    /// Depende de outra coisa (outro time, mudança de negócio): virou uma
+    /// pendência da task e não trava o gate. Veja `Pendencia`.
+    Adiado,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Achado {
+    /// `R<rodada>-<n>`, ex.: `R1-03`.
+    pub id: String,
+    pub severidade: Severidade,
+    pub arquivo: String,
+    pub linha: Option<u32>,
+    pub problema: String,
+    /// Cenário concreto em que o problema acontece. Achado sem cenário não entra.
+    pub cenario: String,
+    pub sugestao: String,
+    /// Regra do CLAUDE.md, decisão da `.memoria` ou critério (CA-xx) que fere.
+    pub regra: String,
+    #[serde(default)]
+    pub decisao: DecisaoAchado,
+    #[serde(default)]
+    pub motivo_descarte: String,
+    /// Sua dica para a correção ("use o validador que já existe em X"). Vai
+    /// junto com o achado para o Desenvolvedor.
+    #[serde(default)]
+    pub orientacao: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Revisao {
+    pub rodada: u32,
+    pub em: String,
+    /// 0 a 10.
+    pub nota: f64,
+    pub resumo: String,
+    pub achados: Vec<Achado>,
+}
+
+// --- QA --------------------------------------------------------------------
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum StatusCriterio {
+    Passou,
+    Falhou,
+    NaoTestado,
+}
+
+/// Uma linha da tabela de evidências: um critério de aceite em uma rodada.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct ResultadoCriterio {
+    /// `CA-01`…
+    pub id: String,
+    /// Texto do critério no momento do teste.
+    pub criterio: String,
+    pub status: StatusCriterio,
+    /// Como foi testado: o comando, o teste automatizado ou o passo manual.
+    pub como: String,
+    /// A prova: trecho da saída, nome do teste que passou, arquivo:linha.
+    pub evidencia: String,
+    #[serde(default)]
+    pub observacao: String,
+    /// Sua dica para a correção deste critério (vai para o Desenvolvedor).
+    #[serde(default)]
+    pub orientacao: String,
+    /// O seu ajuste no resultado do QA (conferido à mão, adiado).
+    #[serde(default)]
+    pub ajuste: AjusteCriterio,
+    /// A evidência que você conferiu à mão, ou o motivo do adiamento.
+    #[serde(default)]
+    pub nota_ajuste: String,
+}
+
+/// O que você decidiu sobre um critério que o QA não aprovou.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum AjusteCriterio {
+    /// Vale o que o QA disse.
+    #[default]
+    Nenhum,
+    /// Você conferiu e passou (a evidência fica em `nota_ajuste`).
+    ConferidoAMao,
+    /// Depende de outra coisa: virou pendência e não trava o gate.
+    Adiado,
+}
+
+impl ResultadoCriterio {
+    /// Ainda precisa de correção? (Reprovado e sem ajuste seu.)
+    pub fn precisa_correcao(&self) -> bool {
+        self.status != StatusCriterio::Passou && self.ajuste == AjusteCriterio::Nenhum
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct RodadaQa {
+    pub rodada: u32,
+    pub em: String,
+    pub resultados: Vec<ResultadoCriterio>,
+}
+
+// --- Propostas e memória ---------------------------------------------------
+
+/// Uma sugestão de funcionário que só vale depois que o dev aplica.
+///
+/// `#[serde(tag = "tipo")]` grava o enum como `{"tipo": "spec", "texto": ...}`:
+/// o campo `tipo` diz qual variante é. No TypeScript isso vira uma "union
+/// discriminada" (veja `Proposta` em `src/tipos.ts`).
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(tag = "tipo", rename_all = "snake_case")]
+pub enum Proposta {
+    /// Nova versão inteira do `spec.md`.
+    Spec { texto: String, mudancas: Vec<String> },
+    /// Conteúdo da seção `## Plano` do `spec.md`.
+    Plano { texto: String },
+    /// Itens para gravar na memória do projeto (só na etapa Concluída).
+    Memoria { itens: Vec<ItemMemoria> },
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TipoMemoria {
+    /// Escolha de arquitetura ou de produto, com o porquê → `.memoria/decisoes.md`.
+    Decisao,
+    /// Fato útil para as próximas tasks (como rodar, armadilha) → `CLAUDE.md`.
+    Aprendizado,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct ItemMemoria {
+    pub tipo: TipoMemoria,
+    pub titulo: String,
+    pub texto: String,
+    #[serde(default)]
+    pub motivo: String,
+}
+
+// --- Registro ----------------------------------------------------------------
+
+/// Resumo de uma execução de IA, para o custo da task.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Execucao {
+    pub papel: Papel,
+    /// Com que ferramenta rodou (execuções antigas: Claude Code).
+    #[serde(default)]
+    pub ferramenta: Ferramenta,
+    /// A ação que rodou (`implementar`, `corrigir_revisao`…).
+    pub acao: String,
+    pub em: String,
+    pub modelo: String,
+    pub ok: bool,
+    pub custo_usd: f64,
+    pub tokens_entrada: u64,
+    pub tokens_saida: u64,
+    pub duracao_ms: u64,
+    #[serde(default)]
+    pub erro: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Evento {
+    pub em: String,
+    pub texto: String,
+}
+
+/// Data e hora local agora, em RFC 3339. Todas as datas do app saem daqui,
+/// então comparar duas como texto (`a > b`) dá a ordem certa.
+pub fn agora() -> String {
+    chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
+}
+
+impl Task {
+    /// Acrescenta uma linha ao histórico, com a hora de agora.
+    pub fn registrar(&mut self, texto: impl Into<String>) {
+        self.historico.push(Evento { em: agora(), texto: texto.into() });
+    }
+
+    /// Cria uma pendência e devolve o id (`P<n>`).
+    pub fn nova_pendencia(&mut self, tipo: TipoPendencia, texto: &str, refere: &str) -> String {
+        let id = format!("P{}", self.pendencias.len() + 1);
+        self.pendencias.push(Pendencia {
+            id: id.clone(),
+            tipo,
+            texto: texto.trim().to_string(),
+            refere: refere.to_string(),
+            etapa: self.etapa,
+            criada_em: agora(),
+            ..Default::default()
+        });
+        id
+    }
+
+    /// Soma do custo de todas as execuções, em dólares.
+    pub fn custo_total(&self) -> f64 {
+        self.execucoes.iter().map(|e| e.custo_usd).sum()
+    }
+
+    /// Soma dos tokens (entrada + saída) de todas as execuções.
+    pub fn tokens_total(&self) -> u64 {
+        self.execucoes.iter().map(|e| e.tokens_entrada + e.tokens_saida).sum()
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn etapas_andam_nos_dois_sentidos() {
+        assert_eq!(Etapa::Especificar.proxima(), Some(Etapa::Planejar));
+        assert_eq!(Etapa::Qa.proxima(), Some(Etapa::Concluida));
+        assert_eq!(Etapa::Concluida.proxima(), None);
+        assert_eq!(Etapa::Especificar.anterior(), None);
+        assert_eq!(Etapa::Revisar.anterior(), Some(Etapa::Implementar));
+    }
+
+    #[test]
+    fn proposta_grava_com_o_campo_tipo() {
+        let p = Proposta::Plano { texto: "x".into() };
+        let json = serde_json::to_string(&p).unwrap();
+        assert_eq!(json, r#"{"tipo":"plano","texto":"x"}"#);
+    }
+
+    #[test]
+    fn task_antiga_sem_campos_novos_ainda_abre() {
+        // Um estado.json mínimo: o resto vem do Default graças ao #[serde(default)].
+        let t: Task = serde_json::from_str(r#"{"id":"001-a","titulo":"A"}"#).unwrap();
+        assert_eq!(t.etapa, Etapa::Especificar);
+        assert!(t.revisoes.is_empty());
+    }
+}

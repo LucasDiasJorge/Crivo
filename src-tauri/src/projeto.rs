@@ -1,0 +1,224 @@
+//! Abrir e preparar um projeto.
+//!
+//! "Preparar" cria a `.memoria/` (e, se você quiser, um `CLAUDE.md` enxuto). Nada
+//! é criado sem você clicar: o app mostra a lista antes. E nada que já existe é
+//! sobrescrito.
+
+use std::path::Path;
+
+use serde::Serialize;
+
+use crate::armazem::{self, PASTA_MEMORIA};
+use crate::erro::Resultado;
+use crate::git;
+use crate::modelo::{ConfigProjeto, Etapa};
+
+const MODELO_CLAUDE_MD: &str = include_str!("../modelos/CLAUDE.md");
+const MODELO_DECISOES: &str = include_str!("../modelos/decisoes.md");
+const MODELO_README_MEMORIA: &str = include_str!("../modelos/memoria-README.md");
+pub const MODELO_CONSTITUICAO: &str = include_str!("../modelos/constituicao.md");
+
+/// Arquivos de instrução que os agentes leem. O app mostra quais existem.
+const ARQUIVOS_DE_CONTEXTO: &[(&str, &str)] = &[
+    ("CLAUDE.md", "Instruções do projeto para o Claude Code (lido em toda execução)"),
+    ("CLAUDE.local.md", "Instruções suas, fora do Git"),
+    ("AGENTS.md", "Instruções para agentes (padrão aberto)"),
+    (".github/copilot-instructions.md", "Instruções do Copilot"),
+    ("README.md", "Visão geral do projeto"),
+    (".memoria/constituicao.md", "Constituição: regras de todo funcionário e arquivos protegidos"),
+    (".memoria/decisoes.md", "Decisões do projeto"),
+];
+
+/// Um arquivo de contexto e se ele existe.
+#[derive(Serialize, Clone, Debug)]
+pub struct ArquivoContexto {
+    pub caminho: String,
+    pub descricao: String,
+    pub existe: bool,
+    pub linhas: usize,
+}
+
+/// Uma task na lista do projeto.
+#[derive(Serialize, Clone, Debug)]
+pub struct ItemTask {
+    pub id: String,
+    pub titulo: String,
+    pub etapa: Etapa,
+    pub criada_em: String,
+    pub custo_usd: f64,
+}
+
+/// O que a tela do projeto mostra.
+#[derive(Serialize, Clone, Debug)]
+pub struct ResumoProjeto {
+    pub nome: String,
+    pub pasta: String,
+    /// A `.memoria/` já existe?
+    pub preparado: bool,
+    pub repositorio_git: bool,
+    pub branch: Option<String>,
+    pub arquivos_contexto: Vec<ArquivoContexto>,
+    pub tasks: Vec<ItemTask>,
+    pub config: ConfigProjeto,
+    /// Quantas decisões há em `decisoes.md`.
+    pub decisoes: usize,
+    /// O que "Preparar" criaria (para mostrar antes de criar).
+    pub a_criar: Vec<String>,
+    /// Tasks de outros projetos que também mexem neste (preenchido por quem
+    /// conhece os recentes: comandos::abrir_projeto).
+    pub tasks_de_outros: Vec<crate::multiprojeto::TaskDeOutroProjeto>,
+}
+
+/// Lê tudo o que a tela do projeto precisa.
+pub fn resumo(pasta: &Path) -> ResumoProjeto {
+    let preparado = armazem::pasta_memoria(pasta).is_dir();
+    let decisoes = armazem::ler_ou_vazio(&armazem::arquivo_decisoes(pasta)).lines().filter(|l| l.starts_with("## ")).count();
+    let tasks = armazem::listar_tasks(pasta)
+        .into_iter()
+        .map(|t| ItemTask { custo_usd: t.custo_total(), id: t.id, titulo: t.titulo, etapa: t.etapa, criada_em: t.criada_em })
+        .collect();
+    let mut config = armazem::ler_config(pasta);
+    if !preparado && config.comando_teste.is_empty() {
+        config.comando_teste = detectar_comando_teste(pasta);
+    }
+    ResumoProjeto {
+        nome: pasta.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        pasta: pasta.display().to_string(),
+        preparado,
+        repositorio_git: git::eh_repositorio(pasta),
+        branch: git::branch_atual(pasta),
+        arquivos_contexto: arquivos_contexto(pasta),
+        tasks,
+        config,
+        decisoes,
+        a_criar: a_criar(pasta),
+        tasks_de_outros: Vec::new(),
+    }
+}
+
+/// O que `preparar` criaria nesta pasta (o que já existe fica de fora).
+fn a_criar(pasta: &Path) -> Vec<String> {
+    let candidatos = [
+        format!("{PASTA_MEMORIA}/README.md"),
+        format!("{PASTA_MEMORIA}/projeto.json"),
+        format!("{PASTA_MEMORIA}/decisoes.md"),
+        format!("{PASTA_MEMORIA}/constituicao.md"),
+        "CLAUDE.md".to_string(),
+    ];
+    candidatos.into_iter().filter(|c| !pasta.join(c).exists()).collect()
+}
+
+/// Cria a `.memoria/` e, se pedido, o `CLAUDE.md`. Devolve o que foi criado.
+pub fn preparar(pasta: &Path, criar_claude_md: bool) -> Resultado<Vec<String>> {
+    let mut criados = Vec::new();
+    let memoria = armazem::pasta_memoria(pasta);
+    std::fs::create_dir_all(armazem::pasta_tasks(pasta))?;
+
+    let readme = memoria.join("README.md");
+    if !readme.exists() {
+        armazem::gravar(&readme, MODELO_README_MEMORIA)?;
+        criados.push(format!("{PASTA_MEMORIA}/README.md"));
+    }
+    if !armazem::arquivo_config(pasta).exists() {
+        let config = ConfigProjeto {
+            comando_teste: detectar_comando_teste(pasta),
+            branch_base: detectar_branch_base(pasta),
+            ..Default::default()
+        };
+        armazem::gravar_config(pasta, &config)?;
+        criados.push(format!("{PASTA_MEMORIA}/projeto.json"));
+    }
+    let decisoes = armazem::arquivo_decisoes(pasta);
+    if !decisoes.exists() {
+        armazem::gravar(&decisoes, MODELO_DECISOES)?;
+        criados.push(format!("{PASTA_MEMORIA}/decisoes.md"));
+    }
+    let constituicao = armazem::arquivo_constituicao(pasta);
+    if !constituicao.exists() {
+        armazem::gravar(&constituicao, MODELO_CONSTITUICAO)?;
+        criados.push(format!("{PASTA_MEMORIA}/constituicao.md"));
+    }
+    let claude_md = pasta.join("CLAUDE.md");
+    if criar_claude_md && !claude_md.exists() {
+        let comando = armazem::ler_config(pasta).comando_teste;
+        let texto = MODELO_CLAUDE_MD.replace("{{comando_teste}}", if comando.is_empty() { "(defina)" } else { &comando });
+        armazem::gravar(&claude_md, &texto)?;
+        criados.push("CLAUDE.md".into());
+    }
+    Ok(criados)
+}
+
+/// Os arquivos de instrução conhecidos, com o tamanho de cada um.
+pub fn arquivos_contexto(pasta: &Path) -> Vec<ArquivoContexto> {
+    ARQUIVOS_DE_CONTEXTO
+        .iter()
+        .map(|(caminho, descricao)| {
+            let texto = std::fs::read_to_string(pasta.join(caminho));
+            ArquivoContexto {
+                caminho: caminho.to_string(),
+                descricao: descricao.to_string(),
+                existe: texto.is_ok(),
+                linhas: texto.map(|t| t.lines().count()).unwrap_or(0),
+            }
+        })
+        .collect()
+}
+
+/// Adivinha o comando de teste pelo tipo de projeto. O dev pode trocar depois.
+pub fn detectar_comando_teste(pasta: &Path) -> String {
+    let tem = |nome: &str| pasta.join(nome).exists();
+    if tem("Cargo.toml") {
+        return "cargo test".into();
+    }
+    if tem("package.json") {
+        let pacote = armazem::ler_ou_vazio(&pasta.join("package.json"));
+        if pacote.contains("\"test\"") {
+            return "npm test".into();
+        }
+    }
+    if tem("go.mod") {
+        return "go test ./...".into();
+    }
+    if tem("pyproject.toml") || tem("pytest.ini") {
+        return "pytest".into();
+    }
+    // .NET: qualquer .sln ou .csproj na raiz.
+    let tem_dotnet = std::fs::read_dir(pasta)
+        .map(|it| it.filter_map(|e| e.ok()).any(|e| e.path().extension().map(|x| x == "sln" || x == "csproj").unwrap_or(false)))
+        .unwrap_or(false);
+    if tem_dotnet {
+        return "dotnet test".into();
+    }
+    String::new()
+}
+
+/// A branch base: a atual, se for `main`/`master`/`develop`; senão `main`.
+fn detectar_branch_base(pasta: &Path) -> String {
+    match git::branch_atual(pasta).as_deref() {
+        Some(b @ ("main" | "master" | "develop")) => b.to_string(),
+        _ => "main".into(),
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn preparar_cria_so_o_que_falta_e_nao_sobrescreve() {
+        let dir = std::env::temp_dir().join(format!("tfl-projeto-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Cargo.toml"), "[package]").unwrap();
+        std::fs::write(dir.join("CLAUDE.md"), "meu").unwrap();
+
+        let criados = preparar(&dir, true).unwrap();
+        assert!(criados.contains(&".memoria/decisoes.md".to_string()));
+        assert!(!criados.contains(&"CLAUDE.md".to_string()), "CLAUDE.md já existia");
+        assert_eq!(std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap(), "meu");
+        assert_eq!(armazem::ler_config(&dir).comando_teste, "cargo test");
+
+        assert!(preparar(&dir, true).unwrap().is_empty(), "segunda vez não cria nada");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

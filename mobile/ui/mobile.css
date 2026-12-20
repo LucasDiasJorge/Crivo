@@ -1,0 +1,319 @@
+/*
+ * mobile.css: o que muda do app do PC para a tela do celular.
+ * Cores, fontes e componentes vêm de base/ (o mesmo design do PC).
+ */
+
+body {
+  /* Respeita o entalhe e a barra de gestos do Android. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  font-size: 15px;
+}
+
+/* Barra do topo: voltar, título e o ponto da conexão. */
+.topo {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  min-height: 56px;
+  padding: 0 var(--e3);
+  background: color-mix(in srgb, var(--fundo-solido) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--borda);
+}
+
+.topo h1 {
+  flex: 1;
+  font-size: 19px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topo .voltar {
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: none;
+  font-size: 22px;
+  color: var(--texto);
+  border-radius: 50%;
+}
+
+.ponto-conexao {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.tela {
+  padding: var(--e4) var(--e3) 120px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--e4);
+}
+
+/* As telas montam os cartões dentro de uma .coluna, como no PC. Mas o
+   layout.css do PC não vem para o celular (scripts/estilos-mobile.mjs copia só
+   tokens, temas, base e componentes), então a coluna é definida aqui. Sem ela,
+   os cartões ficam colados um no outro. */
+.coluna {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e4);
+  min-width: 0;
+}
+
+.cartao {
+  padding: var(--e4);
+}
+
+/* Botões grandes o bastante para o dedo. */
+.botao {
+  min-height: 44px;
+  padding: 10px 16px;
+}
+
+.botao.largo {
+  width: 100%;
+}
+
+.botao.pequeno {
+  min-height: 36px;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px; /* 16px evita o zoom automático ao focar */
+  width: 100%;
+}
+
+/* Item tocável de lista (projeto, task). */
+.item-toque {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--e3);
+  width: 100%;
+  text-align: left;
+  padding: var(--e4);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.item-toque strong {
+  display: block;
+}
+
+/* A marca, igual à da barra de título do PC. */
+.marca {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--fonte-titulo);
+  font-size: 20px;
+}
+
+.marca .ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--destaque);
+}
+
+/* Listas tocáveis (projetos, tasks), com o mesmo desenho da barra lateral do PC. */
+.lista-toque {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lista-toque .item-toque {
+  border: none;
+  background: none;
+  padding: 12px 8px;
+  border-radius: var(--raio-m);
+}
+
+.lista-toque .item-toque:active {
+  background: var(--superficie-3);
+}
+
+/* O texto ocupa o que sobra e pode encolher (sem isso, um caminho longo
+   empurra a seta para fora do cartão). */
+.item-toque > div {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Caminhos de pasta não têm espaços: quebram em qualquer ponto. */
+.item-toque .mono {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.item-toque .seta {
+  flex: none;
+}
+
+.item-toque .nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-toque .seta {
+  color: var(--texto-3);
+  font-size: 20px;
+}
+
+.etapa-mini {
+  flex-shrink: 0;
+  font-size: var(--tamanho-p);
+  color: var(--texto-3);
+}
+
+.lateral-concluidas {
+  background: none;
+  border: none;
+  padding: 10px 8px;
+  color: var(--texto-3);
+  font-size: var(--tamanho-p);
+  text-align: left;
+  width: 100%;
+}
+
+.item-entrada {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--e3);
+}
+
+/* A barra de etapas do PC, compacta: só a etapa atual mostra o nome. */
+.etapas {
+  margin: 0;
+}
+
+.etapa .nome-etapa,
+.etapa .quem {
+  display: none;
+}
+
+.etapa.atual .nome-etapa {
+  display: block;
+  font-size: var(--tamanho-p);
+  white-space: nowrap;
+}
+
+/* A faixa de pendências do PC, mais apertada. */
+.faixa-pendencias {
+  margin: 0;
+}
+
+.faixa-pendencias.vazia {
+  flex-wrap: wrap;
+  gap: var(--e2);
+}
+
+/* Tela estreita: título numa linha, botões na de baixo. */
+.faixa-pendencias .cartao-topo {
+  flex-wrap: wrap;
+  gap: var(--e2);
+}
+
+.faixa-pendencias .cartao-topo .rotulo {
+  flex-basis: 100%;
+}
+
+/* Cada pendência: o selo em cima; o texto e o botão embaixo, lado a lado. */
+.lista-pendencias li {
+  grid-template-columns: 1fr auto;
+  row-gap: 2px;
+  padding-top: 6px;
+}
+
+.lista-pendencias li + li {
+  border-top: 1px solid var(--borda);
+}
+
+.lista-pendencias li .selo {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.lista-pendencias li .selo {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+/* Rodapé fixo: voltar / avançar etapa. */
+.rodape-movel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: var(--e2);
+  padding: var(--e3) var(--e3) calc(var(--e3) + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--fundo-solido) 94%, transparent);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--borda);
+  z-index: 10;
+}
+
+.rodape-movel .botao {
+  flex: 1;
+}
+
+/* Folha de progresso de uma execução de IA (sobe do pé da tela). */
+.folha-progresso {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--superficie-flutuante);
+  border-top: 1px solid var(--borda);
+  border-radius: 16px 16px 0 0;
+  box-shadow: var(--sombra);
+  z-index: 20;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.folha-progresso .execucao-log {
+  overflow-y: auto;
+}
+
+.avisos {
+  left: var(--e3);
+  right: var(--e3);
+  top: auto;
+  bottom: 96px;
+  max-width: none;
+}
+
+dialog {
+  width: calc(100vw - 24px);
+}
+
+.editor {
+  min-height: 50vh;
+  font-size: 14px;
+}
+
+.achado dl {
+  grid-template-columns: 1fr;
+}

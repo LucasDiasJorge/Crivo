@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "itens": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "properties": {
+          "tipo": { "type": "string", "enum": ["decisao", "aprendizado"] },
+          "titulo": { "type": "string" },
+          "texto": { "type": "string" },
+          "motivo": { "type": "string" }
+        },
+        "required": ["tipo", "titulo", "texto", "motivo"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["itens"],
+  "additionalProperties": false
+}

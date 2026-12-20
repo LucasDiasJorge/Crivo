@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "resultados": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "description": "CA-01, CA-02..." },
+          "status": { "type": "string", "enum": ["passou", "falhou", "nao_testado"] },
+          "como": { "type": "string" },
+          "evidencia": { "type": "string" },
+          "observacao": { "type": "string" }
+        },
+        "required": ["id", "status", "como", "evidencia", "observacao"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["resultados"],
+  "additionalProperties": false
+}

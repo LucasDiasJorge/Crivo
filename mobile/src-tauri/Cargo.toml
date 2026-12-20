@@ -1,0 +1,33 @@
+[package]
+name = "crivo-mobile"
+version = "1.0.0"
+description = "Crivo para celular: controle remoto do Crivo do PC, pelo Wi-Fi"
+edition = "2021"
+rust-version = "1.80"
+
+# No Android o app é uma biblioteca nativa (cdylib) carregada pela parte Java
+# que o Tauri gera; no PC (para testar), `src/main.rs` chama a mesma `run()`.
+[lib]
+name = "crivo_mobile_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Cliente HTTP síncrono e pequeno. Sem TLS: a conversa com o PC é HTTP no Wi-Fi.
+# (Fica no Rust, e não no fetch da WebView, porque o Android bloqueia HTTP sem
+# criptografia nas WebViews de apps; no Rust não há esse bloqueio nem CORS.)
+ureq = { version = "2", default-features = false, features = ["json"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-barcode-scanner = "2.4.6"

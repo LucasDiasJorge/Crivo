@@ -1,0 +1,104 @@
+{
+  "type": "object",
+  "properties": {
+    "titulo": { "type": "string" },
+    "resumo": { "type": "string" },
+    "numeros": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "properties": { "valor": { "type": "string" }, "rotulo": { "type": "string" } },
+        "required": ["valor", "rotulo"],
+        "additionalProperties": false
+      }
+    },
+    "camadas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "nome": { "type": "string" },
+          "componentes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "nome": { "type": "string" }, "papel": { "type": "string" } },
+              "required": ["nome", "papel"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["nome", "componentes"],
+        "additionalProperties": false
+      }
+    },
+    "o_que_e": { "type": "array", "items": { "type": "string" } },
+    "fluxos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "nome": { "type": "string" },
+          "titulo": { "type": "string" },
+          "passos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tipo": { "type": "string", "enum": ["inicio", "passo", "decisao", "risco", "fim"] },
+                "texto": { "type": "string" },
+                "senao": { "type": "string" },
+                "onde": { "type": "string" },
+                "risco": { "type": "string" }
+              },
+              "required": ["tipo", "texto", "senao", "onde", "risco"],
+              "additionalProperties": false
+            }
+          },
+          "regras": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "regra": { "type": "string" }, "onde": { "type": "string" }, "garantida_por": { "type": "string" } },
+              "required": ["regra", "onde", "garantida_por"],
+              "additionalProperties": false
+            }
+          },
+          "observar": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["id", "nome", "titulo", "passos", "regras", "observar"],
+        "additionalProperties": false
+      }
+    },
+    "positivos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": { "titulo": { "type": "string" }, "texto": { "type": "string" }, "onde": { "type": "string" } },
+        "required": ["titulo", "texto", "onde"],
+        "additionalProperties": false
+      }
+    },
+    "atencao": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "titulo": { "type": "string" },
+          "gravidade": { "type": "string", "enum": ["alta", "media", "baixa"] },
+          "categoria": { "type": "string" },
+          "texto": { "type": "string" },
+          "onde": { "type": "string" }
+        },
+        "required": ["id", "titulo", "gravidade", "categoria", "texto", "onde"],
+        "additionalProperties": false
+      }
+    },
+    "prioridades": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["titulo", "resumo", "numeros", "camadas", "o_que_e", "fluxos", "positivos", "atencao", "prioridades"],
+  "additionalProperties": false
+}

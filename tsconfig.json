@@ -1,0 +1,21 @@
+{
+  // TypeScript puro, sem bundler: o tsc só traduz src/*.ts para ui/js/*.js.
+  // O navegador do Tauri (WebView2 no Windows) entende módulos ES nativamente,
+  // então cada arquivo .ts vira um .js com os mesmos imports.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "rootDir": "src",
+    "outDir": "ui/js",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "sourceMap": true,
+    "removeComments": false
+  },
+  "include": ["src/**/*.ts"]
+}

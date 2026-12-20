@@ -1,0 +1,262 @@
+//! Converte a resposta JSON de cada funcionário em dados do app.
+//!
+//! O Claude Code devolve o JSON já validado pelo schema (`--json-schema`), em
+//! `structured_output`. Aqui ele vira uma struct Rust com `serde_json::from_value`
+//! e depois é aplicado na `Task`. Se o JSON vier fora do formato, o erro diz qual
+//! funcionário respondeu errado, em vez de corromper a task.
+//!
+//! Os structs `Saida*` espelham os arquivos de `schemas/`. Mudou um schema? Mude aqui.
+
+use serde::de::DeserializeOwned;
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::erro::Resultado;
+use crate::modelo::{
+    agora, Achado, DecisaoAchado, ItemMemoria, Proposta, RelatoImplementacao, ResultadoCriterio, Revisao,
+    RodadaQa, Severidade, StatusCriterio, Task,
+};
+use crate::prompts::Acao;
+use crate::regra;
+use crate::spec::Spec;
+
+#[derive(Deserialize)]
+struct SaidaEspecificador {
+    spec: String,
+    #[serde(default)]
+    mudancas: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct SaidaPlanejador {
+    plano: String,
+}
+
+#[derive(Deserialize)]
+struct SaidaDesenvolvedor {
+    resumo: String,
+    #[serde(default)]
+    arquivos_alterados: Vec<String>,
+    #[serde(default)]
+    testes_rodados: String,
+    #[serde(default)]
+    pendencias: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct AchadoBruto {
+    severidade: Severidade,
+    arquivo: String,
+    #[serde(default)]
+    linha: u32,
+    problema: String,
+    cenario: String,
+    #[serde(default)]
+    sugestao: String,
+    #[serde(default)]
+    regra: String,
+}
+
+#[derive(Deserialize)]
+struct SaidaRevisor {
+    nota: f64,
+    #[serde(default)]
+    resumo: String,
+    #[serde(default)]
+    achados: Vec<AchadoBruto>,
+}
+
+#[derive(Deserialize)]
+struct ResultadoBruto {
+    id: String,
+    status: StatusCriterio,
+    como: String,
+    evidencia: String,
+    #[serde(default)]
+    observacao: String,
+}
+
+#[derive(Deserialize)]
+struct SaidaQa {
+    resultados: Vec<ResultadoBruto>,
+}
+
+#[derive(Deserialize)]
+struct SaidaArquivista {
+    #[serde(default)]
+    itens: Vec<ItemMemoria>,
+}
+
+/// Lê `valor` como `T`, com uma mensagem que diz quem respondeu errado.
+///
+/// `T: DeserializeOwned` é um "trait bound": a função aceita qualquer tipo que
+/// saiba se montar a partir de JSON. O compilador gera uma versão por tipo.
+fn ler<T: DeserializeOwned>(valor: &Value, quem: &str) -> Resultado<T> {
+    serde_json::from_value(valor.clone()).map_err(|e| regra!("A resposta do {quem} veio fora do formato: {e}"))
+}
+
+/// Aplica a resposta do funcionário na task. Devolve uma frase para o histórico.
+pub fn aplicar(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> Resultado<String> {
+    match acao {
+        Acao::Especificar => {
+            let s: SaidaEspecificador = ler(valor, "Especificador")?;
+            if s.spec.trim().is_empty() {
+                return Err(regra!("O Especificador devolveu uma spec vazia."));
+            }
+            task.proposta = Some(Proposta::Spec { texto: s.spec, mudancas: s.mudancas });
+            Ok("Especificador propôs uma nova versão da spec.".into())
+        }
+        Acao::Planejar => {
+            let s: SaidaPlanejador = ler(valor, "Planejador")?;
+            task.proposta = Some(Proposta::Plano { texto: s.plano });
+            Ok("Planejador propôs um plano.".into())
+        }
+        Acao::Implementar | Acao::CorrigirVerificacao | Acao::CorrigirRevisao | Acao::CorrigirQa => {
+            let s: SaidaDesenvolvedor = ler(valor, "Desenvolvedor")?;
+            let correcao = acao != Acao::Implementar;
+            task.implementacao = Some(RelatoImplementacao {
+                resumo: s.resumo,
+                arquivos_alterados: s.arquivos_alterados,
+                testes_rodados: s.testes_rodados,
+                pendencias: s.pendencias,
+                correcao,
+                em: agora(),
+            });
+            // O código mudou: verificação, revisão e QA anteriores ficam velhos.
+            task.codigo_alterado_em = Some(agora());
+            Ok(if correcao { "Desenvolvedor aplicou correções." } else { "Desenvolvedor implementou." }.into())
+        }
+        Acao::Revisar => {
+            let s: SaidaRevisor = ler(valor, "Revisor")?;
+            let rodada = task.revisoes.len() as u32 + 1;
+            let achados = s
+                .achados
+                .into_iter()
+                .enumerate()
+                .map(|(i, a)| Achado {
+                    id: format!("R{rodada}-{:02}", i + 1),
+                    severidade: a.severidade,
+                    arquivo: a.arquivo,
+                    linha: (a.linha > 0).then_some(a.linha),
+                    problema: a.problema,
+                    cenario: a.cenario,
+                    sugestao: a.sugestao,
+                    regra: a.regra,
+                    decisao: DecisaoAchado::Pendente,
+                    motivo_descarte: String::new(),
+                    orientacao: String::new(),
+                })
+                .collect::<Vec<_>>();
+            let n = achados.len();
+            task.revisoes.push(Revisao { rodada, em: agora(), nota: s.nota.clamp(0.0, 10.0), resumo: s.resumo, achados });
+            Ok(format!("Revisor fez a rodada {rodada}: nota {:.1}, {n} achado(s).", s.nota))
+        }
+        Acao::Qa | Acao::RetestarQa => {
+            let s: SaidaQa = ler(valor, "QA")?;
+            let rodada = task.qa.len() as u32 + 1;
+            let mut resultados: Vec<ResultadoCriterio> = s
+                .resultados
+                .into_iter()
+                .map(|r| {
+                    // Guarda o texto do critério junto: a spec pode mudar depois.
+                    let criterio = spec.criterios.iter().find(|k| k.id == r.id).map(|k| k.texto.clone()).unwrap_or_default();
+                    ResultadoCriterio {
+                        id: r.id,
+                        criterio,
+                        status: r.status,
+                        como: r.como,
+                        evidencia: r.evidencia,
+                        observacao: r.observacao,
+                        orientacao: String::new(),
+                        ajuste: Default::default(),
+                        nota_ajuste: String::new(),
+                    }
+                })
+                .collect();
+            // Reteste: os critérios que não foram testados de novo vêm da rodada
+            // anterior, como estavam (a prova continua valendo).
+            if acao == Acao::RetestarQa {
+                if let Some(anterior) = task.qa.last() {
+                    // Os ids testados agora (a lista muda dentro do laço).
+                    let testados: Vec<String> = resultados.iter().map(|n| n.id.clone()).collect();
+                    for r in anterior.resultados.iter().filter(|r| !testados.contains(&r.id)) {
+                        let mut copia = r.clone();
+                        if !copia.observacao.starts_with("(da rodada") {
+                            copia.observacao = format!("(da rodada {}) {}", anterior.rodada, copia.observacao).trim().to_string();
+                        }
+                        resultados.push(copia);
+                    }
+                    // Na ordem da spec.
+                    resultados.sort_by_key(|r| spec.criterios.iter().position(|k| k.id == r.id).unwrap_or(usize::MAX));
+                }
+            }
+            let passaram = resultados.iter().filter(|r| r.status == StatusCriterio::Passou).count();
+            let total = resultados.len();
+            task.qa.push(RodadaQa { rodada, em: agora(), resultados });
+            Ok(format!("QA fez a rodada {rodada}: {passaram} de {total} critério(s) passaram."))
+        }
+        Acao::Memoria => {
+            let s: SaidaArquivista = ler(valor, "Arquivista")?;
+            let n = s.itens.len();
+            task.proposta = Some(Proposta::Memoria { itens: s.itens });
+            Ok(format!("Arquivista propôs {n} item(ns) para a memória."))
+        }
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn reteste_traz_os_criterios_que_ja_tinham_passado() {
+        let mut t = Task::default();
+        let spec = crate::spec::analisar("# T\n\n## Critérios de aceite\n- CA-01: Dado a, quando b, então c\n- CA-02: Dado d, quando e, então f\n");
+        let v1 = json!({"resultados": [
+            {"id": "CA-01", "status": "passou", "como": "teste x", "evidencia": "ok", "observacao": ""},
+            {"id": "CA-02", "status": "falhou", "como": "teste y", "evidencia": "erro", "observacao": ""}
+        ]});
+        aplicar(Acao::Qa, &v1, &mut t, &spec).unwrap();
+        let v2 = json!({"resultados": [{"id": "CA-02", "status": "passou", "como": "teste y", "evidencia": "ok agora", "observacao": ""}]});
+        aplicar(Acao::RetestarQa, &v2, &mut t, &spec).unwrap();
+        let r = &t.qa[1].resultados;
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[0].id, "CA-01");
+        assert!(r[0].observacao.starts_with("(da rodada 1)"));
+        assert_eq!(r[1].evidencia, "ok agora");
+    }
+
+    #[test]
+    fn revisao_numera_achados_e_converte_linha_zero() {
+        let mut t = Task::default();
+        let v = json!({
+            "nota": 6.5, "resumo": "r",
+            "achados": [
+                {"severidade": "bloqueia", "arquivo": "a.rs", "linha": 0, "problema": "p", "cenario": "c", "sugestao": "s", "regra": ""},
+                {"severidade": "sugestao", "arquivo": "b.rs", "linha": 12, "problema": "p", "cenario": "c", "sugestao": "s", "regra": "CA-01"}
+            ]
+        });
+        aplicar(Acao::Revisar, &v, &mut t, &Spec::default()).unwrap();
+        let r = &t.revisoes[0];
+        assert_eq!(r.achados[0].id, "R1-01");
+        assert_eq!(r.achados[0].linha, None);
+        assert_eq!(r.achados[1].linha, Some(12));
+    }
+
+    #[test]
+    fn implementacao_marca_codigo_alterado() {
+        let mut t = Task::default();
+        let v = json!({"resumo": "ok", "arquivos_alterados": ["a.rs"], "testes_rodados": "cargo test: ok", "pendencias": []});
+        aplicar(Acao::Implementar, &v, &mut t, &Spec::default()).unwrap();
+        assert!(t.codigo_alterado_em.is_some());
+        assert!(!t.implementacao.unwrap().correcao);
+    }
+
+    #[test]
+    fn resposta_fora_do_formato_vira_erro_legivel() {
+        let mut t = Task::default();
+        let erro = aplicar(Acao::Qa, &json!({"x": 1}), &mut t, &Spec::default()).unwrap_err();
+        assert!(erro.to_string().contains("QA"));
+    }
+}

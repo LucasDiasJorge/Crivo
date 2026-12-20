@@ -1,0 +1,414 @@
+# Crivo
+
+> Antes se chamava **TaskFlow Lite**. Na primeira vez que abre, o Crivo traz a sua configuração de lá (projetos recentes, aparência, integrações, biblioteca de conceitos e o token do Jira); veja `src-tauri/src/migracao.rs`.
+
+App de mesa para **padronizar entregas** com IA: spec primeiro (SDD), um **gate de qualidade** em cada etapa, um **QA** que testa cada critério de aceite e devolve a **tabela de evidências**, e um **code review** que lê o diff contra as regras e as decisões do seu projeto.
+
+Nasceu do TaskFlow, com três problemas resolvidos de propósito:
+
+| Problema no TaskFlow | Como o Crivo resolve |
+|---|---|
+| Gasto alto de tokens | Sem chat longo: cada funcionário roda uma vez, com o contexto mínimo montado pelo app, só as ferramentas do papel, sem MCP (a única exceção é o navegador do QA, se você ligar), e o custo de cada execução à vista |
+| Documentação demais | Por task, **dois arquivos**: `spec.md` (seu) e `estado.json` (do app). Os funcionários respondem em JSON por schema; nenhum gera `.md` |
+| AI slop atrapalhando decisões | Papéis fechados, regras anti-ruído em todo prompt, achado de revisão só com **cenário de falha**, e nada muda sem o seu clique (propostas são aplicadas ou descartadas por você) |
+
+**Não é um Claude Code 2.0.** Quem edita código é o Claude Code (o CLI), chamado em modo não interativo. O Crivo é o processo em volta dele: o que fazer, em que ordem, com que prova.
+
+**Stack:** Tauri 2 · Rust (backend) · HTML + CSS + TypeScript puros (sem framework, sem bundler).
+
+> Mapa completo do código, arquivo por arquivo: abra [`docs/analise.html`](docs/analise.html) no navegador.
+
+## Baixar
+
+Na [última release](https://github.com/LucasDiasJorge/crivo/releases/latest):
+
+| Arquivo | Para | Observação |
+|---|---|---|
+| `Crivo_1.0.0_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
+| `Crivo_1.0.0_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi. É um APK de depuração: instale permitindo "fontes desconhecidas" |
+
+## Telas
+
+Os prints usam um projeto de exemplo (uma lojinha em Python) com três tasks em etapas diferentes.
+
+### Desktop
+
+| | |
+|---|---|
+| ![Task no QA](docs/prints/desktop-qa.png) | ![Tabela de evidências](docs/prints/desktop-evidencias.png) |
+| **Task no QA.** A faixa de pendências e intervenções, o funcionário da etapa e o gate (com "Não travar…" em cada checagem que trava) | **Evidências do QA.** Critério, status, como foi testado e a prova; a coluna Ajustar tem dica, "Conferi à mão…" e "Adiar…" |
+| ![Code review](docs/prints/desktop-revisao.png) | ![Ajustes do projeto](docs/prints/desktop-ajustes.png) |
+| **Code review.** Cada achado com o cenário de falha e a sua decisão: aceito (com dica para a correção), corrigido à mão, não procede | **Ajustes do projeto.** Comando de teste, nota mínima e o QA com o projeto rodando (e um navegador isolado) |
+| ![Acesso pelo celular](docs/prints/desktop-celular.png) | ![Tema Preto e branco](docs/prints/desktop-preto-e-branco.png) |
+| **Celular.** Ligar o acesso mostra o QR code (os valores do print são de exemplo) | **Preto e branco, escuro.** Um dos três temas, cada um no claro e no escuro |
+
+### Celular (Android)
+
+<p>
+  <img src="docs/prints/celular-projeto.png" width="200" alt="Projeto: tasks e Entrada do GitHub">
+  <img src="docs/prints/celular-task.png" width="200" alt="Task: etapas, pendências e gate">
+  <img src="docs/prints/celular-evidencias.png" width="200" alt="Evidências com os ajustes">
+  <img src="docs/prints/celular-revisao.png" width="200" alt="Achados da revisão">
+</p>
+
+Da esquerda para a direita: o projeto (tasks e a Entrada do GitHub), a task (etapas, pendências e gate), as evidências do QA com os ajustes e os achados da revisão. É a mesma tela do PC, nos mesmos componentes e no tema escolhido lá.
+
+---
+
+## O fluxo de uma task
+
+```text
+Especificar ──▶ Planejar ──▶ Implementar ──▶ Revisar ──▶ QA ──▶ Concluída
+   gate           gate          gate           gate       gate     (memória, se você pedir)
+```
+
+| Etapa | Quem trabalha | O gate (checagens locais, sem IA) |
+|---|---|---|
+| **Especificar** | Você + Especificador | Objetivo escrito · ≥ 1 critério `CA-xx` · todo critério com texto · ids únicos · nenhuma pergunta em aberto · *(aviso)* termos vagos ("rápido", "fácil"…) e "então…" ausente · *(aviso)* fora do escopo vazio |
+| **Planejar** | Planejador + você | Plano escrito · todo critério citado no plano (como será testado) · **você aprovou** (o aprovo cai sozinho se o plano mudar) |
+| **Implementar** | Desenvolvedor (ou você) | O comando de teste do projeto passou, rodado pelo app, **depois** da última mudança de código |
+| **Revisar** | Revisor | Revisão feita · nenhum achado `bloqueia` em aberto · achados aceitos já corrigidos (rodada nova) · nota mínima · revisão mais nova que o código |
+| **QA** | QA | Todo critério testado · todos passaram · toda linha com evidência · QA mais novo que o código |
+| **Concluída** | Você | — O commit e o PR são seus. Aqui, e só aqui, a memória do projeto pode crescer |
+
+Pular um gate é possível, com **justificativa escrita**, que fica no histórico da task.
+
+**Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores).
+
+## Intervir, pendências e rejeições
+
+A faixa **Pendências e intervenções** fica no topo de toda task.
+
+**Intervir** é para quando o rumo muda no meio de uma etapa (o PO mudou uma regra, você descobriu algo). Você escreve a mudança e, se quiser, marca *também na spec*: ela entra na seção "Mudanças durante a task" da `spec.md`. Se um funcionário estiver rodando, ele para, a intervenção é registrada e a mesma ação roda de novo já com ela. Toda intervenção ativa (N1, N2…) vai nos prompts seguintes, acima da spec e do plano. **Tirar** a tira dos próximos prompts, mas ela fica no histórico.
+
+**Pendência** é o que depende de fora (outro time, um ambiente fora do ar, uma API) ou de uma decisão de negócio, e não deve travar a próxima etapa. Há três jeitos de criar uma:
+- **+ pendência**, com texto livre;
+- **Adiar…** num achado da revisão ou num critério do QA;
+- **Não travar…** numa checagem do gate.
+
+A checagem presa a uma pendência vira **aviso** (com o selo P1, P2…), na etapa em que foi criada. As pendências em aberto vão na tabela de evidências, para a descrição do PR, e os funcionários são avisados para não tentar resolvê-las nem apontá-las como erro. **Resolver** fecha a pendência, e o que ela segurava volta a valer (e a travar, se ainda não passou).
+
+**Rejeições da revisão**, achado por achado:
+- **Aceitar**, com uma dica opcional para a correção, que vai junto para o Desenvolvedor;
+- **Já corrigi**, quando você mesmo arrumou;
+- **Não procede…**, com o motivo, e o Revisor não volta a apontar o mesmo achado;
+- **Adiar…**, que vira pendência.
+
+Há também **Aceitar os N sem decisão**, para aceitar de uma vez os que sobraram.
+
+**Rejeições do QA**, critério por critério (só nos que falharam ou não foram testados):
+- **Dica para a correção**;
+- **Conferi à mão…**, com a sua prova, que vai para a tabela como "✅ Conferido à mão";
+- **Adiar…**, que vira pendência;
+- **Desfazer**.
+
+Depois, **Corrigir N critérios com o Desenvolvedor** ou **Testar de novo só esses N**. Nessa nova rodada, o QA testa só o que faltava, e os que já tinham passado mantêm a prova da rodada anterior.
+
+## QA com o projeto rodando
+
+Em **Ajustes do projeto** › **Equipe**, o cartão **QA com o projeto rodando**:
+- **Comando para rodar** (ex.: `npm run dev`), **Endereço** (ex.: `http://localhost:5173`) e quanto **esperar** (padrão 90 s). Antes do QA, o app sobe o projeto com esse comando, já com o ambiente de teste, e espera o endereço responder (qualquer resposta HTTP serve). No fim, ou no **Parar**, derruba o comando e tudo o que ele abriu. Se o projeto cair antes de responder, o erro mostra as últimas linhas da saída.
+- **Dar um navegador ao QA**: o QA ganha o [Playwright MCP](https://github.com/microsoft/playwright-mcp) (abrir páginas, clicar, preencher, ler, tirar print). Ele roda num **perfil isolado**, que nunca usa os seus logins nem cookies, sem janela por padrão (marque *Mostrar a janela* para acompanhar). Os prints de prova ficam em `.memoria/tasks/<id>/evidencias/`. Na primeira vez, o `npx` baixa o `@playwright/mcp`. Só funciona com o Claude Code.
+
+Testado de ponta a ponta (haiku, US$ 0,0044): o app subiu um servidor de exemplo, o QA abriu a página no navegador, provou o critério, e o servidor caiu no fim. O código está em `src-tauri/src/rodando.rs`.
+
+## A equipe (funcionários de IA)
+
+| Funcionário | Faz | Ferramentas | Edita código? | Modelo padrão |
+|---|---|---|---|---|
+| Especificador | Reescreve o rascunho em spec SDD | Read, Glob, Grep | não | sonnet |
+| Planejador | Abordagem, arquivos, um teste por critério | Read, Glob, Grep | não | sonnet |
+| Desenvolvedor | Implementa e corrige | Read, Glob, Grep, Edit, Write, Bash | **sim** | sonnet |
+| Revisor | Code review do diff | Read, Glob, Grep | não | opus |
+| QA | Testa os critérios, devolve evidências | Read, Glob, Grep, Bash | não | sonnet |
+| Arquivista | Propõe decisões e aprendizados (fim da task) | Read, Glob, Grep | não | haiku |
+| Engenheiro de harness | Fora das tasks: prepara o projeto para a IA | Read, Glob, Grep, Bash | não (só propõe) | sonnet |
+| Analista de negócio | Fora das tasks: fluxos e regras de negócio em HTML | Read, Glob, Grep | não | sonnet |
+
+Não há teto de gasto: o app não interrompe uma execução por custo. O custo e os tokens de cada execução continuam visíveis (na task e no histórico).
+
+- Ninguém pode `git commit/push/checkout/reset/stash/...` (bloqueado na linha de comando, não só no prompt). O próprio app só **lê** o Git.
+- Todos cumprem a [Constituição](#a-constituição) do projeto, e cada um pode ter a [sua própria](#a-constituição-de-cada-funcionário).
+- **Ferramenta**, modelo e esforço se ajustam por funcionário, por projeto (**Ajustes do projeto** › **Equipe**). Veja [Ferramentas e modelos](#ferramentas-e-modelos).
+- Cada skill (o prompt do papel) pode ser personalizada por projeto: o botão copia a padrão para `.memoria/skills/<nome>.md` e o app passa a usar a sua.
+
+## Ferramentas e modelos
+
+Cada funcionário pode trabalhar com uma ferramenta diferente, e o modelo se escolhe numa lista (ou se digita outro):
+
+| Ferramenta | Como roda | Resposta | Mostra o custo | Bloqueios da Constituição | Ambiente |
+|---|---|---|---|---|---|
+| **Claude Code** (padrão) | `claude -p`, sem janela | validada por JSON Schema | sim | no CLI + gate | sim |
+| **GitHub Copilot CLI** | `copilot -p --allow-all`, sem janela | bloco ```json na última mensagem | não | Git e escrita (para quem só lê) por `--deny-tool`; protegidos só pelo gate | sim |
+| **Copilot no VS Code** | `code chat -m agent`: você acompanha e aprova lá | o agente grava `.memoria/tasks/<id>/.resposta-<ação>.json` e o app espera | não | só o gate | não |
+
+O que é do app vale para as três: o prompt (Constituição, skills, conceitos, ambiente pelo nome), a máscara de segredos no que volta, a leitura da resposta e os gates. Ex.: Revisor no Copilot com um modelo de outra família, para uma revisão independente.
+
+**Não testado de ponta a ponta:** o Copilot CLI não estava instalado nesta máquina (`npm install -g @github/copilot` e o login), e o chat do VS Code não foi acionado de verdade. Os argumentos do CLI seguem os que o TaskFlow já usa (`--model`, `--reasoning-effort`, `--allow-all`, `--deny-tool=shell(git …)`), e a leitura da resposta tem testes.
+
+## Jira e GitHub (a Entrada)
+
+Traga as tasks de um quadro do Jira e as issues de um repositório do GitHub para o projeto, **atualizadas sozinhas**.
+
+1. **Ajustes do projeto** › **Jira e GitHub**. Na sua conta: o endereço do Jira, a autenticação (token pessoal no Jira Server/Data Center, ou e-mail + API token no Jira Cloud) e o intervalo de atualização (padrão 60 s, mínimo 15). O **token fica no Gerenciador de Credenciais do Windows**, nunca num arquivo. O GitHub usa o `gh` já logado (`gh auth login`).
+2. No mesmo lugar, as **fontes do projeto** (gravadas no `projeto.json`): o id do quadro e/ou uma JQL, e o `dono/repositorio` com um filtro (`is:open assignee:@me`).
+3. A **Entrada** aparece na Visão do projeto: cada item com a chave, o status, o responsável e as etiquetas, e um selo **novo / mudou** quando alguma coisa mudou desde a última busca. **Criar task** cria a task com o título `CHAVE · título` e a descrição (Jira wiki e ADF viram Markdown) no Contexto da spec. Depois, o botão vira **Abrir task**, e o cabeçalho da task mostra o status atual no Jira/GitHub.
+
+Por que "de tempos em tempos" e não webhook: webhook exigiria expor este PC na internet. Com 60 s, na prática é ao vivo, e o evento `entrada` só troca o cartão da Entrada (o editor da spec não perde o cursor).
+
+O app só **lê** o Jira e o GitHub: não muda status, não comenta, não fecha issue.
+
+## Harness e regras de negócio
+
+Dois funcionários que olham o **projeto inteiro**, fora das tasks (**Ajustes do projeto** › **Harness e regras**). Usam a mesma vaga, o mesmo painel de progresso e o mesmo **Parar** das tasks, e a ferramenta e o modelo de cada um se ajustam em Equipe, como os outros.
+
+**Engenheiro de harness.** Descobre a stack e os comandos, **roda de verdade** build, testes e lint (o *baseline*, com a evidência de cada um) e propõe:
+- o `CLAUDE.md` inteiro (curto: como rodar, mapa, convenções, o que nunca fazer; mantém os aprendizados que já existirem);
+- as permissões do `.claude/settings.json` (o que pode e o que nunca pode rodar), que se **juntam** às que já existem;
+- o comando de teste do projeto;
+- arquivos protegidos para a Constituição.
+
+Nada é escrito sozinho: você marca o que aplicar. A proposta fica em `.memoria/harness.json`.
+
+**Analista de negócio.** Segue o código a partir dos pontos de entrada e gera `.memoria/regras-de-negocio.html`, no estilo de um relatório: veredito e números no topo, as camadas da arquitetura, **um fluxograma por fluxo** (início e fim, decisões com o que acontece no "não", riscos ligados à análise), as **regras de negócio de cada etapa** com o `arquivo:linha` e o que as garante (validação, constraint, teste, nada), o que está bom, o que precisa de atenção (por gravidade) e por onde começar.
+
+- Quem escreve o conteúdo é a IA (JSON por schema, `.memoria/regras-de-negocio.json`); quem monta o HTML é o Rust (`relatorio.rs`). O desenho é sempre o mesmo e a IA não gasta tokens escrevendo HTML.
+- As regras (até 40 linhas) passam a ir para o **Especificador, o Planejador, o Revisor e o QA**, com o pedido de dizer explicitamente quando a task muda uma delas.
+
+## Task com vários projetos
+
+Quando uma entrega mexe em mais de um projeto (a API e o app, por exemplo): na task, **Projetos › + outro projeto** (dos recentes ou outra pasta), com o papel de cada um. A task continua morando na `.memoria` do projeto principal.
+
+| Para manter o contexto entre eles | Onde |
+|---|---|
+| Todo funcionário recebe o bloco "Projetos desta task": pasta, branch, comando de teste e as **decisões** de cada projeto | `multiprojeto::bloco_para_prompt` |
+| Acesso às pastas (`--add-dir`); o Claude Code também lê o `CLAUDE.md` de cada uma | `claude.rs`, `copilot.rs` |
+| O Planejador escreve os **contratos entre projetos** (quem produz, quem consome, como testar); o gate avisa se o plano não cita um projeto | skill `planejar.md`, `gates::gate_planejar` |
+| O Revisor recebe o diff de cada projeto e confere **os dois lados de cada contrato** | `multiprojeto::diff_combinado`, skill `revisar.md` |
+| A verificação roda o comando de teste **de cada projeto**; os gates conferem os protegidos (Constituição de cada um) e segredos em todos | `multiprojeto::verificar_todos`, `multiprojeto::fatos` |
+| Abrindo o outro projeto, a tela mostra as **tasks de outros projetos que mexem nele** | `multiprojeto::tasks_relacionadas` |
+
+## A Constituição
+
+As regras que todo funcionário cumpre, em toda task (**Ajustes do projeto** › **Constituição**):
+
+- **Artigos fixos (F1–F6)**, que vêm com o app: o Git é do dev, a spec é o escopo, segredos ficam no ambiente, arquivos protegidos não se tocam, a `.memoria/` é do app, nada de documentação não pedida.
+- **Artigos do projeto (A1, A2…)** e **arquivos protegidos** (padrões estilo `.gitignore`), em `.memoria/constituicao.md`.
+
+Cada regra é garantida em camadas, e não só pedida:
+
+| Camada | O que faz |
+|---|---|
+| Prompt | A Constituição inteira vai no prompt de sistema de todo funcionário, antes de qualquer outra instrução |
+| Bloqueio no CLI | O Claude Code recusa `Edit`/`Write` nos arquivos protegidos e na `.memoria/`, e `Read` em `.memoria/ambiente/` (conferido com o CLI de verdade) |
+| Gate | Do Implementar ao QA, o gate barra se um arquivo protegido mudou por outro caminho (ex.: um comando no terminal) ou se o valor de um segredo apareceu no código |
+| Revisão | O Revisor aponta como `bloqueia` o código que fere um artigo (`Constituição A2`) |
+
+## A Constituição de cada funcionário
+
+Além da Constituição do projeto, cada funcionário pode ter regras e conhecimentos só dele (**Ajustes do projeto** › **Equipe** › **Abrir** no cartão do funcionário):
+
+- **Artigos próprios** (DEV1, QA1, REV1…): regras que só ele cumpre. Ex.: "Escreva o teste antes do código e mostre-o falhando" para o Desenvolvedor, "Teste sempre os valores-limite" para o QA. Ficam em `.memoria/projeto.json` › `equipe`, por projeto.
+- **Conceitos** da sua **biblioteca pessoal** (ícone de livro, no pé da barra lateral): o que você estuda em livros e cursos, escrito como instrução curta (TDD, testes Arrange-Act-Assert, valores-limite, testes de caracterização, revisão por risco…). A biblioteca vale para todos os projetos e fica na pasta de dados do app (`%APPDATA%\dev.crivo\biblioteca\<id>.md`). Há exemplos para começar, escritos para o app: adicione e reescreva com as suas leituras.
+
+O prompt de sistema de cada funcionário é montado nesta ordem de autoridade (em conflito, vale o que vem antes):
+
+```text
+Constituição do projeto (F1–F6, A1…)  →  Constituição do funcionário (DEV1…)  →  regras comuns  →  skill  →  conceitos
+```
+
+A tela do funcionário mostra a **prévia do prompt** montado e quantos tokens cada parte ocupa: tudo ali vai em toda execução dele (depois da primeira, lido do cache, mas ainda ocupando contexto). Conceito curto rende mais.
+
+## Ambiente e dados de teste
+
+O que o QA e o Desenvolvedor precisam para testar de verdade (**Ajustes do projeto** › **Ambiente e dados**, e o cartão **Ambiente de teste** nas etapas Implementar e QA):
+
+- **Variáveis** (URLs, usuários, senhas de homologação) em `.memoria/ambiente/comum.env` e `<task>.env` (o da task vale por cima). A pasta tem um `.gitignore` com `*`: nada vai para o Git.
+- **Os valores nunca vão para o prompt.** Chegam como variáveis de ambiente do processo do Desenvolvedor e do QA (e do comando de teste): os comandos de terminal deles enxergam `$BASE_URL`. O prompt leva só os nomes. Os outros funcionários nem recebem os valores.
+- **Segredos** (nomes com SENHA, TOKEN, SECRET, KEY, CHAVE, PASS…) ficam escondidos na tela, são **mascarados** (`‹NOME›`) em tudo o que volta (resposta, progresso, saída dos testes) e o gate os **caça no código** da task.
+- **Dados de teste** sem segredo (payloads, massas, coleções `.http`) em `.memoria/dados/` (do projeto) e `.memoria/tasks/<id>/dados/` (da task), versionados. Os funcionários recebem a lista e leem o que precisarem.
+
+## A memória do projeto
+
+Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um clique:
+
+```text
+<seu-projeto>/
+  CLAUDE.md                  (opcional, enxuto) regras do projeto: o Claude Code lê em toda execução
+  .memoria/
+    README.md                o que é a pasta
+    projeto.json             comando de teste, branch base, nota mínima, modelos
+    decisoes.md              decisões do projeto, com o porquê
+    constituicao.md          artigos do projeto e arquivos protegidos
+    ambiente/                variáveis de teste (fora do Git: .gitignore com *)
+    dados/                   dados de teste sem segredo (versionado)
+    skills/<nome>.md         (opcional) suas versões das skills
+    tasks/<NNN-slug>/
+      spec.md                a spec da task: sua, editável
+      estado.json            etapa, QA, revisões, custo, histórico (do app)
+```
+
+- **Versione a `.memoria/`** junto com o código: specs e decisões são conhecimento do projeto.
+- A memória **só cresce no fim da task, a pedido seu**: na etapa Concluída, o Arquivista sugere (ou você escreve) itens; **decisões** vão para `decisoes.md` e **aprendizados** para a seção `## Aprendizados` do `CLAUDE.md`. O backend recusa gravar memória em qualquer outra etapa.
+- O Planejador e o Revisor recebem as decisões no prompt: o review aponta quando o código contraria uma decisão registrada.
+
+## A spec formatada
+
+O cartão da spec tem **Editar | Ver**: Ver mostra o Markdown formatado (títulos, listas, perguntas como ☐/☑, tabelas, código). Da Implementação em diante, a spec aparece num cartão recolhível "Spec da task", só para ler. As propostas do Especificador e do Planejador também aparecem formatadas. O leitor é `src/markdown.ts`: monta os elementos com `h()`, sem `innerHTML`, então um `.md` não consegue injetar nada na tela.
+
+## App do celular (Android)
+
+Controle o Crivo do PC pelo celular, **no mesmo Wi-Fi**. O PC continua fazendo o trabalho (roda o Claude, lê os projetos); o celular é o controle remoto.
+
+1. No PC: ícone de celular, no pé da barra lateral › **Ligar**. Aparecem um **QR code**, o endereço (ex.: `192.168.1.3:7420`) e um código (ex.: `UVVH-MK5A`). Na primeira vez, o Firewall do Windows pergunta: permita em redes privadas. Se a porta 7420 já estiver em uso (por exemplo, outra cópia do Crivo aberta), o app usa a próxima livre, até a 7429, e o endereço e o QR code já vêm com ela.
+2. No celular: instale o APK (veja abaixo), abra e toque em **Ler QR code**. Na primeira vez, ele pede a câmera. Também dá para digitar o endereço e o código.
+3. O código muda sempre que o acesso é religado no PC. O celular percebe sozinho e volta para a tela de conectar, com o endereço já preenchido: é só ler o QR de novo.
+4. Pelo celular dá para fazer o mesmo que no PC:
+   - ver projetos e tasks (as concluídas ficam recolhidas);
+   - ver a **Entrada** (Jira/GitHub) e criar uma task a partir de um item;
+   - ver o resumo do harness e das regras de negócio;
+   - ver o gate (com **Não travar…**) e a spec, para ler ou editar;
+   - aplicar ou descartar propostas e aprovar o plano;
+   - rodar cada funcionário e acompanhar o progresso (com **Intervir**);
+   - rodar a verificação;
+   - decidir os achados da revisão (aceitar com dica, já corrigi, não procede, adiar);
+   - ajustar os critérios do QA (dica, conferi à mão, adiar) e **testar de novo só esses**;
+   - criar e resolver pendências;
+   - avançar ou voltar de etapa e gravar a memória.
+
+A tela é a mesma do PC: os mesmos componentes (barra de etapas, gate, faixa de pendências, leitor de Markdown) e o mesmo CSS, com o tema que estiver escolhido no PC (o Vidro vira Quente, porque o celular não tem o efeito de janela).
+
+Segurança: desligado por padrão; código novo a cada vez que liga (o QR code leva só o endereço e o código, nada mais); 10 códigos errados seguidos desligam; só projetos já abertos no PC; **as variáveis de ambiente nunca saem pela rede** (a conexão no Wi-Fi é HTTP, sem criptografia: use em redes que você confia). Fechar o app do PC desliga.
+
+Gerar o APK (uma vez: Android SDK, NDK e `rustup target add aarch64-linux-android`; o JDK 17+):
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-21.0.12"; $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"; $env:NDK_HOME = "$env:ANDROID_HOME\ndk\29.0.14206865"
+```
+
+```powershell
+npm run mobile:android:init
+```
+
+```powershell
+npm run mobile:android
+```
+
+O APK sai em `mobile/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk` (de depuração: instale permitindo "fontes desconhecidas"). Para testar a tela do celular no PC, sem Android: `npm run build:mobile`, sirva `mobile/ui/` num servidor local e abra no navegador (ele conversa com o PC por `fetch`).
+
+## Janela e aparência
+
+A janela não tem a moldura do Windows: a **barra de título é da própria tela** (marca, onde você está e os botões de minimizar, maximizar/restaurar e fechar, no jeito do Windows 11). Arrastar a barra move a janela e o duplo clique maximiza (atributo `data-tauri-drag-region`); as bordas continuam redimensionando. Fechar a janela para o Claude ou o teste que estiver rodando.
+
+A **barra lateral** mostra só o essencial:
+- o projeto, com a branch (clique para trocar de projeto);
+- **Visão geral**;
+- **Ajustes do projeto**, com as abas Equipe, Constituição, Ambiente e dados, Jira e GitHub, e Harness e regras;
+- as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
+- no pé, três ícones: Biblioteca de conceitos, Celular e Aparência.
+
+Três temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
+
+| Tema | Como é |
+|---|---|
+| **Quente** (padrão) | Marfim e argila, títulos com serifa |
+| **Preto e branco** | Nenhuma cor: só preto, branco e cinzas. Os estados se diferenciam pela forma (erro invertido, aviso só com contorno) |
+| **Vidro** | Janela translúcida do Windows 11, com **Mica** (o papel de parede desfocado) ou **Acrílico** (mostra o que está atrás). Segoe UI, o azul do Windows e cartões translúcidos, no estilo Fluent. Requer Windows 11 |
+
+Como funciona: o Rust guarda a escolha em `aparencia.json` (pasta de dados do app), cria a janela já transparente e injeta a escolha na página antes de ela carregar, então a tela nasce no tema certo, sem piscar. As cores são só CSS (`ui/styles/temas.css`); o efeito da janela e a cor da barra de título são do Rust (`src-tauri/src/aparencia.rs`).
+
+## Por que gasta menos tokens
+
+1. **Execuções curtas e independentes.** Não há conversa acumulando contexto: cada chamada leva só a spec e o que a ação precisa.
+2. **O app monta o contexto.** O Revisor recebe o diff pronto (com limite de tamanho); a correção recebe só os itens a corrigir.
+3. **Ferramentas por papel** (`--tools`), **sem MCP** (`--strict-mcp-config`), **sem lista de skills** (`--disable-slash-commands`), **sem sessão salva**.
+4. **Resposta por JSON Schema** (`--json-schema`): nada de relatório em prosa.
+5. **Gates em Rust**: validar não custa nada.
+6. **Custo visível** por task e por execução (sem teto: você decide quando parar, pelo botão Parar).
+
+Medido no teste de ponta a ponta: o Especificador (haiku) reescreveu uma spec por **US$ 0,0034** e ~20 mil tokens, quase todos de cache.
+
+## Rodar
+
+Requisitos: Windows 10/11 (testado), [Rust](https://rustup.rs) 1.80+, Node.js 20+, WebView2 (já vem no Windows 11) e o **Claude Code** instalado e logado (`claude` no PATH, ou o caminho em *Ajustes do projeto › Equipe*).
+
+```powershell
+npm install          # TypeScript e o CLI do Tauri (só ferramentas de desenvolvimento)
+npm run dev          # compila o TS (em modo watch), o Rust, e abre o app
+```
+
+```powershell
+npm run build        # gera o instalador em src-tauri/target/release/bundle/
+```
+
+Testes:
+
+```powershell
+npm run check                                                     # tsc + os 110 testes do Rust
+cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
+cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 5 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, máscara de segredo no QA, harness, regras de negócio e QA com navegador
+```
+
+## Estrutura do repositório
+
+```text
+src/            TypeScript da tela (compilado para ui/js/ pelo tsc)
+  main.ts         entrada: liga eventos e desenha a tela conforme o estado
+  api.ts          a ponte com o Rust (um invoke por comando)
+  acoes.ts        o que cada clique faz (chama api, atualiza estado, trata erro)
+  estado.ts       estado da tela + ouvintes
+  tipos.ts        espelho dos tipos do Rust
+  dom.ts          h() para montar HTML e formatadores
+  tema-inicial.ts aplica o tema antes da primeira pintura (script comum, não módulo)
+  telas/          início, projeto, equipe, task, barra lateral
+  etapas/         um painel por etapa da task
+  componentes/    peças reutilizáveis (gate, editor, painel de execução…)
+  markdown.ts     o leitor de Markdown (spec formatada), usado também pelo celular
+ui/             o que a janela carrega: index.html, styles/ (tokens, temas…) e js/ (gerado)
+mobile/         o app Android (Tauri mobile): controle remoto do PC pelo Wi-Fi
+  src/            TypeScript das telas do celular (reusa dom.ts, tipos.ts, markdown.ts… do PC)
+  ui/             index.html e mobile.css (base/ é cópia gerada do CSS do PC)
+  src-tauri/      Rust do celular: guarda a conexão e faz o HTTP até o PC (cliente.rs)
+src-tauri/      backend em Rust
+  src/            main, comandos (ponte), fluxo (casos de uso), regras e infraestrutura;
+                  remoto.rs (servidor do celular), ferramentas.rs + copilot.rs, multiprojeto.rs,
+                  integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
+                  rodando.rs (o projeto no ar para o QA), migracao.rs (configurações do TaskFlow Lite)
+  skills/         o prompt de cada funcionário (+ regras comuns)
+  schemas/        o JSON Schema da resposta de cada funcionário
+  modelos/        modelos de spec.md, CLAUDE.md e da .memoria; conceitos/ (exemplos da biblioteca)
+docs/analise.html  o mapa do projeto
+```
+
+## Como estender (receitas curtas)
+
+- **Nova checagem de gate:** uma linha em `gate_<etapa>()` de `src-tauri/src/gates.rs` + um teste no fim do arquivo. A tela mostra sozinha.
+- **Mudar o comportamento de um funcionário:** edite `src-tauri/skills/<nome>.md` (para todos) ou personalize pelo app (só no projeto).
+- **Mudar o que um funcionário devolve:** `src-tauri/schemas/<nome>.json` + o struct `Saida*` em `saidas.rs` + o tipo em `src/tipos.ts`.
+- **Novo comando do backend:** função em `fluxo.rs` → `#[tauri::command]` em `comandos.rs` → registrar em `main.rs` → função em `src/api.ts`.
+- **Novo artigo fixo da Constituição:** um item em `ARTIGOS_FIXOS` (`src-tauri/src/constituicao.rs`). Se o app puder garantir, a garantia vai em `regras_de_bloqueio` ou em `gates::gate_constituicao`.
+- **Novo conceito ou artigo de funcionário:** pela tela (Biblioteca de conceitos; Equipe › Abrir). Para um exemplo novo que venha com o app: um `.md` em `src-tauri/modelos/conceitos/` e um item em `EXEMPLOS` (`src-tauri/src/biblioteca.rs`).
+- **Novo tema:** um bloco por modo em `ui/styles/temas.css`, a variante em `Tema` (`aparencia.rs`) e em `TemaApp` (`src/tema-inicial.ts`), e um item em `TEMAS` (`src/componentes/aparencia.ts`).
+- **Nova ferramenta de IA:** variante em `Ferramenta` (`modelo.rs`), item em `catalogo` e braço em `executar` (`ferramentas.rs`); o módulo dela segue o formato de `copilot.rs`.
+- **Novo comando pelo celular:** um braço em `remoto::despachar` (lista fechada) e a função em `mobile/src/api.ts`.
+- **Nova fonte de tasks (ex.: GitLab, Azure Boards):** uma função `buscar_<fonte>` em `integracoes.rs` que devolve `Vec<ItemExterno>`, uma variante em `OrigemExterna` (`modelo.rs`), os campos em `FontesDoProjeto` e a chamada em `entrada::buscar`.
+- **Nova análise do projeto:** variante em `Analise` (`analises.rs`), um `Perfil` em `EQUIPE` com skill e schema, e o que fazer com a resposta em `analises::executar`.
+- **Mudar o desenho do relatório de regras:** só `relatorio.rs` (o CSS está no fim do arquivo). Não precisa rodar a IA de novo: o JSON guardado basta.
+- **Nova etapa:** variante em `Etapa` (`modelo.rs`), gate em `gates.rs`, item em `ETAPAS` (`src/tipos.ts`), painel em `src/etapas/` e um `case` em `src/telas/task.ts`.
+
+Detalhes, com o caminho de cada clique pelo código: [`docs/analise.html`](docs/analise.html).
+
+## Limitações conhecidas
+
+- Uma execução por vez (de propósito: simples e previsível).
+- Testado no Windows. O código tem os caminhos de Linux/macOS (shell, `kill`), mas não foi rodado lá.
+- O QA só prova o que o projeto deixa provar: sem testes nem comando, o critério volta como "não testado".
+- O leitor de Markdown cobre o que as specs usam (sem HTML embutido nem imagens).
+- Copilot CLI e Copilot no VS Code: sem custo por execução, sem JSON Schema (a resposta é pedida no formato e conferida pelo app) e não testados de ponta a ponta nesta máquina.
+- App do celular: só no mesmo Wi-Fi, em HTTP; o APK gerado é de depuração (grande, ~137 MB). A leitura do QR code não foi testada com a câmera de um celular de verdade (só o QR gerado e o formato do convite, por teste).
+- QA com o projeto rodando: numa task com vários projetos, sobe só o comando do projeto principal. O navegador só existe com o Claude Code (o Copilot não recebe MCP).
+- O tema Vidro depende do Windows 11 (Mica/Acrílico). Em outro sistema, o fundo fica sem o efeito.
+- Sem a moldura do Windows, o menu de layouts de encaixe do Windows 11 (passar o mouse no maximizar) não aparece.
+- O app nunca commita nem abre PR: isso é seu.
+- Jira e GitHub: só leitura, até 50 itens por fonte, atualização por intervalo (não webhook). O Jira foi testado só com testes de unidade (sem um Jira real aqui); o GitHub, com o `gh` de verdade.
+- O relatório de regras de negócio é tão bom quanto o modelo escolhido e o que o código mostra: confira os `arquivo:linha` antes de tomar decisão por ele.

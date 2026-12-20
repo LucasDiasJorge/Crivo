@@ -1,0 +1,6 @@
+# Gerados
+ui/js/
+ui/base/
+src-tauri/target/
+# Projeto Android gerado por `npx tauri android init` (recriável)
+src-tauri/gen/
