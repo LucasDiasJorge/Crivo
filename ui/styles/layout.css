@@ -52,6 +52,44 @@
   text-overflow: ellipsis;
 }
 
+/* Voltar e avançar (antes da trilha). */
+.barra-titulo .navegacao {
+  display: flex;
+  gap: 2px;
+  margin-right: var(--e2);
+}
+
+.barra-titulo .navegacao button {
+  width: 28px;
+  height: 26px;
+  border: none;
+  border-radius: var(--raio-m);
+  background: transparent;
+  color: var(--texto-2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.barra-titulo .navegacao button:hover:not(:disabled) {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+
+.barra-titulo .navegacao button:disabled {
+  color: var(--texto-3);
+  opacity: 0.45;
+  cursor: default;
+}
+
+.barra-titulo .navegacao svg {
+  width: 10px;
+  height: 10px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.3;
+}
+
 /* Os botões no tamanho e no jeito do Windows 11. */
 .controles-janela {
   display: flex;

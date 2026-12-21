@@ -249,3 +249,172 @@
   background: var(--superficie);
   box-shadow: inset 3px 0 0 var(--destaque);
 }
+
+/* ==========================================================================
+ * Grafite, Floresta e Aurora: só cores (e, no Grafite, títulos sem serifa).
+ * Mesmo esquema dos outros: um bloco por modo, redefinindo as variáveis do
+ * tokens.css. Para criar outro, copie um bloco e troque as cores.
+ * ======================================================================== */
+
+:root[data-tema="grafite"][data-modo="claro"] {
+  --fundo: #f6f7f9;
+  --fundo-solido: #f6f7f9;
+  --superficie: #ffffff;
+  --superficie-2: #eef0f3;
+  --superficie-3: #e4e7ec;
+  --superficie-flutuante: #ffffff;
+  --borda: #e1e4ea;
+  --borda-forte: #cdd2da;
+  --texto: #17191d;
+  --texto-2: #4f5560;
+  --texto-3: #868c97;
+  --destaque: #4f5bd5;
+  --destaque-forte: #3d48b8;
+  --destaque-suave: #e6e8fb;
+  --sobre-destaque: #ffffff;
+  --ok: #2f7d5b;
+  --ok-suave: #e0f0e8;
+  --erro: #c0392b;
+  --erro-suave: #f8e1de;
+  --aviso: #a26b00;
+  --aviso-suave: #f7ecd5;
+}
+
+:root[data-tema="grafite"][data-modo="escuro"] {
+  --fundo: #15171b;
+  --fundo-solido: #15171b;
+  --superficie: #1c1f24;
+  --superficie-2: #191b20;
+  --superficie-3: #252930;
+  --superficie-flutuante: #20232a;
+  --borda: #2b2f37;
+  --borda-forte: #3b414c;
+  --texto: #eceef2;
+  --texto-2: #aab0bb;
+  --texto-3: #7b828e;
+  --destaque: #8b95ff;
+  --destaque-forte: #a3abff;
+  --destaque-suave: #262a4a;
+  --sobre-destaque: #15171b;
+  --ok: #7cc6a0;
+  --ok-suave: #1c3029;
+  --erro: #f08c80;
+  --erro-suave: #3a2321;
+  --aviso: #e1b55c;
+  --aviso-suave: #33291a;
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+:root[data-tema="floresta"][data-modo="claro"] {
+  --fundo: #f5f7f2;
+  --fundo-solido: #f5f7f2;
+  --superficie: #ffffff;
+  --superficie-2: #edf1e8;
+  --superficie-3: #e3e9dc;
+  --superficie-flutuante: #ffffff;
+  --borda: #dfe5d6;
+  --borda-forte: #c9d2bd;
+  --texto: #1a211b;
+  --texto-2: #4c5a4e;
+  --texto-3: #85917f;
+  --destaque: #3f7d57;
+  --destaque-forte: #2f6644;
+  --destaque-suave: #e1efe5;
+  --sobre-destaque: #ffffff;
+  --ok: #2e7d4f;
+  --ok-suave: #def0e3;
+  --erro: #b4473a;
+  --erro-suave: #f6e1dc;
+  --aviso: #946b14;
+  --aviso-suave: #f3ead2;
+}
+
+:root[data-tema="floresta"][data-modo="escuro"] {
+  --fundo: #141a16;
+  --fundo-solido: #141a16;
+  --superficie: #1b221d;
+  --superficie-2: #18201b;
+  --superficie-3: #232c25;
+  --superficie-flutuante: #1f2721;
+  --borda: #2a342c;
+  --borda-forte: #3a463c;
+  --texto: #e9efe8;
+  --texto-2: #aebbad;
+  --texto-3: #7e8b7e;
+  --destaque: #7cc49a;
+  --destaque-forte: #94d3ad;
+  --destaque-suave: #213429;
+  --sobre-destaque: #141a16;
+  --ok: #8fd0a8;
+  --ok-suave: #1f3427;
+  --erro: #e8907f;
+  --erro-suave: #3a2421;
+  --aviso: #d8b46a;
+  --aviso-suave: #332b1b;
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+:root[data-tema="aurora"][data-modo="claro"] {
+  --fundo: #f4f6fb;
+  --fundo-solido: #f4f6fb;
+  --superficie: #ffffff;
+  --superficie-2: #eceff8;
+  --superficie-3: #e2e6f3;
+  --superficie-flutuante: #ffffff;
+  --borda: #dde2ef;
+  --borda-forte: #c8cfe2;
+  --texto: #161a2b;
+  --texto-2: #4b5168;
+  --texto-3: #858aa2;
+  --destaque: #6a4fd8;
+  --destaque-forte: #5539c2;
+  --destaque-suave: #ece7fc;
+  --sobre-destaque: #ffffff;
+  --ok: #138a7a;
+  --ok-suave: #dcf2ee;
+  --erro: #c2414f;
+  --erro-suave: #f9e0e3;
+  --aviso: #a0670a;
+  --aviso-suave: #f6ebd4;
+}
+
+:root[data-tema="aurora"][data-modo="escuro"] {
+  --fundo: #0f1220;
+  --fundo-solido: #0f1220;
+  --superficie: #161a2d;
+  --superficie-2: #131628;
+  --superficie-3: #1e2338;
+  --superficie-flutuante: #1a1e33;
+  --borda: #262b44;
+  --borda-forte: #353c5c;
+  --texto: #e8eaf6;
+  --texto-2: #a8adc8;
+  --texto-3: #7a809e;
+  --destaque: #2dd4bf;
+  --destaque-forte: #5eead4;
+  --destaque-suave: #12363a;
+  --sobre-destaque: #0f1220;
+  --ok: #7ddc9a;
+  --ok-suave: #18332a;
+  --erro: #f28b9a;
+  --erro-suave: #3b1f2a;
+  --aviso: #e7b75f;
+  --aviso-suave: #332a1a;
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+/* Grafite: técnico, títulos na mesma fonte do texto, mais firmes. */
+:root[data-tema="grafite"] {
+  --fonte-titulo: var(--fonte);
+  --peso-titulo: 650;
+}
+
+/* Aurora: um brilho leve de cor no fundo do conteúdo. */
+:root[data-tema="aurora"] .conteudo {
+  background:
+    radial-gradient(900px 420px at 100% -10%, color-mix(in srgb, var(--destaque) 9%, transparent), transparent 70%),
+    radial-gradient(700px 380px at -10% 110%, color-mix(in srgb, var(--ok) 7%, transparent), transparent 70%);
+}

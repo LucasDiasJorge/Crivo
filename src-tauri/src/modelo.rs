@@ -110,6 +110,17 @@ pub enum Ferramenta {
     CopilotVscode,
 }
 
+impl Ferramenta {
+    /// O nome para mostrar.
+    pub fn nome(self) -> &'static str {
+        match self {
+            Ferramenta::ClaudeCode => "Claude Code",
+            Ferramenta::CopilotCli => "Copilot CLI",
+            Ferramenta::CopilotVscode => "Copilot VS Code",
+        }
+    }
+}
+
 /// O que o dev pode ajustar em cada funcionário, por projeto.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]

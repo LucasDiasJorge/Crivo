@@ -12,13 +12,16 @@
  * O "roteamento" é só o campo `estado.tela`: sem URL, sem biblioteca.
  */
 
-import { aoProgresso } from "./api.js";
+import { aoEventoCom, aoProgresso, outroPcAtual } from "./api.js";
 import { iniciarAparencia } from "./componentes/aparencia.js";
 import { desenharBarraTitulo, iniciarBarraTitulo } from "./componentes/barra-titulo.js";
 import { iniciarCelular } from "./componentes/celular.js";
 import { adicionarLinha } from "./componentes/execucao.js";
 import { porId, trocar } from "./dom.js";
-import { aoMudar, estado } from "./estado.js";
+import { aoMudar, definir, estado } from "./estado.js";
+import { anotarLugar, iniciarNavegacao } from "./navegacao.js";
+import { iniciarContextoDosWidgets } from "./componentes/widgets.js";
+import { abrirProjeto, abrirTask } from "./acoes.js";
 import { desenharAmbiente } from "./telas/ambiente.js";
 import { desenharBiblioteca } from "./telas/biblioteca.js";
 import { desenharConstituicao } from "./telas/constituicao.js";
@@ -85,7 +88,19 @@ function comAbas(pagina: HTMLElement): HTMLElement {
   return pagina;
 }
 
+// Primeiro anota o lugar (voltar/avançar), depois desenha (os botões ‹ › já veem a pilha nova).
+aoMudar(anotarLugar);
 aoMudar(desenhar);
+iniciarNavegacao();
+// Conectado a outro PC? A barra de título e o Início mostram; conectar ou
+// desconectar recarrega a página (tudo passa a vir do outro lado).
+void outroPcAtual().then((s) => definir({ outroPc: s }));
+void aoEventoCom("outro-pc", () => location.reload());
+// Os widgets mostram o projeto e a task daqui; o "Abrir no Crivo" deles abre a task aqui.
+void iniciarContextoDosWidgets(async (pasta, taskId) => {
+  if (estado.projeto?.pasta !== pasta) await abrirProjeto(pasta);
+  await abrirTask(taskId);
+});
 void aoProgresso(adicionarLinha);
 void iniciarAparencia();
 void iniciarCelular();

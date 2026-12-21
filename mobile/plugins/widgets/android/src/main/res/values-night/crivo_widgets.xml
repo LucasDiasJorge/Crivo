@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As mesmas cores no modo escuro do sistema. -->
+<resources>
+    <color name="crivo_fundo">#1D1C1A</color>
+    <color name="crivo_cartao">#262523</color>
+    <color name="crivo_borda">#363531</color>
+    <color name="crivo_texto">#F2F0EA</color>
+    <color name="crivo_texto2">#B9B6AD</color>
+    <color name="crivo_texto3">#8A877F</color>
+    <color name="crivo_destaque">#E08A6C</color>
+    <color name="crivo_sobre_destaque">#1D1C1A</color>
+    <color name="crivo_ok">#8CBA8F</color>
+    <color name="crivo_erro">#E48F82</color>
+</resources>

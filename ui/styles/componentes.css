@@ -253,6 +253,63 @@
   color: var(--texto-3);
 }
 
+/* Etapa clicável (feitas, a atual e a próxima). */
+.etapa-botao {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--raio-m);
+}
+
+.etapa-botao:hover .bolinha {
+  border-color: var(--destaque);
+}
+
+.etapa-botao:hover .nome-etapa {
+  color: var(--texto);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.etapa-botao:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 4px;
+}
+
+/* A etapa aberta para ver (diferente da atual). */
+.etapa.vista .bolinha {
+  border-color: var(--destaque);
+  box-shadow: 0 0 0 3px var(--destaque-suave);
+}
+
+.etapa.vista .nome-etapa {
+  color: var(--destaque);
+}
+
+/* O painel de uma etapa passada: só leitura (o fieldset desliga os controles). */
+fieldset.somente-leitura {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+fieldset.somente-leitura :is(button, input, textarea, select):disabled {
+  cursor: not-allowed;
+}
+
+.rodape-etapa.vendo {
+  border-top-color: var(--destaque);
+}
+
 /* --- Gate ------------------------------------------------------------------ */
 
 .checagens {
@@ -467,6 +524,22 @@
   width: 16px;
   height: 16px;
   accent-color: var(--destaque);
+}
+
+/* Caixa com título e explicação embaixo (ex.: "Manter conectado", no celular). */
+.marcar > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.marcar:has(> span .pequeno-texto) {
+  align-items: flex-start;
+}
+
+.marcar:has(> span .pequeno-texto) input {
+  margin-top: 3px;
+  flex-shrink: 0;
 }
 
 details > summary {
@@ -1068,4 +1141,188 @@ details.cartao[open] > summary {
   border-radius: var(--raio-m);
   background: #ffffff;
   padding: 6px;
+}
+
+/* Celulares com "Manter conectado", no diálogo Celular do PC. */
+.aparelhos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+  margin-top: var(--e4);
+}
+
+.linha-aparelho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+}
+
+/* --- Histórico completo (Concluída e widget do histórico) ---------------- */
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filtro {
+  border: 1px solid var(--borda);
+  background: var(--superficie);
+  color: var(--texto-2);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: var(--tamanho-p);
+  cursor: pointer;
+}
+
+.filtro:hover {
+  color: var(--texto);
+  border-color: var(--borda-forte);
+}
+
+.filtro.escolhido {
+  background: var(--destaque-suave);
+  border-color: var(--destaque);
+  color: var(--texto);
+}
+
+.historico-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e4);
+}
+
+.historico-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e1);
+}
+
+.historico-dia {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.historico-item {
+  display: grid;
+  grid-template-columns: 44px 14px minmax(0, 1fr);
+  gap: var(--e2);
+  align-items: start;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--borda);
+  font-size: var(--tamanho-p);
+}
+
+.historico-item:last-child {
+  border-bottom: none;
+}
+
+.historico-item .hora {
+  color: var(--texto-3);
+}
+
+/* O marcador diz o tipo: etapa, IA, revisão/QA, pendência; erro em destaque. */
+.historico-item .marcador {
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--texto-3);
+}
+
+.historico-item.tipo-etapa .marcador {
+  background: var(--destaque);
+}
+
+.historico-item.tipo-ia .marcador {
+  border-radius: 2px;
+  background: var(--texto-2);
+}
+
+.historico-item.tipo-revisao_qa .marcador {
+  background: var(--ok);
+}
+
+.historico-item.tipo-pendencia .marcador {
+  background: var(--aviso);
+  transform: rotate(45deg);
+  border-radius: 1px;
+}
+
+.historico-item.erro .marcador {
+  background: var(--erro);
+}
+
+.historico-item.erro .titulo-item {
+  color: var(--erro);
+}
+
+.historico-item .titulo-item {
+  overflow-wrap: anywhere;
+}
+
+/* Em tela cheia: o diálogo ocupa a janela. */
+dialog.tela-cheia {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  max-height: 100vh;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  padding: var(--e5) var(--e6);
+  overflow: auto;
+}
+
+.historico-completo.cheio {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+}
+
+/* O bloco do Copilot no VS Code, no painel de progresso. */
+.vscode-espera {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--e3);
+  margin-bottom: var(--e2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+  background: var(--superficie-2);
+}
+
+.aviso-texto {
+  color: var(--aviso);
+}
+
+/* O diálogo "Widgets": uma linha por widget. */
+.widget-opcao {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--e3);
+  padding: var(--e3) 0;
+  border-bottom: 1px solid var(--borda);
+}
+
+.widget-opcao p {
+  margin: 2px 0 0;
+}
+
+/* Controlando outro PC: o aviso no Início e o selo na barra de título. */
+.aviso-outro-pc {
+  padding: var(--e2) var(--e3);
+  border-left: 3px solid var(--destaque);
+  background: var(--destaque-suave);
+  border-radius: var(--raio-p);
+}
+
+.selo-outro-pc {
+  margin-left: auto;
+  white-space: nowrap;
 }

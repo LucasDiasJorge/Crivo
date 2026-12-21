@@ -9,21 +9,22 @@ import { avisar, avisarErro } from "../componentes/avisos.js";
 import { h } from "../dom.js";
 import { definir, estado, pastaAtual } from "../estado.js";
 import type { ConfigProjeto, Ferramenta, InfoFerramenta, Papel, VisaoFuncionario } from "../tipos.js";
+import { t, traduzir } from "../i18n.js";
 
 /** As ferramentas e os modelos de cada uma (vêm do Rust: ferramentas.rs). */
 let catalogo: InfoFerramenta[] = [];
 const ESFORCOS = [
-  ["", "padrão"],
-  ["low", "baixo"],
-  ["medium", "médio"],
-  ["high", "alto"],
+  ["", t("padrão")],
+  ["low", t("baixo")],
+  ["medium", t("médio")],
+  ["high", t("alto")],
 ];
 
 export function desenharEquipe(): HTMLElement {
   const projeto = estado.projeto;
   if (!projeto) return h("div");
   if (!projeto.preparado) {
-    return h("div", { class: "pagina pagina-estreita" }, h("p", { class: "vazio" }, "Prepare o projeto primeiro (Visão do projeto)."));
+    return h("div", { class: "pagina pagina-estreita" }, h("p", { class: "vazio" }, t("Prepare o projeto primeiro (Visão do projeto).")));
   }
 
   // O catálogo vem uma vez do Rust; quando chegar, a tela se redesenha.
@@ -52,7 +53,7 @@ export function desenharEquipe(): HTMLElement {
   const salvar = async () => {
     try {
       await api.salvarConfig(pastaAtual(), config);
-      avisar("Configuração salva em .memoria/projeto.json");
+      avisar(t("Configuração salva em .memoria/projeto.json"));
       await recarregarProjeto();
     } catch (erro) {
       avisarErro(erro);
@@ -65,33 +66,105 @@ export function desenharEquipe(): HTMLElement {
     h(
       "header",
       { class: "cabecalho" },
-      h("span", { class: "rotulo" }, "Configuração"),
-      h("h1", null, "Equipe e projeto"),
-      h("p", { class: "suave-texto" }, "Gravado em .memoria/projeto.json. Modelos menores custam menos: use opus só onde o raciocínio paga."),
+      h("span", { class: "rotulo" }, t("Configuração")),
+      h("h1", null, t("Equipe e projeto")),
+      h("p", { class: "suave-texto" }, t("Gravado em .memoria/projeto.json. Modelos menores custam menos: use opus só onde o raciocínio paga.")),
     ),
     h(
       "section",
       { class: "cartao", style: "margin-bottom:24px" },
-      h("h2", null, "Projeto"),
+      h("h2", null, t("Projeto")),
       h(
         "div",
         { class: "campos" },
-        campoTexto("Comando de teste (gate de Implementar)", config.comando_teste, (v) => (config.comando_teste = v), "cargo test"),
-        campoTexto("Branch base (diff do Revisor)", config.branch_base, (v) => (config.branch_base = v), "main"),
-        campoNumero("Nota mínima da revisão (0–10)", config.nota_minima, "0.5", (v) => (config.nota_minima = v)),
-        campoNumero("Limite do diff (caracteres)", config.limite_diff, "1000", (v) => (config.limite_diff = v)),
-        campoTexto("Executável do claude (vazio = PATH)", config.executavel_claude, (v) => (config.executavel_claude = v)),
-        campoTexto("Executável do copilot (vazio = PATH)", config.executavel_copilot, (v) => (config.executavel_copilot = v)),
+        campoTexto(t("Comando de teste (gate de Implementar)"), config.comando_teste, (v) => (config.comando_teste = v), t("cargo test")),
+        campoTexto(t("Branch base (diff do Revisor)"), config.branch_base, (v) => (config.branch_base = v), "main"),
+        campoNumero(t("Nota mínima da revisão (0–10)"), config.nota_minima, "0.5", (v) => (config.nota_minima = v)),
+        campoNumero(t("Limite do diff (caracteres)"), config.limite_diff, "1000", (v) => (config.limite_diff = v)),
+        campoTexto(t("Executável do claude (vazio = PATH)"), config.executavel_claude, (v) => (config.executavel_claude = v)),
+        campoTexto(t("Executável do copilot (vazio = PATH)"), config.executavel_copilot, (v) => (config.executavel_copilot = v)),
       ),
     ),
     cartaoQaRodando(config),
-    h("h2", { style: "margin-bottom:12px" }, "Equipe"),
+    h("h2", { style: "margin-bottom:12px" }, t("Equipe")),
+    cartaoEquipeToda(config, salvar),
     h(
       "div",
       { class: "grade-cartoes" },
       estado.equipe.map((f) => cartaoMembro(f, config)),
     ),
-    h("div", { class: "rodape-etapa" }, h("span", { class: "pequeno-texto" }, "As mudanças valem para as próximas execuções."), h("button", { class: "botao primario", onclick: salvar }, "Salvar")),
+    h("div", { class: "rodape-etapa" }, h("span", { class: "pequeno-texto" }, t("As mudanças valem para as próximas execuções.")), h("button", { class: "botao primario", onclick: salvar }, t("Salvar"))),
+  );
+}
+
+/**
+ * A equipe toda de uma vez: a mesma ferramenta (e, se quiser, o mesmo modelo e
+ * esforço) para todos os funcionários. Aplica na cópia da config, junto com o
+ * que mais você tiver mudado na tela, e salva.
+ */
+function cartaoEquipeToda(config: ConfigProjeto, salvar: () => Promise<void>): HTMLElement {
+  const escolha = { ferramenta: "claude_code" as Ferramenta, modelo: "", esforco: "" };
+  const info = () => catalogo.find((c) => c.id === escolha.ferramenta);
+  const lista = h("datalist", { id: "modelos-equipe" });
+  const preencherLista = () =>
+    lista.replaceChildren(...(info()?.modelos ?? []).map(([id, rotulo]) => h("option", { value: id }, traduzir(rotulo))));
+  const modelo = h("input", {
+    type: "text",
+    list: "modelos-equipe",
+    placeholder: t("o primeiro sugerido"),
+    oninput: (e: Event) => (escolha.modelo = (e.target as HTMLInputElement).value),
+  }) as HTMLInputElement;
+  const ferramenta = h(
+    "select",
+    {
+      onchange: (e: Event) => {
+        escolha.ferramenta = (e.target as HTMLSelectElement).value as Ferramenta;
+        escolha.modelo = "";
+        modelo.value = "";
+        // No chat do VS Code o modelo é o que estiver escolhido lá.
+        modelo.disabled = escolha.ferramenta === "copilot_vscode";
+        modelo.placeholder = modelo.disabled ? t("escolhido no VS Code") : t("o primeiro sugerido");
+        preencherLista();
+      },
+    },
+    (catalogo.length ? catalogo : [{ id: "claude_code", nome: t("Claude Code"), instalada: true } as InfoFerramenta]).map((c) =>
+      h("option", { value: c.id }, `${traduzir(c.nome)}${c.instalada ? "" : t(" (não instalado)")}`),
+    ),
+  );
+  const esforco = h(
+    "select",
+    { onchange: (e: Event) => (escolha.esforco = (e.target as HTMLSelectElement).value) },
+    h("option", { value: "manter" }, t("manter o de cada um")),
+    ESFORCOS.map(([valor, rotulo]) => h("option", { value: valor }, rotulo)),
+  );
+  escolha.esforco = "manter";
+  preencherLista();
+
+  const aplicar = async () => {
+    const modeloFinal = escolha.ferramenta === "copilot_vscode" ? "" : escolha.modelo.trim() || (info()?.modelos[0]?.[0] ?? "");
+    for (const f of estado.equipe) {
+      const ajuste = (config.equipe[f.papel] ??= { ...f.config });
+      ajuste.ferramenta = escolha.ferramenta;
+      ajuste.modelo = modeloFinal;
+      if (escolha.esforco !== "manter") ajuste.esforco = escolha.esforco;
+    }
+    await salvar();
+  };
+
+  return h(
+    "section",
+    { class: "cartao suave", style: "margin-bottom:16px" },
+    h("div", { class: "cartao-topo" }, h("h3", null, t("A equipe toda")), h("span", { class: "pequeno-texto" }, t("{length} funcionários", { length: estado.equipe.length }))),
+    h("p", { class: "suave-texto" }, t("A mesma ferramenta para todos, de uma vez. Depois dá para ajustar um por um nos cartões abaixo.")),
+    h(
+      "div",
+      { class: "campos" },
+      h("label", { class: "campo" }, h("span", null, t("Ferramenta")), ferramenta),
+      h("label", { class: "campo" }, h("span", null, t("Modelo")), modelo),
+      h("label", { class: "campo" }, h("span", null, t("Esforço")), esforco),
+    ),
+    lista,
+    h("div", { class: "botoes" }, h("button", { class: "botao primario", onclick: () => void aplicar() }, t("Aplicar a todos e salvar"))),
   );
 }
 
@@ -108,7 +181,7 @@ function cartaoMembro(f: VisaoFuncionario, config: ConfigProjeto): HTMLElement {
     value: ajuste.modelo,
     list: idLista,
     disabled: ajuste.ferramenta === "copilot_vscode",
-    placeholder: ajuste.ferramenta === "copilot_vscode" ? "escolhido no VS Code" : "",
+    placeholder: ajuste.ferramenta === "copilot_vscode" ? t("escolhido no VS Code") : "",
     oninput: (e: Event) => (ajuste.modelo = (e.target as HTMLInputElement).value),
   });
   const ferramenta = h(
@@ -122,7 +195,7 @@ function cartaoMembro(f: VisaoFuncionario, config: ConfigProjeto): HTMLElement {
       },
     },
     (catalogo.length ? catalogo : [{ id: ajuste.ferramenta, nome: ajuste.ferramenta, instalada: true } as InfoFerramenta]).map((c) =>
-      h("option", { value: c.id, selected: ajuste.ferramenta === c.id }, `${c.nome}${c.instalada ? "" : " (não instalado)"}`),
+      h("option", { value: c.id, selected: ajuste.ferramenta === c.id }, `${traduzir(c.nome)}${c.instalada ? "" : t(" (não instalado)")}`),
     ),
   );
   const esforco = h(
@@ -137,35 +210,35 @@ function cartaoMembro(f: VisaoFuncionario, config: ConfigProjeto): HTMLElement {
     h(
       "div",
       { class: "cartao-topo" },
-      h("h3", null, f.nome),
-      f.edita_codigo ? h("span", { class: "selo aviso" }, "edita código") : h("span", { class: "selo" }, "só lê"),
+      h("h3", null, traduzir(f.nome)),
+      f.edita_codigo ? h("span", { class: "selo aviso" }, t("edita código")) : h("span", { class: "selo" }, t("só lê")),
     ),
-    h("p", { class: "suave-texto" }, f.descricao),
+    h("p", { class: "suave-texto" }, traduzir(f.descricao)),
     h("p", { class: "pequeno-texto mono" }, f.ferramentas.join(" · ")),
     h(
       "div",
       { class: "resumo-funcionario" },
-      h("span", { class: "pequeno-texto" }, `Constituição própria: ${f.config.artigos.length} artigo(s) · ${f.config.conceitos.length} conceito(s)`),
-      h("button", { class: "botao secundario pequeno", onclick: () => abrirFuncionario(f.papel) }, "Abrir"),
+      h("span", { class: "pequeno-texto" }, t("Constituição própria: {length} artigo(s) · {length2} conceito(s)", { length: f.config.artigos.length, length2: f.config.conceitos.length })),
+      h("button", { class: "botao secundario pequeno", onclick: () => abrirFuncionario(f.papel) }, t("Abrir")),
     ),
     h(
       "div",
       { class: "campos" },
-      h("label", { class: "campo" }, h("span", null, "Ferramenta"), ferramenta),
-      h("label", { class: "campo" }, h("span", null, "Modelo"), modelo),
-      h("label", { class: "campo" }, h("span", null, "Esforço"), esforco),
+      h("label", { class: "campo" }, h("span", null, t("Ferramenta")), ferramenta),
+      h("label", { class: "campo" }, h("span", null, t("Modelo")), modelo),
+      h("label", { class: "campo" }, h("span", null, t("Esforço")), esforco),
     ),
-    h("datalist", { id: idLista }, (info?.modelos ?? []).map(([id, rotulo]) => h("option", { value: id }, rotulo))),
-    info?.limites ? h("p", { class: "pequeno-texto", style: "color:var(--aviso)" }, info.limites) : null,
+    h("datalist", { id: idLista }, (info?.modelos ?? []).map(([id, rotulo]) => h("option", { value: id }, traduzir(rotulo)))),
+    info?.limites ? h("p", { class: "pequeno-texto", style: "color:var(--aviso)" }, traduzir(info.limites)) : null,
     h(
       "div",
       { class: "cartao-topo" },
-      h("span", { class: "pequeno-texto" }, f.skill_personalizada ? `Skill personalizada: ${f.arquivo_skill}` : "Skill padrão"),
+      h("span", { class: "pequeno-texto" }, f.skill_personalizada ? t("Skill personalizada: {arquivo_skill}", { arquivo_skill: f.arquivo_skill }) : t("Skill padrão")),
       h(
         "div",
         { class: "botoes" },
-        h("button", { class: "botao fantasma pequeno", onclick: () => personalizar(f.papel) }, f.skill_personalizada ? "Editar skill" : "Personalizar skill"),
-        f.skill_personalizada ? h("button", { class: "botao fantasma pequeno", onclick: () => restaurar(f.papel) }, "Voltar ao padrão") : null,
+        h("button", { class: "botao fantasma pequeno", onclick: () => personalizar(f.papel) }, f.skill_personalizada ? t("Editar skill") : t("Personalizar skill")),
+        f.skill_personalizada ? h("button", { class: "botao fantasma pequeno", onclick: () => restaurar(f.papel) }, t("Voltar ao padrão")) : null,
       ),
     ),
   );
@@ -174,7 +247,7 @@ function cartaoMembro(f: VisaoFuncionario, config: ConfigProjeto): HTMLElement {
 export async function personalizar(papel: Papel): Promise<void> {
   try {
     const caminho = await api.personalizarSkill(pastaAtual(), papel);
-    avisar(`Abrindo ${caminho}`);
+    avisar(t("Abrindo {caminho}", { caminho }));
     await recarregarProjeto();
   } catch (erro) {
     avisarErro(erro);
@@ -184,7 +257,7 @@ export async function personalizar(papel: Papel): Promise<void> {
 export async function restaurar(papel: Papel): Promise<void> {
   try {
     await api.restaurarSkill(pastaAtual(), papel);
-    avisar("Skill padrão restaurada.");
+    avisar(t("Skill padrão restaurada."));
     await recarregarProjeto();
   } catch (erro) {
     avisarErro(erro);
@@ -204,26 +277,26 @@ function cartaoQaRodando(config: ConfigProjeto): HTMLElement {
   return h(
     "section",
     { class: "cartao", style: "margin-bottom:24px" },
-    h("h2", null, "QA com o projeto rodando"),
+    h("h2", null, t("QA com o projeto rodando")),
     h(
       "p",
       { class: "suave-texto" },
-      "Antes do QA, o app sobe o projeto com este comando e espera o endereço responder; no fim (ou no Parar), derruba tudo. Vazio = o QA testa só com testes e comandos.",
+      t("Antes do QA, o app sobe o projeto com este comando e espera o endereço responder; no fim (ou no Parar), derruba tudo. Vazio = o QA testa só com testes e comandos."),
     ),
     h(
       "div",
       { class: "campos" },
-      texto("Comando para rodar", q.comando, "npm run dev", (v) => (q.comando = v)),
-      texto("Endereço quando estiver no ar", q.url, "http://localhost:5173", (v) => (q.url = v)),
+      texto(t("Comando para rodar"), q.comando, t("npm run dev"), (v) => (q.comando = v)),
+      texto(t("Endereço quando estiver no ar"), q.url, "http://localhost:5173", (v) => (q.url = v)),
       h(
         "label",
         { class: "campo" },
-        h("span", null, "Esperar até (segundos)"),
+        h("span", null, t("Esperar até (segundos)")),
         h("input", { type: "number", min: "5", step: "5", value: String(q.espera_segundos), oninput: (e: Event) => (q.espera_segundos = Number((e.target as HTMLInputElement).value)) }),
       ),
     ),
-    marca("Dar um navegador ao QA (Playwright MCP, só com o Claude Code). Na primeira vez, o npx baixa o @playwright/mcp.", q.navegador, (v) => (q.navegador = v)),
-    marca("Mostrar a janela do navegador enquanto testa", q.navegador_visivel, (v) => (q.navegador_visivel = v)),
-    h("p", { class: "pequeno-texto" }, "O navegador abre num perfil isolado: nunca usa os seus logins nem cookies. Prints de prova ficam em .memoria/tasks/<id>/evidencias/."),
+    marca(t("Dar um navegador ao QA (Playwright MCP, só com o Claude Code). Na primeira vez, o npx baixa o @playwright/mcp."), q.navegador, (v) => (q.navegador = v)),
+    marca(t("Mostrar a janela do navegador enquanto testa"), q.navegador_visivel, (v) => (q.navegador_visivel = v)),
+    h("p", { class: "pequeno-texto" }, t("O navegador abre num perfil isolado: nunca usa os seus logins nem cookies. Prints de prova ficam em .memoria/tasks/<id>/evidencias/.")),
   );
 }

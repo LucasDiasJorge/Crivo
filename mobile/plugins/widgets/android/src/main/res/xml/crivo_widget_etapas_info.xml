@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O tamanho e a frequência do widget. updatePeriodMillis mínimo do Android é 30 min;
+     além disso, o widget se atualiza quando o app abre um projeto e no ↻. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/crivo_widget_etapas_desc"
+    android:initialLayout="@layout/crivo_widget_etapas"
+    android:minWidth="250dp"
+    android:minHeight="130dp"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

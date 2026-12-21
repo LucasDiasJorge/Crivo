@@ -4,6 +4,7 @@
  */
 
 import type { ResumoProjeto, VisaoTask } from "../../src/tipos.js";
+import { t } from "../../src/i18n.js";
 
 export type Tela = "conectar" | "projetos" | "tasks" | "task";
 
@@ -31,6 +32,6 @@ export function aoMudar(o: () => void): void {
 }
 
 export function pasta(): string {
-  if (!estado.projeto) throw new Error("Nenhum projeto aberto.");
+  if (!estado.projeto) throw new Error(t("Nenhum projeto aberto."));
   return estado.projeto.pasta;
 }

@@ -392,13 +392,14 @@ dependencies = [
 
 [[package]]
 name = "crivo-mobile"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-barcode-scanner",
+ "tauri-plugin-crivo-widgets",
  "ureq",
 ]
 
@@ -2899,6 +2900,15 @@ dependencies = [
  "tauri",
  "tauri-plugin",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tauri-plugin-crivo-widgets"
+version = "1.0.2"
+dependencies = [
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
 ]
 
 [[package]]

@@ -33,20 +33,66 @@ fn conexao_salva(app: AppHandle) -> Option<Conexao> {
 }
 
 /// Confere o endereço e o código com o PC e, se der certo, guarda.
+///
+/// Com `manter` ("Manter conectado"), troca o código por um token do aparelho,
+/// que continua valendo quando o PC gerar um código novo. `nome` aparece no PC,
+/// na lista de celulares conectados.
 #[tauri::command(rename_all = "snake_case")]
-async fn conectar(app: AppHandle, endereco: String, codigo: String) -> Result<Value, String> {
-    let conexao = Conexao { endereco, codigo };
+async fn conectar(app: AppHandle, endereco: String, codigo: String, manter: Option<bool>, nome: Option<String>) -> Result<Value, String> {
+    let manter = manter.unwrap_or(false);
+    let mut conexao = Conexao { endereco, codigo, manter: false };
     // HTTP bloqueia: vai para uma thread própria, sem travar a tela.
     let c = conexao.clone();
-    let resposta = tauri::async_runtime::spawn_blocking(move || c.get("/api/ping")).await.map_err(|e| e.to_string())??;
+    let (resposta, token) = tauri::async_runtime::spawn_blocking(move || -> Result<(Value, Option<String>), String> {
+        let resposta = c.get("/api/ping")?;
+        let token = if manter {
+            let r = c.post("/api/manter_conectado", &serde_json::json!({ "nome": nome.unwrap_or_default() }))?;
+            Some(r["token"].as_str().ok_or("O PC não devolveu o token.")?.to_string())
+        } else {
+            None
+        };
+        Ok((resposta, token))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    if let Some(token) = token {
+        conexao.codigo = token;
+        conexao.manter = true;
+    }
     cliente::gravar(&dir_app(&app)?, &conexao)?;
+    atualizar_widgets(&app);
     Ok(resposta)
 }
 
+/// O projeto (e a task) abertos agora: os widgets da tela inicial mostram estes.
+/// Vai para `widget.json`, ao lado da `conexao.json` (o código nativo lê os dois).
+#[tauri::command(async, rename_all = "snake_case")]
+fn contexto_widget(app: AppHandle, pasta: Option<String>, task_id: Option<String>) -> Result<(), String> {
+    let dir = dir_app(&app)?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let texto = serde_json::json!({ "pasta": pasta, "task_id": task_id }).to_string();
+    std::fs::write(dir.join("widget.json"), texto).map_err(|e| e.to_string())?;
+    atualizar_widgets(&app);
+    Ok(())
+}
+
+/// Pede aos widgets que busquem os dados de novo (só existe no celular).
+fn atualizar_widgets(_app: &AppHandle) {
+    #[cfg(mobile)]
+    tauri_plugin_crivo_widgets::atualizar(_app);
+}
+
 /// Esquece a conexão (para conectar em outro PC ou com outro código).
+/// Com "Manter conectado", pede também ao PC que apague o token deste celular
+/// (se o PC não responder, o token fica lá até você desconectar pelo PC).
 #[tauri::command(async, rename_all = "snake_case")]
 fn esquecer(app: AppHandle) -> Result<(), String> {
-    cliente::esquecer(&dir_app(&app)?);
+    let dir = dir_app(&app)?;
+    if let Some(conexao) = cliente::carregar(&dir).filter(|c| c.manter) {
+        let _ = conexao.post_com_limite("/api/esquecer_este_aparelho", &Value::Null, 5);
+    }
+    cliente::esquecer(&dir);
+    atualizar_widgets(&app);
     Ok(())
 }
 
@@ -71,9 +117,9 @@ pub fn run() {
     // A câmera para ler o QR code do PC (Celular › Ligar). O plugin só existe
     // no Android/iOS: aqui no PC (onde este código também compila) fica de fora.
     #[cfg(mobile)]
-    let construtor = construtor.plugin(tauri_plugin_barcode_scanner::init());
+    let construtor = construtor.plugin(tauri_plugin_barcode_scanner::init()).plugin(tauri_plugin_crivo_widgets::init());
     construtor
-        .invoke_handler(tauri::generate_handler![conexao_salva, conectar, esquecer, chamar, progresso])
+        .invoke_handler(tauri::generate_handler![conexao_salva, conectar, esquecer, chamar, progresso, contexto_widget])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Crivo (celular)");
 }

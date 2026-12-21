@@ -7,12 +7,12 @@
  * `case` aqui (e a etapa no enum `Etapa` do Rust).
  */
 
-import { avancar, desativarNota, intervir, novaPendencia, resolverPendencia, rotuloAvancar, rotuloVoltar, voltar } from "../acoes.js";
+import { avancar, clicarEtapa, desativarNota, intervir, novaPendencia, resolverPendencia, rotuloAvancar, rotuloVoltar, voltar, voltarPara } from "../acoes.js";
 import { barraEtapas } from "../componentes/etapas.js";
 import { faixaPendencias } from "../componentes/pendencias.js";
 import { barraProjetos } from "../componentes/projetos-task.js";
 import { custo, h, tokens } from "../dom.js";
-import { estado } from "../estado.js";
+import { definir, estado } from "../estado.js";
 import { desenharConcluida } from "../etapas/concluida.js";
 import { desenharEspecificar } from "../etapas/especificar.js";
 import { desenharImplementar } from "../etapas/implementar.js";
@@ -20,10 +20,14 @@ import { desenharPlanejar } from "../etapas/planejar.js";
 import { desenharQa } from "../etapas/qa.js";
 import { desenharRevisar } from "../etapas/revisar.js";
 import type { VisaoTask } from "../tipos.js";
+import { nomeEtapa } from "../tipos.js";
+import { t } from "../i18n.js";
 
 export function desenharTask(): HTMLElement {
   const v = estado.visao;
   if (!v) return h("div");
+  // Uma etapa que já passou, aberta para ver (clique na barra de etapas).
+  const vista = estado.etapaVista && estado.etapaVista.task.id === v.task.id ? estado.etapaVista : null;
 
   return h(
     "div",
@@ -37,26 +41,49 @@ export function desenharTask(): HTMLElement {
         "div",
         { class: "meta" },
         h("span", { class: "mono" }, v.task.id),
-        v.branch ? h("span", null, `branch ${v.branch}`) : null,
+        v.branch ? h("span", null, t("branch {branch}", { branch: v.branch })) : null,
         v.task.origem
           ? h(
               "span",
               { class: "selo destaque", title: v.task.origem.url },
-              `${v.task.origem.origem === "jira" ? "Jira" : "GitHub"} ${v.task.origem.chave}${estadoNaEntrada(v.task.origem.chave)}`,
+              `${v.task.origem.origem === "jira" ? t("Jira") : "GitHub"} ${v.task.origem.chave}${estadoNaEntrada(v.task.origem.chave)}`,
             )
           : null,
         h(
           "span",
           null,
-          `${custo(v.custo_usd)} · ${tokens(v.tokens)} · ${v.task.execucoes.length} execução(ões)`,
+          t("{custo} · {tokens} · {length} execução(ões)", { custo: custo(v.custo_usd), tokens: tokens(v.tokens), length: v.task.execucoes.length }),
         ),
       ),
     ),
-    barraEtapas(v.task.etapa),
+    barraEtapas(v.task.etapa, {
+      vista: vista?.task.etapa ?? null,
+      // Rodando algo: a barra só mostra (nada de trocar de etapa no meio).
+      aoClicar: estado.executando ? undefined : (etapa) => void clicarEtapa(etapa),
+    }),
     barraProjetos(v),
     faixaPendencias(v, { intervir, novaPendencia, resolver: resolverPendencia, tirarNota: desativarNota }, estado.executando !== null),
-    painelDaEtapa(v),
-    rodape(v),
+    vista
+      ? // Só leitura: o <fieldset disabled> desliga todos os botões e campos de dentro.
+        h("fieldset", { class: "somente-leitura", disabled: true }, painelDaEtapa(vista))
+      : painelDaEtapa(v),
+    vista ? rodapeDaEtapaVista(v, vista) : rodape(v),
+  );
+}
+
+/** A barra de baixo enquanto uma etapa passada está aberta para ver. */
+function rodapeDaEtapaVista(v: VisaoTask, vista: VisaoTask): HTMLElement {
+  const etapa = vista.task.etapa;
+  return h(
+    "footer",
+    { class: "rodape-etapa vendo" },
+    h("button", { class: "botao fantasma", onclick: () => definir({ etapaVista: null }) }, t("← Voltar para a etapa atual ({etapa})", { etapa: nomeEtapa(v.task.etapa) })),
+    h(
+      "div",
+      { class: "direita" },
+      h("span", { class: "pequeno-texto" }, t("Vendo {etapa}, só para ler.", { etapa: nomeEtapa(etapa) })),
+      h("button", { class: "botao secundario", disabled: estado.executando !== null, onclick: () => void voltarPara(etapa) }, t("Trazer a task de volta para {etapa}", { etapa: nomeEtapa(etapa) })),
+    ),
   );
 }
 
@@ -104,8 +131,8 @@ function rodape(v: VisaoTask): HTMLElement {
               "span",
               { class: "pequeno-texto" },
               v.gate.passou
-                ? "Gate liberado."
-                : `Gate com ${pendentes} pendência${pendentes === 1 ? "" : "s"}.`,
+                ? t("Gate liberado.")
+                : t("Gate com {pendentes} pendência{v}.", { pendentes, v: pendentes === 1 ? "" : "s" }),
             ),
             h(
               "button",
@@ -116,13 +143,13 @@ function rodape(v: VisaoTask): HTMLElement {
               },
               v.gate.passou
                 ? `${avancarRotulo} →`
-                : `${avancarRotulo} mesmo assim…`,
+                : t("{avancarRotulo} mesmo assim…", { avancarRotulo }),
             ),
           ]
         : h(
             "span",
             { class: "pequeno-texto" },
-            "Task concluída. O commit e o PR são seus.",
+            t("Task concluída. O commit e o PR são seus."),
           ),
     ),
   );

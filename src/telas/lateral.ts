@@ -10,18 +10,20 @@
 import { abrirTask, escolherProjeto, irPara, novaTask } from "../acoes.js";
 import { abrirAparencia } from "../componentes/aparencia.js";
 import { abrirCelular } from "../componentes/celular.js";
+import { abrirWidgets } from "../componentes/widgets.js";
 import { icone, type NomeIcone } from "../componentes/icones.js";
 import { type Filho, h } from "../dom.js";
 import { definir, estado, type Tela } from "../estado.js";
 import { nomeEtapa } from "../tipos.js";
+import { t } from "../i18n.js";
 
 /** As telas que são abas de "Ajustes do projeto", na ordem das abas. */
 export const ABAS_AJUSTES: { tela: Tela; rotulo: string }[] = [
-  { tela: "equipe", rotulo: "Equipe" },
-  { tela: "constituicao", rotulo: "Constituição" },
-  { tela: "ambiente", rotulo: "Ambiente e dados" },
-  { tela: "integracoes", rotulo: "Jira e GitHub" },
-  { tela: "analises", rotulo: "Harness e regras" },
+  { tela: "equipe", rotulo: t("Equipe") },
+  { tela: "constituicao", rotulo: t("Constituição") },
+  { tela: "ambiente", rotulo: t("Ambiente e dados") },
+  { tela: "integracoes", rotulo: t("Jira e GitHub") },
+  { tela: "analises", rotulo: t("Harness e regras") },
 ];
 
 /** A tela atual é uma das abas de Ajustes? (O funcionário é parte de Equipe.) */
@@ -37,38 +39,39 @@ export function desenharLateral(): Filho[] {
   const rodape = h(
     "div",
     { class: "lateral-icones" },
-    botaoIcone("biblioteca", "Biblioteca de conceitos", () => irPara("biblioteca"), estado.tela === "biblioteca"),
-    botaoIcone("celular", "Celular", abrirCelular),
-    botaoIcone("aparencia", "Aparência", abrirAparencia),
+    botaoIcone("biblioteca", t("Biblioteca de conceitos"), () => irPara("biblioteca"), estado.tela === "biblioteca"),
+    botaoIcone("celular", t("Celular"), abrirCelular),
+    botaoIcone("widgets", t("Widgets"), abrirWidgets),
+    botaoIcone("aparencia", t("Aparência"), abrirAparencia),
   );
 
   if (!projeto) {
-    return [h("div", { class: "lateral-grupo" }, item("Abrir projeto…", false, escolherProjeto)), rodape];
+    return [h("div", { class: "lateral-grupo" }, item(t("Abrir projeto…"), false, escolherProjeto)), rodape];
   }
 
-  const ativas = projeto.tasks.filter((t) => t.etapa !== "concluida");
-  const concluidas = projeto.tasks.filter((t) => t.etapa === "concluida");
-  const linhaTask = (t: (typeof projeto.tasks)[number]) =>
+  const ativas = projeto.tasks.filter((item) => item.etapa !== "concluida");
+  const concluidas = projeto.tasks.filter((item) => item.etapa === "concluida");
+  const linhaTask = (item: (typeof projeto.tasks)[number]) =>
     h(
       "button",
-      { class: `lateral-item ${estado.visao?.task.id === t.id ? "ativo" : ""}`, onclick: () => abrirTask(t.id), title: t.id },
-      h("span", { class: "nome" }, t.titulo),
-      h("span", { class: "etapa-mini" }, nomeEtapa(t.etapa)),
+      { class: `lateral-item ${estado.visao?.task.id === item.id ? "ativo" : ""}`, onclick: () => abrirTask(item.id), title: item.id },
+      h("span", { class: "nome" }, item.titulo),
+      h("span", { class: "etapa-mini" }, nomeEtapa(item.etapa)),
     );
 
   return [
     // O projeto: um botão só, que leva para a troca de projeto.
     h(
       "button",
-      { class: `lateral-projeto ${estado.tela === "inicio" ? "ativo" : ""}`, onclick: () => irPara("inicio"), title: `${projeto.pasta}\nTrocar de projeto` },
+      { class: `lateral-projeto ${estado.tela === "inicio" ? "ativo" : ""}`, onclick: () => irPara("inicio"), title: t("{pasta}\nTrocar de projeto", { pasta: projeto.pasta }) },
       h("span", { class: "nome" }, h("strong", null, projeto.nome), projeto.branch ? h("span", { class: "mono" }, projeto.branch) : null),
       icone("trocar", 16),
     ),
     h(
       "nav",
       { class: "lateral-grupo" },
-      item("Visão geral", estado.tela === "projeto", () => irPara("projeto")),
-      item("Ajustes do projeto", emAjustes(), () => irPara("equipe")),
+      item(t("Visão geral"), estado.tela === "projeto", () => irPara("projeto")),
+      item(t("Ajustes do projeto"), emAjustes(), () => irPara("equipe")),
     ),
     projeto.preparado
       ? h(
@@ -77,10 +80,10 @@ export function desenharLateral(): Filho[] {
           h(
             "div",
             { class: "lateral-titulo" },
-            "Tasks",
-            h("button", { class: "icone-botao", onclick: novaTask, title: "Nova task", "aria-label": "Nova task" }, icone("mais", 16)),
+            t("Tasks"),
+            h("button", { class: "icone-botao", onclick: novaTask, title: t("Nova task"), "aria-label": t("Nova task") }, icone("mais", 16)),
           ),
-          ativas.length ? ativas.map(linhaTask) : h("p", { class: "lateral-vazio" }, "Nenhuma task em andamento."),
+          ativas.length ? ativas.map(linhaTask) : h("p", { class: "lateral-vazio" }, t("Nenhuma task em andamento.")),
           concluidas.length
             ? h(
                 "button",
@@ -92,7 +95,7 @@ export function desenharLateral(): Filho[] {
                   },
                 },
                 icone("seta", 14),
-                `Concluídas (${concluidas.length})`,
+                t("Concluídas ({length})", { length: concluidas.length }),
               )
             : null,
           verConcluidas ? concluidas.map(linhaTask) : null,
@@ -115,7 +118,7 @@ export function abasAjustes(): HTMLElement {
   const atual = estado.tela === "funcionario" ? "equipe" : estado.tela;
   return h(
     "nav",
-    { class: "abas-ajustes", "aria-label": "Ajustes do projeto" },
+    { class: "abas-ajustes", "aria-label": t("Ajustes do projeto") },
     ABAS_AJUSTES.map((a) =>
       h("button", { class: `aba ${a.tela === atual ? "ativa" : ""}`, onclick: () => irPara(a.tela as Exclude<Tela, "task" | "funcionario">) }, a.rotulo),
     ),

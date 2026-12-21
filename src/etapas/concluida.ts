@@ -4,11 +4,13 @@
  */
 
 import { executarAcao, gravarMemoria } from "../acoes.js";
-import { custo, dataCurta, duracao, h, tokens } from "../dom.js";
+import { custo, duracao, h, tokens } from "../dom.js";
+import { cartaoHistoricoCompleto, nomeDaAcao } from "../componentes/historico.js";
 import { estado } from "../estado.js";
 import type { ItemMemoria, TipoMemoria, VisaoTask } from "../tipos.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { tabelaEvidencias } from "./qa.js";
+import { numero as formatarNumero, t } from "../i18n.js";
 
 /**
  * Os itens de memória em edição, por task. Ficam aqui (e não no estado global)
@@ -17,11 +19,11 @@ import { tabelaEvidencias } from "./qa.js";
 const rascunhos = new Map<string, ItemMemoria[]>();
 
 export function desenharConcluida(v: VisaoTask): HTMLElement {
-  const t = v.task;
-  const ultimoQa = t.qa[t.qa.length - 1];
+  const item = v.task;
+  const ultimoQa = item.qa[item.qa.length - 1];
   const passaram = ultimoQa?.resultados.filter((r) => r.status === "passou").length ?? 0;
-  const ultimaRevisao = t.revisoes[t.revisoes.length - 1];
-  const tempoIa = t.execucoes.reduce((soma, e) => soma + e.duracao_ms, 0);
+  const ultimaRevisao = item.revisoes[item.revisoes.length - 1];
+  const tempoIa = item.execucoes.reduce((soma, e) => soma + e.duracao_ms, 0);
 
   const numero = (valor: string, rotulo: string) =>
     h("div", { class: "cartao suave" }, h("span", { class: "numero-grande" }, valor), h("span", { class: "pequeno-texto" }, rotulo));
@@ -32,35 +34,23 @@ export function desenharConcluida(v: VisaoTask): HTMLElement {
     h(
       "section",
       { class: "cartao" },
-      h("h2", null, "Pronta para o seu commit."),
-      h("p", { class: "suave-texto" }, "O Crivo não commita nem abre PR. Use a tabela de evidências na descrição do PR."),
+      h("h2", null, t("Pronta para o seu commit.")),
+      h("p", { class: "suave-texto" }, t("O Crivo não commita nem abre PR. Use a tabela de evidências na descrição do PR.")),
       h(
         "div",
         { class: "grade-cartoes", style: "grid-template-columns:repeat(4,1fr)" },
-        numero(ultimoQa ? `${passaram}/${ultimoQa.resultados.length}` : "—", "critérios aprovados no QA"),
-        numero(ultimaRevisao ? ultimaRevisao.nota.toFixed(1) : "—", "nota do code review"),
+        numero(ultimoQa ? `${passaram}/${ultimoQa.resultados.length}` : "—", t("critérios aprovados no QA")),
+        numero(ultimaRevisao ? formatarNumero(ultimaRevisao.nota, 1) : "—", t("nota do code review")),
         numero(custo(v.custo_usd), tokens(v.tokens)),
-        numero(duracao(tempoIa), `de IA em ${t.execucoes.length} execução(ões)`),
+        numero(duracao(tempoIa), t("de IA em {length} execução(ões)", { length: item.execucoes.length })),
       ),
     ),
     ultimoQa ? tabelaEvidencias(v) : null,
     cartaoSpecLeitura(v),
     cartaoMemoria(v),
-    h(
-      "div",
-      { class: "grade-2" },
-      cartaoExecucoes(v),
-      h(
-        "section",
-        { class: "cartao" },
-        h("span", { class: "rotulo" }, "Histórico"),
-        h(
-          "ul",
-          { class: "lista linha-do-tempo" },
-          [...t.historico].reverse().map((e) => h("li", null, h("span", { class: "pequeno-texto" }, dataCurta(e.em)), h("span", null, e.texto))),
-        ),
-      ),
-    ),
+    cartaoExecucoes(v),
+    // Tudo o que aconteceu na task, na largura toda (e em tela cheia, se quiser).
+    cartaoHistoricoCompleto(item),
   );
 }
 
@@ -68,7 +58,7 @@ function cartaoExecucoes(v: VisaoTask): HTMLElement {
   return h(
     "section",
     { class: "cartao" },
-    h("span", { class: "rotulo" }, "Execuções de IA"),
+    h("span", { class: "rotulo" }, t("Execuções de IA")),
     v.task.execucoes.length
       ? h(
           "div",
@@ -76,7 +66,7 @@ function cartaoExecucoes(v: VisaoTask): HTMLElement {
           h(
             "table",
             { class: "tabela" },
-            h("thead", null, h("tr", null, h("th", null, "Ação"), h("th", null, "Modelo"), h("th", null, "Custo"), h("th", null, "Tokens"), h("th", null, ""))),
+            h("thead", null, h("tr", null, h("th", null, t("Ação")), h("th", null, t("Modelo")), h("th", null, t("Custo")), h("th", null, t("Tokens")), h("th", null, ""))),
             h(
               "tbody",
               null,
@@ -84,17 +74,17 @@ function cartaoExecucoes(v: VisaoTask): HTMLElement {
                 h(
                   "tr",
                   null,
-                  h("td", null, e.acao.replace(/_/g, " ")),
-                  h("td", { class: "mono" }, `${e.ferramenta === "copilot_cli" ? "Copilot CLI" : e.ferramenta === "copilot_vscode" ? "Copilot VS Code" : "Claude"} · ${e.modelo || "—"}`),
+                  h("td", null, nomeDaAcao(e.acao)),
+                  h("td", { class: "mono" }, `${e.ferramenta === "copilot_cli" ? t("Copilot CLI") : e.ferramenta === "copilot_vscode" ? t("Copilot VS Code") : t("Claude")} · ${e.modelo || "—"}`),
                   h("td", null, custo(e.custo_usd)),
                   h("td", null, tokens(e.tokens_entrada + e.tokens_saida)),
-                  h("td", null, e.ok ? h("span", { class: "selo ok" }, "ok") : h("span", { class: "selo erro", title: e.erro }, "falhou")),
+                  h("td", null, e.ok ? h("span", { class: "selo ok" }, t("ok")) : h("span", { class: "selo erro", title: e.erro }, t("falhou"))),
                 ),
               ),
             ),
           ),
         )
-      : h("p", { class: "vazio" }, "Nenhuma execução de IA nesta task."),
+      : h("p", { class: "vazio" }, t("Nenhuma execução de IA nesta task.")),
   );
 }
 
@@ -123,11 +113,11 @@ function cartaoMemoria(v: VisaoTask): HTMLElement {
   cartao = h(
     "section",
     { class: "cartao" },
-    h("div", { class: "cartao-topo" }, h("h2", null, "Memória do projeto"), h("span", { class: "selo" }, "opcional")),
+    h("div", { class: "cartao-topo" }, h("h2", null, t("Memória do projeto")), h("span", { class: "selo" }, t("opcional"))),
     h(
       "p",
       { class: "suave-texto" },
-      "Só agora, e só se você quiser. Decisões vão para .memoria/decisoes.md; aprendizados para a seção Aprendizados do CLAUDE.md (que a IA lê em toda execução, então seja breve).",
+      t("Só agora, e só se você quiser. Decisões vão para .memoria/decisoes.md; aprendizados para a seção Aprendizados do CLAUDE.md (que a IA lê em toda execução, então seja breve)."),
     ),
     itens.length
       ? h(
@@ -144,9 +134,9 @@ function cartaoMemoria(v: VisaoTask): HTMLElement {
     h(
       "div",
       { class: "botoes" },
-      h("button", { class: "botao secundario", disabled: ocupado, onclick: () => executarAcao("memoria") }, "Pedir sugestões ao Arquivista"),
-      h("button", { class: "botao fantasma", onclick: adicionar }, "+ Adicionar à mão"),
-      itens.length ? h("button", { class: "botao primario", disabled: ocupado, onclick: gravar }, `Gravar ${itens.length} item(ns)`) : null,
+      h("button", { class: "botao secundario", disabled: ocupado, onclick: () => executarAcao("memoria") }, t("Pedir sugestões ao Arquivista")),
+      h("button", { class: "botao fantasma", onclick: adicionar }, t("+ Adicionar à mão")),
+      itens.length ? h("button", { class: "botao primario", disabled: ocupado, onclick: gravar }, t("Gravar {length} item(ns)", { length: itens.length })) : null,
     ),
   );
   return cartao;
@@ -168,13 +158,13 @@ function editorItem(item: ItemMemoria, remover: () => void): HTMLElement {
       h(
         "select",
         { onchange: (e: Event) => (item.tipo = (e.target as HTMLSelectElement).value as TipoMemoria) },
-        h("option", { value: "decisao", selected: item.tipo === "decisao" }, "Decisão → decisoes.md"),
-        h("option", { value: "aprendizado", selected: item.tipo === "aprendizado" }, "Aprendizado → CLAUDE.md"),
+        h("option", { value: "decisao", selected: item.tipo === "decisao" }, t("Decisão → decisoes.md")),
+        h("option", { value: "aprendizado", selected: item.tipo === "aprendizado" }, t("Aprendizado → CLAUDE.md")),
       ),
-      h("button", { class: "botao fantasma pequeno", onclick: remover }, "Remover"),
+      h("button", { class: "botao fantasma pequeno", onclick: remover }, t("Remover")),
     ),
-    texto(item.titulo, "Título (até 8 palavras)", (v) => (item.titulo = v)),
-    texto(item.texto, "O que foi decidido / aprendido", (v) => (item.texto = v), true),
-    texto(item.motivo, "Por quê (opcional)", (v) => (item.motivo = v)),
+    texto(item.titulo, t("Título (até 8 palavras)"), (v) => (item.titulo = v)),
+    texto(item.texto, t("O que foi decidido / aprendido"), (v) => (item.texto = v), true),
+    texto(item.motivo, t("Por quê (opcional)"), (v) => (item.motivo = v)),
   );
 }

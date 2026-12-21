@@ -1,6 +1,6 @@
 [package]
 name = "crivo"
-version = "1.0.1"
+version = "1.0.2"
 description = "Crivo: SDD, gates de qualidade, QA e code review por IA"
 edition = "2021"
 rust-version = "1.80"
@@ -36,6 +36,8 @@ ureq = { version = "2", features = ["json"] }
 # Jira fica lá, nunca num arquivo.
 keyring = { version = "3", features = ["windows-native"] }
 qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
+# SHA-256: o PC guarda só o hash do token de "manter conectado" (aparelhos.rs).
+sha2 = "0.11"
 
 [profile.release]
 # Binário menor e mais rápido no release; o dev continua compilando rápido.

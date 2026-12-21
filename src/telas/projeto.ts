@@ -16,6 +16,7 @@ import { estado } from "../estado.js";
 import type { ResumoProjeto } from "../tipos.js";
 import { ETAPAS, nomeEtapa } from "../tipos.js";
 import { cartaoEntrada } from "./integracoes.js";
+import { t } from "../i18n.js";
 
 export function desenharProjeto(): HTMLElement {
   const p = estado.projeto;
@@ -27,16 +28,16 @@ export function desenharProjeto(): HTMLElement {
     h(
       "header",
       { class: "cabecalho" },
-      h("span", { class: "rotulo" }, "Projeto"),
+      h("span", { class: "rotulo" }, t("Projeto")),
       h("h1", null, p.nome),
       h(
         "div",
         { class: "meta" },
         h("span", { class: "mono" }, p.pasta),
         p.branch
-          ? h("span", null, `branch ${p.branch}`)
-          : h("span", null, "fora do Git"),
-        h("span", null, `${p.decisoes} decisão(ões) registrada(s)`),
+          ? h("span", null, t("branch {branch}", { branch: p.branch }))
+          : h("span", null, t("fora do Git")),
+        h("span", null, t("{decisoes} decisão(ões) registrada(s)", { decisoes: p.decisoes })),
       ),
     ),
     p.memoria_no_git.length ? cartaoMemoriaNoGit(p) : null,
@@ -67,11 +68,11 @@ export function desenharProjeto(): HTMLElement {
  * rastreia, e o app não escreve no Git (só lê): quem roda o comando é você.
  */
 function cartaoMemoriaNoGit(p: ResumoProjeto): HTMLElement {
-  const comando = "git rm -r --cached .memoria";
+  const comando = t("git rm -r --cached .memoria");
   const copiar = async () => {
     try {
       await navigator.clipboard.writeText(comando);
-      avisar("Comando copiado.");
+      avisar(t("Comando copiado."));
     } catch (erro) {
       avisarErro(erro);
     }
@@ -80,19 +81,19 @@ function cartaoMemoriaNoGit(p: ResumoProjeto): HTMLElement {
   return h(
     "section",
     { class: "cartao atencao", style: "margin-bottom:24px" },
-    h("h2", null, "A .memoria está no Git"),
+    h("h2", null, t("A .memoria está no Git")),
     h(
       "p",
       { class: "suave-texto" },
-      `${n} arquivo(s) da .memoria já estão no repositório, de antes do .gitignore. Ele impede arquivos novos, mas não tira os que o Git já rastreia. No terminal do projeto, rode:`,
+      t("{n} arquivo(s) da .memoria já estão no repositório, de antes do .gitignore. Ele impede arquivos novos, mas não tira os que o Git já rastreia. No terminal do projeto, rode:", { n }),
     ),
-    h("div", { class: "botoes" }, h("code", { class: "mono" }, comando), h("button", { class: "botao secundario pequeno", onclick: copiar }, "Copiar")),
-    h("p", { class: "suave-texto" }, "Depois, commite. Os arquivos continuam no seu disco; só saem do Git."),
+    h("div", { class: "botoes" }, h("code", { class: "mono" }, comando), h("button", { class: "botao secundario pequeno", onclick: copiar }, t("Copiar"))),
+    h("p", { class: "suave-texto" }, t("Depois, commite. Os arquivos continuam no seu disco; só saem do Git.")),
     h(
       "details",
       null,
-      h("summary", null, "Ver os arquivos"),
-      h("ul", { class: "mono" }, p.memoria_no_git.slice(0, 20).map((a) => h("li", null, a)), n > 20 ? h("li", null, `… e mais ${n - 20}`) : null),
+      h("summary", null, t("Ver os arquivos")),
+      h("ul", { class: "mono" }, p.memoria_no_git.slice(0, 20).map((a) => h("li", null, a)), n > 20 ? h("li", null, t("… e mais {v}", { v: n - 20 })) : null),
     ),
   );
 }
@@ -109,11 +110,11 @@ function cartaoPreparar(p: ResumoProjeto): HTMLElement {
   return h(
     "section",
     { class: "cartao destaque", style: "margin-bottom:24px" },
-    h("h2", null, "Preparar este projeto"),
+    h("h2", null, t("Preparar este projeto")),
     h(
       "p",
       { class: "suave-texto" },
-      "O Crivo guarda tudo dentro do projeto, em .memoria/, que fica sempre fora do Git (o .gitignore lá dentro cuida disso). Nada é sobrescrito. Vai criar:",
+      t("O Crivo guarda tudo dentro do projeto, em .memoria/, que fica sempre fora do Git (o .gitignore lá dentro cuida disso). Nada é sobrescrito. Vai criar:"),
     ),
     h(
       "ul",
@@ -125,8 +126,8 @@ function cartaoPreparar(p: ResumoProjeto): HTMLElement {
       { class: "marcar" },
       marcar,
       temClaudeMd
-        ? "CLAUDE.md já existe (fica como está)"
-        : "Criar também um CLAUDE.md enxuto (regras do projeto para a IA)",
+        ? t("CLAUDE.md já existe (fica como está)")
+        : t("Criar também um CLAUDE.md enxuto (regras do projeto para a IA)"),
     ),
     h(
       "div",
@@ -137,7 +138,7 @@ function cartaoPreparar(p: ResumoProjeto): HTMLElement {
           class: "botao primario",
           onclick: () => prepararProjeto(marcar.checked),
         },
-        "Preparar",
+        t("Preparar"),
       ),
     ),
   );
@@ -150,25 +151,25 @@ function cartaoTasks(p: ResumoProjeto): HTMLElement {
     h(
       "div",
       { class: "cartao-topo" },
-      h("h2", null, "Tasks"),
-      h("button", { class: "botao primario", onclick: novaTask }, "Nova task"),
+      h("h2", null, t("Tasks")),
+      h("button", { class: "botao primario", onclick: novaTask }, t("Nova task")),
     ),
     p.tasks.length
       ? h(
           "ul",
           { class: "lista" },
-          p.tasks.map((t) =>
+          p.tasks.map((item) =>
             h(
               "li",
               null,
               h(
                 "div",
                 null,
-                h("strong", null, t.titulo),
+                h("strong", null, item.titulo),
                 h(
                   "div",
                   { class: "pequeno-texto" },
-                  `${t.id} · criada ${dataCurta(t.criada_em)} · ${custo(t.custo_usd)}`,
+                  t("{id} · criada {v} · {custo}", { id: item.id, v: dataCurta(item.criada_em), custo: custo(item.custo_usd) }),
                 ),
               ),
               h(
@@ -177,17 +178,17 @@ function cartaoTasks(p: ResumoProjeto): HTMLElement {
                 h(
                   "span",
                   {
-                    class: `selo ${t.etapa === "concluida" ? "ok" : "destaque"}`,
+                    class: `selo ${item.etapa === "concluida" ? "ok" : "destaque"}`,
                   },
-                  nomeEtapa(t.etapa),
+                  nomeEtapa(item.etapa),
                 ),
                 h(
                   "button",
                   {
                     class: "botao secundario pequeno",
-                    onclick: () => abrirTask(t.id),
+                    onclick: () => abrirTask(item.id),
                   },
-                  "Abrir",
+                  t("Abrir"),
                 ),
               ),
             ),
@@ -196,7 +197,7 @@ function cartaoTasks(p: ResumoProjeto): HTMLElement {
       : h(
           "p",
           { class: "vazio" },
-          "Nenhuma task. Comece por uma pequena e real.",
+          t("Nenhuma task. Comece por uma pequena e real."),
         ),
   );
 }
@@ -205,11 +206,11 @@ function cartaoContexto(p: ResumoProjeto): HTMLElement {
   return h(
     "section",
     { class: "cartao" },
-    h("h2", null, "Contexto dos agentes"),
+    h("h2", null, t("Contexto dos agentes")),
     h(
       "p",
       { class: "pequeno-texto" },
-      "O que a IA lê sobre o projeto. O Claude Code carrega o CLAUDE.md sozinho em toda execução: mantenha-o curto.",
+      t("O que a IA lê sobre o projeto. O Claude Code carrega o CLAUDE.md sozinho em toda execução: mantenha-o curto."),
     ),
     h(
       "ul",
@@ -228,17 +229,17 @@ function cartaoContexto(p: ResumoProjeto): HTMLElement {
             ? h(
                 "div",
                 { class: "botoes" },
-                h("span", { class: "pequeno-texto" }, `${a.linhas} linhas`),
+                h("span", { class: "pequeno-texto" }, t("{linhas} linhas", { linhas: a.linhas })),
                 h(
                   "button",
                   {
                     class: "botao fantasma pequeno",
                     onclick: () => abrirArquivo(a.caminho),
                   },
-                  "Abrir",
+                  t("Abrir"),
                 ),
               )
-            : h("span", { class: "selo" }, "não existe"),
+            : h("span", { class: "selo" }, t("não existe")),
         ),
       ),
     ),
@@ -248,21 +249,21 @@ function cartaoContexto(p: ResumoProjeto): HTMLElement {
 function cartaoComoFunciona(): HTMLElement {
   const resumo: Record<string, string> = {
     especificar:
-      "Você escreve a spec (o Especificador ajuda). Gate: objetivo, critérios testáveis, sem perguntas abertas.",
+      t("Você escreve a spec (o Especificador ajuda). Gate: objetivo, critérios testáveis, sem perguntas abertas."),
     planejar:
-      "O Planejador propõe arquivos e como testar cada critério. Gate: todo critério coberto e o seu aprovo.",
+      t("O Planejador propõe arquivos e como testar cada critério. Gate: todo critério coberto e o seu aprovo."),
     implementar:
-      "O Desenvolvedor implementa. Gate: o comando de teste do projeto passa, rodado pelo app.",
+      t("O Desenvolvedor implementa. Gate: o comando de teste do projeto passa, rodado pelo app."),
     revisar:
-      "O Revisor lê o diff contra a spec, o CLAUDE.md e as decisões. Gate: nada bloqueante e nota mínima.",
-    qa: "O QA testa cada critério e devolve a tabela de evidências. Gate: todos passaram, no código atual.",
+      t("O Revisor lê o diff contra a spec, o CLAUDE.md e as decisões. Gate: nada bloqueante e nota mínima."),
+    qa: t("O QA testa cada critério e devolve a tabela de evidências. Gate: todos passaram, no código atual."),
     concluida:
-      "Você commita. Se quiser, grava decisões e aprendizados na memória do projeto.",
+      t("Você commita. Se quiser, grava decisões e aprendizados na memória do projeto."),
   };
   return h(
     "section",
     { class: "cartao suave" },
-    h("span", { class: "rotulo" }, "Como uma task anda"),
+    h("span", { class: "rotulo" }, t("Como uma task anda")),
     h(
       "ol",
       { class: "lista" },
@@ -291,40 +292,40 @@ function cartaoDeOutros(p: ResumoProjeto): HTMLElement {
   return h(
     "section",
     { class: "cartao" },
-    h("h2", null, "Tasks de outros projetos"),
+    h("h2", null, t("Tasks de outros projetos")),
     h(
       "p",
       { class: "pequeno-texto" },
-      "Tasks que moram em outro projeto e também mexem neste. A spec, o plano e os contratos delas estão lá.",
+      t("Tasks que moram em outro projeto e também mexem neste. A spec, o plano e os contratos delas estão lá."),
     ),
     h(
       "ul",
       { class: "lista" },
-      p.tasks_de_outros.map((t) =>
+      p.tasks_de_outros.map((item) =>
         h(
           "li",
           null,
           h(
             "div",
             null,
-            h("strong", null, t.titulo),
+            h("strong", null, item.titulo),
             h(
               "div",
               { class: "pequeno-texto" },
-              `${t.projeto_nome} · ${t.id}${t.papel ? ` · aqui: ${t.papel}` : ""}`,
+              `${item.projeto_nome} · ${item.id}${item.papel ? t(" · aqui: {papel}", { papel: item.papel }) : ""}`,
             ),
           ),
           h(
             "div",
             { class: "botoes" },
-            h("span", { class: "selo" }, nomeEtapa(t.etapa)),
+            h("span", { class: "selo" }, nomeEtapa(item.etapa)),
             h(
               "button",
               {
                 class: "botao secundario pequeno",
-                onclick: () => abrir(t.projeto_pasta, t.id),
+                onclick: () => abrir(item.projeto_pasta, item.id),
               },
-              "Abrir",
+              t("Abrir"),
             ),
           ),
         ),

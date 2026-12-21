@@ -25,17 +25,23 @@ import type {
   VisaoFuncionario,
   VisaoTask,
 } from "../../src/tipos.js";
+import { t } from "../../src/i18n.js";
 
 /** A aparência do PC (aparencia.rs): o celular fica igual. */
 export interface AparenciaPc {
-  tema: "quente" | "preto_branco" | "vidro";
+  tema: "quente" | "preto_branco" | "vidro" | "grafite" | "floresta" | "aurora";
   modo: "sistema" | "claro" | "escuro";
   efeito: string;
+  /** O idioma do PC: o celular usa o mesmo. */
+  idioma?: "pt" | "en" | "es" | "de";
 }
 
 export interface Conexao {
   endereco: string;
+  /** O código de pareamento ou, com `manter`, o token deste aparelho (cliente.rs › Conexao). */
   codigo: string;
+  /** "Manter conectado". */
+  manter?: boolean;
 }
 
 /** O diário das execuções no PC (remoto.rs › EstadoDiario). */
@@ -50,7 +56,9 @@ export interface EstadoDiario {
 const CHAVE_NAVEGADOR = "crivo-conexao";
 
 /** O que o PC responde quando o código não confere (remoto.rs, status 401). */
-const CODIGO_RECUSADO = "Código de pareamento errado.";
+const CODIGO_RECUSADO = "Código de pareamento errado."; // a mensagem do PC, em português: não traduzir
+/** O que o PC responde quando o token de "Manter conectado" foi apagado lá (Desconectar). */
+const TOKEN_RECUSADO = "Este aparelho foi desconectado no PC."; // idem: não traduzir
 
 /** O que fazer quando o PC recusa o código guardado (main.ts registra: volta para Conectar). */
 let aoRecusarCodigo: () => void = () => {};
@@ -70,7 +78,11 @@ async function comCodigoValido<T>(chamada: Promise<T>): Promise<T> {
   } catch (erro) {
     if (erro instanceof Error && erro.message === CODIGO_RECUSADO) {
       aoRecusarCodigo();
-      throw new Error("O PC tem um código novo (o acesso foi religado lá). Leia o QR code de novo ou digite o código.");
+      throw new Error(t("O PC tem um código novo (o acesso foi religado lá). Leia o QR code de novo ou digite o código."));
+    }
+    if (erro instanceof Error && erro.message === TOKEN_RECUSADO) {
+      aoRecusarCodigo();
+      throw new Error(t("Este celular foi desconectado no PC. Conecte de novo."));
     }
     throw erro;
   }
@@ -102,7 +114,7 @@ function base(c: Conexao): string {
 }
 
 async function http<T>(metodo: "GET" | "POST", caminho: string, corpo?: unknown, conexao = conexaoDoNavegador()): Promise<T> {
-  if (!conexao) throw new Error("Conecte ao PC primeiro.");
+  if (!conexao) throw new Error(t("Conecte ao PC primeiro."));
   let resposta: Response;
   try {
     resposta = await fetch(base(conexao) + caminho, {
@@ -111,10 +123,10 @@ async function http<T>(metodo: "GET" | "POST", caminho: string, corpo?: unknown,
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   } catch {
-    throw new Error("Não alcancei o PC. Confira: o Crivo está aberto no PC, com Celular › Ligar, e os dois estão no mesmo Wi-Fi.");
+    throw new Error(t("Não alcancei o PC. Confira: o Crivo está aberto no PC, com Celular › Ligar, e os dois estão no mesmo Wi-Fi."));
   }
   const json = (await resposta.json().catch(() => ({}))) as { erro?: string };
-  if (!resposta.ok) throw new Error(json.erro ?? `O PC respondeu com erro ${resposta.status}.`);
+  if (!resposta.ok) throw new Error(json.erro ?? t("O PC respondeu com erro {status}.", { status: resposta.status }));
   return json as T;
 }
 
@@ -124,20 +136,49 @@ export async function conexaoSalva(): Promise<Conexao | null> {
   return noApp() ? invocar<Conexao | null>("conexao_salva") : conexaoDoNavegador();
 }
 
-/** Confere com o PC e guarda. Falhou? Nada é guardado. */
-export async function conectar(endereco: string, codigo: string): Promise<void> {
+/**
+ * O nome deste aparelho, para a lista de celulares conectados no PC.
+ * "Mozilla/5.0 (Linux; Android 14; motorola edge 40 neo Build/…)" → "motorola edge 40 neo".
+ */
+function nomeDoAparelho(): string {
+  const modelo = /Android [\d.]+; ([^;)]+?)(?: Build|;|\))/.exec(navigator.userAgent)?.[1]?.trim();
+  return modelo && modelo !== "K" ? modelo : t("Celular");
+}
+
+/**
+ * Confere com o PC e guarda. Falhou? Nada é guardado.
+ * Com `manter`, troca o código por um token que continua valendo quando o PC
+ * gerar um código novo (até você desconectar este celular no PC).
+ */
+export async function conectar(endereco: string, codigo: string, manter = false): Promise<void> {
+  const nome = nomeDoAparelho();
   if (noApp()) {
-    await invocar("conectar", { endereco, codigo });
+    await invocar("conectar", { endereco, codigo, manter, nome });
     return;
   }
-  const conexao = { endereco, codigo };
+  const conexao: Conexao = { endereco, codigo };
   await http("GET", "/api/ping", undefined, conexao);
+  if (manter) {
+    const { token } = await http<{ token: string }>("POST", "/api/manter_conectado", { nome }, conexao);
+    conexao.codigo = token;
+    conexao.manter = true;
+  }
   localStorage.setItem(CHAVE_NAVEGADOR, JSON.stringify(conexao));
 }
 
+/** Diz aos widgets da tela inicial qual projeto e task mostrar (só no app Android). */
+export async function contextoWidget(pasta: string | null, taskId: string | null): Promise<void> {
+  if (noApp()) await invocar("contexto_widget", { pasta, task_id: taskId }).catch(() => {});
+}
+
 export async function esquecer(): Promise<void> {
-  if (noApp()) await invocar("esquecer");
-  else localStorage.removeItem(CHAVE_NAVEGADOR);
+  if (noApp()) {
+    await invocar("esquecer");
+    return;
+  }
+  // Com "Manter conectado", pede ao PC que apague o token (se ele não responder, tudo bem).
+  if (conexaoDoNavegador()?.manter) await http("POST", "/api/esquecer_este_aparelho", {}).catch(() => {});
+  localStorage.removeItem(CHAVE_NAVEGADOR);
 }
 
 async function chamar<T>(comando: string, args: Record<string, unknown> = {}): Promise<T> {

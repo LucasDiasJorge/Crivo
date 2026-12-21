@@ -36,6 +36,12 @@ pub enum Tema {
     PretoBranco,
     /// Janela translúcida do Windows 11, no estilo Fluent.
     Vidro,
+    /// Cinzas frios e índigo, títulos sem serifa.
+    Grafite,
+    /// Sálvia e verde.
+    Floresta,
+    /// Violeta no claro, turquesa no escuro.
+    Aurora,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -65,6 +71,8 @@ pub struct Aparencia {
     pub tema: Tema,
     pub modo: Modo,
     pub efeito: Efeito,
+    /// O idioma da tela e das respostas dos funcionários (i18n.rs).
+    pub idioma: crate::i18n::Idioma,
 }
 
 fn arquivo(dir_app: &Path) -> std::path::PathBuf {
@@ -150,8 +158,8 @@ mod testes {
 
     #[test]
     fn script_inicial_e_javascript_com_o_json() {
-        let a = Aparencia { tema: Tema::PretoBranco, modo: Modo::Claro, efeito: Efeito::Mica };
-        assert_eq!(script_inicial(&a), r#"window.__APARENCIA__ = {"tema":"preto_branco","modo":"claro","efeito":"mica"};"#);
+        let a = Aparencia { tema: Tema::PretoBranco, modo: Modo::Claro, efeito: Efeito::Mica, ..Default::default() };
+        assert_eq!(script_inicial(&a), r#"window.__APARENCIA__ = {"tema":"preto_branco","modo":"claro","efeito":"mica","idioma":"pt"};"#);
     }
 
     #[test]

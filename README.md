@@ -22,8 +22,8 @@ Na [última release](https://github.com/LucasDiasJorge/crivo/releases/latest):
 
 | Arquivo | Para | Observação |
 |---|---|---|
-| `Crivo_1.0.1_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
-| `Crivo_1.0.1_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi. É um APK de depuração: instale permitindo "fontes desconhecidas" |
+| `Crivo_1.0.2_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
+| `Crivo_1.0.2_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
 
 ## Telas
 
@@ -70,6 +70,10 @@ Especificar ──▶ Planejar ──▶ Implementar ──▶ Revisar ──▶
 | **Concluída** | Você | — O commit e o PR são seus. Aqui, e só aqui, a memória do projeto pode crescer |
 
 Pular um gate é possível, com **justificativa escrita**, que fica no histórico da task.
+
+**Navegar sem perder o lugar.** A barra de título tem **‹ ›** (voltar e avançar, como num navegador; também `Alt+←`/`Alt+→` e os botões laterais do mouse). E as etapas da barra são clicáveis:
+- uma etapa **passada** abre só para ler (o gate e o painel dela, com os campos travados) e oferece **Trazer a task de volta para…**, que pula direto para ela (fica uma linha no histórico);
+- a etapa **seguinte** avança (com o gate, como o botão do rodapé).
 
 **Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores).
 
@@ -127,7 +131,7 @@ Não há teto de gasto: o app não interrompe uma execução por custo. O custo 
 
 - Ninguém pode `git commit/push/checkout/reset/stash/...` (bloqueado na linha de comando, não só no prompt). O próprio app só **lê** o Git.
 - Todos cumprem a [Constituição](#a-constituição) do projeto, e cada um pode ter a [sua própria](#a-constituição-de-cada-funcionário).
-- **Ferramenta**, modelo e esforço se ajustam por funcionário, por projeto (**Ajustes do projeto** › **Equipe**). Veja [Ferramentas e modelos](#ferramentas-e-modelos).
+- **Ferramenta**, modelo e esforço se ajustam por funcionário, por projeto (**Ajustes do projeto** › **Equipe**). O cartão **A equipe toda** troca a ferramenta (e, se quiser, o modelo e o esforço) de todos de uma vez. Veja [Ferramentas e modelos](#ferramentas-e-modelos).
 - Cada skill (o prompt do papel) pode ser personalizada por projeto: o botão copia a padrão para `.memoria/skills/<nome>.md` e o app passa a usar a sua.
 
 ## Ferramentas e modelos
@@ -138,11 +142,13 @@ Cada funcionário pode trabalhar com uma ferramenta diferente, e o modelo se esc
 |---|---|---|---|---|---|
 | **Claude Code** (padrão) | `claude -p`, sem janela | validada por JSON Schema | sim | no CLI + gate | sim |
 | **GitHub Copilot CLI** | `copilot -p --allow-all`, sem janela | bloco ```json na última mensagem | não | Git e escrita (para quem só lê) por `--deny-tool`; protegidos só pelo gate | sim |
-| **Copilot no VS Code** | `code chat -m agent`: você acompanha e aprova lá | o agente grava `.memoria/tasks/<id>/.resposta-<ação>.json` e o app espera | não | só o gate | não |
+| **Copilot no VS Code** | `code chat -m agent`: você acompanha e aprova lá | o agente grava `.memoria/tasks/<id>/.resposta-<ação>.json` e o app espera; ou você cola a resposta | não | só o gate | não |
+
+Enquanto espera o VS Code, o painel de progresso mostra o que fazer: **Abrir o VS Code**, **Mandar de novo** (o pedido vai de novo ao chat), **Abrir o pedido** ou **Copiar o pedido** (ele fica em `.memoria/tasks/<id>/.pedido-<ação>.md`, apagado no fim) e **Colar a resposta…**, para quando o agente responde no chat em vez de gravar o arquivo. Se o arquivo de resposta tiver JSON inválido, o app avisa uma vez e continua esperando a versão corrigida.
 
 O que é do app vale para as três: o prompt (Constituição, skills, conceitos, ambiente pelo nome), a máscara de segredos no que volta, a leitura da resposta e os gates. Ex.: Revisor no Copilot com um modelo de outra família, para uma revisão independente.
 
-**Não testado de ponta a ponta:** o Copilot CLI não estava instalado nesta máquina (`npm install -g @github/copilot` e o login), e o chat do VS Code não foi acionado de verdade. Os argumentos usados no CLI são `--model`, `--reasoning-effort`, `--allow-all` e `--deny-tool=shell(git …)`, e a leitura da resposta tem testes.
+**Não testado de ponta a ponta:** o Copilot CLI não estava instalado nesta máquina (`npm install -g @github/copilot` e o login), e o chat do VS Code não foi acionado de verdade (o fluxo de espera, colar e reenviar foi testado com um `code` de mentira no PATH). Os argumentos usados no CLI são `--model`, `--reasoning-effort`, `--allow-all` e `--deny-tool=shell(git …)`, e a leitura da resposta tem testes.
 
 ## Jira e GitHub (a Entrada)
 
@@ -251,6 +257,10 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
 - A memória **só cresce no fim da task, a pedido seu**: na etapa Concluída, o Arquivista sugere (ou você escreve) itens; **decisões** vão para `decisoes.md` e **aprendizados** para a seção `## Aprendizados` do `CLAUDE.md`. O backend recusa gravar memória em qualquer outra etapa.
 - O Planejador e o Revisor recebem as decisões no prompt: o review aponta quando o código contraria uma decisão registrada.
 
+## O histórico completo
+
+Na etapa **Concluída**, o histórico da task ocupa a largura toda: etapas, execuções de IA (custo, tokens, duração), rodadas de revisão e QA, pendências e intervenções, agrupados por dia. Filtros por tipo (com a contagem), ordem dos mais novos ou dos mais antigos e **Tela cheia**. O widget **Histórico geral** mostra o mesmo, de todas as tasks do projeto.
+
 ## A spec formatada
 
 O cartão da spec tem **Editar | Ver**: Ver mostra o Markdown formatado (títulos, listas, perguntas como ☐/☑, tabelas, código). Da Implementação em diante, a spec aparece num cartão recolhível "Spec da task", só para ler. As propostas do Especificador e do Planejador também aparecem formatadas. O leitor é `src/markdown.ts`: monta os elementos com `h()`, sem `innerHTML`, então um `.md` não consegue injetar nada na tela.
@@ -261,7 +271,7 @@ Controle o Crivo do PC pelo celular, **no mesmo Wi-Fi**. O PC continua fazendo o
 
 1. No PC: ícone de celular, no pé da barra lateral › **Ligar**. Aparecem um **QR code**, o endereço (ex.: `192.168.1.3:7420`) e um código (ex.: `UVVH-MK5A`). Na primeira vez, o Firewall do Windows pergunta: permita em redes privadas. Se a porta 7420 já estiver em uso (por exemplo, outra cópia do Crivo aberta), o app usa a próxima livre, até a 7429, e o endereço e o QR code já vêm com ela.
 2. No celular: instale o APK (veja abaixo), abra e toque em **Ler QR code**. Na primeira vez, ele pede a câmera. Também dá para digitar o endereço e o código.
-3. O código muda sempre que o acesso é religado no PC. O celular percebe sozinho e volta para a tela de conectar, com o endereço já preenchido: é só ler o QR de novo.
+3. **Manter conectado** (marcado por padrão): o celular troca o código por um token próprio e continua entrando mesmo quando o PC gera um código novo (ao religar o acesso ou reabrir o Crivo). O acesso ainda precisa estar ligado no PC. No PC, em Celular, a lista **Celulares que ficam conectados** mostra cada aparelho (com o último uso) e **Desconectar** tira o acesso dele na hora; no celular, **Trocar de PC** também o apaga lá. Sem marcar, vale o jeito antigo: o código muda a cada vez que o acesso é religado, e o celular volta sozinho para a tela de conectar, com o endereço preenchido.
 4. Pelo celular dá para fazer o mesmo que no PC:
    - ver projetos e tasks (as concluídas ficam recolhidas);
    - ver a **Entrada** (Jira/GitHub) e criar uma task a partir de um item;
@@ -277,7 +287,9 @@ Controle o Crivo do PC pelo celular, **no mesmo Wi-Fi**. O PC continua fazendo o
 
 A tela é a mesma do PC: os mesmos componentes (barra de etapas, gate, faixa de pendências, leitor de Markdown) e o mesmo CSS, com o tema que estiver escolhido no PC (o Vidro vira Quente, porque o celular não tem o efeito de janela).
 
-Segurança: desligado por padrão; código novo a cada vez que liga (o QR code leva só o endereço e o código, nada mais); 10 códigos errados seguidos desligam; só projetos já abertos no PC; **as variáveis de ambiente nunca saem pela rede** (a conexão no Wi-Fi é HTTP, sem criptografia: use em redes que você confia). Fechar o app do PC desliga.
+Segurança: desligado por padrão; código novo a cada vez que liga (o QR code leva só o endereço e o código, nada mais); o token de "Manter conectado" só é criado com o código do momento, e o PC guarda só o hash dele (`aparelhos.json`, na pasta de dados do app); 10 códigos ou tokens errados seguidos desligam; só projetos já abertos no PC; **as variáveis de ambiente nunca saem pela rede** (a conexão no Wi-Fi é HTTP, sem criptografia: use em redes que você confia). Fechar o app do PC desliga.
+
+**Widgets na tela inicial do Android** (toque e segure na tela inicial › Widgets › Crivo): **Progresso** (a task aberta no celular, etapa e gate), **Etapas** (as etapas, com **Avançar** quando o gate passou) e **Histórico** (o histórico geral do projeto). Eles mostram o projeto e a task abertos no app e se atualizam ao abrir o app e a cada 30 minutos.
 
 Gerar o APK (uma vez: Android SDK, NDK e `rustup target add aarch64-linux-android`; o JDK 17+):
 
@@ -295,6 +307,22 @@ npm run mobile:android
 
 O APK sai em `mobile/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk` (de depuração: instale permitindo "fontes desconhecidas"). Para testar a tela do celular no PC, sem Android: `npm run build:mobile`, sirva `mobile/ui/` num servidor local e abra no navegador (ele conversa com o PC por `fetch`).
 
+## Widgets no PC
+
+No pé da barra lateral, **Widgets** abre três janelinhas que ficam na área de trabalho, com o projeto aberto no Crivo:
+
+| Widget | Mostra |
+|---|---|
+| **Progresso** | As tasks em andamento: etapa, gate e o que está rodando agora (com a última linha do progresso) |
+| **Etapas** | A barra de etapas da task aberta, com **Avançar** (quando o gate passou) e **Abrir no Crivo** |
+| **Histórico geral** | O que aconteceu em todas as tasks do projeto, dos mais novos |
+
+Arraste pelo topo; cada um pode ficar **na frente** das outras janelas. O app lembra quais estavam abertos e onde, e os reabre na próxima vez. Fechar o Crivo fecha os widgets.
+
+## Controlar outro PC
+
+Um Crivo pode ser o controle remoto de outro, na mesma rede, do mesmo jeito que o celular: no PC que vai trabalhar, **Celular › Ligar**; no outro, na tela inicial, **Controlar outro PC** (endereço e código, ou cole o link do QR code). A partir daí, a janela inteira mostra os projetos e as tasks de lá (a barra de título mostra **Outro PC · endereço**). O Claude, o Git e os arquivos ficam no PC de lá; as execuções são acompanhadas daqui. O que só faz sentido no próprio PC (variáveis de ambiente, token do Jira, abrir arquivos e pastas) é recusado. **Desconectar** fica na tela inicial.
+
 ## Janela e aparência
 
 A janela não tem a moldura do Windows: a **barra de título é da própria tela** (marca, onde você está e os botões de minimizar, maximizar/restaurar e fechar, no jeito do Windows 11). Arrastar a barra move a janela e o duplo clique maximiza (atributo `data-tauri-drag-region`); as bordas continuam redimensionando. Fechar a janela para o Claude ou o teste que estiver rodando.
@@ -304,17 +332,31 @@ A **barra lateral** mostra só o essencial:
 - **Visão geral**;
 - **Ajustes do projeto**, com as abas Equipe, Constituição, Ambiente e dados, Jira e GitHub, e Harness e regras;
 - as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
-- no pé, três ícones: Biblioteca de conceitos, Celular e Aparência.
+- no pé, quatro ícones: Biblioteca de conceitos, Celular, Widgets e Aparência.
 
-Três temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
+Seis temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
 
 | Tema | Como é |
 |---|---|
 | **Quente** (padrão) | Marfim e argila, títulos com serifa |
 | **Preto e branco** | Nenhuma cor: só preto, branco e cinzas. Os estados se diferenciam pela forma (erro invertido, aviso só com contorno) |
 | **Vidro** | Janela translúcida do Windows 11, com **Mica** (o papel de parede desfocado) ou **Acrílico** (mostra o que está atrás). Segoe UI, o azul do Windows e cartões translúcidos, no estilo Fluent. Requer Windows 11 |
+| **Grafite** | Cinzas frios e índigo, títulos sem serifa |
+| **Floresta** | Sálvia e verde, calmo |
+| **Aurora** | Violeta no claro, turquesa no escuro |
 
 Como funciona: o Rust guarda a escolha em `aparencia.json` (pasta de dados do app), cria a janela já transparente e injeta a escolha na página antes de ela carregar, então a tela nasce no tema certo, sem piscar. As cores são só CSS (`ui/styles/temas.css`); o efeito da janela e a cor da barra de título são do Rust (`src-tauri/src/aparencia.rs`).
+
+### Idioma
+
+Português, **English**, **Español** e **Deutsch**, no mesmo diálogo de Aparência. O idioma vale para a tela, os widgets e o celular, e também para as **respostas dos funcionários** (uma linha no prompt pede que respondam nele). Datas, números e custos seguem o formato do idioma.
+
+Como funciona:
+- O texto do código continua em português. Na tela, cada frase passa por `t("…")` (`src/i18n.ts`), que procura a tradução em `ui/i18n/<idioma>.json`. A chave é a própria frase em português, e `{nome}` marca o que muda.
+- As mensagens que vêm do Rust (gates, erros, histórico) passam por `traduzir()`, que também entende os modelos com `{0}`.
+- `npm run i18n` lista as frases do código que faltam em cada dicionário (e as que sobram).
+
+Para uma frase nova: escreva em português dentro de `t("…")`, rode `npm run i18n` e acrescente a tradução nos três arquivos.
 
 ## Por que gasta menos tokens
 
@@ -343,7 +385,8 @@ npm run build        # gera o instalador em src-tauri/target/release/bundle/
 Testes:
 
 ```powershell
-npm run check                                                     # tsc + os 110 testes do Rust
+npm run check                                                     # tsc + os 120 testes do Rust
+npm run i18n                                                      # frases sem tradução em ui/i18n/
 cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
 cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 5 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, máscara de segredo no QA, harness, regras de negócio e QA com navegador
 ```
@@ -357,25 +400,33 @@ src/            TypeScript da tela (compilado para ui/js/ pelo tsc)
   acoes.ts        o que cada clique faz (chama api, atualiza estado, trata erro)
   estado.ts       estado da tela + ouvintes
   tipos.ts        espelho dos tipos do Rust
-  dom.ts          h() para montar HTML e formatadores
-  tema-inicial.ts aplica o tema antes da primeira pintura (script comum, não módulo)
+  dom.ts          h() para montar HTML e formatadores (datas e números no formato do idioma)
+  i18n.ts         t() e traduzir(): a tela em inglês, espanhol e alemão
+  navegacao.ts    o histórico de navegação (‹ › da barra de título)
+  widget.ts       a página dos widgets do PC (ui/widget.html)
+  tema-inicial.ts aplica o tema e carrega o idioma antes da primeira pintura (script comum, não módulo)
   telas/          início, projeto, equipe, task, barra lateral
   etapas/         um painel por etapa da task
   componentes/    peças reutilizáveis (gate, editor, painel de execução…)
   markdown.ts     o leitor de Markdown (spec formatada), usado também pelo celular
-ui/             o que a janela carrega: index.html, styles/ (tokens, temas…) e js/ (gerado)
+ui/             o que a janela carrega: index.html, widget.html, styles/ (tokens, temas…),
+                i18n/ (en, es, de: os dicionários) e js/ (gerado)
 mobile/         o app Android (Tauri mobile): controle remoto do PC pelo Wi-Fi
   src/            TypeScript das telas do celular (reusa dom.ts, tipos.ts, markdown.ts… do PC)
   ui/             index.html e mobile.css (base/ é cópia gerada do CSS do PC)
   src-tauri/      Rust do celular: guarda a conexão e faz o HTTP até o PC (cliente.rs)
+  plugins/widgets/  os widgets da tela inicial do Android (Kotlin) e a ponte com o Rust
 src-tauri/      backend em Rust
   src/            main, comandos (ponte), fluxo (casos de uso), regras e infraestrutura;
                   remoto.rs (servidor do celular), ferramentas.rs + copilot.rs, multiprojeto.rs,
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
-                  rodando.rs (o projeto no ar para o QA)
+                  rodando.rs (o projeto no ar para o QA), aparelhos.rs (manter conectado),
+                  widgets.rs + painel.rs (widgets), outro_pc.rs, i18n.rs
+  icons/          icone.svg (a fonte de todos os ícones: `npx tauri icon`)
   skills/         o prompt de cada funcionário (+ regras comuns)
   schemas/        o JSON Schema da resposta de cada funcionário
   modelos/        modelos de spec.md, CLAUDE.md e da .memoria; conceitos/ (exemplos da biblioteca)
+scripts/        estilos-mobile.mjs (copia CSS e dicionários para o celular) e i18n.mjs
 docs/analise.html  o mapa do projeto
 ```
 
@@ -390,6 +441,10 @@ docs/analise.html  o mapa do projeto
 - **Novo tema:** um bloco por modo em `ui/styles/temas.css`, a variante em `Tema` (`aparencia.rs`) e em `TemaApp` (`src/tema-inicial.ts`), e um item em `TEMAS` (`src/componentes/aparencia.ts`).
 - **Nova ferramenta de IA:** variante em `Ferramenta` (`modelo.rs`), item em `catalogo` e braço em `executar` (`ferramentas.rs`); o módulo dela segue o formato de `copilot.rs`.
 - **Novo comando pelo celular:** um braço em `remoto::despachar` (lista fechada) e a função em `mobile/src/api.ts`.
+- **Nova frase na tela:** em português, dentro de `t("…")`; depois `npm run i18n` e a tradução em `ui/i18n/en.json`, `es.json` e `de.json`.
+- **Novo idioma:** uma variante em `Idioma` (`src-tauri/src/i18n.rs`, com o dicionário no `include_str!`), em `IdiomaApp` (`src/tema-inicial.ts`) e em `IDIOMAS` (`src/componentes/aparencia.ts`), e o arquivo `ui/i18n/<código>.json`.
+- **Novo widget do PC:** variante em `TipoWidget` (`widgets.rs`), o desenho em `src/widget.ts` e o item em `src/componentes/widgets.ts`.
+- **Trocar o ícone:** edite `src-tauri/icons/icone.svg` e rode `npx tauri icon src-tauri/icons/icone.svg -o src-tauri/icons`; no celular, `mobile/src-tauri/icons/icones.json` (o Android recorta o ícone: a frente vai menor, sobre fundo preto).
 - **Nova fonte de tasks (ex.: GitLab, Azure Boards):** uma função `buscar_<fonte>` em `integracoes.rs` que devolve `Vec<ItemExterno>`, uma variante em `OrigemExterna` (`modelo.rs`), os campos em `FontesDoProjeto` e a chamada em `entrada::buscar`.
 - **Nova análise do projeto:** variante em `Analise` (`analises.rs`), um `Perfil` em `EQUIPE` com skill e schema, e o que fazer com a resposta em `analises::executar`.
 - **Mudar o desenho do relatório de regras:** só `relatorio.rs` (o CSS está no fim do arquivo). Não precisa rodar a IA de novo: o JSON guardado basta.
@@ -405,6 +460,9 @@ Detalhes, com o caminho de cada clique pelo código: [`docs/analise.html`](docs/
 - O leitor de Markdown cobre o que as specs usam (sem HTML embutido nem imagens).
 - Copilot CLI e Copilot no VS Code: sem custo por execução, sem JSON Schema (a resposta é pedida no formato e conferida pelo app) e não testados de ponta a ponta nesta máquina.
 - App do celular: só no mesmo Wi-Fi, em HTTP; o APK gerado é de depuração (grande, ~137 MB). A leitura do QR code não foi testada com a câmera de um celular de verdade (só o QR gerado e o formato do convite, por teste).
+- Manter conectado guarda o endereço com a porta. Se o PC abrir o acesso em outra porta (porque outro programa pegou a 7420), conecte de novo.
+- Os widgets do Android foram instalados e registrados no celular, mas o desenho deles na tela inicial não foi conferido.
+- As traduções (inglês, espanhol e alemão) foram feitas por IA: revise as frases que importam para você.
 - QA com o projeto rodando: numa task com vários projetos, sobe só o comando do projeto principal. O navegador só existe com o Claude Code (o Copilot não recebe MCP).
 - O tema Vidro depende do Windows 11 (Mica/Acrílico). Em outro sistema, o fundo fica sem o efeito.
 - Sem a moldura do Windows, o menu de layouts de encaixe do Windows 11 (passar o mouse no maximizar) não aparece.

@@ -29,7 +29,7 @@ use crate::biblioteca::Conceito;
 use crate::equipe::VisaoFuncionario;
 use crate::erro::{Erro, Resultado};
 use crate::fluxo::{self, VisaoTask};
-use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, ItemMemoria, Papel, TipoPendencia};
+use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ItemMemoria, Papel, TipoPendencia};
 use crate::processo::ProcessoAtual;
 use crate::projeto::{self, ResumoProjeto};
 use crate::prompts::Acao;
@@ -164,6 +164,44 @@ pub fn definir_projetos_da_task(pasta: String, task_id: String, projetos: Vec<cr
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn voltar(pasta: String, task_id: String) -> Resultado<VisaoTask> {
     fluxo::voltar(&armazem::validar_projeto(&pasta)?, &task_id)
+}
+
+// --- Copilot no VS Code (enquanto espera a resposta) -----------------------
+
+/// O pedido esperando o chat do VS Code, se houver (o painel de progresso pergunta).
+#[tauri::command]
+pub fn vscode_situacao() -> Option<crate::copilot::EsperaVsCode> {
+    crate::copilot::espera_atual()
+}
+
+/// Manda o mesmo pedido de novo ao chat do VS Code.
+#[tauri::command(async)]
+pub fn vscode_reenviar() -> Resultado<()> {
+    crate::copilot::reenviar()
+}
+
+/// Traz o VS Code para a frente (com `pedido`, abre o arquivo do pedido).
+#[tauri::command(async)]
+pub fn vscode_abrir(pedido: bool) -> Resultado<()> {
+    crate::copilot::abrir_no_vscode(pedido)
+}
+
+/// A resposta do Copilot colada à mão (termina a espera).
+#[tauri::command(async)]
+pub fn vscode_colar_resposta(texto: String) -> Resultado<()> {
+    crate::copilot::colar_resposta(&texto)
+}
+
+/// Volta a task direto para uma etapa anterior (clique na barra de etapas).
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn voltar_para(pasta: String, task_id: String, etapa: Etapa) -> Resultado<VisaoTask> {
+    fluxo::voltar_para(&armazem::validar_projeto(&pasta)?, &task_id, etapa)
+}
+
+/// A task vista numa etapa que já passou (só leitura: nada é gravado).
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn ver_etapa(pasta: String, task_id: String, etapa: Etapa) -> Resultado<VisaoTask> {
+    fluxo::ver_etapa(&armazem::validar_projeto(&pasta)?, &task_id, etapa)
 }
 
 // --- Execuções demoradas ---------------------------------------------------
@@ -377,21 +415,24 @@ pub fn ler_analises(pasta: String) -> Resultado<crate::analises::VisaoAnalises> 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn executar_analise(app: AppHandle, pasta: String, analise: crate::analises::Analise, instrucao: String) -> Resultado<crate::analises::VisaoAnalises> {
     let projeto = armazem::validar_projeto(&pasta)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let titulo = crate::equipe::perfil(analise.papel()).nome.to_string();
-        let processos = app.state::<ProcessoAtual>();
-        let reserva = processos.reservar(&titulo)?;
-        comecar(&app, &titulo, "", "pc");
-        let (emissor, dir) = (app.clone(), dir_app(&app)?);
-        let resultado = crate::analises::executar(&projeto, &dir, analise, &instrucao, |pid| reserva.definir_pid(pid), || reserva.cancelado(), move |linha| {
-            emissor.state::<Diario>().linha(&linha);
-            let _ = emissor.emit(EVENTO_PROGRESSO, Progresso { linha });
-        });
-        terminar(&app, "", "pc", &resultado);
-        resultado
-    })
-    .await
-    .map_err(|e| regra!("A análise falhou: {e}"))?
+    tauri::async_runtime::spawn_blocking(move || analise_bloqueando(&app, &projeto, analise, &instrucao, "pc"))
+        .await
+        .map_err(|e| regra!("A análise falhou: {e}"))?
+}
+
+/// O trabalho de `executar_analise`, sem o async (o acesso remoto chama numa thread).
+pub fn analise_bloqueando(app: &AppHandle, projeto: &Path, analise: crate::analises::Analise, instrucao: &str, origem: &str) -> Resultado<crate::analises::VisaoAnalises> {
+    let titulo = crate::equipe::perfil(analise.papel()).nome.to_string();
+    let processos = app.state::<ProcessoAtual>();
+    let reserva = processos.reservar(&titulo)?;
+    comecar(app, &titulo, "", origem);
+    let (emissor, dir) = (app.clone(), dir_app(app)?);
+    let resultado = crate::analises::executar(projeto, &dir, analise, instrucao, |pid| reserva.definir_pid(pid), || reserva.cancelado(), move |linha| {
+        emissor.state::<Diario>().linha(&linha);
+        let _ = emissor.emit(EVENTO_PROGRESSO, Progresso { linha });
+    });
+    terminar(app, "", origem, &resultado);
+    resultado
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
@@ -480,10 +521,115 @@ pub fn ler_aparencia(app: AppHandle) -> Resultado<Aparencia> {
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn definir_aparencia(app: AppHandle, aparencia: Aparencia) -> Resultado<Aparencia> {
     aparencia::gravar(&dir_app(&app)?, &aparencia)?;
+    crate::i18n::definir(aparencia.idioma);
     if let Some(janela) = app.get_webview_window("main") {
         aparencia::aplicar(&janela, &aparencia)?;
     }
+    // Os widgets (outras janelas) trocam de tema junto.
+    let _ = app.emit(EVENTO_APARENCIA, &aparencia);
     Ok(aparencia)
+}
+
+// --- Controlar o Crivo de outro PC (outro_pc.rs) ----------------------------
+
+/// O outro PC conectado, se houver (a tela pergunta ao abrir).
+#[tauri::command(async)]
+pub fn outro_pc_situacao(outro: State<'_, crate::outro_pc::OutroPc>) -> Option<crate::outro_pc::SituacaoOutroPc> {
+    outro.atual().map(|c| crate::outro_pc::SituacaoOutroPc { endereco: c.endereco, versao: String::new() })
+}
+
+/// Conecta (o endereço pode ser o link do QR code). As janelas recarregam.
+#[tauri::command(async)]
+pub fn outro_pc_conectar(app: AppHandle, outro: State<'_, crate::outro_pc::OutroPc>, endereco: String, codigo: String) -> Resultado<crate::outro_pc::SituacaoOutroPc> {
+    let situacao = outro.conectar(&dir_app(&app)?, crate::outro_pc::ler_convite(&endereco, &codigo))?;
+    let _ = app.emit(EVENTO_OUTRO_PC, &situacao);
+    Ok(situacao)
+}
+
+#[tauri::command(async)]
+pub fn outro_pc_desconectar(app: AppHandle, outro: State<'_, crate::outro_pc::OutroPc>) -> Resultado<()> {
+    outro.desconectar(&dir_app(&app)?);
+    let _ = app.emit(EVENTO_OUTRO_PC, serde_json::Value::Null);
+    Ok(())
+}
+
+/// Um comando no outro PC (o front decide o que vai para lá: api.ts).
+#[tauri::command(async)]
+pub fn outro_pc_chamar(outro: State<'_, crate::outro_pc::OutroPc>, comando: String, args: serde_json::Value) -> Resultado<serde_json::Value> {
+    outro.chamar(&comando, &args)
+}
+
+/// O andamento da execução que roda no outro PC.
+#[tauri::command(async)]
+pub fn outro_pc_progresso(outro: State<'_, crate::outro_pc::OutroPc>, desde: usize) -> Resultado<serde_json::Value> {
+    outro.progresso(desde)
+}
+
+/// Evento para todas as janelas quando este Crivo conecta ou desconecta de outro PC.
+pub const EVENTO_OUTRO_PC: &str = "outro-pc";
+
+/// Evento para as outras janelas (widgets) quando a aparência muda.
+pub const EVENTO_APARENCIA: &str = "aparencia";
+
+// --- Widgets do desktop (widgets.rs) e o resumo que eles mostram (painel.rs) --
+
+#[tauri::command(async)]
+pub fn widgets_situacao(app: AppHandle) -> Resultado<Vec<crate::widgets::SituacaoWidget>> {
+    crate::widgets::situacao(&app)
+}
+
+/// Abre ou fecha um widget. Devolve se ficou aberto.
+#[tauri::command(async)]
+pub fn widget_alternar(app: AppHandle, tipo: crate::widgets::TipoWidget) -> Resultado<bool> {
+    crate::widgets::alternar(&app, tipo)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn widget_fixar(app: AppHandle, tipo: crate::widgets::TipoWidget, sempre_na_frente: bool) -> Resultado<()> {
+    crate::widgets::fixar(&app, tipo, sempre_na_frente)
+}
+
+/// O projeto e a task abertos na janela principal.
+#[tauri::command]
+pub fn contexto_atual(contexto: State<'_, crate::widgets::Contexto>) -> crate::widgets::ContextoAtual {
+    contexto.ler()
+}
+
+/// A janela principal avisa o que está aberto; os widgets recebem o evento "contexto".
+#[tauri::command(rename_all = "snake_case")]
+pub fn definir_contexto(app: AppHandle, contexto: State<'_, crate::widgets::Contexto>, pasta: Option<String>, task_id: Option<String>) {
+    let novo = crate::widgets::ContextoAtual { pasta, task_id };
+    contexto.definir(novo.clone());
+    let _ = app.emit(crate::widgets::EVENTO_CONTEXTO, &novo);
+}
+
+/// O resumo do projeto para os widgets, com o que está rodando agora.
+#[tauri::command(async)]
+pub fn painel_do_projeto(app: AppHandle, pasta: String) -> Resultado<crate::painel::ResumoPainel> {
+    let mut resumo = crate::painel::resumo(&armazem::validar_projeto(&pasta)?)?;
+    let diario = app.state::<remoto::Diario>().ler(0);
+    resumo.executando = diario.executando;
+    resumo.ultima_linha = diario.linhas.last().cloned().unwrap_or_default();
+    Ok(resumo)
+}
+
+/// Avança a task pelo widget. A janela principal recarrega (mesmo aviso do celular).
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn widget_avancar(app: AppHandle, pasta: String, task_id: String, justificativa: String) -> Resultado<VisaoTask> {
+    let visao = fluxo::avancar(&armazem::validar_projeto(&pasta)?, &task_id, &justificativa)?;
+    let _ = app.emit(remoto::EVENTO_REMOTO, serde_json::json!({ "tipo": "mudou", "task_id": task_id }));
+    Ok(visao)
+}
+
+/// "Abrir no Crivo": traz a janela principal para a frente, já na task.
+#[tauri::command(rename_all = "snake_case")]
+pub fn widget_abrir_task(app: AppHandle, pasta: String, task_id: String) -> Resultado<()> {
+    if let Some(janela) = app.get_webview_window("main") {
+        let _ = janela.unminimize();
+        let _ = janela.set_focus();
+    }
+    let _ = app.emit("widget-abrir", serde_json::json!({ "pasta": pasta, "task_id": task_id }));
+    Ok(())
 }
 
 // --- Janela (a barra de título é da tela) ----------------------------------
@@ -538,4 +684,18 @@ pub fn remoto_desligar(app: AppHandle) -> SituacaoRemoto {
     let remoto = app.state::<Remoto>();
     remoto.desligar();
     remoto.situacao()
+}
+
+/// Os celulares com "Manter conectado" (aparelhos.rs).
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn aparelhos_listar(app: AppHandle) -> Resultado<Vec<crate::aparelhos::AparelhoNaTela>> {
+    Ok(crate::aparelhos::listar(&app.path().app_config_dir()?))
+}
+
+/// Desconecta um celular: o token dele deixa de valer na hora.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn aparelhos_esquecer(app: AppHandle, id: String) -> Resultado<Vec<crate::aparelhos::AparelhoNaTela>> {
+    let dir = app.path().app_config_dir()?;
+    crate::aparelhos::esquecer(&dir, &id)?;
+    Ok(crate::aparelhos::listar(&dir))
 }

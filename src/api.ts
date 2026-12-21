@@ -8,6 +8,15 @@
  */
 
 import type {
+  AparelhoConectado,
+  Etapa,
+  EstadoDiario,
+  SituacaoOutroPc,
+  ContextoAtual,
+  ResumoPainel,
+  SituacaoWidget,
+  TipoWidget,
+  EsperaVsCode,
   Acao,
   Conceito,
   ConfigProjeto,
@@ -35,16 +44,14 @@ import type {
   VisaoFuncionario,
   VisaoTask,
 } from "./tipos.js";
+import { t } from "./i18n.js";
 
-/** Chama um comando do Rust. Erros viram `Error` com a mensagem do backend. */
-async function chamar<T>(
-  comando: string,
-  argumentos: Record<string, unknown> = {},
-): Promise<T> {
+/** Chama um comando do Rust daqui. Erros viram `Error` com a mensagem do backend. */
+async function invocar<T>(comando: string, argumentos: Record<string, unknown> = {}): Promise<T> {
   const tauri = window.__TAURI__;
   if (!tauri) {
     throw new Error(
-      "Abra pelo app (npm run dev): o navegador comum não tem o backend em Rust.",
+      t("Abra pelo app (npm run dev): o navegador comum não tem o backend em Rust."),
     );
   }
   try {
@@ -52,6 +59,83 @@ async function chamar<T>(
   } catch (erro) {
     // O Rust manda o erro como texto (veja `impl Serialize for Erro`).
     throw new Error(String(erro));
+  }
+}
+
+// --- Controlar outro PC (outro_pc.rs) ----------------------------------------
+//
+// Conectado a outro PC, os comandos vão para lá (o Rust daqui faz o HTTP) e o
+// trabalho acontece lá. Ficam aqui só os que são desta máquina: a janela, a
+// aparência, os widgets, o acesso pelo celular deste PC e a própria conexão.
+
+const LOCAIS = new Set([
+  "janela_minimizar",
+  "janela_alternar_maximizar",
+  "janela_maximizada",
+  "janela_fechar",
+  "ler_aparencia",
+  "definir_aparencia",
+  "remoto_situacao",
+  "remoto_ligar",
+  "remoto_desligar",
+  "aparelhos_listar",
+  "aparelhos_esquecer",
+  "widgets_situacao",
+  "widget_alternar",
+  "widget_fixar",
+  "widget_abrir_task",
+  "contexto_atual",
+  "definir_contexto",
+  "escolher_pasta",
+  "outro_pc_situacao",
+  "outro_pc_conectar",
+  "outro_pc_desconectar",
+]);
+
+let outroPc: Promise<SituacaoOutroPc | null> | null = null;
+
+/** O outro PC conectado (perguntado uma vez; conectar/desconectar recarrega a página). */
+export function outroPcAtual(): Promise<SituacaoOutroPc | null> {
+  outroPc ??= window.__TAURI__ ? invocar<SituacaoOutroPc | null>("outro_pc_situacao").catch(() => null) : Promise.resolve(null);
+  return outroPc;
+}
+
+/** Chama um comando: aqui, ou no outro PC quando conectado. */
+async function chamar<T>(comando: string, argumentos: Record<string, unknown> = {}): Promise<T> {
+  if (!LOCAIS.has(comando) && (await outroPcAtual())) {
+    return invocar<T>("outro_pc_chamar", { comando, args: argumentos });
+  }
+  return invocar<T>(comando, argumentos);
+}
+
+/** Quem ouve as linhas de progresso (o painel). No outro PC, elas vêm do diário. */
+const ouvintesProgresso: ((linha: string) => void)[] = [];
+
+/**
+ * Uma execução longa. Aqui, o comando devolve o resultado no fim (e o progresso
+ * chega por evento). No outro PC, o comando só começa ("iniciado"): segue-se o
+ * diário de lá até acabar e então busca o resultado com `depois`.
+ */
+async function executarLongo<T>(comando: string, argumentos: Record<string, unknown>, depois: () => Promise<T>): Promise<T> {
+  if (!(await outroPcAtual())) return chamar<T>(comando, argumentos);
+  const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const antes = await invocar<EstadoDiario>("outro_pc_progresso", { desde: 1_000_000 });
+  await chamar(comando, argumentos);
+  const inicio = Date.now();
+  let desde = 0;
+  for (;;) {
+    await espera(1200);
+    const d = await invocar<EstadoDiario>("outro_pc_progresso", { desde });
+    if (d.geracao <= antes.geracao) {
+      if (Date.now() - inicio > 20_000) throw new Error(t("O outro PC não começou a execução."));
+      continue;
+    }
+    d.linhas.forEach((linha) => ouvintesProgresso.forEach((ouvir) => ouvir(linha)));
+    desde += d.linhas.length;
+    if (!d.executando) {
+      if (d.erro) throw new Error(d.erro);
+      return depois();
+    }
   }
 }
 
@@ -87,6 +171,28 @@ export const api = {
     chamar<VisaoTask>("avancar", { pasta, task_id, justificativa }),
   voltar: (pasta: string, task_id: string) =>
     chamar<VisaoTask>("voltar", { pasta, task_id }),
+  // Widgets do desktop
+  widgetsSituacao: () => chamar<SituacaoWidget[]>("widgets_situacao"),
+  widgetAlternar: (tipo: TipoWidget) => chamar<boolean>("widget_alternar", { tipo }),
+  widgetFixar: (tipo: TipoWidget, sempre_na_frente: boolean) => chamar<void>("widget_fixar", { tipo, sempre_na_frente }),
+  contextoAtual: () => chamar<ContextoAtual>("contexto_atual"),
+  definirContexto: (pasta: string | null, task_id: string | null) => chamar<void>("definir_contexto", { pasta, task_id }),
+  painelDoProjeto: (pasta: string) => chamar<ResumoPainel>("painel_do_projeto", { pasta }),
+  // No outro PC, avança lá (a janela principal de cá recarrega pelo contexto).
+  widgetAvancar: async (pasta: string, task_id: string, justificativa: string) =>
+    (await outroPcAtual()) ? chamar<VisaoTask>("avancar", { pasta, task_id, justificativa }) : chamar<VisaoTask>("widget_avancar", { pasta, task_id, justificativa }),
+  widgetAbrirTask: (pasta: string, task_id: string) => chamar<void>("widget_abrir_task", { pasta, task_id }),
+  /** O pedido esperando o chat do VS Code, se houver. */
+  vscodeSituacao: () => chamar<EsperaVsCode | null>("vscode_situacao"),
+  vscodeReenviar: () => chamar<void>("vscode_reenviar"),
+  vscodeAbrir: (pedido: boolean) => chamar<void>("vscode_abrir", { pedido }),
+  vscodeColarResposta: (texto: string) => chamar<void>("vscode_colar_resposta", { texto }),
+  /** Volta a task direto para uma etapa anterior. */
+  voltarPara: (pasta: string, task_id: string, etapa: Etapa) =>
+    chamar<VisaoTask>("voltar_para", { pasta, task_id, etapa }),
+  /** A task vista numa etapa que já passou (nada é gravado). */
+  verEtapa: (pasta: string, task_id: string, etapa: Etapa) =>
+    chamar<VisaoTask>("ver_etapa", { pasta, task_id, etapa }),
   definirProjetosDaTask: (
     pasta: string,
     task_id: string,
@@ -96,10 +202,10 @@ export const api = {
 
   // Funcionários e verificação
   executar: (pasta: string, task_id: string, acao: Acao, instrucao: string) =>
-    chamar<VisaoTask>("executar", { pasta, task_id, acao, instrucao }),
+    executarLongo("executar", { pasta, task_id, acao, instrucao }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
   pararExecucao: () => chamar<boolean>("parar_execucao"),
   rodarVerificacao: (pasta: string, task_id: string) =>
-    chamar<VisaoTask>("rodar_verificacao", { pasta, task_id }),
+    executarLongo("rodar_verificacao", { pasta, task_id }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
 
   // Propostas, revisão e memória
   aplicarProposta: (pasta: string, task_id: string) =>
@@ -159,7 +265,7 @@ export const api = {
   lerAnalises: (pasta: string) =>
     chamar<VisaoAnalises>("ler_analises", { pasta }),
   executarAnalise: (pasta: string, analise: Analise, instrucao: string) =>
-    chamar<VisaoAnalises>("executar_analise", { pasta, analise, instrucao }),
+    executarLongo("executar_analise", { pasta, analise, instrucao }, () => chamar<VisaoAnalises>("ler_analises", { pasta })),
   aplicarHarness: (pasta: string, partes: PartesHarness) =>
     chamar<string[]>("aplicar_harness", { pasta, partes }),
   abrirRelatorio: (pasta: string) => chamar<void>("abrir_relatorio", { pasta }),
@@ -171,7 +277,10 @@ export const api = {
   guardarTokenJira: (token: string) =>
     chamar<VisaoIntegracoes>("guardar_token_jira", { token }),
   esquecerTokenJira: () => chamar<VisaoIntegracoes>("esquecer_token_jira"),
-  lerEntrada: () => chamar<VisaoEntrada>("ler_entrada"),
+  /** Sem `pasta`: a do projeto aberto aqui. Com: a desse projeto (usado no outro PC). */
+  lerEntrada: (pasta?: string) => chamar<VisaoEntrada>("ler_entrada", pasta ? { pasta } : {}),
+  outroPcConectar: (endereco: string, codigo: string) => chamar<SituacaoOutroPc>("outro_pc_conectar", { endereco, codigo }),
+  outroPcDesconectar: () => chamar<void>("outro_pc_desconectar"),
   atualizarEntrada: () => chamar<void>("atualizar_entrada"),
   criarTaskDeItem: (pasta: string, item: ItemExterno) =>
     chamar<VisaoTask>("criar_task_de_item", { pasta, item }),
@@ -195,6 +304,8 @@ export const api = {
   remotoSituacao: () => chamar<SituacaoRemoto>("remoto_situacao"),
   remotoLigar: () => chamar<SituacaoRemoto>("remoto_ligar"),
   remotoDesligar: () => chamar<SituacaoRemoto>("remoto_desligar"),
+  aparelhosListar: () => chamar<AparelhoConectado[]>("aparelhos_listar"),
+  aparelhosEsquecer: (id: string) => chamar<AparelhoConectado[]>("aparelhos_esquecer", { id }),
 
   // Janela (a barra de título é da tela)
   janelaMinimizar: () => chamar<void>("janela_minimizar"),
@@ -238,10 +349,18 @@ export async function aoEventoRemoto(
   await tauri.event.listen<EventoRemoto>("remoto", (e) => aoReceber(e.payload));
 }
 
+/** Escuta um evento do Rust com o conteúdo (payload). Fora do app, não faz nada. */
+export async function aoEventoCom<T>(nome: string, aoReceber: (payload: T) => void): Promise<void> {
+  const tauri = window.__TAURI__;
+  if (!tauri) return;
+  await tauri.event.listen<T>(nome, (e) => aoReceber(e.payload));
+}
+
 /** Escuta as linhas de progresso que o Rust emite durante uma execução. */
 export async function aoProgresso(
   aoReceber: (linha: string) => void,
 ): Promise<void> {
+  ouvintesProgresso.push(aoReceber);
   const tauri = window.__TAURI__;
   if (!tauri) return;
   await tauri.event.listen<{ linha: string }>("progresso", (evento) =>

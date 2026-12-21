@@ -7,6 +7,7 @@ import { executarAcao } from "../acoes.js";
 import { h } from "../dom.js";
 import { estado } from "../estado.js";
 import type { Acao, Papel } from "../tipos.js";
+import { t } from "../i18n.js";
 
 interface Opcoes {
   papel: Papel;
@@ -23,7 +24,7 @@ interface Opcoes {
 
 export function cartaoFuncionario(o: Opcoes): HTMLElement {
   const perfil = estado.equipe.find((f) => f.papel === o.papel);
-  const instrucao = h("input", { type: "text", placeholder: "Instrução extra (opcional): ex. foque em segurança" });
+  const instrucao = h("input", { type: "text", placeholder: t("Instrução extra (opcional): ex. foque em segurança") });
   const ocupado = estado.executando !== null;
 
   const botao = h(

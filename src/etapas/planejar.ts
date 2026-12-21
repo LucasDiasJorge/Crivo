@@ -11,6 +11,7 @@ import { cartaoProposta } from "../componentes/proposta.js";
 import { h } from "../dom.js";
 import { estado } from "../estado.js";
 import type { VisaoTask } from "../tipos.js";
+import { t } from "../i18n.js";
 
 export function desenharPlanejar(v: VisaoTask): HTMLElement {
   const proposta = v.task.proposta ? cartaoProposta(v.task.proposta) : null;
@@ -32,15 +33,15 @@ export function desenharPlanejar(v: VisaoTask): HTMLElement {
       h(
         "section",
         { class: "cartao" },
-        h("span", { class: "rotulo" }, "Seu aprovo"),
-        h("label", { class: "marcar" }, aprovar, "Li o plano e aprovo"),
-        h("p", { class: "pequeno-texto" }, "Se o plano mudar depois, a aprovação cai sozinha."),
+        h("span", { class: "rotulo" }, t("Seu aprovo")),
+        h("label", { class: "marcar" }, aprovar, t("Li o plano e aprovo")),
+        h("p", { class: "pequeno-texto" }, t("Se o plano mudar depois, a aprovação cai sozinha.")),
       ),
       cartaoFuncionario({
         papel: "planejador",
         acao: "planejar",
-        rotulo: "Pedir plano ao Planejador",
-        descricao: "Lê a spec e o código e propõe: abordagem, arquivos e um teste por critério. Vai para ## Plano só se você aplicar.",
+        rotulo: t("Pedir plano ao Planejador"),
+        descricao: t("Lê a spec e o código e propõe: abordagem, arquivos e um teste por critério. Vai para ## Plano só se você aplicar."),
         principal: !v.spec_md.includes("### Testes por critério"),
       }),
     ),

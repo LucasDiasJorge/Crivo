@@ -12,7 +12,7 @@
 
 use serde::Serialize;
 
-use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, Severidade, StatusCriterio, Task};
+use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ResultadoCriterio, Severidade, StatusCriterio, Task};
 use crate::spec::{self, Spec};
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -316,14 +316,22 @@ fn gate_qa(task: &Task, spec: &Spec) -> Vec<Checagem> {
         .collect();
     c.push(bloqueia("Todos os critérios testados", faltando.is_empty(), format!("Sem resultado: {}.", faltando.join(", "))));
 
-    let reprovados: Vec<String> = ultima
+    // Conferido à mão ou adiado (pendência) não travam mais.
+    let (falharam, sem_teste): (Vec<&ResultadoCriterio>, Vec<&ResultadoCriterio>) = ultima
         .resultados
         .iter()
-        // Conferido à mão ou adiado (pendência) não travam mais.
         .filter(|r| r.precisa_correcao())
-        .map(|r| format!("{} ({})", r.id, if r.status == StatusCriterio::Falhou { "falhou" } else { "não testado" }))
-        .collect();
-    c.push(bloqueia("Todos os critérios passaram", reprovados.is_empty(), reprovados.join(", ")));
+        .partition(|r| r.status == StatusCriterio::Falhou);
+    let ids = |lista: &[&ResultadoCriterio]| lista.iter().map(|r| r.id.as_str()).collect::<Vec<_>>().join(", ");
+    // Uma frase inteira por caso (e não "CA-02 (falhou)"): assim a tela consegue
+    // traduzir o detalhe pelo modelo da frase (veja `traduzir` em src/i18n.ts).
+    let detalhe = match (falharam.is_empty(), sem_teste.is_empty()) {
+        (true, true) => String::new(),
+        (false, true) => format!("Falharam: {}.", ids(&falharam)),
+        (true, false) => format!("Não testados: {}.", ids(&sem_teste)),
+        (false, false) => format!("Falharam: {}. Não testados: {}.", ids(&falharam), ids(&sem_teste)),
+    };
+    c.push(bloqueia("Todos os critérios passaram", detalhe.is_empty(), detalhe));
 
     let sem_prova: Vec<&str> = ultima
         .resultados

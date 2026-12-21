@@ -9,6 +9,7 @@
  */
 
 import { h, porId, trocar } from "../dom.js";
+import { t } from "../i18n.js";
 
 interface OpcoesPergunta {
   titulo: string;
@@ -79,8 +80,8 @@ export function perguntarMais(opcoes: OpcoesMais): Promise<RespostaMais | null> 
       : null;
     const caixas = (opcoes.marcar ?? []).map((m) => h("input", { type: "checkbox", checked: m.inicial ?? false }));
 
-    const cancelar = h("button", { type: "button", class: "botao secundario" }, "Cancelar");
-    const ok = h("button", { type: "submit", class: "botao primario" }, opcoes.confirmar ?? "Confirmar");
+    const cancelar = h("button", { type: "button", class: "botao secundario" }, t("Cancelar"));
+    const ok = h("button", { type: "submit", class: "botao primario" }, opcoes.confirmar ?? t("Confirmar"));
 
     const formulario = h(
       "form",
@@ -121,6 +122,6 @@ export function perguntarMais(opcoes: OpcoesMais): Promise<RespostaMais | null> 
 }
 
 /** Pede um "sim". Resolve `true` se confirmar. */
-export async function confirmar(titulo: string, texto: string, rotulo = "Confirmar"): Promise<boolean> {
+export async function confirmar(titulo: string, texto: string, rotulo = t("Confirmar")): Promise<boolean> {
   return (await perguntar({ titulo, texto, confirmar: rotulo })) !== null;
 }

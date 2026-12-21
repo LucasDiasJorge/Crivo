@@ -11,11 +11,12 @@ import { avisar, avisarErro } from "../componentes/avisos.js";
 import { h, trocar } from "../dom.js";
 import { estado, pastaAtual } from "../estado.js";
 import type { VisaoConstituicao } from "../tipos.js";
+import { t, traduzir } from "../i18n.js";
 
 export function desenharConstituicao(): HTMLElement {
-  const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, "Carregando…"));
+  const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Carregando…")));
   if (!estado.projeto?.preparado) {
-    trocar(pagina, h("p", { class: "vazio" }, "Prepare o projeto primeiro (Visão do projeto)."));
+    trocar(pagina, h("p", { class: "vazio" }, t("Prepare o projeto primeiro (Visão do projeto).")));
     return pagina;
   }
   api
@@ -27,7 +28,7 @@ export function desenharConstituicao(): HTMLElement {
 
 function conteudo(c: VisaoConstituicao): HTMLElement[] {
   const resumo = h("div", { class: "coluna" });
-  const situacao = h("span", { class: "pequeno-texto" }, c.existe ? "" : "ainda não existe: salve para criar");
+  const situacao = h("span", { class: "pequeno-texto" }, c.existe ? "" : t("ainda não existe: salve para criar"));
   const area = h("textarea", { class: "editor", style: "min-height:46vh", spellcheck: "false", value: c.texto });
 
   const desenharResumo = (atual: VisaoConstituicao) => trocar(resumo, cartaoDoProjeto(atual));
@@ -38,12 +39,12 @@ function conteudo(c: VisaoConstituicao): HTMLElement[] {
       const nova = await api.salvarConstituicao(pastaAtual(), area.value);
       desenharResumo(nova);
       situacao.textContent = "salvo";
-      avisar("Constituição salva. Vale a partir da próxima execução.");
+      avisar(t("Constituição salva. Vale a partir da próxima execução."));
     } catch (erro) {
       avisarErro(erro);
     }
   };
-  area.addEventListener("input", () => (situacao.textContent = "não salvo"));
+  area.addEventListener("input", () => (situacao.textContent = t("não salvo")));
   area.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
@@ -55,12 +56,12 @@ function conteudo(c: VisaoConstituicao): HTMLElement[] {
     h(
       "header",
       { class: "cabecalho" },
-      h("span", { class: "rotulo" }, "Projeto"),
-      h("h1", null, "Constituição"),
+      h("span", { class: "rotulo" }, t("Projeto")),
+      h("h1", null, t("Constituição")),
       h(
         "p",
         { class: "suave-texto" },
-        "Regras que todo funcionário cumpre, em toda task. Vão no prompt de todos, antes de qualquer outra instrução. As marcadas como garantidas o app também impõe: bloqueando no Claude Code ou barrando no gate.",
+        t("Regras que todo funcionário cumpre, em toda task. Vão no prompt de todos, antes de qualquer outra instrução. As marcadas como garantidas o app também impõe: bloqueando no Claude Code ou barrando no gate."),
       ),
     ),
     h(
@@ -73,7 +74,7 @@ function conteudo(c: VisaoConstituicao): HTMLElement[] {
         h(
           "section",
           { class: "cartao" },
-          h("div", { class: "cartao-topo" }, h("span", { class: "caminho" }, ".memoria/constituicao.md"), situacao),
+          h("div", { class: "cartao-topo" }, h("span", { class: "caminho" }, t(".memoria/constituicao.md")), situacao),
           area,
           h(
             "div",
@@ -81,13 +82,13 @@ function conteudo(c: VisaoConstituicao): HTMLElement[] {
             h(
               "span",
               { class: "pequeno-texto" },
-              "Itens de lista em ",
-              h("code", null, "## Artigos"),
-              " e em ",
-              h("code", null, "## Arquivos protegidos"),
-              " (padrões estilo .gitignore).",
+              t("Itens de lista em "),
+              h("code", null, t("## Artigos")),
+              t(" e em "),
+              h("code", null, t("## Arquivos protegidos")),
+              t(" (padrões estilo .gitignore)."),
             ),
-            h("button", { class: "botao primario", onclick: salvar }, "Salvar"),
+            h("button", { class: "botao primario", onclick: salvar }, t("Salvar")),
           ),
         ),
       ),
@@ -100,7 +101,7 @@ function cartaoFixos(c: VisaoConstituicao): HTMLElement {
   return h(
     "section",
     { class: "cartao" },
-    h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, "Artigos fixos"), h("span", { class: "pequeno-texto" }, "vêm com o app, não se mudam")),
+    h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, t("Artigos fixos")), h("span", { class: "pequeno-texto" }, t("vêm com o app, não se mudam"))),
     h(
       "ul",
       { class: "lista" },
@@ -108,8 +109,8 @@ function cartaoFixos(c: VisaoConstituicao): HTMLElement {
         h(
           "li",
           null,
-          h("span", null, h("strong", null, `${a.id}. `), a.texto),
-          a.garantido ? h("span", { class: "selo ok" }, "garantido pelo app") : h("span", { class: "selo" }, "no prompt"),
+          h("span", null, h("strong", null, `${a.id}. `), traduzir(a.texto)),
+          a.garantido ? h("span", { class: "selo ok" }, t("garantido pelo app")) : h("span", { class: "selo" }, t("no prompt")),
         ),
       ),
     ),
@@ -121,26 +122,26 @@ function cartaoDoProjeto(c: VisaoConstituicao): HTMLElement {
   return h(
     "section",
     { class: "cartao" },
-    h("span", { class: "rotulo" }, `Artigos do projeto (${c.artigos.length})`),
+    h("span", { class: "rotulo" }, t("Artigos do projeto ({length})", { length: c.artigos.length })),
     c.artigos.length
       ? h(
           "ol",
           { class: "lista" },
           c.artigos.map((a, i) => h("li", null, h("span", null, h("strong", null, `A${i + 1}. `), a))),
         )
-      : h("p", { class: "vazio" }, "Nenhum ainda."),
-    h("span", { class: "rotulo" }, `Arquivos protegidos (${c.protegidos.length})`),
+      : h("p", { class: "vazio" }, t("Nenhum ainda.")),
+    h("span", { class: "rotulo" }, t("Arquivos protegidos ({length})", { length: c.protegidos.length })),
     c.protegidos.length
       ? h(
           "ul",
           { class: "lista" },
           c.protegidos.map((p) => h("li", null, h("code", null, p))),
         )
-      : h("p", { class: "vazio" }, "Nenhum."),
+      : h("p", { class: "vazio" }, t("Nenhum.")),
     h(
       "p",
       { class: "pequeno-texto" },
-      "Protegido = o Claude Code recusa editar (Edit/Write) e o gate de Implementar, Revisar e QA barra se o arquivo mudar por outro caminho.",
+      t("Protegido = o Claude Code recusa editar (Edit/Write) e o gate de Implementar, Revisar e QA barra se o arquivo mudar por outro caminho."),
     ),
   );
 }

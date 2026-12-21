@@ -11,9 +11,10 @@ import { cartaoGate } from "../componentes/gate.js";
 import { dataCurta, duracao, h } from "../dom.js";
 import { estado } from "../estado.js";
 import type { VisaoTask } from "../tipos.js";
+import { t } from "../i18n.js";
 
 export function desenharImplementar(v: VisaoTask): HTMLElement {
-  const t = v.task;
+  const item = v.task;
   return h(
     "div",
     { class: "grade-task" },
@@ -24,11 +25,11 @@ export function desenharImplementar(v: VisaoTask): HTMLElement {
       cartaoFuncionario({
         papel: "desenvolvedor",
         acao: "implementar",
-        rotulo: t.implementacao ? "Implementar de novo" : "Implementar",
-        descricao: "Segue a spec e o plano, escreve os testes dos critérios e roda o comando de teste. Nunca commita.",
-        principal: !t.implementacao,
+        rotulo: item.implementacao ? t("Implementar de novo") : t("Implementar"),
+        descricao: t("Segue a spec e o plano, escreve os testes dos critérios e roda o comando de teste. Nunca commita."),
+        principal: !item.implementacao,
       }),
-      t.implementacao ? cartaoRelato(v) : null,
+      item.implementacao ? cartaoRelato(v) : null,
       cartaoVerificacao(v),
       cartaoMudancas(v),
     ),
@@ -46,17 +47,17 @@ export function cartaoRelato(v: VisaoTask): HTMLElement {
     h(
       "div",
       { class: "cartao-topo" },
-      h("span", { class: "rotulo" }, r.correcao ? "Última correção" : "Última implementação"),
+      h("span", { class: "rotulo" }, r.correcao ? t("Última correção") : t("Última implementação")),
       h("span", { class: "pequeno-texto" }, dataCurta(r.em)),
     ),
     h("p", null, r.resumo),
     r.arquivos_alterados.length ? h("p", { class: "pequeno-texto mono" }, r.arquivos_alterados.join(" · ")) : null,
-    r.testes_rodados ? h("p", { class: "pequeno-texto" }, "Testes: ", h("span", { class: "mono" }, r.testes_rodados)) : null,
+    r.testes_rodados ? h("p", { class: "pequeno-texto" }, t("Testes: "), h("span", { class: "mono" }, r.testes_rodados)) : null,
     r.pendencias.length
       ? h(
           "div",
           { class: "cartao suave" },
-          h("span", { class: "rotulo" }, "Pendências para você"),
+          h("span", { class: "rotulo" }, t("Pendências para você")),
           h(
             "ul",
             null,
@@ -78,31 +79,31 @@ function cartaoVerificacao(v: VisaoTask): HTMLElement {
     h(
       "div",
       { class: "cartao-topo" },
-      h("span", { class: "rotulo" }, "Verificação"),
-      ver ? h("span", { class: `selo ${ver.ok ? "ok" : "erro"}` }, ver.ok ? "passou" : `falhou (código ${ver.codigo_saida ?? "?"})`) : null,
+      h("span", { class: "rotulo" }, t("Verificação")),
+      ver ? h("span", { class: `selo ${ver.ok ? "ok" : "erro"}` }, ver.ok ? t("passou") : t("falhou (código {v})", { v: ver.codigo_saida ?? "?" })) : null,
     ),
     semComando
       ? h(
           "p",
           { class: "suave-texto" },
-          "Sem comando de teste configurado. ",
-          h("a", { href: "#", onclick: (e: Event) => (e.preventDefault(), irPara("equipe")) }, "Configurar"),
+          t("Sem comando de teste configurado. "),
+          h("a", { href: "#", onclick: (e: Event) => (e.preventDefault(), irPara("equipe")) }, t("Configurar")),
         )
-      : h("p", { class: "suave-texto" }, "Roda ", h("code", null, v.comando_teste), " na pasta do projeto. Sem IA, sem custo."),
+      : h("p", { class: "suave-texto" }, t("Roda "), h("code", null, v.comando_teste), t(" na pasta do projeto. Sem IA, sem custo.")),
     ver
       ? h(
           "details",
           { open: !ver.ok },
-          h("summary", null, `Saída · ${dataCurta(ver.em)} · ${duracao(ver.duracao_ms)}`),
-          h("pre", { class: "saida", style: "margin-top:8px" }, ver.saida || "(sem saída)"),
+          h("summary", null, t("Saída · {v} · {v2}", { v: dataCurta(ver.em), v2: duracao(ver.duracao_ms) })),
+          h("pre", { class: "saida", style: "margin-top:8px" }, ver.saida || t("(sem saída)")),
         )
       : null,
     h(
       "div",
       { class: "botoes" },
-      h("button", { class: "botao secundario", disabled: ocupado || semComando, onclick: rodarVerificacao }, "Rodar verificação"),
+      h("button", { class: "botao secundario", disabled: ocupado || semComando, onclick: rodarVerificacao }, t("Rodar verificação")),
       ver && !ver.ok
-        ? h("button", { class: "botao primario", disabled: ocupado, onclick: () => executarAcao("corrigir_verificacao") }, "Corrigir com o Desenvolvedor")
+        ? h("button", { class: "botao primario", disabled: ocupado, onclick: () => executarAcao("corrigir_verificacao") }, t("Corrigir com o Desenvolvedor"))
         : null,
     ),
   );
@@ -113,9 +114,9 @@ export function cartaoMudancas(v: VisaoTask): HTMLElement {
   return h(
     "section",
     { class: "cartao suave" },
-    h("span", { class: "rotulo" }, "Mudanças no código"),
+    h("span", { class: "rotulo" }, t("Mudanças no código")),
     v.diff_estatistica.trim()
       ? h("pre", { class: "mono estatistica" }, v.diff_estatistica.trim())
-      : h("p", { class: "vazio" }, "Nenhuma mudança (ou a pasta não é um repositório Git)."),
+      : h("p", { class: "vazio" }, t("Nenhuma mudança (ou a pasta não é um repositório Git).")),
   );
 }

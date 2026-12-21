@@ -25,6 +25,7 @@
 // Cada `mod` abaixo corresponde a um arquivo em src/. A ordem não importa.
 mod ambiente;
 mod analises;
+mod aparelhos;
 mod aparencia;
 mod armazem;
 mod biblioteca;
@@ -39,10 +40,13 @@ mod ferramentas;
 mod fluxo;
 mod gates;
 mod git;
+mod i18n;
 mod integracoes;
 mod memoria;
 mod modelo;
 mod multiprojeto;
+mod outro_pc;
+mod painel;
 mod processo;
 mod projeto;
 mod prompts;
@@ -52,6 +56,7 @@ mod rodando;
 mod saidas;
 mod spec;
 mod verificacao;
+mod widgets;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
@@ -68,13 +73,19 @@ fn main() {
         .manage(remoto::Diario::default())
         // A Entrada: tasks do Jira e issues do GitHub do projeto aberto, ao vivo.
         .manage(entrada::Entrada::default())
+        // O projeto e a task da janela principal (os widgets mostram estes).
+        .manage(widgets::Contexto::default())
+        // A conexão com outro PC, quando este Crivo é o controle remoto.
+        .manage(outro_pc::OutroPc::default())
         // A janela é criada aqui, e não no tauri.conf.json, por três motivos:
         // nasce transparente (para o tema Vidro), sem a moldura do sistema (a
         // barra de título é da própria tela: src/componentes/barra-titulo.ts) e
         // já recebe a aparência salva, antes da primeira pintura.
         .setup(|app| {
             let dir_config = app.path().app_config_dir()?;
+            app.state::<outro_pc::OutroPc>().carregar(&dir_config);
             let salva = aparencia::ler(&dir_config);
+            i18n::definir(salva.idioma);
             let construtor = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Crivo")
                 .inner_size(1320.0, 860.0)
@@ -89,14 +100,26 @@ fn main() {
             let janela = construtor.build()?;
             aparencia::aplicar(&janela, &salva)?;
             entrada::iniciar(app.handle().clone());
+            // Os widgets que estavam abertos voltam onde estavam.
+            widgets::reabrir(app.handle());
             Ok(())
         })
         // Fechar a janela (pelo botão, Alt+F4 ou barra de tarefas) para o Claude
         // ou o teste em andamento: sem isso, o processo seguiria sozinho.
+        // Os widgets só lembram onde ficaram (e saem da lista se fechados à mão).
         .on_window_event(|janela, evento| {
+            if janela.label() != "main" {
+                match evento {
+                    WindowEvent::Moved(_) | WindowEvent::Resized(_) => widgets::lembrar(janela),
+                    WindowEvent::CloseRequested { .. } => widgets::esquecer(janela),
+                    _ => {}
+                }
+                return;
+            }
             if let WindowEvent::CloseRequested { .. } = evento {
                 janela.state::<processo::ProcessoAtual>().parar();
                 janela.state::<remoto::Remoto>().desligar();
+                widgets::fechar_todos(janela.app_handle());
             }
         })
         // Todo comando chamável pelo front precisa estar nesta lista.
@@ -116,6 +139,25 @@ fn main() {
             comandos::aprovar_plano,
             comandos::avancar,
             comandos::voltar,
+            comandos::voltar_para,
+            comandos::outro_pc_situacao,
+            comandos::outro_pc_conectar,
+            comandos::outro_pc_desconectar,
+            comandos::outro_pc_chamar,
+            comandos::outro_pc_progresso,
+            comandos::widgets_situacao,
+            comandos::widget_alternar,
+            comandos::widget_fixar,
+            comandos::contexto_atual,
+            comandos::definir_contexto,
+            comandos::painel_do_projeto,
+            comandos::widget_avancar,
+            comandos::widget_abrir_task,
+            comandos::vscode_situacao,
+            comandos::vscode_reenviar,
+            comandos::vscode_abrir,
+            comandos::vscode_colar_resposta,
+            comandos::ver_etapa,
             comandos::executar,
             comandos::parar_execucao,
             comandos::rodar_verificacao,
@@ -157,6 +199,8 @@ fn main() {
             comandos::remoto_situacao,
             comandos::remoto_ligar,
             comandos::remoto_desligar,
+            comandos::aparelhos_listar,
+            comandos::aparelhos_esquecer,
             comandos::janela_minimizar,
             comandos::janela_alternar_maximizar,
             comandos::janela_maximizada,

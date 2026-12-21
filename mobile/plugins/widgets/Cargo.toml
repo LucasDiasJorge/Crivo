@@ -1,0 +1,17 @@
+# Os widgets do Crivo na tela inicial do Android (Progresso, Avançar etapa e
+# Histórico). É um plugin do Tauri só para levar o código nativo (Kotlin, em
+# android/) para dentro do APK: o Tauri inclui a biblioteca Android de todo
+# plugin que declara `links` e `android_path` (veja build.rs).
+[package]
+name = "tauri-plugin-crivo-widgets"
+version = "1.0.2"
+edition = "2021"
+links = "tauri-plugin-crivo-widgets"
+publish = false
+
+[dependencies]
+tauri = { version = "2", default-features = false }
+serde_json = "1"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

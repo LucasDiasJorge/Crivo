@@ -12,12 +12,16 @@ import { conectar, pc } from "../api.js";
 import { sincronizarAparencia } from "../aparencia.js";
 import { definir, estado, pasta } from "../estado.js";
 import { lerConviteQr, lerQr, temCamera } from "../qr.js";
+import { t } from "../../../src/i18n.js";
 
 // --- Conectar --------------------------------------------------------------------
 
+/** "Manter conectado", marcado por padrão (o celular é seu). */
+let manterConectado = true;
+
 async function entrar(endereco: string, codigo: string): Promise<void> {
   try {
-    await conectar(endereco, codigo);
+    await conectar(endereco, codigo, manterConectado);
     await sincronizarAparencia();
     definir({ endereco, tela: "projetos" });
   } catch (erro) {
@@ -30,7 +34,7 @@ async function conectarPorQr(): Promise<void> {
   try {
     const convite = lerConviteQr(await lerQr());
     if (!convite) {
-      avisar("Esse QR code não é do Crivo. Use o de Celular › Ligar, no PC.", "erro");
+      avisar(t("Esse QR code não é do Crivo. Use o de Celular › Ligar, no PC."), "erro");
       return;
     }
     await entrar(convite.endereco, convite.codigo);
@@ -41,7 +45,7 @@ async function conectarPorQr(): Promise<void> {
 
 export function telaConectar(): HTMLElement {
   const endereco = h("input", { type: "text", inputmode: "url", placeholder: "192.168.0.12", value: estado.endereco });
-  const codigo = h("input", { type: "text", placeholder: "XXXX-XXXX", autocapitalize: "characters" });
+  const codigo = h("input", { type: "text", placeholder: t("XXXX-XXXX"), autocapitalize: "characters" });
   const camera = temCamera();
   return h(
     "div",
@@ -49,17 +53,32 @@ export function telaConectar(): HTMLElement {
     h(
       "section",
       { class: "cartao" },
-      h("h2", null, "Conectar ao PC"),
-      h("p", { class: "suave-texto" }, "No PC: Crivo › Celular (ícone na barra lateral) › Ligar. Os dois precisam estar no mesmo Wi-Fi."),
-      camera ? h("button", { class: "botao primario largo", onclick: conectarPorQr }, "Ler QR code") : null,
+      h("h2", null, t("Conectar ao PC")),
+      h("p", { class: "suave-texto" }, t("No PC: Crivo › Celular (ícone na barra lateral) › Ligar. Os dois precisam estar no mesmo Wi-Fi.")),
+      camera ? h("button", { class: "botao primario largo", onclick: conectarPorQr }, t("Ler QR code")) : null,
+      h(
+        "label",
+        { class: "marcar" },
+        h("input", {
+          type: "checkbox",
+          checked: manterConectado,
+          onchange: (e: Event) => (manterConectado = (e.target as HTMLInputElement).checked),
+        }),
+        h(
+          "span",
+          null,
+          h("strong", null, t("Manter conectado")),
+          h("span", { class: "pequeno-texto" }, t("Continua valendo quando o PC gerar um código novo. Para tirar, desconecte este celular no PC, em Celular.")),
+        ),
+      ),
     ),
     h(
       camera ? "details" : "section",
       { class: "cartao" },
-      camera ? h("summary", null, "Ou digite o endereço e o código") : h("span", { class: "rotulo" }, "Digite o que aparece no PC"),
-      h("label", { class: "campo" }, h("span", null, "Endereço do PC"), endereco),
-      h("label", { class: "campo" }, h("span", null, "Código de pareamento"), codigo),
-      h("button", { class: `botao ${camera ? "secundario" : "primario"} largo`, onclick: () => entrar(endereco.value, codigo.value) }, "Conectar"),
+      camera ? h("summary", null, t("Ou digite o endereço e o código")) : h("span", { class: "rotulo" }, t("Digite o que aparece no PC")),
+      h("label", { class: "campo" }, h("span", null, t("Endereço do PC")), endereco),
+      h("label", { class: "campo" }, h("span", null, t("Código de pareamento")), codigo),
+      h("button", { class: `botao ${camera ? "secundario" : "primario"} largo`, onclick: () => entrar(endereco.value, codigo.value) }, t("Conectar")),
     ),
   );
 }
@@ -67,7 +86,7 @@ export function telaConectar(): HTMLElement {
 // --- Projetos -----------------------------------------------------------------------
 
 export function telaProjetos(): HTMLElement {
-  const lista = h("ul", { class: "lista lista-toque" }, h("li", { class: "vazio" }, "Carregando…"));
+  const lista = h("ul", { class: "lista lista-toque" }, h("li", { class: "vazio" }, t("Carregando…")));
   pc.projetosRecentes()
     .then((pastas) =>
       lista.replaceChildren(
@@ -84,11 +103,11 @@ export function telaProjetos(): HTMLElement {
                 ),
               ),
             )
-          : [h("li", { class: "vazio" }, "Nenhum projeto aberto no PC ainda. Abra um lá primeiro.")]),
+          : [h("li", { class: "vazio" }, t("Nenhum projeto aberto no PC ainda. Abra um lá primeiro."))]),
       ),
     )
     .catch(avisarErro);
-  return h("section", { class: "cartao" }, h("span", { class: "rotulo" }, "Projetos abertos no PC"), lista);
+  return h("section", { class: "cartao" }, h("span", { class: "rotulo" }, t("Projetos abertos no PC")), lista);
 }
 
 async function abrirProjeto(p: string): Promise<void> {
@@ -116,7 +135,7 @@ export function telaTasks(): HTMLElement {
   const projeto = estado.projeto;
   if (!projeto) return h("div");
   const nova = async () => {
-    const titulo = await perguntar({ titulo: "Nova task", campo: "Título", confirmar: "Criar" });
+    const titulo = await perguntar({ titulo: t("Nova task"), campo: t("Título"), confirmar: t("Criar") });
     if (!titulo) return;
     try {
       definir({ visao: await pc.criarTask(pasta(), titulo), tela: "task" });
@@ -124,17 +143,17 @@ export function telaTasks(): HTMLElement {
       avisarErro(erro);
     }
   };
-  const ativas = projeto.tasks.filter((t) => t.etapa !== "concluida");
-  const concluidas = projeto.tasks.filter((t) => t.etapa === "concluida");
-  const linha = (t: ResumoProjeto["tasks"][number]) =>
+  const ativas = projeto.tasks.filter((item) => item.etapa !== "concluida");
+  const concluidas = projeto.tasks.filter((item) => item.etapa === "concluida");
+  const linha = (item: ResumoProjeto["tasks"][number]) =>
     h(
       "li",
       null,
       h(
         "button",
-        { class: "item-toque", onclick: () => void abrirTask(t.id) },
-        h("span", { class: "nome" }, t.titulo),
-        h("span", { class: "etapa-mini" }, nomeEtapa(t.etapa)),
+        { class: "item-toque", onclick: () => void abrirTask(item.id) },
+        h("span", { class: "nome" }, item.titulo),
+        h("span", { class: "etapa-mini" }, nomeEtapa(item.etapa)),
       ),
     );
 
@@ -149,11 +168,11 @@ export function telaTasks(): HTMLElement {
     h(
       "section",
       { class: "cartao" },
-      h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, "Tasks"), h("button", { class: "botao secundario pequeno", onclick: nova }, "+ nova")),
+      h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, t("Tasks")), h("button", { class: "botao secundario pequeno", onclick: nova }, t("+ nova"))),
       h(
         "ul",
         { class: "lista lista-toque" },
-        ativas.length ? ativas.map(linha) : h("li", { class: "vazio" }, "Nenhuma task em andamento."),
+        ativas.length ? ativas.map(linha) : h("li", { class: "vazio" }, t("Nenhuma task em andamento.")),
         concluidas.length
           ? h(
               "li",
@@ -167,7 +186,7 @@ export function telaTasks(): HTMLElement {
                     definir({});
                   },
                 },
-                `${verConcluidas ? "▾" : "▸"} Concluídas (${concluidas.length})`,
+                t("{v} Concluídas ({length})", { v: verConcluidas ? "▾" : "▸", length: concluidas.length }),
               ),
             )
           : null,
@@ -194,15 +213,15 @@ async function desenharEntrada(alvo: HTMLElement, projeto: ResumoProjeto): Promi
           h(
             "div",
             { class: "botoes" },
-            h("span", { class: `selo ${i.origem === "jira" ? "destaque" : ""}` }, i.origem === "jira" ? "Jira" : "GitHub"),
+            h("span", { class: `selo ${i.origem === "jira" ? "destaque" : ""}` }, i.origem === "jira" ? t("Jira") : t("GitHub")),
             h("strong", { class: "mono" }, i.chave),
-            i.mudou ? h("span", { class: "selo aviso" }, "mudou") : null,
+            i.mudou ? h("span", { class: "selo aviso" }, t("mudou")) : null,
           ),
           h("div", null, i.titulo),
           h("div", { class: "pequeno-texto" }, [i.estado, i.responsavel].filter(Boolean).join(" · ")),
         ),
         i.task_id
-          ? h("button", { class: "botao fantasma pequeno", onclick: () => void abrirTask(i.task_id!) }, "Abrir")
+          ? h("button", { class: "botao fantasma pequeno", onclick: () => void abrirTask(i.task_id!) }, t("Abrir"))
           : h(
               "button",
               {
@@ -215,15 +234,15 @@ async function desenharEntrada(alvo: HTMLElement, projeto: ResumoProjeto): Promi
                   }
                 },
               },
-              "Criar task",
+              t("Criar task"),
             ),
       );
     alvo.replaceWith(
       h(
         "section",
         { class: "cartao" },
-        h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, "Entrada · Jira e GitHub"), v.atualizado_em ? h("span", { class: "pequeno-texto" }, dataCurta(v.atualizado_em)) : null),
-        v.itens.length ? h("ul", { class: "lista" }, v.itens.map(item)) : h("p", { class: "vazio" }, "Nada na Entrada."),
+        h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, t("Entrada · Jira e GitHub")), v.atualizado_em ? h("span", { class: "pequeno-texto" }, dataCurta(v.atualizado_em)) : null),
+        v.itens.length ? h("ul", { class: "lista" }, v.itens.map(item)) : h("p", { class: "vazio" }, t("Nada na Entrada.")),
       ),
     );
   } catch {
@@ -244,17 +263,17 @@ async function desenharAnalises(alvo: HTMLElement, projeto: ResumoProjeto): Prom
     h(
       "section",
       { class: "cartao" },
-      h("span", { class: "rotulo" }, "Harness e regras de negócio"),
+      h("span", { class: "rotulo" }, t("Harness e regras de negócio")),
       v.regras
         ? h(
             "div",
             null,
             h("strong", null, v.regras.titulo),
-            h("div", { class: "pequeno-texto" }, `${v.regras.fluxos} fluxos · ${v.regras.regras} regras · ${v.regras.atencao_alta} riscos altos · ${dataCurta(v.regras.em)}`),
+            h("div", { class: "pequeno-texto" }, t("{fluxos} fluxos · {regras} regras · {atencao_alta} riscos altos · {v}", { fluxos: v.regras.fluxos, regras: v.regras.regras, atencao_alta: v.regras.atencao_alta, v: dataCurta(v.regras.em) })),
           )
         : null,
       v.harness
-        ? h("div", { class: "pequeno-texto" }, v.harness.aplicado_em ? `Harness aplicado em ${dataCurta(v.harness.aplicado_em)}` : "Harness gerado, ainda não aplicado (aplique no PC).")
+        ? h("div", { class: "pequeno-texto" }, v.harness.aplicado_em ? t("Harness aplicado em {v}", { v: dataCurta(v.harness.aplicado_em) }) : t("Harness gerado, ainda não aplicado (aplique no PC)."))
         : null,
     ),
   );

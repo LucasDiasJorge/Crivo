@@ -5,7 +5,9 @@
 //! - `POST /api/<comando>`         os mesmos comandos do app de mesa (lista fechada);
 //! - `GET  /api/progresso?desde=N` acompanha uma execução de IA em andamento.
 //!
-//! Toda chamada leva o código de pareamento no cabeçalho `Authorization`.
+//! Toda chamada leva, no cabeçalho `Authorization`, o código de pareamento ou,
+//! com "Manter conectado", o token que o PC deu em troca dele
+//! (`POST /api/manter_conectado`; veja src-tauri/src/aparelhos.rs no app de mesa).
 
 use std::path::Path;
 use std::time::Duration;
@@ -16,12 +18,17 @@ use serde_json::Value;
 /// Porta padrão do PC (a mesma de `remoto::PORTA`).
 const PORTA: u16 = 7420;
 
-/// Onde está o PC e o código de pareamento. Guardado no celular para não pedir
-/// de novo a cada abertura.
+/// Onde está o PC e com o que entrar. Guardado no celular (`conexao.json`) para
+/// não pedir de novo a cada abertura. Os widgets (código Kotlin) leem o mesmo arquivo.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Conexao {
     pub endereco: String,
+    /// O código de pareamento (vale até o PC gerar outro) ou, com `manter`, o
+    /// token do aparelho (vale até você desconectar este celular no PC).
     pub codigo: String,
+    /// "Manter conectado": `codigo` é um token. Arquivos antigos não têm o campo.
+    #[serde(default)]
+    pub manter: bool,
 }
 
 impl Conexao {
@@ -43,7 +50,11 @@ impl Conexao {
     pub fn post(&self, caminho: &str, corpo: &Value) -> Result<Value, String> {
         // Os comandos respondem rápido (as execuções de IA respondem "iniciado" e
         // seguem no PC), então um limite curto basta.
-        tratar(ureq::post(&self.url(caminho)).set("Authorization", &self.autorizacao()).timeout(Duration::from_secs(30)).send_json(corpo))
+        self.post_com_limite(caminho, corpo, 30)
+    }
+
+    pub fn post_com_limite(&self, caminho: &str, corpo: &Value, segundos: u64) -> Result<Value, String> {
+        tratar(ureq::post(&self.url(caminho)).set("Authorization", &self.autorizacao()).timeout(Duration::from_secs(segundos)).send_json(corpo))
     }
 }
 
@@ -84,16 +95,16 @@ mod testes {
 
     #[test]
     fn url_poe_a_porta_padrao_quando_falta() {
-        let c = Conexao { endereco: " 192.168.0.12 ".into(), codigo: "X".into() };
+        let c = Conexao { endereco: " 192.168.0.12 ".into(), codigo: "X".into(), manter: false };
         assert_eq!(c.url("/api/ping"), "http://192.168.0.12:7420/api/ping");
-        let c = Conexao { endereco: "http://10.0.0.5:8000/".into(), codigo: "X".into() };
+        let c = Conexao { endereco: "http://10.0.0.5:8000/".into(), codigo: "X".into(), manter: false };
         assert_eq!(c.url("/api/ping"), "http://10.0.0.5:8000/api/ping");
     }
 
     #[test]
     fn pc_desligado_vira_mensagem_que_ajuda() {
         // Porta 9 (discard) num endereço local sem ninguém ouvindo: falha de transporte.
-        let c = Conexao { endereco: "127.0.0.1:9".into(), codigo: "X".into() };
+        let c = Conexao { endereco: "127.0.0.1:9".into(), codigo: "X".into(), manter: false };
         let erro = c.get("/api/ping").unwrap_err();
         assert!(erro.contains("Não alcancei o PC"), "{erro}");
     }

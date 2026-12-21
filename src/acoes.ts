@@ -11,7 +11,9 @@ import { confirmar, perguntar, perguntarMais } from "./componentes/dialogo.js";
 import { abrirPainel, fecharPainel } from "./componentes/execucao.js";
 import { definir, estado, pastaAtual, type Tela, visaoAtual } from "./estado.js";
 import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, TipoPendencia, VisaoTask } from "./tipos.js";
-import { ETAPAS, indiceEtapa } from "./tipos.js";
+import type { Etapa } from "./tipos.js";
+import { ETAPAS, indiceEtapa, nomeEtapa } from "./tipos.js";
+import { t } from "./i18n.js";
 
 /** Roda `fn` e mostra o erro, se houver. Devolve `undefined` em caso de erro. */
 async function tentar<T>(fn: () => Promise<T>): Promise<T | undefined> {
@@ -29,7 +31,9 @@ export async function abrirProjeto(pasta: string): Promise<void> {
   await tentar(async () => {
     const projeto = await api.abrirProjeto(pasta);
     const equipe = projeto.preparado ? await api.listarEquipe(pasta) : [];
-    definir({ projeto, equipe, visao: null, tela: "projeto" });
+    // No outro PC a Entrada não chega por evento: lê a deste projeto agora.
+    const entrada = estado.outroPc ? await api.lerEntrada(pasta).catch(() => null) : estado.entrada;
+    definir({ projeto, equipe, entrada, visao: null, etapaVista: null, tela: "projeto" });
   });
 }
 
@@ -51,16 +55,16 @@ export async function prepararProjeto(criarClaudeMd: boolean): Promise<void> {
   await tentar(async () => {
     const projeto = await api.prepararProjeto(pastaAtual(), criarClaudeMd);
     definir({ projeto, equipe: await api.listarEquipe(projeto.pasta) });
-    avisar("Projeto preparado. A memória fica em .memoria/");
+    avisar(t("Projeto preparado. A memória fica em .memoria/"));
   });
 }
 
 export function irPara(tela: Exclude<Tela, "task" | "funcionario">): void {
-  definir({ tela, visao: null });
+  definir({ tela, visao: null, etapaVista: null });
 }
 
 export function abrirFuncionario(papel: Papel): void {
-  definir({ tela: "funcionario", funcionario: papel, visao: null });
+  definir({ tela: "funcionario", funcionario: papel, visao: null, etapaVista: null });
 }
 
 export async function abrirArquivo(relativo: string): Promise<void> {
@@ -71,10 +75,10 @@ export async function abrirArquivo(relativo: string): Promise<void> {
 
 export async function novaTask(): Promise<void> {
   const titulo = await perguntar({
-    titulo: "Nova task",
-    texto: "Um título curto. A spec você escreve em seguida (ou pede ao Especificador).",
-    campo: "Título",
-    confirmar: "Criar",
+    titulo: t("Nova task"),
+    texto: t("Um título curto. A spec você escreve em seguida (ou pede ao Especificador)."),
+    campo: t("Título"),
+    confirmar: t("Criar"),
   });
   if (!titulo) return;
   await tentar(async () => {
@@ -92,13 +96,51 @@ export async function abrirTask(id: string): Promise<void> {
 function mostrarTask(visao: VisaoTask): void {
   const projeto = estado.projeto;
   if (projeto) {
-    const item = projeto.tasks.find((t) => t.id === visao.task.id);
+    const item = projeto.tasks.find((item) => item.id === visao.task.id);
     if (item) {
       item.etapa = visao.task.etapa;
       item.custo_usd = visao.custo_usd;
     }
   }
-  definir({ visao, tela: "task" });
+  definir({ visao, tela: "task", etapaVista: null });
+}
+
+/**
+ * Abre uma etapa que já passou só para ver (a task não muda). Na etapa atual,
+ * volta ao normal. Etapas futuras não abrem por aqui (veja `clicarEtapa`).
+ */
+export async function verEtapa(etapa: Etapa): Promise<void> {
+  const v = visaoAtual();
+  const alvo = indiceEtapa(etapa);
+  const real = indiceEtapa(v.task.etapa);
+  if (alvo === real) {
+    definir({ etapaVista: null });
+  } else if (alvo < real) {
+    await tentar(async () => definir({ etapaVista: await api.verEtapa(pastaAtual(), v.task.id, etapa) }));
+  }
+}
+
+/** Clique na barra de etapas: as feitas e a atual abrem; a próxima avança (com o gate). */
+export async function clicarEtapa(etapa: Etapa): Promise<void> {
+  if (indiceEtapa(etapa) === indiceEtapa(visaoAtual().task.etapa) + 1) {
+    definir({ etapaVista: null });
+    await avancar();
+  } else {
+    await verEtapa(etapa);
+  }
+}
+
+/** Traz a task de volta para uma etapa anterior (a que está aberta para ver). */
+export async function voltarPara(etapa: Etapa): Promise<void> {
+  const v = visaoAtual();
+  const nome = nomeEtapa(etapa);
+  const ok = await confirmar(
+    t("Voltar a task para {nome}?", { nome }),
+    t("A task sai de {etapa} e volta para {nome}. As etapas seguintes passam de novo pelos gates. Fica no histórico.", { etapa: nomeEtapa(v.task.etapa), nome }),
+    t("Voltar para {nome}", { nome }),
+  );
+  if (!ok) return;
+  await tentar(async () => mostrarTask(await api.voltarPara(pastaAtual(), v.task.id, etapa)));
 }
 
 async function recarregarListaDeTasks(): Promise<void> {
@@ -112,11 +154,11 @@ export async function avancar(): Promise<void> {
   let justificativa = "";
   if (!visao.gate.passou) {
     const motivo = await perguntar({
-      titulo: "Avançar sem passar no gate?",
-      texto: "O gate tem pendências. Pular é uma decisão sua e fica registrada no histórico da task.",
-      campo: "Por que avançar mesmo assim?",
+      titulo: t("Avançar sem passar no gate?"),
+      texto: t("O gate tem pendências. Pular é uma decisão sua e fica registrada no histórico da task."),
+      campo: t("Por que avançar mesmo assim?"),
       multilinha: true,
-      confirmar: "Avançar mesmo assim",
+      confirmar: t("Avançar mesmo assim"),
     });
     if (!motivo) return;
     justificativa = motivo;
@@ -135,16 +177,16 @@ export async function aprovarPlano(aprovado: boolean): Promise<void> {
 // --- Execuções (IA e testes) -------------------------------------------------
 
 const TITULOS: Record<Acao, string> = {
-  especificar: "Especificador revisando a spec",
-  planejar: "Planejador escrevendo o plano",
-  implementar: "Desenvolvedor implementando",
-  corrigir_verificacao: "Desenvolvedor corrigindo a verificação",
-  revisar: "Revisor fazendo o code review",
-  corrigir_revisao: "Desenvolvedor corrigindo os achados",
-  qa: "QA testando os critérios",
-  retestar_qa: "QA testando de novo o que faltava",
-  corrigir_qa: "Desenvolvedor corrigindo os critérios",
-  memoria: "Arquivista lendo a task",
+  especificar: t("Especificador revisando a spec"),
+  planejar: t("Planejador escrevendo o plano"),
+  implementar: t("Desenvolvedor implementando"),
+  corrigir_verificacao: t("Desenvolvedor corrigindo a verificação"),
+  revisar: t("Revisor fazendo o code review"),
+  corrigir_revisao: t("Desenvolvedor corrigindo os achados"),
+  qa: t("QA testando os critérios"),
+  retestar_qa: t("QA testando de novo o que faltava"),
+  corrigir_qa: t("Desenvolvedor corrigindo os critérios"),
+  memoria: t("Arquivista lendo a task"),
 };
 
 /**
@@ -160,7 +202,7 @@ async function comPainel(titulo: string, fn: () => Promise<VisaoTask>): Promise<
     const visao = await fn();
     definir({ executando: null }, false);
     mostrarTask(visao);
-    avisar("Pronto.");
+    avisar(t("Pronto."));
   } catch (erro) {
     definir({ executando: null }, false);
     avisarErro(erro);
@@ -175,9 +217,9 @@ export async function executarAcao(acao: Acao, instrucao = ""): Promise<void> {
   // A primeira implementação mexe no código: vale um "tem certeza?".
   if (acao === "implementar" && !visao.task.implementacao) {
     const ok = await confirmar(
-      "Implementar com o Desenvolvedor?",
-      "Ele vai editar arquivos do projeto (nunca commita). Confira que o Git está limpo para ver o diff depois.",
-      "Implementar",
+      t("Implementar com o Desenvolvedor?"),
+      t("Ele vai editar arquivos do projeto (nunca commita). Confira que o Git está limpo para ver o diff depois."),
+      t("Implementar"),
     );
     if (!ok) return;
   }
@@ -190,7 +232,7 @@ let ultimaExecucao: { acao: Acao; instrucao: string } | null = null;
 
 export async function rodarVerificacao(): Promise<void> {
   const visao = visaoAtual();
-  await comPainel(`Rodando ${visao.comando_teste || "verificação"}`, () => api.rodarVerificacao(pastaAtual(), visao.task.id));
+  await comPainel(t("Rodando {v}", { v: visao.comando_teste || t("verificação") }), () => api.rodarVerificacao(pastaAtual(), visao.task.id));
 }
 
 // --- Propostas, revisão, memória -------------------------------------------
@@ -198,7 +240,7 @@ export async function rodarVerificacao(): Promise<void> {
 export async function aplicarProposta(): Promise<void> {
   await tentar(async () => {
     mostrarTask(await api.aplicarProposta(pastaAtual(), visaoAtual().task.id));
-    avisar("Aplicado no spec.md.");
+    avisar(t("Aplicado no spec.md."));
   });
 }
 
@@ -211,16 +253,16 @@ export async function decidirAchado(achadoId: string, decisao: DecisaoAchado): P
   let tipo: TipoPendencia = "externa";
   if (decisao === "descartado") {
     const resposta = await perguntar({
-      titulo: `${achadoId} não procede?`,
-      texto: "O motivo fica registrado e o Revisor não repete o achado nas próximas rodadas.",
-      campo: "Por quê",
-      confirmar: "Descartar",
+      titulo: t("{achadoId} não procede?", { achadoId }),
+      texto: t("O motivo fica registrado e o Revisor não repete o achado nas próximas rodadas."),
+      campo: t("Por quê"),
+      confirmar: t("Descartar"),
     });
     if (!resposta) return;
     motivo = resposta;
   }
   if (decisao === "adiado") {
-    const r = await perguntarPendencia(`Adiar ${achadoId}`, "O achado vira uma pendência da task: não trava o gate e segue na descrição do PR.");
+    const r = await perguntarPendencia(t("Adiar {achadoId}", { achadoId }), t("O achado vira uma pendência da task: não trava o gate e segue na descrição do PR."));
     if (!r) return;
     [motivo, tipo] = [r.texto, r.tipo];
   }
@@ -231,8 +273,8 @@ export async function decidirAchado(achadoId: string, decisao: DecisaoAchado): P
 
 /** As duas origens de uma pendência, para o diálogo. */
 const TIPOS_PENDENCIA = [
-  { valor: "externa", texto: "Depende de fora" },
-  { valor: "negocio", texto: "Decisão de negócio" },
+  { valor: "externa", texto: t("Depende de fora") },
+  { valor: "negocio", texto: t("Decisão de negócio") },
 ];
 
 /** Pergunta o que falta e de onde vem. */
@@ -240,9 +282,9 @@ async function perguntarPendencia(titulo: string, texto: string): Promise<{ text
   const r = await perguntarMais({
     titulo,
     texto,
-    campo: "Do que depende",
-    escolha: { rotulo: "Origem", opcoes: TIPOS_PENDENCIA },
-    confirmar: "Virar pendência",
+    campo: t("Do que depende"),
+    escolha: { rotulo: t("Origem"), opcoes: TIPOS_PENDENCIA },
+    confirmar: t("Virar pendência"),
   });
   return r ? { texto: r.texto, tipo: r.escolha as TipoPendencia } : null;
 }
@@ -262,17 +304,17 @@ export async function ajustarCriterio(criterioId: string, ajuste: AjusteCriterio
   let tipo: TipoPendencia = "externa";
   if (ajuste === "conferido_a_mao") {
     const r = await perguntar({
-      titulo: `${criterioId} conferido à mão`,
-      texto: "Diga como você conferiu. Vai na tabela de evidências como \"conferido à mão\", ao lado do que o QA viu.",
-      campo: "Como conferi",
+      titulo: t("{criterioId} conferido à mão", { criterioId }),
+      texto: t("Diga como você conferiu. Vai na tabela de evidências como \"conferido à mão\", ao lado do que o QA viu."),
+      campo: t("Como conferi"),
       multilinha: true,
-      confirmar: "Marcar como conferido",
+      confirmar: t("Marcar como conferido"),
     });
     if (!r) return;
     texto = r;
   }
   if (ajuste === "adiado") {
-    const r = await perguntarPendencia(`Adiar ${criterioId}`, "O critério vira uma pendência: não trava o gate e segue na descrição do PR.");
+    const r = await perguntarPendencia(t("Adiar {criterioId}", { criterioId }), t("O critério vira uma pendência: não trava o gate e segue na descrição do PR."));
     if (!r) return;
     [texto, tipo] = [r.texto, r.tipo];
   }
@@ -281,19 +323,19 @@ export async function ajustarCriterio(criterioId: string, ajuste: AjusteCriterio
 
 /** Deixa uma checagem do gate como pendência (ela deixa de travar esta etapa). */
 export async function adiarChecagem(descricao: string): Promise<void> {
-  const r = await perguntarPendencia(`Não travar "${descricao}"`, "A checagem vira um aviso com a pendência à vista. Quando resolver a pendência, ela volta a travar.");
+  const r = await perguntarPendencia(t("Não travar \"{descricao}\"", { descricao }), t("A checagem vira um aviso com a pendência à vista. Quando resolver a pendência, ela volta a travar."));
   if (!r) return;
   await tentar(async () => mostrarTask(await api.adiarChecagem(pastaAtual(), visaoAtual().task.id, descricao, r.tipo, r.texto)));
 }
 
 export async function novaPendencia(): Promise<void> {
-  const r = await perguntarPendencia("Nova pendência", "Algo que a task depende e que não está nas suas mãos. Fica à vista e vai para o PR.");
+  const r = await perguntarPendencia(t("Nova pendência"), t("Algo que a task depende e que não está nas suas mãos. Fica à vista e vai para o PR."));
   if (!r) return;
   await tentar(async () => mostrarTask(await api.novaPendencia(pastaAtual(), visaoAtual().task.id, r.tipo, r.texto)));
 }
 
 export async function resolverPendencia(id: string): Promise<void> {
-  const r = await perguntar({ titulo: `Resolver ${id}`, texto: "O item que ela segurava volta a valer (e a travar, se ainda não passou).", campo: "Como resolveu (opcional)", opcional: true, confirmar: "Resolver" });
+  const r = await perguntar({ titulo: t("Resolver {id}", { id }), texto: t("O item que ela segurava volta a valer (e a travar, se ainda não passou)."), campo: t("Como resolveu (opcional)"), opcional: true, confirmar: t("Resolver") });
   if (r === null) return;
   await tentar(async () => mostrarTask(await api.resolverPendencia(pastaAtual(), visaoAtual().task.id, id, r)));
 }
@@ -310,14 +352,14 @@ export async function desativarNota(id: string): Promise<void> {
 export async function intervir(): Promise<void> {
   const rodando = estado.executando !== null && ultimaExecucao !== null;
   const r = await perguntarMais({
-    titulo: "Intervir na task",
+    titulo: t("Intervir na task"),
     texto: rodando
-      ? `Há um funcionário trabalhando (${estado.executando}). Ele é parado e roda de novo já com isto.`
-      : "Vale para todos os funcionários daqui em diante, acima do plano. Ex.: \"O desconto agora é 15%\", \"não mexa no módulo de pagamentos\".",
-    campo: "O que mudou",
+      ? t("Há um funcionário trabalhando ({executando}). Ele é parado e roda de novo já com isto.", { executando: estado.executando })
+      : t("Vale para todos os funcionários daqui em diante, acima do plano. Ex.: \"O desconto agora é 15%\", \"não mexa no módulo de pagamentos\"."),
+    campo: t("O que mudou"),
     multilinha: true,
-    marcar: [{ texto: "É uma mudança de negócio: registrar também na spec (Mudanças durante a task)", inicial: false }, ...(rodando ? [{ texto: "Rodar de novo com isto", inicial: true }] : [])],
-    confirmar: "Intervir",
+    marcar: [{ texto: t("É uma mudança de negócio: registrar também na spec (Mudanças durante a task)"), inicial: false }, ...(rodando ? [{ texto: t("Rodar de novo com isto"), inicial: true }] : [])],
+    confirmar: t("Intervir"),
   });
   if (!r) return;
   const repetir = rodando && r.marcados[1] ? ultimaExecucao : null;
@@ -329,7 +371,7 @@ export async function intervir(): Promise<void> {
   const v = await tentar(() => api.intervir(pastaAtual(), visaoAtual().task.id, r.texto, r.marcados[0]));
   if (!v) return;
   mostrarTask(v);
-  avisar("Intervenção registrada.");
+  avisar(t("Intervenção registrada."));
   if (repetir) await executarAcao(repetir.acao, repetir.instrucao);
 }
 
@@ -337,7 +379,7 @@ export async function gravarMemoria(itens: ItemMemoria[]): Promise<boolean> {
   const visao = await tentar(() => api.gravarMemoria(pastaAtual(), visaoAtual().task.id, itens));
   if (!visao) return false;
   mostrarTask(visao);
-  avisar("Gravado na memória do projeto.");
+  avisar(t("Gravado na memória do projeto."));
   await recarregarProjeto();
   return true;
 }
@@ -346,18 +388,18 @@ export async function copiarEvidencias(): Promise<void> {
   await tentar(async () => {
     const tabela = await api.tabelaEvidencias(pastaAtual(), visaoAtual().task.id);
     await navigator.clipboard.writeText(tabela);
-    avisar("Tabela copiada em Markdown. Cole no PR.");
+    avisar(t("Tabela copiada em Markdown. Cole no PR."));
   });
 }
 
 /** Texto do botão "Avançar para …". */
 export function rotuloAvancar(visao: VisaoTask): string {
   const proxima = ETAPAS[indiceEtapa(visao.task.etapa) + 1];
-  return proxima ? `Avançar para ${proxima.nome}` : "";
+  return proxima ? t("Avançar para {nome}", { nome: proxima.nome }) : "";
 }
 
 /** Texto do botão "Voltar para …". */
 export function rotuloVoltar(visao: VisaoTask): string {
   const anterior = ETAPAS[indiceEtapa(visao.task.etapa) - 1];
-  return anterior ? `Voltar para ${anterior.nome}` : "";
+  return anterior ? t("Voltar para {nome}", { nome: anterior.nome }) : "";
 }

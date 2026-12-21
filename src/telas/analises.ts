@@ -27,12 +27,13 @@ import type {
   ResumoRegras,
   VisaoAnalises,
 } from "../tipos.js";
+import { t } from "../i18n.js";
 
 export function desenharAnalises(): HTMLElement {
   const pagina = h(
     "div",
     { class: "pagina" },
-    h("p", { class: "vazio" }, "Carregando…"),
+    h("p", { class: "vazio" }, t("Carregando…")),
   );
   if (!estado.projeto?.preparado) {
     trocar(
@@ -40,7 +41,7 @@ export function desenharAnalises(): HTMLElement {
       h(
         "p",
         { class: "vazio" },
-        "Prepare o projeto primeiro (Visão do projeto).",
+        t("Prepare o projeto primeiro (Visão do projeto)."),
       ),
     );
     return pagina;
@@ -58,18 +59,18 @@ function conteudo(
   /** Pergunta um foco opcional e roda a análise com o painel de progresso. */
   const rodar = async (analise: Analise, nome: string) => {
     const instrucao = await perguntar({
-      titulo: `Rodar o ${nome}`,
-      texto: "Deixe vazio para o projeto inteiro, ou diga um foco.",
-      campo: "Foco (opcional)",
+      titulo: t("Rodar o {nome}", { nome }),
+      texto: t("Deixe vazio para o projeto inteiro, ou diga um foco."),
+      campo: t("Foco (opcional)"),
       valorInicial: "",
-      confirmar: "Rodar",
+      confirmar: t("Rodar"),
       opcional: true,
     });
     if (instrucao === null) return;
     abrirPainel(nome);
     try {
       desenhar(await api.executarAnalise(pastaAtual(), analise, instrucao));
-      avisar(`${nome}: pronto.`);
+      avisar(t("{nome}: pronto.", { nome }));
     } catch (erro) {
       avisarErro(erro);
     } finally {
@@ -81,12 +82,12 @@ function conteudo(
     h(
       "header",
       { class: "cabecalho" },
-      h("span", { class: "rotulo" }, "Projeto"),
-      h("h1", null, "Harness e regras de negócio"),
+      h("span", { class: "rotulo" }, t("Projeto")),
+      h("h1", null, t("Harness e regras de negócio")),
       h(
         "p",
         { class: "suave-texto" },
-        "Dois funcionários que olham o projeto inteiro, fora das tasks. Rode quando o projeto mudar bastante: o resultado fica na .memoria e serve de contexto para todas as tasks.",
+        t("Dois funcionários que olham o projeto inteiro, fora das tasks. Rode quando o projeto mudar bastante: o resultado fica na .memoria e serve de contexto para todas as tasks."),
       ),
     ),
     // Uma coluna (com espaço entre os cartões), como nas outras telas.
@@ -95,11 +96,11 @@ function conteudo(
       { class: "coluna" },
       cartaoHarness(
         v.harness,
-        () => rodar("harness", "Engenheiro de harness"),
+        () => rodar("harness", t("Engenheiro de harness")),
         desenhar,
       ),
       cartaoRegras(v.regras, () =>
-        rodar("regras_de_negocio", "Analista de negócio"),
+        rodar("regras_de_negocio", t("Analista de negócio")),
       ),
     ),
   ];
@@ -130,7 +131,7 @@ function cartaoHarness(
   const topo = h(
     "div",
     { class: "cartao-topo" },
-    h("h2", null, "Harness do projeto"),
+    h("h2", null, t("Harness do projeto")),
     h(
       "div",
       { class: "botoes" },
@@ -140,19 +141,19 @@ function cartaoHarness(
           class: "botao fantasma pequeno",
           onclick: () => abrirFuncionario("harness"),
         },
-        "Ajustar funcionário",
+        t("Ajustar funcionário"),
       ),
       h(
         "button",
         { class: `botao ${salvo ? "secundario" : "primario"}`, onclick: rodar },
-        salvo ? "Gerar de novo" : "Gerar harness",
+        salvo ? t("Gerar de novo") : t("Gerar harness"),
       ),
     ),
   );
   const explicacao = h(
     "p",
     { class: "suave-texto" },
-    "O que a IA precisa para trabalhar no projeto sem redescobrir o básico: CLAUDE.md, permissões do Claude Code, arquivos protegidos e os comandos de build e teste, rodados de verdade.",
+    t("O que a IA precisa para trabalhar no projeto sem redescobrir o básico: CLAUDE.md, permissões do Claude Code, arquivos protegidos e os comandos de build e teste, rodados de verdade."),
   );
   if (!salvo) return h("section", { class: "cartao" }, topo, explicacao);
 
@@ -189,7 +190,7 @@ function cartaoHarness(
   const aplicar = async () => {
     try {
       const mudou = await api.aplicarHarness(pastaAtual(), partes);
-      avisar(`Aplicado: ${mudou.join(", ")}.`);
+      avisar(t("Aplicado: {v}.", { v: mudou.join(", ") }));
       await recarregarProjeto();
       desenhar(await api.lerAnalises(pastaAtual()));
     } catch (erro) {
@@ -200,7 +201,7 @@ function cartaoHarness(
   const claudeMd = h(
     "details",
     null,
-    h("summary", null, "Ver o CLAUDE.md proposto"),
+    h("summary", null, t("Ver o CLAUDE.md proposto")),
     h("div", { class: "markdown" }, renderizarMarkdown(p.claude_md)),
   );
 
@@ -209,17 +210,17 @@ function cartaoHarness(
     { class: "cartao" },
     topo,
     h("p", null, p.resumo),
-    h("div", { class: "pequeno-texto" }, `Stack: ${p.stack}`),
+    h("div", { class: "pequeno-texto" }, t("Stack: {stack}", { stack: p.stack })),
     linhaRegistro(salvo.registro),
     salvo.aplicado_em
       ? h(
           "p",
           { class: "selo ok", style: "align-self:flex-start" },
-          `Aplicado em ${dataCurta(salvo.aplicado_em)}: ${salvo.aplicado.join(", ")}`,
+          t("Aplicado em {v}: {v2}", { v: dataCurta(salvo.aplicado_em), v2: salvo.aplicado.join(", ") }),
         )
       : null,
 
-    h("h3", null, "Baseline"),
+    h("h3", null, t("Baseline")),
     h(
       "div",
       { class: "tabela-envoltorio" },
@@ -232,9 +233,9 @@ function cartaoHarness(
           h(
             "tr",
             null,
-            h("th", null, "Comando"),
-            h("th", null, "Resultado"),
-            h("th", null, "Evidência"),
+            h("th", null, t("Comando")),
+            h("th", null, t("Resultado")),
+            h("th", null, t("Evidência")),
           ),
         ),
         h(
@@ -253,7 +254,7 @@ function cartaoHarness(
                   {
                     class: `selo ${b.resultado === "passou" ? "ok" : b.resultado === "falhou" ? "erro" : "aviso"}`,
                   },
-                  b.resultado.replace("_", " "),
+                  { passou: t("passou"), falhou: t("falhou"), nao_rodado: t("não rodou") }[b.resultado] ?? b.resultado.replace("_", " "),
                 ),
               ),
               h("td", null, b.evidencia),
@@ -270,31 +271,31 @@ function cartaoHarness(
         )
       : null,
 
-    h("h3", null, "Aplicar"),
+    h("h3", null, t("Aplicar")),
     marcar(
       "claude_md",
       "CLAUDE.md",
-      "substitui o da raiz do projeto",
+      t("substitui o da raiz do projeto"),
       !!p.claude_md.trim(),
     ),
     claudeMd,
     marcar(
       "permissoes",
       ".claude/settings.json",
-      `permitir ${p.permissoes.permitir.length} · negar ${p.permissoes.negar.length} (junta com o que já existe)`,
+      t("permitir {length} · negar {length2} (junta com o que já existe)", { length: p.permissoes.permitir.length, length2: p.permissoes.negar.length }),
       p.permissoes.permitir.length + p.permissoes.negar.length > 0,
     ),
     marcar(
       "comando_teste",
-      "Comando de teste",
+      t("Comando de teste"),
       p.comandos.testar
-        ? `\`${p.comandos.testar}\` no projeto.json`
-        : "não encontrado",
+        ? t("`{testar}` no projeto.json", { testar: p.comandos.testar })
+        : t("não encontrado"),
       !!p.comandos.testar,
     ),
     marcar(
       "protegidos",
-      "Arquivos protegidos",
+      t("Arquivos protegidos"),
       p.protegidos.join(", ") || "nenhum",
       p.protegidos.length > 0,
     ),
@@ -304,7 +305,7 @@ function cartaoHarness(
       h(
         "button",
         { class: "botao primario", onclick: aplicar },
-        "Aplicar o que está marcado",
+        t("Aplicar o que está marcado"),
       ),
     ),
   );
@@ -316,7 +317,7 @@ function cartaoRegras(r: ResumoRegras | null, rodar: () => void): HTMLElement {
   const topo = h(
     "div",
     { class: "cartao-topo" },
-    h("h2", null, "Regras de negócio e fluxos"),
+    h("h2", null, t("Regras de negócio e fluxos")),
     h(
       "div",
       { class: "botoes" },
@@ -326,19 +327,19 @@ function cartaoRegras(r: ResumoRegras | null, rodar: () => void): HTMLElement {
           class: "botao fantasma pequeno",
           onclick: () => abrirFuncionario("analista"),
         },
-        "Ajustar funcionário",
+        t("Ajustar funcionário"),
       ),
       h(
         "button",
         { class: `botao ${r ? "secundario" : "primario"}`, onclick: rodar },
-        r ? "Gerar de novo" : "Gerar relatório",
+        r ? t("Gerar de novo") : t("Gerar relatório"),
       ),
     ),
   );
   const explicacao = h(
     "p",
     { class: "suave-texto" },
-    "Os fluxos principais do código, com fluxograma, as regras de negócio de cada etapa, riscos e pontos positivos, num HTML para ler e compartilhar. As regras passam a ir para o Especificador, o Planejador, o Revisor e o QA.",
+    t("Os fluxos principais do código, com fluxograma, as regras de negócio de cada etapa, riscos e pontos positivos, num HTML para ler e compartilhar. As regras passam a ir para o Especificador, o Planejador, o Revisor e o QA."),
   );
   if (!r) return h("section", { class: "cartao" }, topo, explicacao);
   const abrir = async () => {
@@ -358,16 +359,16 @@ function cartaoRegras(r: ResumoRegras | null, rodar: () => void): HTMLElement {
       { class: "numeros" },
       numero(r.fluxos, "fluxos"),
       numero(r.regras, "regras"),
-      numero(r.atencao_alta, "riscos altos"),
+      numero(r.atencao_alta, t("riscos altos")),
     ),
-    h("span", { class: "pequeno-texto" }, `gerado ${dataCurta(r.em)}`),
+    h("span", { class: "pequeno-texto" }, t("gerado {v}", { v: dataCurta(r.em) })),
     h(
       "div",
       { class: "botoes" },
       h(
         "button",
         { class: "botao primario", onclick: abrir },
-        "Abrir o relatório",
+        t("Abrir o relatório"),
       ),
       h(
         "button",
@@ -375,7 +376,7 @@ function cartaoRegras(r: ResumoRegras | null, rodar: () => void): HTMLElement {
           class: "botao fantasma",
           onclick: () => abrirArquivo(".memoria/regras-de-negocio.json"),
         },
-        "Ver o JSON",
+        t("Ver o JSON"),
       ),
     ),
   );

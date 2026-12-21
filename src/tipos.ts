@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 /**
  * Espelho, em TypeScript, dos tipos que o Rust manda para a tela.
  *
@@ -32,8 +33,80 @@ export type Acao =
   | "memoria";
 export type Severidade = "bloqueia" | "importante" | "sugestao";
 
+// --- Widgets (widgets.rs) e o resumo que eles mostram (painel.rs) -----------
+
+export type TipoWidget = "progresso" | "etapas" | "historico";
+
+export interface SituacaoWidget {
+  tipo: TipoWidget;
+  aberto: boolean;
+  sempre_na_frente: boolean;
+}
+
+/** O projeto e a task abertos na janela principal. */
+export interface ContextoAtual {
+  pasta: string | null;
+  task_id: string | null;
+}
+
+export interface TaskNoPainel {
+  id: string;
+  titulo: string;
+  etapa: Etapa;
+  nome_etapa: string;
+  indice: number;
+  gate_passou: boolean;
+  pendentes: number;
+  proxima: string | null;
+  custo_usd: number;
+  mexida_em: string;
+}
+
+export interface LinhaHistorico {
+  em: string;
+  task: string;
+  texto: string;
+  tipo: "etapa" | "ia" | "erro" | "revisao" | "qa";
+}
+
+export interface ResumoPainel {
+  projeto: string;
+  pasta: string;
+  tasks: TaskNoPainel[];
+  concluidas: number;
+  executando: string | null;
+  ultima_linha: string;
+  historico: LinhaHistorico[];
+}
+
+/** O outro PC que este Crivo controla (outro_pc.rs). */
+export interface SituacaoOutroPc {
+  endereco: string;
+  versao: string;
+}
+
+/** O andamento da execução no outro PC (remoto.rs › EstadoDiario). */
+export interface EstadoDiario {
+  executando: string | null;
+  task_id: string;
+  linhas: string[];
+  erro: string;
+  geracao: number;
+}
+
+/** Um pedido esperando o chat do Copilot no VS Code (copilot.rs › EsperaVsCode). */
+export interface EsperaVsCode {
+  pasta: string;
+  arquivo_pedido: string;
+  arquivo_resposta: string;
+  desde: string;
+  /** O último problema visto (ex.: resposta sem JSON válido). */
+  aviso: string;
+  prompt: string;
+}
+
 /** Como cada severidade aparece na tela (o id não tem acento; o nome tem). */
-export const NOME_SEVERIDADE: Record<Severidade, string> = { bloqueia: "bloqueia", importante: "importante", sugestao: "sugestão" };
+export const NOME_SEVERIDADE: Record<Severidade, string> = { bloqueia: "bloqueia", importante: "importante", sugestao: t("sugestão") };
 export type DecisaoAchado = "pendente" | "aceito" | "descartado" | "corrigido" | "adiado";
 /** O seu ajuste num critério que o QA não aprovou. */
 export type AjusteCriterio = "nenhum" | "conferido_a_mao" | "adiado";
@@ -397,8 +470,17 @@ export interface SituacaoRemoto {
 }
 
 /** O que o Rust avisa à janela quando algo acontece pelo celular. */
+/** Um celular com "Manter conectado" (aparelhos.rs › AparelhoNaTela). */
+export interface AparelhoConectado {
+  id: string;
+  nome: string;
+  criado_em: string;
+  usado_em: string;
+}
+
 export interface EventoRemoto {
-  tipo: "inicio" | "fim" | "mudou" | "desligado";
+  /** "aparelhos": um celular ficou conectado ou foi esquecido. */
+  tipo: "inicio" | "fim" | "mudou" | "desligado" | "aparelhos";
   titulo?: string;
   task_id?: string;
   erro?: string;
@@ -496,12 +578,12 @@ export interface VisaoFuncionario {
 /** As etapas na ordem, com o nome e quem trabalha em cada uma. */
 export const ETAPAS: ReadonlyArray<{ id: Etapa; nome: string; quem: string }> =
   [
-    { id: "especificar", nome: "Especificar", quem: "Especificador" },
-    { id: "planejar", nome: "Planejar", quem: "Planejador" },
-    { id: "implementar", nome: "Implementar", quem: "Desenvolvedor" },
-    { id: "revisar", nome: "Revisar", quem: "Revisor" },
-    { id: "qa", nome: "QA", quem: "QA" },
-    { id: "concluida", nome: "Concluída", quem: "Você" },
+    { id: "especificar", nome: t("Especificar"), quem: t("Especificador") },
+    { id: "planejar", nome: t("Planejar"), quem: t("Planejador") },
+    { id: "implementar", nome: t("Implementar"), quem: t("Desenvolvedor") },
+    { id: "revisar", nome: t("Revisar"), quem: t("Revisor") },
+    { id: "qa", nome: t("QA"), quem: t("QA") },
+    { id: "concluida", nome: t("Concluída"), quem: t("Você") },
   ];
 
 export function indiceEtapa(etapa: Etapa): number {

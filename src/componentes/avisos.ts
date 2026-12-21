@@ -3,6 +3,7 @@
  */
 
 import { h, porId } from "../dom.js";
+import { traduzir } from "../i18n.js";
 
 export function avisar(mensagem: string, tipo: "info" | "erro" = "info"): void {
   const caixa = porId("avisos");
@@ -14,7 +15,7 @@ export function avisar(mensagem: string, tipo: "info" | "erro" = "info"): void {
 
 /** Mostra a mensagem de um erro qualquer (Error, string…). */
 export function avisarErro(erro: unknown): void {
-  const mensagem = erro instanceof Error ? erro.message : String(erro);
+  const mensagem = traduzir(erro instanceof Error ? erro.message : String(erro));
   avisar(mensagem, "erro");
   console.error(erro);
 }

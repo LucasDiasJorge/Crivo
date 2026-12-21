@@ -15,11 +15,12 @@ import { avisar, avisarErro } from "../componentes/avisos.js";
 import { h, trocar } from "../dom.js";
 import { estado, pastaAtual } from "../estado.js";
 import type { ArquivoDado, Variavel, VisaoAmbiente } from "../tipos.js";
+import { numero, t } from "../i18n.js";
 
 export function desenharAmbiente(): HTMLElement {
-  const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, "Carregando…"));
+  const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Carregando…")));
   if (!estado.projeto?.preparado) {
-    trocar(pagina, h("p", { class: "vazio" }, "Prepare o projeto primeiro (Visão do projeto)."));
+    trocar(pagina, h("p", { class: "vazio" }, t("Prepare o projeto primeiro (Visão do projeto).")));
     return pagina;
   }
   api
@@ -34,12 +35,12 @@ function conteudo(a: VisaoAmbiente): HTMLElement[] {
     h(
       "header",
       { class: "cabecalho" },
-      h("span", { class: "rotulo" }, "Projeto"),
-      h("h1", null, "Ambiente e dados de teste"),
+      h("span", { class: "rotulo" }, t("Projeto")),
+      h("h1", null, t("Ambiente e dados de teste")),
       h(
         "p",
         { class: "suave-texto" },
-        "O que o QA e o Desenvolvedor precisam para testar de verdade. Os valores nunca vão para o prompt: chegam como variáveis de ambiente do processo, e o que voltar com um segredo é mascarado.",
+        t("O que o QA e o Desenvolvedor precisam para testar de verdade. Os valores nunca vão para o prompt: chegam como variáveis de ambiente do processo, e o que voltar com um segredo é mascarado."),
       ),
     ),
     h("div", { class: "grade-2" }, cartaoVariaveis(a), cartaoDados(a.dados, null)),
@@ -58,7 +59,7 @@ function cartaoVariaveis(inicial: VisaoAmbiente): HTMLElement {
         atual = await api.salvarAmbiente(pastaAtual(), null, area.value);
         editando = false;
         desenhar();
-        avisar("Variáveis salvas (fora do Git).");
+        avisar(t("Variáveis salvas (fora do Git)."));
       } catch (erro) {
         avisarErro(erro);
       }
@@ -68,29 +69,29 @@ function cartaoVariaveis(inicial: VisaoAmbiente): HTMLElement {
       h(
         "div",
         { class: "cartao-topo" },
-        h("span", { class: "rotulo" }, "Variáveis de ambiente"),
-        h("span", { class: "caminho" }, ".memoria/ambiente/comum.env · fora do Git"),
+        h("span", { class: "rotulo" }, t("Variáveis de ambiente")),
+        h("span", { class: "caminho" }, t(".memoria/ambiente/comum.env · fora do Git")),
       ),
       editando
         ? [
             area,
-            h("p", { class: "pequeno-texto" }, "Uma ", h("code", null, "NOME=valor"), " por linha. ", h("code", null, "#"), " comenta."),
+            h("p", { class: "pequeno-texto" }, t("Uma "), h("code", null, t("NOME=valor")), t(" por linha. "), h("code", null, "#"), t(" comenta.")),
             h(
               "div",
               { class: "botoes" },
-              h("button", { class: "botao primario", onclick: salvar }, "Salvar"),
-              h("button", { class: "botao secundario", onclick: () => ((editando = false), desenhar()) }, "Cancelar"),
+              h("button", { class: "botao primario", onclick: salvar }, t("Salvar")),
+              h("button", { class: "botao secundario", onclick: () => ((editando = false), desenhar()) }, t("Cancelar")),
             ),
           ]
         : [
             tabelaVariaveis(atual.variaveis),
-            h("div", { class: "botoes" }, h("button", { class: "botao secundario", onclick: () => ((editando = true), desenhar()) }, "Editar")),
+            h("div", { class: "botoes" }, h("button", { class: "botao secundario", onclick: () => ((editando = true), desenhar()) }, t("Editar"))),
           ],
-      atual.erros.length ? h("div", { class: "cartao suave" }, h("span", { class: "rotulo" }, "Linhas ignoradas"), atual.erros.map((e) => h("div", { class: "pequeno-texto" }, e))) : null,
+      atual.erros.length ? h("div", { class: "cartao suave" }, h("span", { class: "rotulo" }, t("Linhas ignoradas")), atual.erros.map((e) => h("div", { class: "pequeno-texto" }, e))) : null,
       h(
         "p",
         { class: "pequeno-texto" },
-        "Nomes com SENHA, TOKEN, SECRET, KEY, CHAVE, PASS… são segredos: mascarados no que volta e caçados no código pelo gate (Constituição F3).",
+        t("Nomes com SENHA, TOKEN, SECRET, KEY, CHAVE, PASS… são segredos: mascarados no que volta e caçados no código pelo gate (Constituição F3)."),
       ),
     );
   };
@@ -100,14 +101,14 @@ function cartaoVariaveis(inicial: VisaoAmbiente): HTMLElement {
 
 /** Tabela nome/valor; o valor de segredo fica escondido até clicar em "mostrar". */
 export function tabelaVariaveis(variaveis: Variavel[]): HTMLElement {
-  if (!variaveis.length) return h("p", { class: "vazio" }, "Nenhuma variável. Ex.: BASE_URL, USUARIO_QA, SENHA_QA.");
+  if (!variaveis.length) return h("p", { class: "vazio" }, t("Nenhuma variável. Ex.: BASE_URL, USUARIO_QA, SENHA_QA."));
   return h(
     "div",
     { class: "tabela-envoltorio" },
     h(
       "table",
       { class: "tabela" },
-      h("thead", null, h("tr", null, h("th", null, "Nome"), h("th", null, "Valor"), h("th", null, ""))),
+      h("thead", null, h("tr", null, h("th", null, t("Nome")), h("th", null, t("Valor")), h("th", null, ""))),
       h(
         "tbody",
         null,
@@ -125,13 +126,13 @@ export function tabelaVariaveis(variaveis: Variavel[]): HTMLElement {
                     botao.textContent = escondido ? "esconder" : "mostrar";
                   },
                 },
-                "mostrar",
+                t("mostrar"),
               )
             : null;
           return h(
             "tr",
             null,
-            h("td", { class: "mono" }, v.nome, v.segredo ? h("span", { class: "selo aviso", style: "margin-left:8px" }, "segredo") : null),
+            h("td", { class: "mono" }, v.nome, v.segredo ? h("span", { class: "selo aviso", style: "margin-left:8px" }, t("segredo")) : null),
             h("td", null, valor),
             h("td", null, mostrar),
           );
@@ -157,8 +158,8 @@ export function cartaoDados(dados: ArquivoDado[], taskId: string | null): HTMLEl
     h(
       "div",
       { class: "cartao-topo" },
-      h("span", { class: "rotulo" }, "Dados de teste"),
-      h("span", { class: "caminho" }, taskId ? `tasks/${taskId}/dados + .memoria/dados` : ".memoria/dados"),
+      h("span", { class: "rotulo" }, t("Dados de teste")),
+      h("span", { class: "caminho" }, taskId ? t("tasks/{taskId}/dados + .memoria/dados", { taskId }) : t(".memoria/dados")),
     ),
     proprios.length
       ? h(
@@ -168,21 +169,21 @@ export function cartaoDados(dados: ArquivoDado[], taskId: string | null): HTMLEl
             h(
               "li",
               null,
-              h("span", { class: "mono" }, d.caminho, d.da_task ? h("span", { class: "selo destaque", style: "margin-left:8px" }, "da task") : null),
+              h("span", { class: "mono" }, d.caminho, d.da_task ? h("span", { class: "selo destaque", style: "margin-left:8px" }, t("da task")) : null),
               h(
                 "div",
                 { class: "botoes" },
                 h("span", { class: "pequeno-texto" }, tamanho(d.bytes)),
-                h("button", { class: "botao fantasma pequeno", onclick: () => abrirArquivo(d.caminho) }, "Abrir"),
+                h("button", { class: "botao fantasma pequeno", onclick: () => abrirArquivo(d.caminho) }, t("Abrir")),
               ),
             ),
           ),
         )
-      : h("p", { class: "vazio" }, "Nenhum arquivo. Ponha aqui payloads, massas de dados e coleções .http (sem segredos: vão para o Git)."),
-    h("div", { class: "botoes" }, h("button", { class: "botao secundario", onclick: abrirPasta }, "Abrir pasta")),
+      : h("p", { class: "vazio" }, t("Nenhum arquivo. Ponha aqui payloads, massas de dados e coleções .http (sem segredos: vão para o Git).")),
+    h("div", { class: "botoes" }, h("button", { class: "botao secundario", onclick: abrirPasta }, t("Abrir pasta"))),
   );
 }
 
 function tamanho(bytes: number): string {
-  return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1).replace(".", ",")} KB`;
+  return bytes < 1024 ? `${bytes} B` : `${numero(bytes / 1024, 1)} KB`;
 }

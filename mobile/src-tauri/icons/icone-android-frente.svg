@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Frente do ícone adaptável do Android: só a peneira, menor, porque o Android
+       recorta a imagem num círculo ou "squircle" (a área segura é o centro).
+       O fundo preto vem de icone-android-fundo.svg. -->
+  <circle cx="512" cy="512" r="230" fill="#ffffff"/>
+  <g fill="#0b0b0b">
+    <circle cx="400" cy="400" r="38.5"/><circle cx="512" cy="400" r="38.5"/><circle cx="624" cy="400" r="38.5"/>
+    <circle cx="400" cy="512" r="38.5"/><circle cx="512" cy="512" r="38.5"/><circle cx="624" cy="512" r="38.5"/>
+    <circle cx="400" cy="624" r="38.5"/><circle cx="512" cy="624" r="38.5"/><circle cx="624" cy="624" r="38.5"/>
+  </g>
+</svg>

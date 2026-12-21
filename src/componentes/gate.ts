@@ -6,6 +6,7 @@
 import { type Filho, h } from "../dom.js";
 import type { Gate } from "../tipos.js";
 import { nomeEtapa } from "../tipos.js";
+import { t, traduzir } from "../i18n.js";
 
 /**
  * `aoAdiar`: o que fazer no "Não travar…" de uma falha (sem ele, o link não
@@ -14,8 +15,8 @@ import { nomeEtapa } from "../tipos.js";
 export function cartaoGate(gate: Gate, aoAdiar?: (descricao: string) => void): HTMLElement {
   const pendentes = gate.checagens.filter((c) => !c.ok && c.nivel === "bloqueia").length;
   const selo = gate.passou
-    ? h("span", { class: "selo ok" }, "liberado")
-    : h("span", { class: "selo erro" }, `${pendentes} pendente${pendentes === 1 ? "" : "s"}`);
+    ? h("span", { class: "selo ok" }, t("liberado"))
+    : h("span", { class: "selo erro" }, t("{pendentes} pendente{v}", { pendentes, v: pendentes === 1 ? "" : "s" }));
 
   const itens = gate.checagens.map((c) => {
     // ok → ✓ verde; falha que bloqueia → ✕ vermelho; aviso → ! amarelo.
@@ -28,12 +29,12 @@ export function cartaoGate(gate: Gate, aoAdiar?: (descricao: string) => void): H
       h(
         "div",
         null,
-        c.descricao,
+        traduzir(c.descricao),
         c.pendencia ? h("span", { class: "selo aviso", style: "margin-left:6px" }, c.pendencia) : null,
-        c.ok ? null : h("span", { class: "detalhe" }, comCodigo(c.detalhe)),
+        c.ok ? null : h("span", { class: "detalhe" }, comCodigo(traduzir(c.detalhe))),
         // Uma checagem que trava e depende de outra coisa pode virar pendência.
         !c.ok && c.nivel === "bloqueia" && aoAdiar
-          ? h("button", { class: "link-acao", onclick: () => aoAdiar(c.descricao), title: "Depende de fora ou de negócio: vira pendência e não trava" }, "Não travar…")
+          ? h("button", { class: "link-acao", onclick: () => aoAdiar(c.descricao), title: t("Depende de fora ou de negócio: vira pendência e não trava") }, t("Não travar…"))
           : null,
       ),
     );
@@ -42,8 +43,8 @@ export function cartaoGate(gate: Gate, aoAdiar?: (descricao: string) => void): H
   return h(
     "section",
     { class: "cartao", id: "cartao-gate" },
-    h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, `Gate · ${nomeEtapa(gate.etapa)}`), selo),
-    itens.length ? h("ul", { class: "checagens" }, itens) : h("p", { class: "vazio" }, "Sem checagens nesta etapa."),
+    h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, t("Gate · {etapa}", { etapa: nomeEtapa(gate.etapa) })), selo),
+    itens.length ? h("ul", { class: "checagens" }, itens) : h("p", { class: "vazio" }, t("Sem checagens nesta etapa.")),
   );
 }
 

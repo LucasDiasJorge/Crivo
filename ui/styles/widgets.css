@@ -1,0 +1,205 @@
+/*
+ * widgets.css: os widgets do desktop (ui/widget.html). A janela é transparente;
+ * o cartão arredondado é desenhado aqui, com as cores do tema.
+ */
+
+html,
+body.corpo-widget {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.widget {
+  height: 100%;
+  display: grid;
+  grid-template-rows: 34px minmax(0, 1fr);
+  background: var(--fundo-solido);
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio);
+  overflow: hidden;
+}
+
+.widget-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e2);
+  padding: 0 4px 0 var(--e3);
+  background: var(--superficie-2);
+  border-bottom: 1px solid var(--borda);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.widget-titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: var(--tamanho-p);
+}
+
+.widget-titulo .pequeno-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.widget-titulo .ponto {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--destaque);
+}
+
+.widget-botoes {
+  display: flex;
+  gap: 2px;
+}
+
+.widget-botoes button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--raio-p);
+  background: transparent;
+  color: var(--texto-3);
+  cursor: pointer;
+}
+
+.widget-botoes button:hover {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+
+.widget-botoes button.ligado {
+  color: var(--destaque);
+}
+
+.widget-botoes button.fechar:hover {
+  background: #c42b1c;
+  color: #ffffff;
+}
+
+.widget-botoes svg {
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+}
+
+.widget-conteudo {
+  overflow: auto;
+  padding: var(--e3);
+  font-size: var(--tamanho-p);
+}
+
+.widget-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+}
+
+.widget-pe {
+  margin: 0;
+  color: var(--texto-3);
+}
+
+/* Uma task no widget de progresso. */
+.widget-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px var(--e2);
+  align-items: center;
+  padding: var(--e2) var(--e3);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.widget-task:hover {
+  border-color: var(--borda-forte);
+}
+
+.widget-task.aberta {
+  border-color: var(--destaque);
+}
+
+.widget-task .nome {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.widget-task > .pequeno-texto {
+  grid-column: 1 / -1;
+  color: var(--texto-3);
+}
+
+/* As seis bolinhas das etapas. */
+.mini-etapas {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.mini-etapas span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--borda-forte);
+}
+
+.mini-etapas span.feita {
+  background: var(--texto-3);
+  border-color: var(--texto-3);
+}
+
+.mini-etapas span.atual {
+  background: var(--destaque);
+  border-color: var(--destaque);
+}
+
+.ok-texto {
+  color: var(--ok);
+}
+
+.widget-rodando {
+  display: flex;
+  gap: var(--e2);
+  align-items: flex-start;
+  padding: var(--e2) var(--e3);
+  border-radius: var(--raio-m);
+  background: var(--destaque-suave);
+}
+
+.widget-rodando .pequeno-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.widget-select {
+  width: 100%;
+}
+
+.widget-etapa-atual {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+}
+
+.widget-historico .historico-item {
+  grid-template-columns: 74px 14px minmax(0, 1fr);
+}

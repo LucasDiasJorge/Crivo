@@ -15,6 +15,7 @@ import { cartaoGate } from "../componentes/gate.js";
 import { dataCurta, h } from "../dom.js";
 import { estado } from "../estado.js";
 import type { ResultadoCriterio, RodadaQa, StatusCriterio, VisaoTask } from "../tipos.js";
+import { t } from "../i18n.js";
 
 /** Ainda precisa de correção? (Reprovado e sem ajuste seu.) Igual ao Rust. */
 export function precisaCorrecao(r: ResultadoCriterio): boolean {
@@ -22,9 +23,9 @@ export function precisaCorrecao(r: ResultadoCriterio): boolean {
 }
 
 const STATUS: Record<StatusCriterio, { texto: string; classe: string }> = {
-  passou: { texto: "passou", classe: "ok" },
-  falhou: { texto: "falhou", classe: "erro" },
-  nao_testado: { texto: "não testado", classe: "aviso" },
+  passou: { texto: t("passou"), classe: "ok" },
+  falhou: { texto: t("falhou"), classe: "erro" },
+  nao_testado: { texto: t("não testado"), classe: "aviso" },
 };
 
 /** Qual rodada está à mostra (por task). Começa na última. */
@@ -45,8 +46,8 @@ export function desenharQa(v: VisaoTask): HTMLElement {
       cartaoFuncionario({
         papel: "qa",
         acao: "qa",
-        rotulo: ultima ? `Testar de novo (rodada ${rodadas.length + 1})` : "Testar os critérios",
-        descricao: "Prova cada critério com teste automatizado ou comando, sem alterar arquivos. O que não conseguir provar volta como \"não testado\".",
+        rotulo: ultima ? t("Testar de novo (rodada {v})", { v: rodadas.length + 1 }) : t("Testar os critérios"),
+        descricao: t("Prova cada critério com teste automatizado ou comando, sem alterar arquivos. O que não conseguir provar volta como \"não testado\"."),
         principal: !ultima || falhas === 0,
       }),
       h("div", { class: "coluna" }, cartaoGate(v.gate, adiarChecagem), cartaoAmbienteTask(v)),
@@ -75,7 +76,7 @@ export function tabelaEvidencias(v: VisaoTask, falhas = 0, comAcoes = true): HTM
               (e.target as HTMLElement).closest(".cartao")?.replaceWith(tabelaEvidencias(v, falhas, comAcoes));
             },
           },
-          rodadas.map((r) => h("option", { value: String(r.rodada), selected: r.rodada === rodada.rodada }, `Rodada ${r.rodada}`)),
+          rodadas.map((r) => h("option", { value: String(r.rodada), selected: r.rodada === rodada.rodada }, t("Rodada {rodada}", { rodada: r.rodada }))),
         )
       : null;
 
@@ -85,7 +86,7 @@ export function tabelaEvidencias(v: VisaoTask, falhas = 0, comAcoes = true): HTM
     h(
       "div",
       { class: "cartao-topo" },
-      h("span", { class: "rotulo" }, `Evidências dos testes · rodada ${rodada.rodada} · ${dataCurta(rodada.em)}`),
+      h("span", { class: "rotulo" }, t("Evidências dos testes · rodada {rodada} · {v}", { rodada: rodada.rodada, v: dataCurta(rodada.em) })),
       seletor,
     ),
     tabela(rodada, comAcoes && ehUltima && !ocupado),
@@ -93,19 +94,19 @@ export function tabelaEvidencias(v: VisaoTask, falhas = 0, comAcoes = true): HTM
       ? h(
           "div",
           { class: "botoes" },
-          h("button", { class: "botao secundario", onclick: copiarEvidencias }, "Copiar tabela (Markdown)"),
+          h("button", { class: "botao secundario", onclick: copiarEvidencias }, t("Copiar tabela (Markdown)")),
           ehUltima && falhas > 0
             ? h(
                 "button",
                 { class: "botao primario", disabled: ocupado, onclick: () => executarAcao("corrigir_qa") },
-                `Corrigir ${falhas} critério${falhas === 1 ? "" : "s"} com o Desenvolvedor`,
+                t("Corrigir {falhas} critério{v} com o Desenvolvedor", { falhas, v: falhas === 1 ? "" : "s" }),
               )
             : null,
           ehUltima && falhas > 0
             ? h(
                 "button",
-                { class: "botao secundario", disabled: ocupado, onclick: () => executarAcao("retestar_qa"), title: "Os que passaram continuam com a prova da rodada anterior" },
-                `Testar de novo só ${falhas === 1 ? "esse" : `esses ${falhas}`}`,
+                { class: "botao secundario", disabled: ocupado, onclick: () => executarAcao("retestar_qa"), title: t("Os que passaram continuam com a prova da rodada anterior") },
+                falhas === 1 ? t("Testar de novo só esse") : t("Testar de novo só esses {falhas}", { falhas }),
               )
             : null,
         )
@@ -115,8 +116,8 @@ export function tabelaEvidencias(v: VisaoTask, falhas = 0, comAcoes = true): HTM
 
 /** O status, com o seu ajuste por cima quando houver. */
 function celulaStatus(r: ResultadoCriterio): HTMLElement {
-  if (r.ajuste === "conferido_a_mao") return h("span", { class: "selo ok" }, "conferido à mão");
-  if (r.ajuste === "adiado") return h("span", { class: "selo" }, "adiado (pendência)");
+  if (r.ajuste === "conferido_a_mao") return h("span", { class: "selo ok" }, t("conferido à mão"));
+  if (r.ajuste === "adiado") return h("span", { class: "selo" }, t("adiado (pendência)"));
   return h("span", { class: `selo ${STATUS[r.status].classe}` }, STATUS[r.status].texto);
 }
 
@@ -124,7 +125,7 @@ function celulaStatus(r: ResultadoCriterio): HTMLElement {
 function acoesCriterio(r: ResultadoCriterio): HTMLElement | null {
   if (r.status === "passou") return null;
   if (r.ajuste !== "nenhum") {
-    return h("div", { class: "botoes" }, h("button", { class: "botao fantasma pequeno", onclick: () => ajustarCriterio(r.id, "nenhum") }, "Desfazer"));
+    return h("div", { class: "botoes" }, h("button", { class: "botao fantasma pequeno", onclick: () => ajustarCriterio(r.id, "nenhum") }, t("Desfazer")));
   }
   return h(
     "div",
@@ -133,14 +134,14 @@ function acoesCriterio(r: ResultadoCriterio): HTMLElement | null {
       type: "text",
       class: "campo-dica",
       value: r.orientacao,
-      placeholder: "Dica para a correção (opcional)",
+      placeholder: t("Dica para a correção (opcional)"),
       onchange: (e: Event) => orientar(r.id, (e.target as HTMLInputElement).value),
     }),
     h(
       "div",
       { class: "botoes" },
-      h("button", { class: "botao fantasma pequeno", onclick: () => ajustarCriterio(r.id, "conferido_a_mao") }, "Conferi à mão…"),
-      h("button", { class: "botao fantasma pequeno", onclick: () => ajustarCriterio(r.id, "adiado") }, "Adiar…"),
+      h("button", { class: "botao fantasma pequeno", onclick: () => ajustarCriterio(r.id, "conferido_a_mao") }, t("Conferi à mão…")),
+      h("button", { class: "botao fantasma pequeno", onclick: () => ajustarCriterio(r.id, "adiado") }, t("Adiar…")),
     ),
   );
 }
@@ -155,7 +156,7 @@ function tabela(rodada: RodadaQa, comAjustes = false): HTMLElement {
       h(
         "thead",
         null,
-        h("tr", null, h("th", null, "Critério"), h("th", null, "Status"), h("th", null, "Como foi testado"), h("th", null, "Evidência"), comAjustes ? h("th", null, "Ajustar") : null),
+        h("tr", null, h("th", null, t("Critério")), h("th", null, t("Status")), h("th", null, t("Como foi testado")), h("th", null, t("Evidência")), comAjustes ? h("th", null, t("Ajustar")) : null),
       ),
       h(
         "tbody",
@@ -172,7 +173,7 @@ function tabela(rodada: RodadaQa, comAjustes = false): HTMLElement {
               null,
               h("span", { class: "mono" }, r.evidencia),
               r.observacao ? h("div", { class: "pequeno-texto" }, r.observacao) : null,
-              r.ajuste !== "nenhum" ? h("div", { class: "pequeno-texto" }, `Você: ${r.nota_ajuste}`) : null,
+              r.ajuste !== "nenhum" ? h("div", { class: "pequeno-texto" }, t("Você: {nota_ajuste}", { nota_ajuste: r.nota_ajuste })) : null,
             ),
             comAjustes ? h("td", { style: "min-width:220px" }, acoesCriterio(r)) : null,
           ),

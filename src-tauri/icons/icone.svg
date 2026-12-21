@@ -1,11 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Ícone do Crivo: as etapas de uma task até a entrega (o nó maior). Preto e branco. -->
+  <!-- Ícone do Crivo: a própria peneira, vista de cima (nove furos num disco). Preto e branco. -->
   <rect width="1024" height="1024" rx="232" fill="#0b0b0b"/>
-  <g transform="translate(-24 0)">
-  <line x1="240" y1="512" x2="720" y2="512" stroke="#ffffff" stroke-width="48" stroke-linecap="round"/>
-  <circle cx="240" cy="512" r="72" fill="#ffffff"/>
-  <circle cx="432" cy="512" r="72" fill="#ffffff"/>
-  <circle cx="624" cy="512" r="72" fill="#ffffff"/>
-  <circle cx="800" cy="512" r="104" fill="#ffffff"/>
+  <circle cx="512" cy="512" r="317" fill="#ffffff"/>
+  <g fill="#0b0b0b">
+    <circle cx="358" cy="358" r="53"/><circle cx="512" cy="358" r="53"/><circle cx="666" cy="358" r="53"/>
+    <circle cx="358" cy="512" r="53"/><circle cx="512" cy="512" r="53"/><circle cx="666" cy="512" r="53"/>
+    <circle cx="358" cy="666" r="53"/><circle cx="512" cy="666" r="53"/><circle cx="666" cy="666" r="53"/>
   </g>
 </svg>

@@ -5,7 +5,9 @@
 //! - abre a porta 7420 na rede local (ou a próxima livre, até 7429, se outro
 //!   programa ou outra cópia do Crivo já usa) e gera um **código de pareamento** novo;
 //! - o celular manda o código em toda chamada (`Authorization: Bearer XXXX-XXXX`);
-//! - 10 códigos errados seguidos desligam o servidor (contra quem tenta adivinhar).
+//! - ou, se marcou "Manter conectado", um token que sobrevive aos códigos novos
+//!   (veja aparelhos.rs);
+//! - 10 códigos (ou tokens) errados seguidos desligam o servidor (contra quem tenta adivinhar).
 //!
 //! O que o celular pode chamar é uma lista fechada (`despachar`), e só em projetos
 //! que você já abriu no PC (os recentes). **As variáveis de ambiente nunca saem
@@ -31,7 +33,7 @@ use crate::erro::Resultado;
 use crate::modelo::{AjusteCriterio, DecisaoAchado, ItemMemoria, TipoPendencia};
 use crate::processo::ProcessoAtual;
 use crate::prompts::Acao;
-use crate::{armazem, comandos, fluxo, projeto, regra};
+use crate::{aparelhos, armazem, comandos, fluxo, projeto, regra};
 
 pub const PORTA: u16 = 7420;
 /// Quantas portas tentar a partir de `PORTA` (7420..=7429).
@@ -146,6 +148,9 @@ struct Ligado {
 pub struct Remoto {
     ligado: Mutex<Option<Ligado>>,
     aviso: Mutex<String>,
+    /// A porta da última vez: "Gerar outro código" volta para ela, senão o
+    /// celular com "Manter conectado" ficaria com o endereço antigo.
+    ultima_porta: Mutex<Option<u16>>,
 }
 
 impl Remoto {
@@ -161,7 +166,9 @@ impl Remoto {
     /// Abre o servidor com um código novo. Se já estava ligado, troca o código.
     pub fn ligar(&self, app: &AppHandle) -> Resultado<SituacaoRemoto> {
         self.desligar();
-        let (servidor, porta) = abrir_servidor()?;
+        let preferida = *self.ultima_porta.lock().unwrap_or_else(|e| e.into_inner());
+        let (servidor, porta) = abrir_servidor(preferida)?;
+        *self.ultima_porta.lock().unwrap_or_else(|e| e.into_inner()) = Some(porta);
         let servidor = Arc::new(servidor);
         let codigo = gerar_codigo()?;
         let ip = ip_local().map(|ip| ip.to_string()).unwrap_or_else(|| "IP-deste-PC".into());
@@ -197,7 +204,18 @@ impl Remoto {
 }
 
 /// Abre o servidor na primeira porta livre de 7420 a 7429. Devolve o servidor e a porta.
-fn abrir_servidor() -> Resultado<(Server, u16)> {
+///
+/// Com `preferida` (a porta de antes), insiste nela por até 1 segundo: ao gerar
+/// outro código, o servidor antigo leva um instante para soltar a porta.
+fn abrir_servidor(preferida: Option<u16>) -> Resultado<(Server, u16)> {
+    if let Some(porta) = preferida {
+        for _ in 0..20 {
+            if let Ok(servidor) = Server::http(("0.0.0.0", porta)) {
+                return Ok((servidor, porta));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
     let mut ultimo_erro = String::new();
     for porta in PORTA..PORTA + PORTAS_A_TENTAR {
         match Server::http(("0.0.0.0", porta)) {
@@ -259,14 +277,21 @@ fn atender(mut pedido: Request, app: &AppHandle, codigo: &str, erradas: &AtomicU
         .find(|h| h.field.equiv("Authorization"))
         .map(|h| h.value.as_str().trim_start_matches("Bearer").trim().to_string())
         .unwrap_or_default();
-    if normalizar_codigo(&enviado) != normalizar_codigo(codigo) {
+    // Vale o código do momento OU o token de um aparelho que ficou conectado.
+    let dir = app.path().app_config_dir().ok();
+    let pelo_codigo = normalizar_codigo(&enviado) == normalizar_codigo(codigo);
+    let token = if pelo_codigo { None } else { Some(enviado.as_str()) };
+    let pelo_token = token.is_some_and(|t| dir.as_deref().is_some_and(|d| aparelhos::conferir(d, t)));
+    if !pelo_codigo && !pelo_token {
         let n = erradas.fetch_add(1, Ordering::SeqCst) + 1;
         if n >= MAX_TENTATIVAS_ERRADAS {
             app.state::<Remoto>().desligar_com_aviso("Desligado: 10 códigos errados seguidos. Ligue de novo para gerar outro código.");
             let _ = app.emit(EVENTO_REMOTO, json!({ "tipo": "desligado" }));
             servidor.unblock();
         }
-        return responder(pedido, 401, &json!({ "erro": "Código de pareamento errado." }));
+        // Mensagens fixas, em português: o celular as reconhece para voltar à tela de conectar.
+        let erro = if enviado.starts_with(aparelhos::PREFIXO) { "Este aparelho foi desconectado no PC." } else { "Código de pareamento errado." };
+        return responder(pedido, 401, &json!({ "erro": erro }));
     }
     erradas.store(0, Ordering::SeqCst);
 
@@ -274,6 +299,31 @@ fn atender(mut pedido: Request, app: &AppHandle, codigo: &str, erradas: &AtomicU
     let (caminho, consulta) = url.split_once('?').unwrap_or((&url, ""));
     let resultado = match (pedido.method().clone(), caminho) {
         (Method::Get, "/api/ping") => Ok(json!({ "ok": true, "app": "Crivo", "versao": env!("CARGO_PKG_VERSION") })),
+        // "Manter conectado": troca o código do momento por um token que dura.
+        // Só com o código (um token não cria outro).
+        (Method::Post, "/api/manter_conectado") => {
+            if !pelo_codigo {
+                Err(regra!("Para manter conectado, conecte com o código de pareamento."))
+            } else if let Some(dir) = dir.as_deref() {
+                let mut corpo = String::new();
+                let _ = pedido.as_reader().take(10_000).read_to_string(&mut corpo);
+                let nome = serde_json::from_str::<Value>(&corpo).ok().and_then(|v| v["nome"].as_str().map(str::to_string)).unwrap_or_default();
+                let token = aparelhos::novo(dir, &nome);
+                let _ = app.emit(EVENTO_REMOTO, json!({ "tipo": "aparelhos" }));
+                token.map(|t| json!({ "token": t }))
+            } else {
+                Err(regra!("Sem pasta de dados do app."))
+            }
+        }
+        // O celular pediu para ser esquecido ("Trocar de PC").
+        (Method::Post, "/api/esquecer_este_aparelho") => match (token, dir.as_deref()) {
+            (Some(t), Some(dir)) => {
+                let r = aparelhos::esquecer_pelo_token(dir, t);
+                let _ = app.emit(EVENTO_REMOTO, json!({ "tipo": "aparelhos" }));
+                r.map(|_| json!({ "ok": true }))
+            }
+            _ => Ok(json!({ "ok": true })),
+        },
         (Method::Get, "/api/progresso") => {
             let desde = consulta.strip_prefix("desde=").and_then(|n| n.parse().ok()).unwrap_or(0);
             serde_json::to_value(app.state::<Diario>().ler(desde)).map_err(Into::into)
@@ -333,6 +383,8 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         "aprovar_plano" => json_de(fluxo::aprovar_plano(&projeto_permitido(app, args)?, &task_id, arg(args, "aprovado")?)),
         "avancar" => json_de(fluxo::avancar(&projeto_permitido(app, args)?, &task_id, &arg::<String>(args, "justificativa").unwrap_or_default())),
         "voltar" => json_de(fluxo::voltar(&projeto_permitido(app, args)?, &task_id)),
+        "voltar_para" => json_de(fluxo::voltar_para(&projeto_permitido(app, args)?, &task_id, arg::<crate::modelo::Etapa>(args, "etapa")?)),
+        "ver_etapa" => json_de(fluxo::ver_etapa(&projeto_permitido(app, args)?, &task_id, arg::<crate::modelo::Etapa>(args, "etapa")?)),
         "aplicar_proposta" => json_de(fluxo::aplicar_proposta(&projeto_permitido(app, args)?, &task_id)),
         "descartar_proposta" => json_de(fluxo::descartar_proposta(&projeto_permitido(app, args)?, &task_id)),
         "decidir_achado" => json_de(fluxo::decidir_achado(
@@ -384,11 +436,71 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         "ler_entrada" => json_de(Ok(app.state::<crate::entrada::Entrada>().ler())),
         "criar_task_de_item" => json_de(fluxo::criar_task_de_item(&projeto_permitido(app, args)?, &arg::<crate::integracoes::ItemExterno>(args, "item")?)),
         "ler_analises" => json_de(Ok(crate::analises::ler(&projeto_permitido(app, args)?))),
+
+        // --- O resto do app de mesa (para controlar este Crivo de outro PC) ----
+        "preparar_projeto" => {
+            let p = projeto_permitido(app, args)?;
+            projeto::preparar(&p, arg::<bool>(args, "criar_claude_md").unwrap_or(false))?;
+            json_de(Ok(projeto::resumo(&p)))
+        }
+        "salvar_config" => {
+            let salvo = fluxo::salvar_config(&projeto_permitido(app, args)?, arg(args, "config")?);
+            app.state::<crate::entrada::Entrada>().atualizar_agora();
+            json_de(salvo)
+        }
+        "listar_ferramentas" => {
+            let config = armazem::ler_config(&projeto_permitido(app, args)?);
+            json_de(Ok(crate::ferramentas::catalogo(&config.executavel_claude, &config.executavel_copilot)))
+        }
+        "salvar_constituicao" => json_de(fluxo::salvar_constituicao(&projeto_permitido(app, args)?, &arg::<String>(args, "texto")?)),
+        "previa_prompt" => json_de(Ok(fluxo::previa_prompt(&projeto_permitido(app, args)?, &app.path().app_config_dir()?, arg(args, "papel")?))),
+        // A cópia da skill fica no outro PC: edite lá (aqui só se cria).
+        "personalizar_skill" => json_de(fluxo::personalizar_skill(&projeto_permitido(app, args)?, arg(args, "papel")?).map(|c| c.display().to_string())),
+        "restaurar_skill" => json_de(fluxo::restaurar_skill(&projeto_permitido(app, args)?, arg(args, "papel")?)),
+        "listar_biblioteca" => json_de(Ok(fluxo::listar_biblioteca(&app.path().app_config_dir()?))),
+        "salvar_conceito" => json_de(fluxo::salvar_conceito(&app.path().app_config_dir()?, arg(args, "conceito")?)),
+        "apagar_conceito" => json_de(fluxo::apagar_conceito(&app.path().app_config_dir()?, &arg::<String>(args, "id")?)),
+        "adicionar_exemplo" => json_de(fluxo::adicionar_exemplo(&app.path().app_config_dir()?, &arg::<String>(args, "id")?)),
+        "definir_projetos_da_task" => json_de(fluxo::definir_projetos_da_task(&projeto_permitido(app, args)?, &task_id, arg(args, "projetos")?)),
+        "ler_integracoes" => json_de(Ok(crate::integracoes::visao(&app.path().app_config_dir()?))),
+        "salvar_integracoes" => {
+            let dir = app.path().app_config_dir()?;
+            crate::integracoes::gravar_config(&dir, &arg(args, "config")?)?;
+            app.state::<crate::entrada::Entrada>().atualizar_agora();
+            json_de(Ok(crate::integracoes::visao(&dir)))
+        }
+        "atualizar_entrada" => {
+            app.state::<crate::entrada::Entrada>().atualizar_agora();
+            Ok(Value::Null)
+        }
+        "aplicar_harness" => json_de(crate::analises::aplicar_harness(&projeto_permitido(app, args)?, &arg(args, "partes")?)),
+        "painel_do_projeto" => {
+            let mut resumo = crate::painel::resumo(&projeto_permitido(app, args)?)?;
+            let diario = app.state::<Diario>().ler(0);
+            resumo.executando = diario.executando;
+            resumo.ultima_linha = diario.linhas.last().cloned().unwrap_or_default();
+            // Os widgets do Android mandam o idioma do celular (não têm a tradução da tela).
+            if let Ok(codigo) = arg::<String>(args, "idioma") {
+                crate::painel::traduzir(&mut resumo, crate::i18n::Idioma::do_codigo(&codigo));
+            }
+            json_de(Ok(resumo))
+        }
+        // O Copilot no VS Code roda no PC de cá: os botões da espera também.
+        "vscode_situacao" => json_de(Ok(crate::copilot::espera_atual())),
+        "vscode_reenviar" => json_de(crate::copilot::reenviar()),
+        "vscode_abrir" => json_de(crate::copilot::abrir_no_vscode(arg::<bool>(args, "pedido").unwrap_or(false))),
+        "vscode_colar_resposta" => json_de(crate::copilot::colar_resposta(&arg::<String>(args, "texto")?)),
+        // Nunca pela rede: os valores do ambiente (segredos) e o token do Jira.
+        // E abrir arquivos/pastas: abririam na tela do PC de cá, não na de quem pediu.
+        "ler_ambiente" | "salvar_ambiente" | "guardar_token_jira" | "esquecer_token_jira" => {
+            Err(regra!("Por segurança, o ambiente de teste e o token do Jira só se mexem no próprio PC (a conexão na rede local é HTTP, sem criptografia)."))
+        }
+        "abrir_arquivo" | "abrir_pasta_dados" | "abrir_relatorio" | "escolher_pasta" => Err(regra!("Isso abre no PC de lá: faça no próprio PC.")),
         "gravar_memoria" => json_de(fluxo::gravar_memoria(&projeto_permitido(app, args)?, &task_id, &arg::<Vec<ItemMemoria>>(args, "itens")?)),
         "tabela_evidencias" => json_de(fluxo::tabela_evidencias(&projeto_permitido(app, args)?, &task_id)),
         "parar_execucao" => json_de(Ok(app.state::<ProcessoAtual>().parar())),
         // As duas que demoram: começam em outra thread e respondem na hora.
-        "executar" | "rodar_verificacao" if app.state::<ProcessoAtual>().ocupado().is_some() => {
+        "executar" | "rodar_verificacao" | "executar_analise" if app.state::<ProcessoAtual>().ocupado().is_some() => {
             let em_andamento = app.state::<ProcessoAtual>().ocupado().unwrap_or_default();
             Err(regra!("Já há uma execução em andamento no PC ({em_andamento})."))
         }
@@ -410,9 +522,19 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             });
             Ok(json!({ "iniciado": true }))
         }
-        outro => Err(regra!("\"{outro}\" não está disponível pelo celular.")),
+        "executar_analise" => {
+            let projeto = projeto_permitido(app, args)?;
+            let analise: crate::analises::Analise = arg(args, "analise")?;
+            let instrucao: String = arg(args, "instrucao").unwrap_or_default();
+            let app2 = app.clone();
+            std::thread::spawn(move || {
+                let _ = comandos::analise_bloqueando(&app2, &projeto, analise, &instrucao, "remoto");
+            });
+            Ok(json!({ "iniciado": true }))
+        }
+        outro => Err(regra!("\"{outro}\" não está disponível pelo acesso remoto.")),
     };
-    if resposta.is_ok() && !task_id.is_empty() && !matches!(comando, "abrir_task" | "tabela_evidencias" | "executar" | "rodar_verificacao") {
+    if resposta.is_ok() && !task_id.is_empty() && !matches!(comando, "abrir_task" | "tabela_evidencias" | "executar" | "rodar_verificacao" | "ver_etapa") {
         avisar_mudanca(app, &task_id);
     }
     resposta
@@ -431,11 +553,22 @@ mod testes {
     use super::*;
 
     #[test]
+    fn gerar_outro_codigo_volta_para_a_mesma_porta() {
+        // Uma porta livre qualquer (fora de 7420..7429, para não disputar com o teste abaixo).
+        let livre = Server::http("0.0.0.0:0").unwrap().server_addr().to_ip().unwrap().port();
+        let (antigo, porta) = abrir_servidor(Some(livre)).unwrap();
+        assert_eq!(porta, livre);
+        drop(antigo);
+        let (_novo, porta_nova) = abrir_servidor(Some(livre)).unwrap();
+        assert_eq!(porta_nova, livre, "o celular com Manter conectado guarda o endereço com a porta");
+    }
+
+    #[test]
     fn segunda_copia_abre_na_proxima_porta() {
         // Duas cópias do Crivo abertas (ex.: a instalada e a de desenvolvimento):
         // a segunda não falha, abre na porta seguinte.
-        let (_a, porta_a) = abrir_servidor().unwrap();
-        let (_b, porta_b) = abrir_servidor().unwrap();
+        let (_a, porta_a) = abrir_servidor(None).unwrap();
+        let (_b, porta_b) = abrir_servidor(None).unwrap();
         assert_ne!(porta_a, porta_b);
         assert!((PORTA..PORTA + PORTAS_A_TENTAR).contains(&porta_b));
     }

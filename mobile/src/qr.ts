@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n.js";
 /**
  * Conectar pelo QR code: o PC mostra um QR em Celular › Ligar com o texto
  * `crivo://conectar?e=<endereço>&c=<código>` (veja `remoto::convite` no Rust).
@@ -24,9 +25,9 @@ export function temCamera(): boolean {
 /** Abre a câmera e devolve o texto do QR lido. */
 export async function lerQr(): Promise<string> {
   const l = leitor();
-  if (!l) throw new Error("A câmera só funciona no app do celular.");
+  if (!l) throw new Error(t("A câmera só funciona no app do celular."));
   const permissao = await l.requestPermissions();
-  if (permissao !== "granted") throw new Error("Sem permissão para usar a câmera. Libere nas configurações do Android.");
+  if (permissao !== "granted") throw new Error(t("Sem permissão para usar a câmera. Libere nas configurações do Android."));
   return (await l.scan({ windowed: false, formats: ["QR_CODE"] })).content;
 }
 

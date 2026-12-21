@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos e cores dos widgets (tema claro). As cores seguem o tema Quente do app. -->
+<resources>
+    <string name="crivo_widget_progresso">Crivo · Progresso</string>
+    <string name="crivo_widget_progresso_desc">As tasks em andamento, a etapa e o gate de cada uma</string>
+    <string name="crivo_widget_etapas">Crivo · Avançar etapa</string>
+    <string name="crivo_widget_etapas_desc">A task aberta no app, o gate dela e o botão de avançar</string>
+    <string name="crivo_widget_historico">Crivo · Histórico</string>
+    <string name="crivo_widget_historico_desc">O que aconteceu em todas as tasks do projeto</string>
+
+    <color name="crivo_fundo">#FAF9F5</color>
+    <color name="crivo_cartao">#FFFFFF</color>
+    <color name="crivo_borda">#E6E3D9</color>
+    <color name="crivo_texto">#1F1E1D</color>
+    <color name="crivo_texto2">#5E5D59</color>
+    <color name="crivo_texto3">#8F8D85</color>
+    <color name="crivo_destaque">#D97757</color>
+    <color name="crivo_sobre_destaque">#FFFFFF</color>
+    <color name="crivo_ok">#4C7A50</color>
+    <color name="crivo_erro">#B4473A</color>
+</resources>

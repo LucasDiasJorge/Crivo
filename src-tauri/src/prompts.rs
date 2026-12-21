@@ -117,7 +117,9 @@ pub struct PartesDoSistema<'a> {
 /// Prompt de sistema: Constituição → do funcionário → regras comuns → skill → conceitos.
 /// Partes vazias ficam de fora.
 pub fn sistema(p: &PartesDoSistema) -> String {
-    [p.constituicao, p.do_funcionario, REGRAS, p.skill, p.conceitos]
+    // No fim: em que idioma responder (vazio em português).
+    let idioma = crate::i18n::linha_do_prompt();
+    [p.constituicao, p.do_funcionario, REGRAS, p.skill, p.conceitos, idioma.as_str()]
         .iter()
         .map(|parte| parte.trim())
         .filter(|parte| !parte.is_empty())

@@ -8,6 +8,9 @@
 //! - **VS Code** (`code chat -m agent`): não há saída para ler, então o agente
 //!   grava o JSON num arquivo combinado (`.memoria/tasks/<id>/.resposta-<ação>.json`)
 //!   e o app espera o arquivo aparecer. Você acompanha e aprova no VS Code.
+//!   Enquanto espera, o painel de progresso oferece: abrir o VS Code, mandar o
+//!   pedido de novo ao chat, abrir ou copiar o pedido (salvo em
+//!   `.pedido-<ação>.md`, ao lado) e colar a resposta à mão (`EsperaVsCode`).
 //!
 //! Os comandos de Git proibidos viram `--deny-tool=shell(git …)` na CLI.
 //! Quem só lê também recebe `--deny-tool=write`.
@@ -15,8 +18,10 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::sync::Mutex;
+use std::time::{Duration, Instant, SystemTime};
 
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::claude::{Pedido, Saida};
@@ -240,28 +245,47 @@ pub fn executar_cli(p: Pedido, ao_iniciar: impl FnOnce(u32), mut ao_progresso: i
 // VS Code
 // ---------------------------------------------------------------------------
 
-pub fn executar_vscode(p: Pedido, arquivo: &Path, deve_parar: impl Fn() -> bool, mut ao_progresso: impl FnMut(String)) -> Resultado<Saida> {
-    let code = localizar_vscode()?;
-    let _ = std::fs::remove_file(arquivo); // uma resposta velha não pode valer
-    let relativo = arquivo.strip_prefix(&p.pasta).unwrap_or(arquivo).display().to_string().replace('\\', "/");
-    let prompt = prompt_completo(
-        &p,
-        &format!(
-            "Ao terminar, grave a resposta JSON no arquivo `{relativo}` (exceção ao artigo F5: é o único arquivo da .memoria que você pode criar). O Crivo está esperando esse arquivo. Não escreva mais nada nele."
-        ),
-    );
+/// O pedido que está esperando o chat do VS Code (um por vez, como as execuções).
+/// O painel de progresso lê isto (`espera_atual`) para mostrar os botões.
+#[derive(Clone, Serialize)]
+pub struct EsperaVsCode {
+    pub pasta: String,
+    /// Onde o pedido completo foi salvo (relativo ao projeto).
+    pub arquivo_pedido: String,
+    /// Onde o agente deve gravar a resposta (relativo ao projeto).
+    pub arquivo_resposta: String,
+    /// Desde quando espera (RFC 3339).
+    pub desde: String,
+    /// O último problema visto (ex.: a resposta chegou sem um JSON válido).
+    pub aviso: String,
+    /// O pedido inteiro (para "Copiar o pedido").
+    pub prompt: String,
+}
 
-    // 1. Abre (ou traz para a frente) a janela do VS Code com o projeto.
+static ESPERA: Mutex<Option<EsperaVsCode>> = Mutex::new(None);
+
+fn espera() -> std::sync::MutexGuard<'static, Option<EsperaVsCode>> {
+    ESPERA.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// O pedido esperando o VS Code agora, se houver.
+pub fn espera_atual() -> Option<EsperaVsCode> {
+    espera().clone()
+}
+
+/// Abre (ou traz para a frente) a janela do VS Code com o projeto e manda o
+/// pedido ao chat, em modo agente. O texto vai pela entrada padrão (o `-` no
+/// fim): é longo e tem quebras de linha, não cabe na linha de comando.
+fn mandar_ao_chat(pasta: &Path, prompt: &str) -> Resultado<()> {
+    let code = localizar_vscode()?;
     let mut abrir = code.comando();
-    abrir.arg(&p.pasta);
+    abrir.arg(pasta);
     let _ = sem_janela(&mut abrir).status();
     std::thread::sleep(Duration::from_millis(1500));
 
-    // 2. Manda o pedido ao chat, em modo agente. O texto vai pela entrada padrão
-    //    (o `-` no fim): longo e com quebras de linha, não cabe na linha de comando.
     let mut chat = code.comando();
     chat.args(["chat", "-m", "agent", "-r", "Pedido do Crivo (detalhes abaixo)", "-"])
-        .current_dir(&p.pasta)
+        .current_dir(pasta)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -270,11 +294,81 @@ pub fn executar_vscode(p: Pedido, arquivo: &Path, deve_parar: impl Fn() -> bool,
         entrada.write_all(prompt.as_bytes())?;
     }
     let _ = filho.wait();
+    Ok(())
+}
+
+/// "Mandar de novo ao chat": o mesmo pedido, outra vez (fechou o chat, trocou de janela…).
+pub fn reenviar() -> Resultado<()> {
+    let e = espera_atual().ok_or_else(|| regra!("Nada esperando o VS Code agora."))?;
+    mandar_ao_chat(Path::new(&e.pasta), &e.prompt)
+}
+
+/// Traz a janela do VS Code com o projeto; com `pedido`, abre também o arquivo do pedido.
+pub fn abrir_no_vscode(pedido: bool) -> Resultado<()> {
+    let e = espera_atual().ok_or_else(|| regra!("Nada esperando o VS Code agora."))?;
+    let code = localizar_vscode()?;
+    let mut c = code.comando();
+    if pedido {
+        c.args(["-r", &Path::new(&e.pasta).join(&e.arquivo_pedido).display().to_string()]);
+    } else {
+        c.arg(&e.pasta);
+    }
+    sem_janela(&mut c).status().map_err(|e| regra!("Não consegui abrir o VS Code: {e}"))?;
+    Ok(())
+}
+
+/// "Colar a resposta": o texto que o Copilot deu no chat (com ou sem o bloco
+/// ```json). Vira o arquivo da resposta, e a espera termina sozinha.
+pub fn colar_resposta(texto: &str) -> Resultado<()> {
+    let e = espera_atual().ok_or_else(|| regra!("Nada esperando o VS Code agora."))?;
+    let valor = extrair_json(texto).ok_or_else(|| regra!("Não achei um JSON nesse texto. Cole a resposta inteira do Copilot (ou só o bloco ```json)."))?;
+    let destino = Path::new(&e.pasta).join(&e.arquivo_resposta);
+    std::fs::write(&destino, serde_json::to_string_pretty(&valor).unwrap_or_default())?;
+    Ok(())
+}
+
+pub fn executar_vscode(p: Pedido, arquivo: &Path, deve_parar: impl Fn() -> bool, mut ao_progresso: impl FnMut(String)) -> Resultado<Saida> {
+    localizar_vscode()?;
+    let _ = std::fs::remove_file(arquivo); // uma resposta velha não pode valer
+    let relativo = |caminho: &Path| caminho.strip_prefix(&p.pasta).unwrap_or(caminho).display().to_string().replace('\\', "/");
+    let prompt = prompt_completo(
+        &p,
+        &format!(
+            "Ao terminar, grave a resposta JSON no arquivo `{}` (exceção ao artigo F5: é o único arquivo da .memoria que você pode criar). O Crivo está esperando esse arquivo. Não escreva mais nada nele.",
+            relativo(arquivo)
+        ),
+    );
+    // O pedido também vai para um arquivo ao lado: dá para abrir no VS Code e
+    // mandar de novo sem depender do texto que foi para o chat.
+    let nome_pedido = arquivo.file_name().map(|n| n.to_string_lossy().replace(".resposta-", ".pedido-").replace(".json", ".md")).unwrap_or_else(|| ".pedido.md".into());
+    let arquivo_pedido = arquivo.with_file_name(nome_pedido);
+    crate::armazem::gravar(&arquivo_pedido, &prompt)?;
+    *espera() = Some(EsperaVsCode {
+        pasta: p.pasta.display().to_string(),
+        arquivo_pedido: relativo(&arquivo_pedido),
+        arquivo_resposta: relativo(arquivo),
+        desde: crate::modelo::agora(),
+        aviso: String::new(),
+        prompt: prompt.clone(),
+    });
+    // Aconteça o que acontecer, a espera acaba com esta função.
+    struct Limpar(PathBuf);
+    impl Drop for Limpar {
+        fn drop(&mut self) {
+            *espera() = None;
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+    let _limpar = Limpar(arquivo_pedido);
+
+    mandar_ao_chat(&p.pasta, &prompt)?;
     ao_progresso("Pedido enviado ao chat do Copilot no VS Code. Acompanhe e aprove lá.".into());
 
-    // 3. Espera o arquivo da resposta.
+    // Espera o arquivo da resposta. Se ele aparecer sem um JSON válido, avisa
+    // (uma vez por versão do arquivo) em vez de esperar calado.
     let inicio = Instant::now();
     let mut ultimo_aviso = Instant::now();
+    let mut versao_avisada: Option<SystemTime> = None;
     loop {
         if deve_parar() {
             return Err(regra!("Espera pelo VS Code cancelada."));
@@ -283,6 +377,15 @@ pub fn executar_vscode(p: Pedido, arquivo: &Path, deve_parar: impl Fn() -> bool,
             if let Some(valor) = extrair_json(&texto) {
                 let _ = std::fs::remove_file(arquivo);
                 return Ok(Saida { ok: true, estruturado: Some(valor), duracao_ms: inicio.elapsed().as_millis() as u64, ..Default::default() });
+            }
+            let versao = std::fs::metadata(arquivo).and_then(|m| m.modified()).ok();
+            if versao != versao_avisada {
+                versao_avisada = versao;
+                let aviso = format!("A resposta chegou em {}, mas sem um JSON válido. Peça ao Copilot para corrigir, ou use \"Colar a resposta\".", relativo(arquivo));
+                if let Some(e) = espera().as_mut() {
+                    e.aviso = aviso.clone();
+                }
+                ao_progresso(aviso);
             }
         }
         if inicio.elapsed() > ESPERA_MAXIMA_VSCODE {
@@ -317,6 +420,28 @@ mod testes {
             mcp: None,
             permitir_extra: vec![],
         }
+    }
+
+    #[test]
+    fn colar_a_resposta_grava_o_json_e_recusa_texto_sem_json() {
+        let dir = std::env::temp_dir().join(format!("tfl-vscode-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        *espera() = Some(EsperaVsCode {
+            pasta: dir.display().to_string(),
+            arquivo_pedido: ".pedido-x.md".into(),
+            arquivo_resposta: ".resposta-x.json".into(),
+            desde: String::new(),
+            aviso: String::new(),
+            prompt: "P".into(),
+        });
+        assert!(colar_resposta("o Copilot respondeu só com texto").is_err());
+        colar_resposta("Pronto!\n```json\n{\"nota\": 8}\n```").unwrap();
+        let gravado: Value = serde_json::from_str(&std::fs::read_to_string(dir.join(".resposta-x.json")).unwrap()).unwrap();
+        assert_eq!(gravado["nota"], 8);
+        *espera() = None;
+        assert!(colar_resposta("{}").is_err(), "sem espera, nada a colar");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

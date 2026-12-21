@@ -33,15 +33,15 @@ function blocos(linhas: string[]): HTMLElement[] {
   let i = 0;
   while (i < linhas.length) {
     const linha = linhas[i];
-    const t = linha.trim();
+    const atual = linha.trim();
 
-    if (t === "") {
+    if (atual === "") {
       i++;
       continue;
     }
 
     // Bloco de código: ``` até o próximo ```
-    if (t.startsWith("```")) {
+    if (atual.startsWith("```")) {
       const codigo: string[] = [];
       i++;
       while (i < linhas.length && !linhas[i].trim().startsWith("```")) codigo.push(linhas[i++]);
@@ -51,7 +51,7 @@ function blocos(linhas: string[]): HTMLElement[] {
     }
 
     // Título: # a ######
-    const titulo = /^(#{1,6})\s+(.*)$/.exec(t);
+    const titulo = /^(#{1,6})\s+(.*)$/.exec(atual);
     if (titulo) {
       const nivel = Math.min(titulo[1].length, 4) as 1 | 2 | 3 | 4;
       saida.push(h(`h${nivel}` as "h1", null, inline(titulo[2])));
@@ -60,16 +60,16 @@ function blocos(linhas: string[]): HTMLElement[] {
     }
 
     // Linha horizontal
-    if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) {
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(atual)) {
       saida.push(h("hr"));
       i++;
       continue;
     }
 
     // Tabela: linha com | seguida de |---|
-    if (t.startsWith("|") && i + 1 < linhas.length && /^\|?\s*:?-{3,}/.test(linhas[i + 1].trim())) {
+    if (atual.startsWith("|") && i + 1 < linhas.length && /^\|?\s*:?-{3,}/.test(linhas[i + 1].trim())) {
       const corpo: string[][] = [];
-      const cabecalho = celulas(t);
+      const cabecalho = celulas(atual);
       i += 2;
       while (i < linhas.length && linhas[i].trim().startsWith("|")) corpo.push(celulas(linhas[i++].trim()));
       saida.push(
@@ -88,7 +88,7 @@ function blocos(linhas: string[]): HTMLElement[] {
     }
 
     // Citação: linhas com >
-    if (t.startsWith(">")) {
+    if (atual.startsWith(">")) {
       const citacao: string[] = [];
       while (i < linhas.length && linhas[i].trim().startsWith(">")) citacao.push(linhas[i++].trim().replace(/^>\s?/, ""));
       saida.push(h("blockquote", null, blocos(citacao)));
@@ -96,8 +96,8 @@ function blocos(linhas: string[]): HTMLElement[] {
     }
 
     // Lista (com marcadores ou numerada). Linhas mais recuadas continuam o item.
-    if (/^([-*+]|\d+[.)])\s/.test(t)) {
-      const numerada = /^\d/.test(t);
+    if (/^([-*+]|\d+[.)])\s/.test(atual)) {
+      const numerada = /^\d/.test(atual);
       const itens: string[] = [];
       while (i < linhas.length) {
         const l = linhas[i];
@@ -119,8 +119,8 @@ function blocos(linhas: string[]): HTMLElement[] {
   return saida;
 }
 
-function inicioDeBloco(t: string): boolean {
-  return /^(#{1,6}\s|```|>|[-*+]\s|\d+[.)]\s|\|)/.test(t) || /^(-{3,}|\*{3,})$/.test(t);
+function inicioDeBloco(atual: string): boolean {
+  return /^(#{1,6}\s|```|>|[-*+]\s|\d+[.)]\s|\|)/.test(atual) || /^(-{3,}|\*{3,})$/.test(atual);
 }
 
 /** "| a | b |" → ["a", "b"] */

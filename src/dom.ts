@@ -1,3 +1,4 @@
+import { localDoIdioma, numero, t } from "./i18n.js";
 /**
  * Ajudantes para montar HTML com TypeScript, sem framework.
  *
@@ -64,30 +65,32 @@ export function trocar(el: Element, ...filhos: Filho[]): void {
 /** Pega um elemento pelo id, ou falha cedo com uma mensagem clara. */
 export function porId<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id);
-  if (!el) throw new Error(`Elemento #${id} não existe no index.html`);
+  if (!el) throw new Error(t("Elemento #{id} não existe no index.html", { id }));
   return el as T;
 }
 
 // --- Formatação --------------------------------------------------------------
 
-/** "2026-12-20T10:31:00-03:00" → "20/12 10:31". */
+// Datas e números seguem o idioma escolhido (veja `localDoIdioma` em i18n.ts).
+
+/** "2026-12-20T10:31:00-03:00" → "20/12 10:31" (em inglês, "12/20, 10:31 AM"). */
 export function dataCurta(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return d.toLocaleString(localDoIdioma(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
-/** 0.4213 → "US$ 0,42". */
+/** 0.4213 → "US$ 0,42" (em inglês, "$0.42"). */
 export function custo(usd: number): string {
-  return `US$ ${usd.toFixed(2).replace(".", ",")}`;
+  if (usd === 0) usd = 0; // -0 (de somas) viraria "-0,00"
+  return usd.toLocaleString(localDoIdioma(), { style: "currency", currency: "USD" });
 }
 
 /** 128400 → "128,4 mil tokens". */
 export function tokens(n: number): string {
   if (n < 1000) return `${n} tokens`;
-  if (n < 1_000_000) return `${(n / 1000).toFixed(1).replace(".", ",")} mil tokens`;
-  return `${(n / 1_000_000).toFixed(2).replace(".", ",")} mi tokens`;
+  if (n < 1_000_000) return t("{v} mil tokens", { v: numero(n / 1000, 1) });
+  return t("{v} mi tokens", { v: numero(n / 1_000_000, 2) });
 }
 
 /** 93500 → "1m33s". */

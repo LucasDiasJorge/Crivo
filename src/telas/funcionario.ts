@@ -14,23 +14,24 @@ import { h, trocar } from "../dom.js";
 import { estado, pastaAtual } from "../estado.js";
 import type { Conceito, ConfigProjeto, Papel, PromptMontado, VisaoFuncionario } from "../tipos.js";
 import { personalizar, restaurar } from "./equipe.js";
+import { localDoIdioma, t, traduzir } from "../i18n.js";
 
 /** Exemplos de artigo por papel, para o campo vazio dar uma ideia. */
 const EXEMPLOS_DE_ARTIGO: Record<Papel, string> = {
-  especificador: "Todo critério traz um exemplo com valores concretos.",
-  planejador: "Todo plano diz qual teste será escrito primeiro.",
-  desenvolvedor: "Escreva o teste antes do código e mostre-o falhando.\nSem unwrap() ou expect() fora dos testes.",
-  revisor: "Função com mais de 40 linhas é achado importante.",
-  qa: "Teste sempre os valores-limite de toda entrada numérica.",
-  arquivista: "Só proponha decisões que afetam mais de um módulo.",
-  harness: "O CLAUDE.md nunca passa de 60 linhas.",
-  analista: "Todo fluxo que mexe com dinheiro tem um passo de risco.",
+  especificador: t("Todo critério traz um exemplo com valores concretos."),
+  planejador: t("Todo plano diz qual teste será escrito primeiro."),
+  desenvolvedor: t("Escreva o teste antes do código e mostre-o falhando.\nSem unwrap() ou expect() fora dos testes."),
+  revisor: t("Função com mais de 40 linhas é achado importante."),
+  qa: t("Teste sempre os valores-limite de toda entrada numérica."),
+  arquivista: t("Só proponha decisões que afetam mais de um módulo."),
+  harness: t("O CLAUDE.md nunca passa de 60 linhas."),
+  analista: t("Todo fluxo que mexe com dinheiro tem um passo de risco."),
 };
 
 export function desenharFuncionario(): HTMLElement {
   const f = estado.equipe.find((x) => x.papel === estado.funcionario);
-  if (!f || !estado.projeto) return h("div", { class: "pagina" }, h("p", { class: "vazio" }, "Funcionário não encontrado."));
-  const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, "Carregando…"));
+  if (!f || !estado.projeto) return h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Funcionário não encontrado.")));
+  const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Carregando…")));
   // A biblioteca e a prévia vêm do Rust; a tela aparece quando as duas chegam.
   Promise.all([api.listarBiblioteca(), api.previaPrompt(pastaAtual(), f.papel)])
     .then(([biblioteca, previa]) => trocar(pagina, ...conteudo(f, biblioteca.conceitos, previa)))
@@ -51,7 +52,7 @@ function conteudo(f: VisaoFuncionario, biblioteca: Conceito[], previaInicial: Pr
   const situacao = h("span", { class: "pequeno-texto" });
   const blocoConceitos = h("div", { class: "coluna" });
   const blocoPrevia = h("div");
-  artigos.addEventListener("input", () => (situacao.textContent = "não salvo"));
+  artigos.addEventListener("input", () => (situacao.textContent = t("não salvo")));
 
   const desenharConceitos = () => {
     const disponiveis = biblioteca.filter((c) => !conceitos.includes(c.id));
@@ -70,25 +71,25 @@ function conteudo(f: VisaoFuncionario, biblioteca: Conceito[], previaInicial: Pr
               const c = biblioteca.find((x) => x.id === id);
               return h(
                 "span",
-                { class: `chip ${c ? "" : "faltando"}`, title: c ? c.fonte : "não existe mais na biblioteca" },
+                { class: `chip ${c ? "" : "faltando"}`, title: c ? c.fonte : t("não existe mais na biblioteca") },
                 c ? c.titulo : id,
                 h(
                   "button",
                   {
-                    title: "Tirar",
-                    "aria-label": `Tirar ${c?.titulo ?? id}`,
+                    title: t("Tirar"),
+                    "aria-label": t("Tirar {v}", { v: c?.titulo ?? id }),
                     onclick: () => {
                       conceitos = conceitos.filter((x) => x !== id);
-                      situacao.textContent = "não salvo";
+                      situacao.textContent = t("não salvo");
                       desenharConceitos();
                     },
                   },
-                  "×",
+                  t("×"),
                 ),
               );
             }),
           )
-        : h("p", { class: "vazio" }, "Nenhum conceito ainda."),
+        : h("p", { class: "vazio" }, t("Nenhum conceito ainda.")),
       disponiveis.length
         ? h(
             "div",
@@ -101,19 +102,19 @@ function conteudo(f: VisaoFuncionario, biblioteca: Conceito[], previaInicial: Pr
                 onclick: () => {
                   if (!escolha.value) return;
                   conceitos = [...conceitos, escolha.value];
-                  situacao.textContent = "não salvo";
+                  situacao.textContent = t("não salvo");
                   desenharConceitos();
                 },
               },
-              "Adicionar",
+              t("Adicionar"),
             ),
           )
         : h(
             "p",
             { class: "pequeno-texto" },
-            biblioteca.length ? "Todos os conceitos da biblioteca já estão aqui. " : "Sua biblioteca está vazia. ",
-            h("a", { href: "#", onclick: (e: Event) => (e.preventDefault(), irPara("biblioteca")) }, "Abrir a biblioteca"),
-            biblioteca.length ? "" : " (há exemplos de TDD, AAA, valores-limite…).",
+            biblioteca.length ? t("Todos os conceitos da biblioteca já estão aqui. ") : t("Sua biblioteca está vazia. "),
+            h("a", { href: "#", onclick: (e: Event) => (e.preventDefault(), irPara("biblioteca")) }, t("Abrir a biblioteca")),
+            biblioteca.length ? "" : t(" (há exemplos de TDD, AAA, valores-limite…)."),
           ),
     );
   };
@@ -131,7 +132,7 @@ function conteudo(f: VisaoFuncionario, biblioteca: Conceito[], previaInicial: Pr
       await api.salvarConfig(pastaAtual(), config);
       await recarregarProjeto();
       // recarregarProjeto redesenha a tela; a prévia nova vem com ela.
-      avisar(`Constituição do ${f.nome} salva.`);
+      avisar(t("Constituição do {nome} salva.", { nome: traduzir(f.nome) }));
     } catch (erro) {
       avisarErro(erro);
     }
@@ -144,14 +145,14 @@ function conteudo(f: VisaoFuncionario, biblioteca: Conceito[], previaInicial: Pr
     h(
       "header",
       { class: "cabecalho" },
-      h("span", { class: "rotulo" }, "Funcionário"),
-      h("h1", null, f.nome),
-      h("p", { class: "suave-texto" }, f.descricao),
+      h("span", { class: "rotulo" }, t("Funcionário")),
+      h("h1", null, traduzir(f.nome)),
+      h("p", { class: "suave-texto" }, traduzir(f.descricao)),
       h(
         "div",
         { class: "meta" },
         h("span", { class: "mono" }, f.ferramentas.join(" · ")),
-        h("span", null, f.edita_codigo ? "edita código" : "só lê"),
+        h("span", null, f.edita_codigo ? t("edita código") : t("só lê")),
         h("span", null, f.config.modelo),
       ),
     ),
@@ -164,30 +165,30 @@ function conteudo(f: VisaoFuncionario, biblioteca: Conceito[], previaInicial: Pr
         h(
           "section",
           { class: "cartao" },
-          h("div", { class: "cartao-topo" }, h("h2", null, `Constituição do ${f.nome}`), situacao),
+          h("div", { class: "cartao-topo" }, h("h2", null, t("Constituição do {nome}", { nome: traduzir(f.nome) })), situacao),
           h(
             "p",
             { class: "suave-texto" },
-            "Regras que só ele cumpre, um artigo por linha. Valem depois da Constituição do projeto e antes da skill. Bom lugar para o que você decidiu exigir dele.",
+            t("Regras que só ele cumpre, um artigo por linha. Valem depois da Constituição do projeto e antes da skill. Bom lugar para o que você decidiu exigir dele."),
           ),
           artigos,
         ),
         h(
           "section",
           { class: "cartao" },
-          h("h2", null, "Conceitos que aplica"),
+          h("h2", null, t("Conceitos que aplica")),
           h(
             "p",
             { class: "suave-texto" },
-            "Da sua biblioteca pessoal: o que você estudou (TDD, padrões de teste, revisão…), escrito como instrução. O texto de cada um vai no prompt dele.",
+            t("Da sua biblioteca pessoal: o que você estudou (TDD, padrões de teste, revisão…), escrito como instrução. O texto de cada um vai no prompt dele."),
           ),
           blocoConceitos,
         ),
         h(
           "div",
           { class: "botoes" },
-          h("button", { class: "botao primario", onclick: salvar }, "Salvar"),
-          h("button", { class: "botao fantasma", onclick: () => irPara("equipe") }, "Voltar para a equipe"),
+          h("button", { class: "botao primario", onclick: salvar }, t("Salvar")),
+          h("button", { class: "botao fantasma", onclick: () => irPara("equipe") }, t("Voltar para a equipe")),
         ),
       ),
       h(
@@ -197,13 +198,13 @@ function conteudo(f: VisaoFuncionario, biblioteca: Conceito[], previaInicial: Pr
         h(
           "section",
           { class: "cartao" },
-          h("span", { class: "rotulo" }, "Skill"),
-          h("p", { class: "pequeno-texto" }, f.skill_personalizada ? `Personalizada: ${f.arquivo_skill}` : "Padrão do app."),
+          h("span", { class: "rotulo" }, t("Skill")),
+          h("p", { class: "pequeno-texto" }, f.skill_personalizada ? t("Personalizada: {arquivo_skill}", { arquivo_skill: f.arquivo_skill }) : t("Padrão do app.")),
           h(
             "div",
             { class: "botoes" },
-            h("button", { class: "botao fantasma pequeno", onclick: () => personalizar(f.papel) }, f.skill_personalizada ? "Editar skill" : "Personalizar skill"),
-            f.skill_personalizada ? h("button", { class: "botao fantasma pequeno", onclick: () => restaurar(f.papel) }, "Voltar ao padrão") : null,
+            h("button", { class: "botao fantasma pequeno", onclick: () => personalizar(f.papel) }, f.skill_personalizada ? t("Editar skill") : t("Personalizar skill")),
+            f.skill_personalizada ? h("button", { class: "botao fantasma pequeno", onclick: () => restaurar(f.papel) }, t("Voltar ao padrão")) : null,
           ),
         ),
       ),
@@ -217,7 +218,7 @@ function cartaoPrevia(p: PromptMontado): HTMLElement {
   return h(
     "section",
     { class: "cartao" },
-    h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, "Prompt de sistema"), h("span", { class: "pequeno-texto" }, `~${p.tokens.toLocaleString("pt-BR")} tokens`)),
+    h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, t("Prompt de sistema")), h("span", { class: "pequeno-texto" }, t("~{v} tokens", { v: p.tokens.toLocaleString(localDoIdioma()) }))),
     h(
       "ul",
       { class: "partes-prompt" },
@@ -225,20 +226,20 @@ function cartaoPrevia(p: PromptMontado): HTMLElement {
         h(
           "li",
           null,
-          h("span", null, parte.nome),
-          h("span", { class: "pequeno-texto" }, `~${parte.tokens.toLocaleString("pt-BR")}`),
+          h("span", null, traduzir(parte.nome)),
+          h("span", { class: "pequeno-texto" }, `~${parte.tokens.toLocaleString(localDoIdioma())}`),
           h("span", { class: "barra" }, h("span", { style: `width:${Math.round((parte.tokens / maior) * 100)}%` })),
         ),
       ),
     ),
     p.conceitos_faltando.length
-      ? h("p", { class: "pequeno-texto", style: "color:var(--erro)" }, `Não existem mais na biblioteca (ficam de fora): ${p.conceitos_faltando.join(", ")}.`)
+      ? h("p", { class: "pequeno-texto", style: "color:var(--erro)" }, t("Não existem mais na biblioteca (ficam de fora): {v}.", { v: p.conceitos_faltando.join(", ") }))
       : null,
     h(
       "p",
       { class: "pequeno-texto" },
-      "Vai em toda execução dele. Depois da primeira, o Claude lê do cache (mais barato), mas ainda ocupa contexto: prefira conceitos curtos.",
+      t("Vai em toda execução dele. Depois da primeira, o Claude lê do cache (mais barato), mas ainda ocupa contexto: prefira conceitos curtos."),
     ),
-    h("details", null, h("summary", null, "Ver o prompt completo"), h("pre", { class: "saida", style: "margin-top:8px;max-height:420px" }, p.texto)),
+    h("details", null, h("summary", null, t("Ver o prompt completo")), h("pre", { class: "saida", style: "margin-top:8px;max-height:420px" }, p.texto)),
   );
 }

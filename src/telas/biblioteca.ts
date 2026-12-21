@@ -14,9 +14,10 @@ import { confirmar } from "../componentes/dialogo.js";
 import { h, trocar } from "../dom.js";
 import { estado } from "../estado.js";
 import type { Conceito, Papel, VisaoBiblioteca } from "../tipos.js";
+import { t } from "../i18n.js";
 
 export function desenharBiblioteca(): HTMLElement {
-  const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, "Carregando…"));
+  const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Carregando…")));
   api
     .listarBiblioteca()
     .then((b) => montar(pagina, b))
@@ -29,7 +30,7 @@ function montar(pagina: HTMLElement, b: VisaoBiblioteca, editando: Conceito | nu
   const redesenhar = (nova: VisaoBiblioteca, emEdicao: Conceito | null = null) => montar(pagina, nova, emEdicao);
 
   const apagar = async (c: Conceito) => {
-    if (!(await confirmar(`Apagar "${c.titulo}"?`, "Os funcionários que o usam deixam de recebê-lo (em todos os projetos).", "Apagar"))) return;
+    if (!(await confirmar(t("Apagar \"{titulo}\"?", { titulo: c.titulo }), t("Os funcionários que o usam deixam de recebê-lo (em todos os projetos)."), t("Apagar")))) return;
     try {
       redesenhar(await api.apagarConceito(c.id));
     } catch (erro) {
@@ -39,7 +40,7 @@ function montar(pagina: HTMLElement, b: VisaoBiblioteca, editando: Conceito | nu
   const adicionarExemplo = async (id: string) => {
     try {
       redesenhar(await api.adicionarExemplo(id));
-      avisar("Adicionado à sua biblioteca. Edite à vontade: agora é seu.");
+      avisar(t("Adicionado à sua biblioteca. Edite à vontade: agora é seu."));
     } catch (erro) {
       avisarErro(erro);
     }
@@ -50,12 +51,12 @@ function montar(pagina: HTMLElement, b: VisaoBiblioteca, editando: Conceito | nu
     h(
       "header",
       { class: "cabecalho" },
-      h("span", { class: "rotulo" }, "Pessoal · vale para todos os projetos"),
-      h("h1", null, "Biblioteca de conceitos"),
+      h("span", { class: "rotulo" }, t("Pessoal · vale para todos os projetos")),
+      h("h1", null, t("Biblioteca de conceitos")),
       h(
         "p",
         { class: "suave-texto" },
-        "O que você estuda, escrito como instrução curta: TDD, padrões de teste, técnicas de revisão. Depois, em cada funcionário, escolha quais ele aplica. Curto é melhor: o texto vai no prompt dele em toda execução.",
+        t("O que você estuda, escrito como instrução curta: TDD, padrões de teste, técnicas de revisão. Depois, em cada funcionário, escolha quais ele aplica. Curto é melhor: o texto vai no prompt dele em toda execução."),
       ),
     ),
     h(
@@ -64,10 +65,10 @@ function montar(pagina: HTMLElement, b: VisaoBiblioteca, editando: Conceito | nu
       h(
         "div",
         { class: "coluna" },
-        h("div", { class: "botoes" }, h("button", { class: "botao primario", onclick: () => redesenhar(b, { id: "", titulo: "", fonte: "", texto: "" }) }, "Novo conceito")),
+        h("div", { class: "botoes" }, h("button", { class: "botao primario", onclick: () => redesenhar(b, { id: "", titulo: "", fonte: "", texto: "" }) }, t("Novo conceito"))),
         b.conceitos.length
           ? b.conceitos.map((c) => cartaoConceito(c, () => redesenhar(b, c), () => apagar(c)))
-          : h("p", { class: "vazio" }, "Sua biblioteca está vazia. Comece por um exemplo ao lado ou escreva o seu."),
+          : h("p", { class: "vazio" }, t("Sua biblioteca está vazia. Comece por um exemplo ao lado ou escreva o seu.")),
       ),
       h(
         "div",
@@ -94,7 +95,7 @@ function cartaoConceito(c: Conceito, editar: () => void, apagar: () => void): HT
   return h(
     "section",
     { class: "cartao" },
-    h("div", { class: "cartao-topo" }, h("h3", null, c.titulo), h("span", { class: "pequeno-texto" }, `~${tokens(c.texto)} tokens`)),
+    h("div", { class: "cartao-topo" }, h("h3", null, c.titulo), h("span", { class: "pequeno-texto" }, t("~{tokens} tokens", { tokens: tokens(c.texto) }))),
     c.fonte ? h("span", { class: "pequeno-texto" }, c.fonte) : null,
     h("pre", { class: "pequeno-texto", style: "font-family:var(--fonte);white-space:pre-wrap;max-height:9em;overflow:hidden" }, c.texto),
     h(
@@ -106,30 +107,30 @@ function cartaoConceito(c: Conceito, editar: () => void, apagar: () => void): HT
         estado.projeto
           ? usam.length
             ? usam.map((u) => h("button", { class: "selo destaque", style: "border:none;cursor:pointer", onclick: () => abrirFuncionario(u.papel) }, u.nome))
-            : h("span", { class: "pequeno-texto" }, "Nenhum funcionário deste projeto usa.")
+            : h("span", { class: "pequeno-texto" }, t("Nenhum funcionário deste projeto usa."))
           : null,
       ),
-      h("div", { class: "botoes" }, h("button", { class: "botao fantasma pequeno", onclick: editar }, "Editar"), h("button", { class: "botao fantasma pequeno", onclick: apagar }, "Apagar")),
+      h("div", { class: "botoes" }, h("button", { class: "botao fantasma pequeno", onclick: editar }, t("Editar")), h("button", { class: "botao fantasma pequeno", onclick: apagar }, t("Apagar"))),
     ),
   );
 }
 
 function editor(c: Conceito, salvo: (b: VisaoBiblioteca) => void, cancelar: () => void): HTMLElement {
-  const titulo = h("input", { type: "text", value: c.titulo, placeholder: "Ex.: TDD: vermelho, verde, refatorar" });
-  const fonte = h("input", { type: "text", value: c.fonte, placeholder: "Ex.: Kent Beck, Test-Driven Development: By Example" });
+  const titulo = h("input", { type: "text", value: c.titulo, placeholder: t("Ex.: TDD: vermelho, verde, refatorar") });
+  const fonte = h("input", { type: "text", value: c.fonte, placeholder: t("Ex.: Kent Beck, Test-Driven Development: By Example") });
   const texto = h("textarea", {
     class: "editor",
     style: "min-height:260px",
     value: c.texto,
-    placeholder: "Instruções curtas, uma por linha. Ex.:\n- Escreva o teste antes do código e veja-o falhar.\n- Um comportamento por teste.",
+    placeholder: t("Instruções curtas, uma por linha. Ex.:\n- Escreva o teste antes do código e veja-o falhar.\n- Um comportamento por teste."),
   });
-  const contador = h("span", { class: "pequeno-texto" }, `~${tokens(c.texto)} tokens`);
-  texto.addEventListener("input", () => (contador.textContent = `~${tokens(texto.value)} tokens`));
+  const contador = h("span", { class: "pequeno-texto" }, t("~{tokens} tokens", { tokens: tokens(c.texto) }));
+  texto.addEventListener("input", () => (contador.textContent = t("~{tokens} tokens", { tokens: tokens(texto.value) })));
 
   const salvar = async () => {
     try {
       salvo(await api.salvarConceito({ id: c.id, titulo: titulo.value, fonte: fonte.value, texto: texto.value }));
-      avisar("Conceito salvo.");
+      avisar(t("Conceito salvo."));
     } catch (erro) {
       avisarErro(erro);
     }
@@ -138,15 +139,15 @@ function editor(c: Conceito, salvo: (b: VisaoBiblioteca) => void, cancelar: () =
   return h(
     "section",
     { class: "cartao destaque" },
-    h("span", { class: "rotulo" }, c.id ? "Editar conceito" : "Novo conceito"),
-    h("label", { class: "campo" }, h("span", null, "Título"), titulo),
-    h("label", { class: "campo" }, h("span", null, "Fonte (livro, autor)"), fonte),
-    h("label", { class: "campo" }, h("span", null, "O conceito, como instrução"), texto),
+    h("span", { class: "rotulo" }, c.id ? t("Editar conceito") : t("Novo conceito")),
+    h("label", { class: "campo" }, h("span", null, t("Título")), titulo),
+    h("label", { class: "campo" }, h("span", null, t("Fonte (livro, autor)")), fonte),
+    h("label", { class: "campo" }, h("span", null, t("O conceito, como instrução")), texto),
     h(
       "div",
       { class: "cartao-topo" },
       contador,
-      h("div", { class: "botoes" }, h("button", { class: "botao secundario", onclick: cancelar }, "Cancelar"), h("button", { class: "botao primario", onclick: salvar }, "Salvar")),
+      h("div", { class: "botoes" }, h("button", { class: "botao secundario", onclick: cancelar }, t("Cancelar")), h("button", { class: "botao primario", onclick: salvar }, t("Salvar"))),
     ),
   );
 }
@@ -155,8 +156,8 @@ function cartaoExemplos(exemplos: Conceito[], adicionar: (id: string) => void): 
   return h(
     "section",
     { class: "cartao suave" },
-    h("span", { class: "rotulo" }, "Exemplos para começar"),
-    h("p", { class: "pequeno-texto" }, "Resumos curtos, escritos para o app. Adicione e reescreva com as suas palavras e as suas leituras."),
+    h("span", { class: "rotulo" }, t("Exemplos para começar")),
+    h("p", { class: "pequeno-texto" }, t("Resumos curtos, escritos para o app. Adicione e reescreva com as suas palavras e as suas leituras.")),
     h(
       "ul",
       { class: "lista" },
@@ -165,7 +166,7 @@ function cartaoExemplos(exemplos: Conceito[], adicionar: (id: string) => void): 
           "li",
           null,
           h("div", null, h("strong", null, e.titulo), h("div", { class: "pequeno-texto" }, e.fonte)),
-          h("button", { class: "botao secundario pequeno", onclick: () => adicionar(e.id) }, "Adicionar"),
+          h("button", { class: "botao secundario pequeno", onclick: () => adicionar(e.id) }, t("Adicionar")),
         ),
       ),
     ),

@@ -18,15 +18,16 @@ import { ETAPAS, indiceEtapa, NOME_SEVERIDADE } from "../../../src/tipos.js";
 import { pc } from "../api.js";
 import { definir, estado, pasta } from "../estado.js";
 import { acompanhar } from "../progresso.js";
+import { numero, t } from "../../../src/i18n.js";
 
 /** O funcionário de cada etapa: a ação e o texto do botão. */
 const ACAO_DA_ETAPA: Record<VisaoTask["task"]["etapa"], [Acao, string]> = {
-  especificar: ["especificar", "Pedir ao Especificador"],
-  planejar: ["planejar", "Pedir plano ao Planejador"],
-  implementar: ["implementar", "Implementar"],
-  revisar: ["revisar", "Revisar"],
-  qa: ["qa", "Testar os critérios"],
-  concluida: ["memoria", "Pedir sugestões ao Arquivista"],
+  especificar: ["especificar", t("Pedir ao Especificador")],
+  planejar: ["planejar", t("Pedir plano ao Planejador")],
+  implementar: ["implementar", t("Implementar")],
+  revisar: ["revisar", t("Revisar")],
+  qa: ["qa", t("Testar os critérios")],
+  concluida: ["memoria", t("Pedir sugestões ao Arquivista")],
 };
 
 /** Modo do cartão da spec (ver formatado ou editar o texto). */
@@ -65,12 +66,12 @@ async function rodar(acao: Acao, titulo: string, instrucao = ""): Promise<void> 
 // --- Pendências, intervenções e ajustes (os mesmos do PC) -------------------------
 
 const TIPOS = [
-  { valor: "externa", texto: "Depende de fora" },
-  { valor: "negocio", texto: "Decisão de negócio" },
+  { valor: "externa", texto: t("Depende de fora") },
+  { valor: "negocio", texto: t("Decisão de negócio") },
 ];
 
 async function perguntarPendencia(titulo: string): Promise<{ texto: string; tipo: TipoPendencia } | null> {
-  const r = await perguntarMais({ titulo, texto: "Vira uma pendência: não trava o gate e segue na descrição do PR.", campo: "Do que depende", escolha: { rotulo: "Origem", opcoes: TIPOS }, confirmar: "Virar pendência" });
+  const r = await perguntarMais({ titulo, texto: t("Vira uma pendência: não trava o gate e segue na descrição do PR."), campo: t("Do que depende"), escolha: { rotulo: t("Origem"), opcoes: TIPOS }, confirmar: t("Virar pendência") });
   return r ? { texto: r.texto, tipo: r.escolha as TipoPendencia } : null;
 }
 
@@ -78,12 +79,12 @@ async function perguntarPendencia(titulo: string): Promise<{ texto: string; tipo
 async function intervir(): Promise<void> {
   const rodando = estado.acompanhando && ultima !== null;
   const r = await perguntarMais({
-    titulo: "Intervir na task",
-    texto: rodando ? "O funcionário é parado e roda de novo já com isto." : "Vale para todos os funcionários daqui em diante, acima do plano.",
-    campo: "O que mudou",
+    titulo: t("Intervir na task"),
+    texto: rodando ? t("O funcionário é parado e roda de novo já com isto.") : t("Vale para todos os funcionários daqui em diante, acima do plano."),
+    campo: t("O que mudou"),
     multilinha: true,
-    marcar: [{ texto: "Mudança de negócio: registrar também na spec" }, ...(rodando ? [{ texto: "Rodar de novo com isto", inicial: true }] : [])],
-    confirmar: "Intervir",
+    marcar: [{ texto: t("Mudança de negócio: registrar também na spec") }, ...(rodando ? [{ texto: t("Rodar de novo com isto"), inicial: true }] : [])],
+    confirmar: t("Intervir"),
   });
   if (!r) return;
   const repetir = rodando && r.marcados[1] ? ultima : null;
@@ -91,25 +92,25 @@ async function intervir(): Promise<void> {
     await pc.pararExecucao();
     for (let i = 0; i < 100 && estado.acompanhando; i++) await new Promise((ok) => setTimeout(ok, 200));
   }
-  await trocarTask(() => pc.intervir(pasta(), estado.visao!.task.id, r.texto, r.marcados[0]), "Intervenção registrada.");
+  await trocarTask(() => pc.intervir(pasta(), estado.visao!.task.id, r.texto, r.marcados[0]), t("Intervenção registrada."));
   if (repetir) await rodar(repetir.acao, repetir.titulo, repetir.instrucao);
 }
 
 const acoesPendencias = {
   intervir: () => void intervir(),
   novaPendencia: async () => {
-    const r = await perguntarPendencia("Nova pendência");
+    const r = await perguntarPendencia(t("Nova pendência"));
     if (r) await trocarTask(() => pc.novaPendencia(pasta(), estado.visao!.task.id, r.tipo, r.texto));
   },
   resolver: async (id: string) => {
-    const r = await perguntar({ titulo: `Resolver ${id}`, campo: "Como resolveu (opcional)", opcional: true, confirmar: "Resolver" });
+    const r = await perguntar({ titulo: t("Resolver {id}", { id }), campo: t("Como resolveu (opcional)"), opcional: true, confirmar: t("Resolver") });
     if (r !== null) await trocarTask(() => pc.resolverPendencia(pasta(), estado.visao!.task.id, id, r));
   },
   tirarNota: (id: string) => void trocarTask(() => pc.desativarNota(pasta(), estado.visao!.task.id, id)),
 };
 
 async function adiarChecagem(descricao: string): Promise<void> {
-  const r = await perguntarPendencia(`Não travar "${descricao}"`);
+  const r = await perguntarPendencia(t("Não travar \"{descricao}\"", { descricao }));
   if (r) await trocarTask(() => pc.adiarChecagem(pasta(), estado.visao!.task.id, descricao, r.tipo, r.texto));
 }
 
@@ -119,7 +120,7 @@ function campoDica(id: string, valor: string): HTMLElement {
     type: "text",
     class: "campo-dica",
     value: valor,
-    placeholder: "Dica para a correção (opcional)",
+    placeholder: t("Dica para a correção (opcional)"),
     onchange: (e: Event) => void pc.orientar(pasta(), estado.visao!.task.id, id, (e.target as HTMLInputElement).value).then((v) => (estado.visao = v)).catch(avisarErro),
   });
 }
@@ -127,7 +128,7 @@ function campoDica(id: string, valor: string): HTMLElement {
 async function verificar(): Promise<void> {
   const id = estado.visao!.task.id;
   try {
-    await acompanhar("Verificação", () => pc.rodarVerificacao(pasta(), id), recarregar);
+    await acompanhar(t("Verificação"), () => pc.rodarVerificacao(pasta(), id), recarregar);
   } catch (erro) {
     avisarErro(erro);
   }
@@ -161,29 +162,29 @@ function cartaoProposta(v: VisaoTask): HTMLElement | null {
     return h(
       "section",
       { class: "cartao destaque" },
-      h("span", { class: "rotulo" }, "Memória proposta pelo Arquivista"),
+      h("span", { class: "rotulo" }, t("Memória proposta pelo Arquivista")),
       p.itens.length
-        ? p.itens.map((item) => h("div", null, h("strong", null, `${item.tipo === "decisao" ? "Decisão" : "Aprendizado"}: ${item.titulo}`), h("p", { class: "suave-texto" }, item.texto)))
-        : h("p", { class: "vazio" }, "Nada que valha registrar."),
+        ? p.itens.map((item) => h("div", null, h("strong", null, `${item.tipo === "decisao" ? t("Decisão") : t("Aprendizado")}: ${item.titulo}`), h("p", { class: "suave-texto" }, item.texto)))
+        : h("p", { class: "vazio" }, t("Nada que valha registrar.")),
       h(
         "div",
         { class: "botoes" },
-        p.itens.length ? h("button", { class: "botao primario", onclick: () => trocarTask(() => pc.gravarMemoria(pasta(), id, p.itens), "Gravado na memória do projeto.") }, "Gravar todos") : null,
-        h("button", { class: "botao secundario", onclick: () => trocarTask(() => pc.descartarProposta(pasta(), id)) }, "Descartar"),
+        p.itens.length ? h("button", { class: "botao primario", onclick: () => trocarTask(() => pc.gravarMemoria(pasta(), id, p.itens), t("Gravado na memória do projeto.")) }, t("Gravar todos")) : null,
+        h("button", { class: "botao secundario", onclick: () => trocarTask(() => pc.descartarProposta(pasta(), id)) }, t("Descartar")),
       ),
     );
   }
   return h(
     "section",
     { class: "cartao destaque" },
-    h("span", { class: "rotulo" }, p.tipo === "spec" ? "Proposta do Especificador" : "Plano proposto"),
+    h("span", { class: "rotulo" }, p.tipo === "spec" ? t("Proposta do Especificador") : t("Plano proposto")),
     p.tipo === "spec" && p.mudancas.length ? h("ul", null, p.mudancas.map((m) => h("li", null, m))) : null,
-    h("details", null, h("summary", null, "Ver o texto proposto"), renderizarMarkdown(p.texto)),
+    h("details", null, h("summary", null, t("Ver o texto proposto")), renderizarMarkdown(p.texto)),
     h(
       "div",
       { class: "botoes" },
-      h("button", { class: "botao primario", onclick: () => trocarTask(() => pc.aplicarProposta(pasta(), id), "Aplicado no spec.md.") }, "Aplicar"),
-      h("button", { class: "botao secundario", onclick: () => trocarTask(() => pc.descartarProposta(pasta(), id)) }, "Descartar"),
+      h("button", { class: "botao primario", onclick: () => trocarTask(() => pc.aplicarProposta(pasta(), id), t("Aplicado no spec.md.")) }, t("Aplicar")),
+      h("button", { class: "botao secundario", onclick: () => trocarTask(() => pc.descartarProposta(pasta(), id)) }, t("Descartar")),
     ),
   );
 }
@@ -191,7 +192,7 @@ function cartaoProposta(v: VisaoTask): HTMLElement | null {
 /** O botão do funcionário da etapa, com a instrução extra opcional. */
 function cartaoFuncionario(v: VisaoTask): HTMLElement {
   const [acao, rotulo] = ACAO_DA_ETAPA[v.task.etapa];
-  const instrucao = h("input", { type: "text", placeholder: "Instrução extra (opcional)" });
+  const instrucao = h("input", { type: "text", placeholder: t("Instrução extra (opcional)") });
   return h(
     "section",
     { class: "cartao" },
@@ -222,20 +223,20 @@ function cartaoSpec(v: VisaoTask): HTMLElement {
   const cartao = h("section", { class: "cartao" });
   const desenhar = () => {
     const area = h("textarea", { class: "editor", spellcheck: "false", value: v.spec_md });
-    const salvar = () => trocarTask(() => pc.salvarSpec(pasta(), v.task.id, area.value), "Spec salva.");
+    const salvar = () => trocarTask(() => pc.salvarSpec(pasta(), v.task.id, area.value), t("Spec salva."));
     cartao.replaceChildren(
       h(
         "div",
         { class: "cartao-topo" },
-        h("span", { class: "rotulo" }, "Spec"),
+        h("span", { class: "rotulo" }, t("Spec")),
         h(
           "div",
           { class: "segmentado" },
-          h("button", { class: modoSpec === "ver" ? "escolhido" : "", onclick: () => ((modoSpec = "ver"), desenhar()) }, "Ver"),
-          h("button", { class: modoSpec === "editar" ? "escolhido" : "", onclick: () => ((modoSpec = "editar"), desenhar()) }, "Editar"),
+          h("button", { class: modoSpec === "ver" ? "escolhido" : "", onclick: () => ((modoSpec = "ver"), desenhar()) }, t("Ver")),
+          h("button", { class: modoSpec === "editar" ? "escolhido" : "", onclick: () => ((modoSpec = "editar"), desenhar()) }, t("Editar")),
         ),
       ),
-      ...(modoSpec === "ver" ? [renderizarMarkdown(v.spec_md)] : [area, h("button", { class: "botao primario largo", onclick: salvar }, "Salvar spec")]),
+      ...(modoSpec === "ver" ? [renderizarMarkdown(v.spec_md)] : [area, h("button", { class: "botao primario largo", onclick: salvar }, t("Salvar spec"))]),
     );
   };
   desenhar();
@@ -249,7 +250,7 @@ function cartaoAprovar(v: VisaoTask): HTMLElement {
     style: "width:22px;height:22px",
     onchange: (e: Event) => trocarTask(() => pc.aprovarPlano(pasta(), v.task.id, (e.target as HTMLInputElement).checked)),
   });
-  return h("label", { class: "cartao marcar" }, caixa, "Li o plano e aprovo");
+  return h("label", { class: "cartao marcar" }, caixa, t("Li o plano e aprovo"));
 }
 
 function cartaoImplementacao(v: VisaoTask): HTMLElement {
@@ -262,7 +263,7 @@ function cartaoImplementacao(v: VisaoTask): HTMLElement {
       ? h(
           "section",
           { class: "cartao" },
-          h("span", { class: "rotulo" }, r.correcao ? "Última correção" : "Última implementação"),
+          h("span", { class: "rotulo" }, r.correcao ? t("Última correção") : t("Última implementação")),
           h("p", null, r.resumo),
           r.arquivos_alterados.length ? h("p", { class: "pequeno-texto mono" }, r.arquivos_alterados.join(" · ")) : null,
           r.pendencias.length ? h("ul", null, r.pendencias.map((p) => h("li", null, p))) : null,
@@ -271,14 +272,14 @@ function cartaoImplementacao(v: VisaoTask): HTMLElement {
     h(
       "section",
       { class: "cartao" },
-      h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, "Verificação"), ver ? h("span", { class: `selo ${ver.ok ? "ok" : "erro"}` }, ver.ok ? "passou" : "falhou") : null),
-      v.comando_teste ? h("p", { class: "pequeno-texto mono" }, v.comando_teste) : h("p", { class: "vazio" }, "Sem comando de teste (configure no PC)."),
-      ver ? h("details", { open: !ver.ok }, h("summary", null, `Saída · ${dataCurta(ver.em)}`), h("pre", { class: "saida" }, ver.saida || "(sem saída)")) : null,
+      h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, t("Verificação")), ver ? h("span", { class: `selo ${ver.ok ? "ok" : "erro"}` }, ver.ok ? t("passou") : t("falhou")) : null),
+      v.comando_teste ? h("p", { class: "pequeno-texto mono" }, v.comando_teste) : h("p", { class: "vazio" }, t("Sem comando de teste (configure no PC).")),
+      ver ? h("details", { open: !ver.ok }, h("summary", null, t("Saída · {v}", { v: dataCurta(ver.em) })), h("pre", { class: "saida" }, ver.saida || t("(sem saída)"))) : null,
       h(
         "div",
         { class: "botoes" },
-        h("button", { class: "botao secundario", disabled: estado.acompanhando || !v.comando_teste, onclick: verificar }, "Rodar verificação"),
-        ver && !ver.ok ? h("button", { class: "botao primario", disabled: estado.acompanhando, onclick: () => rodar("corrigir_verificacao", "Corrigindo a verificação") }, "Corrigir") : null,
+        h("button", { class: "botao secundario", disabled: estado.acompanhando || !v.comando_teste, onclick: verificar }, t("Rodar verificação")),
+        ver && !ver.ok ? h("button", { class: "botao primario", disabled: estado.acompanhando, onclick: () => rodar("corrigir_verificacao", t("Corrigindo a verificação")) }, t("Corrigir")) : null,
       ),
     ),
   );
@@ -286,15 +287,15 @@ function cartaoImplementacao(v: VisaoTask): HTMLElement {
 
 function cartaoRevisao(v: VisaoTask): HTMLElement {
   const r = v.task.revisoes[v.task.revisoes.length - 1];
-  if (!r) return h("p", { class: "vazio" }, "Ainda sem revisão.");
+  if (!r) return h("p", { class: "vazio" }, t("Ainda sem revisão."));
   const aceitos = r.achados.filter((a) => a.decisao === "aceito").length;
   const semDecisao = r.achados.filter((a) => a.decisao === "pendente");
   return h(
     "section",
     { class: "cartao" },
-    h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, `Rodada ${r.rodada}`), h("span", { class: "selo" }, `nota ${r.nota.toFixed(1)}`)),
+    h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, t("Rodada {rodada}", { rodada: r.rodada })), h("span", { class: "selo" }, t("nota {v}", { v: numero(r.nota, 1) }))),
     r.resumo ? h("p", null, r.resumo) : null,
-    r.achados.length ? r.achados.map((a) => cartaoAchado(v, a)) : h("p", { class: "suave-texto" }, "Nenhum achado. ✓"),
+    r.achados.length ? r.achados.map((a) => cartaoAchado(v, a)) : h("p", { class: "suave-texto" }, t("Nenhum achado. ✓")),
     semDecisao.length > 1
       ? h(
           "button",
@@ -304,11 +305,11 @@ function cartaoRevisao(v: VisaoTask): HTMLElement {
               for (const a of semDecisao) await trocarTask(() => pc.decidirAchado(pasta(), v.task.id, a.id, "aceito", ""));
             },
           },
-          `Aceitar os ${semDecisao.length} sem decisão`,
+          t("Aceitar os {length} sem decisão", { length: semDecisao.length }),
         )
       : null,
     aceitos
-      ? h("button", { class: "botao primario largo", disabled: estado.acompanhando, onclick: () => rodar("corrigir_revisao", "Corrigindo os achados") }, `Corrigir ${aceitos} aceito(s)`)
+      ? h("button", { class: "botao primario largo", disabled: estado.acompanhando, onclick: () => rodar("corrigir_revisao", t("Corrigindo os achados")) }, t("Corrigir {aceitos} aceito(s)", { aceitos }))
       : null,
   );
 }
@@ -318,18 +319,18 @@ function cartaoAchado(v: VisaoTask, a: Achado): HTMLElement {
     let motivo = "";
     let tipo: TipoPendencia = "externa";
     if (decisao === "descartado") {
-      const r = await perguntar({ titulo: `${a.id} não procede?`, campo: "Por quê", confirmar: "Descartar" });
+      const r = await perguntar({ titulo: t("{id} não procede?", { id: a.id }), campo: t("Por quê"), confirmar: t("Descartar") });
       if (!r) return;
       motivo = r;
     }
     if (decisao === "adiado") {
-      const r = await perguntarPendencia(`Adiar ${a.id}`);
+      const r = await perguntarPendencia(t("Adiar {id}", { id: a.id }));
       if (!r) return;
       [motivo, tipo] = [r.texto, r.tipo];
     }
     await trocarTask(() => pc.decidirAchado(pasta(), v.task.id, a.id, decisao, motivo, tipo));
   };
-  const ROTULO: Record<string, string> = { aceito: "aceito · vai para correção", corrigido: "corrigido à mão", descartado: `não procede: ${a.motivo_descarte}`, adiado: `adiado: ${a.motivo_descarte}` };
+  const ROTULO: Record<string, string> = { aceito: t("aceito · vai para correção"), corrigido: t("corrigido à mão"), descartado: t("não procede: {motivo_descarte}", { motivo_descarte: a.motivo_descarte }), adiado: `adiado: ${a.motivo_descarte}` };
   const botao = (rotulo: string, d: Achado["decisao"], classe = "fantasma") => h("button", { class: `botao ${classe} pequeno`, onclick: () => decidir(d) }, rotulo);
   return h(
     "article",
@@ -343,11 +344,11 @@ function cartaoAchado(v: VisaoTask, a: Achado): HTMLElement {
     ),
     h("strong", null, a.problema),
     h("p", { class: "pequeno-texto" }, a.cenario),
-    h("p", { class: "pequeno-texto" }, `Sugestão: ${a.sugestao}`),
+    h("p", { class: "pequeno-texto" }, t("Sugestão: {sugestao}", { sugestao: a.sugestao })),
     a.decisao === "aceito" ? campoDica(a.id, a.orientacao) : null,
     a.decisao === "pendente"
-      ? h("div", { class: "botoes" }, botao("Aceitar", "aceito", "secundario"), botao("Já corrigi", "corrigido"), botao("Não procede…", "descartado"), botao("Adiar…", "adiado"))
-      : h("div", { class: "botoes" }, a.decisao === "aceito" ? botao("Já corrigi", "corrigido") : null, botao("Desfazer", "pendente")),
+      ? h("div", { class: "botoes" }, botao(t("Aceitar"), "aceito", "secundario"), botao(t("Já corrigi"), "corrigido"), botao(t("Não procede…"), "descartado"), botao(t("Adiar…"), "adiado"))
+      : h("div", { class: "botoes" }, a.decisao === "aceito" ? botao(t("Já corrigi"), "corrigido") : null, botao(t("Desfazer"), "pendente")),
   );
 }
 
@@ -360,12 +361,12 @@ async function ajustar(v: VisaoTask, r: ResultadoCriterio, ajuste: AjusteCriteri
   let texto = "";
   let tipo: TipoPendencia = "externa";
   if (ajuste === "conferido_a_mao") {
-    const t = await perguntar({ titulo: `${r.id} conferido à mão`, texto: "Vai na tabela de evidências como \"conferido à mão\".", campo: "Como conferi", multilinha: true, confirmar: "Marcar" });
-    if (!t) return;
-    texto = t;
+    const item = await perguntar({ titulo: t("{id} conferido à mão", { id: r.id }), texto: t("Vai na tabela de evidências como \"conferido à mão\"."), campo: t("Como conferi"), multilinha: true, confirmar: t("Marcar") });
+    if (!item) return;
+    texto = item;
   }
   if (ajuste === "adiado") {
-    const p = await perguntarPendencia(`Adiar ${r.id}`);
+    const p = await perguntarPendencia(t("Adiar {id}", { id: r.id }));
     if (!p) return;
     [texto, tipo] = [p.texto, p.tipo];
   }
@@ -374,13 +375,13 @@ async function ajustar(v: VisaoTask, r: ResultadoCriterio, ajuste: AjusteCriteri
 
 function cartaoQa(v: VisaoTask): HTMLElement {
   const r = v.task.qa[v.task.qa.length - 1];
-  if (!r) return h("p", { class: "vazio" }, "O QA ainda não rodou.");
+  if (!r) return h("p", { class: "vazio" }, t("O QA ainda não rodou."));
   const falhas = r.resultados.filter(precisaCorrecao).length;
-  const status = { passou: ["ok", "passou"], falhou: ["erro", "falhou"], nao_testado: ["aviso", "não testado"] } as const;
+  const status = { passou: ["ok", "passou"], falhou: ["erro", "falhou"], nao_testado: ["aviso", t("não testado")] } as const;
   return h(
     "section",
     { class: "cartao" },
-    h("span", { class: "rotulo" }, `Evidências · rodada ${r.rodada}`),
+    h("span", { class: "rotulo" }, t("Evidências · rodada {rodada}", { rodada: r.rodada })),
     r.resultados.map((x) =>
       h(
         "div",
@@ -390,20 +391,20 @@ function cartaoQa(v: VisaoTask): HTMLElement {
           { class: "cartao-topo" },
           h("strong", null, x.id),
           x.ajuste === "conferido_a_mao"
-            ? h("span", { class: "selo ok" }, "conferido à mão")
+            ? h("span", { class: "selo ok" }, t("conferido à mão"))
             : x.ajuste === "adiado"
-              ? h("span", { class: "selo" }, "adiado")
+              ? h("span", { class: "selo" }, t("adiado"))
               : h("span", { class: `selo ${status[x.status][0]}` }, status[x.status][1]),
         ),
         h("p", { class: "pequeno-texto" }, x.criterio),
         h("p", { class: "pequeno-texto mono" }, x.como),
         h("p", { class: "pequeno-texto mono" }, x.evidencia),
         x.observacao ? h("p", { class: "pequeno-texto" }, x.observacao) : null,
-        x.ajuste !== "nenhum" ? h("p", { class: "pequeno-texto" }, `Você: ${x.nota_ajuste}`) : null,
+        x.ajuste !== "nenhum" ? h("p", { class: "pequeno-texto" }, t("Você: {nota_ajuste}", { nota_ajuste: x.nota_ajuste })) : null,
         x.status === "passou"
           ? null
           : x.ajuste !== "nenhum"
-            ? h("button", { class: "botao fantasma pequeno", onclick: () => ajustar(v, x, "nenhum") }, "Desfazer")
+            ? h("button", { class: "botao fantasma pequeno", onclick: () => ajustar(v, x, "nenhum") }, t("Desfazer"))
             : h(
                 "div",
                 { class: "coluna", style: "gap:6px" },
@@ -411,14 +412,14 @@ function cartaoQa(v: VisaoTask): HTMLElement {
                 h(
                   "div",
                   { class: "botoes" },
-                  h("button", { class: "botao fantasma pequeno", onclick: () => ajustar(v, x, "conferido_a_mao") }, "Conferi à mão…"),
-                  h("button", { class: "botao fantasma pequeno", onclick: () => ajustar(v, x, "adiado") }, "Adiar…"),
+                  h("button", { class: "botao fantasma pequeno", onclick: () => ajustar(v, x, "conferido_a_mao") }, t("Conferi à mão…")),
+                  h("button", { class: "botao fantasma pequeno", onclick: () => ajustar(v, x, "adiado") }, t("Adiar…")),
                 ),
               ),
       ),
     ),
-    falhas ? h("button", { class: "botao primario largo", disabled: estado.acompanhando, onclick: () => rodar("corrigir_qa", "Corrigindo os critérios") }, `Corrigir ${falhas} critério(s)`) : null,
-    falhas ? h("button", { class: "botao secundario largo", disabled: estado.acompanhando, onclick: () => rodar("retestar_qa", "Testando de novo o que faltava") }, `Testar de novo só ${falhas === 1 ? "esse" : `esses ${falhas}`}`) : null,
+    falhas ? h("button", { class: "botao primario largo", disabled: estado.acompanhando, onclick: () => rodar("corrigir_qa", t("Corrigindo os critérios")) }, t("Corrigir {falhas} critério(s)", { falhas })) : null,
+    falhas ? h("button", { class: "botao secundario largo", disabled: estado.acompanhando, onclick: () => rodar("retestar_qa", t("Testando de novo o que faltava")) }, falhas === 1 ? t("Testar de novo só esse") : t("Testar de novo só esses {falhas}", { falhas })) : null,
   );
 }
 
@@ -428,9 +429,9 @@ function cartaoConcluida(v: VisaoTask): HTMLElement {
   return h(
     "section",
     { class: "cartao" },
-    h("h2", null, "Pronta para o seu commit."),
-    h("p", { class: "suave-texto" }, `${qa ? `${passaram}/${qa.resultados.length} critérios no QA · ` : ""}${custo(v.custo_usd)} · ${v.task.execucoes.length} execução(ões)`),
-    h("p", { class: "pequeno-texto" }, "Para gravar na memória: peça sugestões ao Arquivista abaixo e grave a proposta."),
+    h("h2", null, t("Pronta para o seu commit.")),
+    h("p", { class: "suave-texto" }, t("{v}{custo} · {length} execução(ões)", { v: qa ? t("{passaram}/{length} critérios no QA · ", { passaram, length: qa.resultados.length }) : "", custo: custo(v.custo_usd), length: v.task.execucoes.length })),
+    h("p", { class: "pequeno-texto" }, t("Para gravar na memória: peça sugestões ao Arquivista abaixo e grave a proposta.")),
   );
 }
 
@@ -439,7 +440,7 @@ function rodape(v: VisaoTask): HTMLElement {
   const avancar = async () => {
     let justificativa = "";
     if (!v.gate.passou) {
-      const motivo = await perguntar({ titulo: "Avançar sem passar no gate?", texto: "Fica registrado no histórico da task.", campo: "Por quê?", multilinha: true, confirmar: "Avançar" });
+      const motivo = await perguntar({ titulo: t("Avançar sem passar no gate?"), texto: t("Fica registrado no histórico da task."), campo: t("Por quê?"), multilinha: true, confirmar: t("Avançar") });
       if (!motivo) return;
       justificativa = motivo;
     }
@@ -448,9 +449,9 @@ function rodape(v: VisaoTask): HTMLElement {
   return h(
     "div",
     { class: "rodape-movel" },
-    atual > 0 ? h("button", { class: "botao secundario", disabled: estado.acompanhando, onclick: () => trocarTask(() => pc.voltar(pasta(), v.task.id)) }, "Voltar") : null,
+    atual > 0 ? h("button", { class: "botao secundario", disabled: estado.acompanhando, onclick: () => trocarTask(() => pc.voltar(pasta(), v.task.id)) }, t("Voltar")) : null,
     atual < ETAPAS.length - 1
-      ? h("button", { class: `botao ${v.gate.passou ? "primario" : "secundario"}`, disabled: estado.acompanhando, onclick: avancar }, v.gate.passou ? "Avançar" : "Avançar…")
+      ? h("button", { class: `botao ${v.gate.passou ? "primario" : "secundario"}`, disabled: estado.acompanhando, onclick: avancar }, v.gate.passou ? t("Avançar") : t("Avançar…"))
       : null,
   );
 }

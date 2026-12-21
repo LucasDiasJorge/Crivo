@@ -13,8 +13,10 @@
 import { aoEvento, api } from "../api.js";
 import { h, porId, trocar } from "../dom.js";
 import { estado } from "../estado.js";
+import { avancarNoHistorico, podeAvancar, podeVoltar, voltarNoHistorico } from "../navegacao.js";
 import { avisarErro } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
+import { t, traduzir } from "../i18n.js";
 
 let maximizada = false;
 
@@ -24,6 +26,8 @@ const ICONES = {
   maximizar: "M0.5 0.5H9.5V9.5H0.5Z",
   restaurar: "M2.5 2.5H9.5V9.5H2.5Z M0.5 7.5V0.5H7.5",
   fechar: "M0 0L10 10M10 0L0 10",
+  voltar: "M6.5 1L2.5 5L6.5 9",
+  avancar: "M3.5 1L7.5 5L3.5 9",
 };
 
 function icone(caminho: string): SVGSVGElement {
@@ -65,11 +69,11 @@ export function desenharBarraTitulo(): void {
   const funcionario = estado.equipe.find((f) => f.papel === estado.funcionario);
   const pedacos: Partial<Record<typeof estado.tela, string[]>> = {
     task: estado.visao ? [estado.visao.task.titulo] : [],
-    equipe: ["Equipe e configuração"],
-    funcionario: ["Equipe", funcionario?.nome ?? ""],
-    constituicao: ["Constituição"],
-    ambiente: ["Ambiente e dados de teste"],
-    biblioteca: ["Biblioteca de conceitos"],
+    equipe: [t("Equipe e configuração")],
+    funcionario: [t("Equipe"), traduzir(funcionario?.nome ?? "")],
+    constituicao: [t("Constituição")],
+    ambiente: [t("Ambiente e dados de teste")],
+    biblioteca: [t("Biblioteca de conceitos")],
   };
   const daTela = (pedacos[estado.tela] ?? []).filter(Boolean);
   daTela.forEach((pedaco, i) => {
@@ -79,7 +83,7 @@ export function desenharBarraTitulo(): void {
 
   const fechar = async () => {
     // Fechar para o que estiver rodando: melhor perguntar antes.
-    if (estado.executando && !(await confirmar("Fechar o Crivo?", `Há uma execução em andamento (${estado.executando}). Fechar vai pará-la.`, "Fechar"))) {
+    if (estado.executando && !(await confirmar(t("Fechar o Crivo?"), t("Há uma execução em andamento ({executando}). Fechar vai pará-la.", { executando: estado.executando }), t("Fechar")))) {
       return;
     }
     api.janelaFechar().catch(avisarErro);
@@ -95,19 +99,32 @@ export function desenharBarraTitulo(): void {
 
   trocar(
     barra,
-    h("div", { class: "marca" }, h("span", { class: "ponto" }), "Crivo"),
-    h("div", { class: "trilha" }, trilha),
+    h("div", { class: "marca" }, h("span", { class: "ponto" }), t("Crivo")),
+    h(
+      "div",
+      { class: "trilha" },
+      // Voltar e avançar entre as telas (também Alt+←/→ e os botões do mouse).
+      h(
+        "div",
+        { class: "navegacao" },
+        h("button", { title: t("Voltar (Alt+←)"), "aria-label": t("Voltar"), disabled: !podeVoltar(), onclick: () => void voltarNoHistorico() }, icone(ICONES.voltar)),
+        h("button", { title: t("Avançar (Alt+→)"), "aria-label": t("Avançar"), disabled: !podeAvancar(), onclick: () => void avancarNoHistorico() }, icone(ICONES.avancar)),
+      ),
+      trilha,
+      // Controlando outro PC: sempre à vista, para não confundir com os projetos daqui.
+      estado.outroPc ? h("span", { class: "selo destaque selo-outro-pc", title: t("Os comandos vão para este PC; desconecte no Início") }, t("Outro PC · {endereco}", { endereco: estado.outroPc.endereco })) : null,
+    ),
     noApp
       ? h(
           "div",
           { class: "controles-janela" },
-          h("button", { title: "Minimizar", "aria-label": "Minimizar", onclick: () => api.janelaMinimizar().catch(avisarErro) }, icone(ICONES.minimizar)),
+          h("button", { title: t("Minimizar"), "aria-label": t("Minimizar"), onclick: () => api.janelaMinimizar().catch(avisarErro) }, icone(ICONES.minimizar)),
           h(
             "button",
-            { title: maximizada ? "Restaurar" : "Maximizar", "aria-label": maximizada ? "Restaurar" : "Maximizar", onclick: alternar },
+            { title: maximizada ? t("Restaurar") : t("Maximizar"), "aria-label": maximizada ? t("Restaurar") : t("Maximizar"), onclick: alternar },
             icone(maximizada ? ICONES.restaurar : ICONES.maximizar),
           ),
-          h("button", { class: "fechar", title: "Fechar", "aria-label": "Fechar", onclick: fechar }, icone(ICONES.fechar)),
+          h("button", { class: "fechar", title: t("Fechar"), "aria-label": t("Fechar"), onclick: fechar }, icone(ICONES.fechar)),
         )
       : h("div"),
   );

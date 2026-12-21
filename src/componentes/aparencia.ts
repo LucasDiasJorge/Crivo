@@ -10,26 +10,38 @@
 import { api } from "../api.js";
 import { h, porId, trocar } from "../dom.js";
 import { avisarErro } from "./avisos.js";
+import { t } from "../i18n.js";
 
 /** A escolha atual. Começa pelo que o Rust injetou na página. */
 let atual: Aparencia = window.__APARENCIA__ ?? APARENCIA_PADRAO;
 
 const TEMAS: ReadonlyArray<{ id: TemaApp; nome: string; descricao: string; cores: [string, string, string, string] }> = [
   // cores da miniatura: [fundo, lateral, cartão, destaque]
-  { id: "quente", nome: "Quente", descricao: "Marfim e argila, títulos com serifa.", cores: ["#faf9f5", "#f3f1ea", "#ffffff", "#d97757"] },
-  { id: "preto_branco", nome: "Preto e branco", descricao: "Sem cor nenhuma. Estados por forma.", cores: ["#ffffff", "#f5f5f5", "#ffffff", "#000000"] },
-  { id: "vidro", nome: "Vidro", descricao: "Janela translúcida do Windows 11.", cores: ["#dfe7ef", "#d3dde8", "rgba(255,255,255,0.75)", "#005fb8"] },
+  { id: "quente", nome: t("Quente"), descricao: t("Marfim e argila, títulos com serifa."), cores: ["#faf9f5", "#f3f1ea", "#ffffff", "#d97757"] },
+  { id: "preto_branco", nome: t("Preto e branco"), descricao: t("Sem cor nenhuma. Estados por forma."), cores: ["#ffffff", "#f5f5f5", "#ffffff", "#000000"] },
+  { id: "vidro", nome: t("Vidro"), descricao: t("Janela translúcida do Windows 11."), cores: ["#dfe7ef", "#d3dde8", "rgba(255,255,255,0.75)", "#005fb8"] },
+  { id: "grafite", nome: t("Grafite"), descricao: t("Cinzas frios e índigo. Títulos sem serifa."), cores: ["#f6f7f9", "#eef0f3", "#ffffff", "#4f5bd5"] },
+  { id: "floresta", nome: t("Floresta"), descricao: t("Sálvia e verde, calmo."), cores: ["#f5f7f2", "#edf1e8", "#ffffff", "#3f7d57"] },
+  { id: "aurora", nome: t("Aurora"), descricao: t("Violeta no claro, turquesa no escuro."), cores: ["#f4f6fb", "#eceff8", "#ffffff", "#6a4fd8"] },
 ];
 
 const MODOS: ReadonlyArray<[ModoApp, string]> = [
-  ["sistema", "Sistema"],
-  ["claro", "Claro"],
-  ["escuro", "Escuro"],
+  ["sistema", t("Sistema")],
+  ["claro", t("Claro")],
+  ["escuro", t("Escuro")],
+];
+
+/** Os idiomas, cada um escrito nele mesmo (assim qualquer um acha o seu). */
+const IDIOMAS: ReadonlyArray<[IdiomaApp, string]> = [
+  ["pt", "Português"],
+  ["en", "English"],
+  ["es", "Español"],
+  ["de", "Deutsch"],
 ];
 
 const EFEITOS: ReadonlyArray<[EfeitoApp, string, string]> = [
-  ["mica", "Mica", "o papel de parede, desfocado"],
-  ["acrilico", "Acrílico", "mais transparente: mostra o que está atrás"],
+  ["mica", t("Mica"), t("o papel de parede, desfocado")],
+  ["acrilico", t("Acrílico"), t("mais transparente: mostra o que está atrás")],
 ];
 
 /**
@@ -51,11 +63,15 @@ export async function iniciarAparencia(): Promise<void> {
 
 /** Troca uma parte da escolha, aplica e salva. */
 async function mudar(parte: Partial<Aparencia>, redesenhar: () => void): Promise<void> {
+  const trocouIdioma = parte.idioma !== undefined && parte.idioma !== (atual.idioma ?? "pt");
   atual = { ...atual, ...parte };
   aplicarAparenciaNaPagina(atual); // as cores, na hora
   redesenhar();
   try {
     await api.definirAparencia(atual); // grava e aplica o efeito da janela
+    lembrarAparenciaNaSessao(atual); // vale também se a página recarregar
+    // O idioma muda a tela inteira: recarrega (os widgets também, pelo evento "aparencia").
+    if (trocouIdioma) location.reload();
   } catch (erro) {
     avisarErro(erro);
   }
@@ -66,24 +82,24 @@ export function abrirAparencia(): void {
   const dialogo = porId<HTMLDialogElement>("dialogo");
 
   const desenhar = (): void => {
-    const temas = TEMAS.map((t) =>
+    const temas = TEMAS.map((item) =>
       h(
         "button",
         {
           type: "button",
-          class: `tema-opcao ${atual.tema === t.id ? "escolhido" : ""}`,
-          "aria-pressed": atual.tema === t.id ? "true" : "false",
-          onclick: () => mudar({ tema: t.id }, desenhar),
+          class: `tema-opcao ${atual.tema === item.id ? "escolhido" : ""}`,
+          "aria-pressed": atual.tema === item.id ? "true" : "false",
+          onclick: () => mudar({ tema: item.id }, desenhar),
         },
-        miniatura(t.cores),
-        h("strong", null, t.nome),
-        h("span", { class: "pequeno-texto" }, t.descricao),
+        miniatura(item.cores),
+        h("strong", null, item.nome),
+        h("span", { class: "pequeno-texto" }, item.descricao),
       ),
     );
 
     const modos = h(
       "div",
-      { class: "segmentado", role: "group", "aria-label": "Modo" },
+      { class: "segmentado", role: "group", "aria-label": t("Modo") },
       MODOS.map(([id, rotulo]) =>
         h(
           "button",
@@ -98,10 +114,10 @@ export function abrirAparencia(): void {
         ? h(
             "div",
             { class: "campo" },
-            h("span", null, "Efeito da janela (Windows 11)"),
+            h("span", null, t("Efeito da janela (Windows 11)")),
             h(
               "div",
-              { class: "segmentado", role: "group", "aria-label": "Efeito" },
+              { class: "segmentado", role: "group", "aria-label": t("Efeito") },
               EFEITOS.map(([id, rotulo, dica]) =>
                 h(
                   "button",
@@ -119,11 +135,24 @@ export function abrirAparencia(): void {
       h(
         "form",
         { method: "dialog" },
-        h("h2", null, "Aparência"),
+        h("h2", null, t("Aparência")),
         h("div", { class: "temas" }, temas),
-        h("div", { class: "campo" }, h("span", null, "Modo"), modos),
+        h("div", { class: "campo" }, h("span", null, t("Modo")), modos),
+        h(
+          "div",
+          { class: "campo" },
+          h("span", null, t("Idioma")),
+          h(
+            "div",
+            { class: "segmentado", role: "group", "aria-label": t("Idioma") },
+            IDIOMAS.map(([id, nome]) =>
+              h("button", { type: "button", class: (atual.idioma ?? "pt") === id ? "escolhido" : "", onclick: () => mudar({ idioma: id }, desenhar) }, nome),
+            ),
+          ),
+          h("span", { class: "pequeno-texto" }, t("Também é o idioma das respostas dos funcionários.")),
+        ),
         efeitos,
-        h("div", { class: "botoes", style: "justify-content:flex-end" }, h("button", { type: "submit", class: "botao primario" }, "Pronto")),
+        h("div", { class: "botoes", style: "justify-content:flex-end" }, h("button", { type: "submit", class: "botao primario" }, t("Pronto"))),
       ),
     );
   };

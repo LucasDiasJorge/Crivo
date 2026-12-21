@@ -97,11 +97,11 @@
 <p>Este documento é o mapa do Crivo para quem vai manter o código sem IA. Cada seção responde a uma pergunta: <em>o que existe</em>, <em>como as peças se falam</em>, <em>onde mexer</em> para mudar algo.</p>
 
 <div class="numeros">
-  <div><b>30</b><span>arquivos Rust no PC (com testes) + 3 no celular</span></div>
-  <div><b>49</b><span>arquivos TypeScript (41 do PC, 8 do celular)</span></div>
-  <div><b>5</b><span>arquivos CSS · 3 temas × claro/escuro</span></div>
+  <div><b>35</b><span>arquivos Rust no PC (com testes) + 3 no celular + o plugin dos widgets (Kotlin)</span></div>
+  <div><b>54</b><span>arquivos TypeScript (46 do PC, 8 do celular)</span></div>
+  <div><b>6</b><span>arquivos CSS · 6 temas × claro/escuro · 4 idiomas</span></div>
   <div><b>9</b><span>skills (prompts) + 8 schemas + 5 conceitos de exemplo</span></div>
-  <div><b>117</b><span>testes Rust (110 + 5 de ponta a ponta + 2 do celular)</span></div>
+  <div><b>127</b><span>testes Rust (120 + 5 de ponta a ponta + 2 do celular)</span></div>
   <div><b>0</b><span>frameworks no front</span></div>
 </div>
 
@@ -306,11 +306,16 @@
   <tr><td><code>ferramentas.rs</code></td><td><span class="camada">infra</span></td><td>As ferramentas de IA (Claude Code, Copilot CLI, Copilot no VS Code): catálogo de modelos, o que cada uma não garante e o despacho da execução</td><td><code>catalogo</code>, <code>executar</code>, <code>InfoFerramenta</code></td><td>nova ferramenta ou modelo sugerido</td></tr>
   <tr><td><code>copilot.rs</code></td><td><span class="camada">infra</span></td><td>Copilot CLI (<code>copilot -p</code>, resposta no último bloco ```json) e chat do VS Code (<code>code chat -m agent</code>, resposta por arquivo); acha o script por trás do <code>.cmd</code> do npm</td><td><code>executar_cli</code>, <code>executar_vscode</code>, <code>extrair_json</code>, <code>argumentos_cli</code></td><td>mudar argumentos do Copilot</td></tr>
   <tr><td><code>multiprojeto.rs</code></td><td><span class="camada caso">casos de uso</span> + disco</td><td>Task com vários projetos: membros, bloco do prompt (com as decisões de cada um), diff combinado, verificação de todos, fatos dos gates em todos e as tasks de outros projetos que mexem neste</td><td><code>membros</code>, <code>bloco_para_prompt</code>, <code>diff_combinado</code>, <code>verificar_todos</code>, <code>fatos</code>, <code>tasks_relacionadas</code></td><td>o que um projeto extra muda no fluxo</td></tr>
-  <tr><td><code>remoto.rs</code></td><td><span class="camada ponte">ponte</span></td><td>Servidor HTTP do celular (Wi-Fi, porta 7420 ou a próxima livre até 7429): código de pareamento, QR code do convite (<code>crivo://conectar?e=…&amp;c=…</code>, SVG pelo crate <code>qrcode</code>), lista fechada de comandos, só projetos recentes, nunca o ambiente; o diário das execuções</td><td><code>Remoto</code>, <code>abrir_servidor</code>, <code>convite</code>, <code>qr_svg</code>, <code>Diario</code>, <code>despachar</code>, <code>atender</code></td><td>liberar outro comando para o celular</td></tr>
+  <tr><td><code>remoto.rs</code></td><td><span class="camada ponte">ponte</span></td><td>Servidor HTTP do celular (Wi-Fi, porta 7420 ou a próxima livre até 7429; "Gerar outro código" volta para a mesma porta): código de pareamento ou token de "Manter conectado" (<code>/api/manter_conectado</code>, <code>/api/esquecer_este_aparelho</code>), QR code do convite (<code>crivo://conectar?e=…&amp;c=…</code>, SVG pelo crate <code>qrcode</code>), lista fechada de comandos, só projetos recentes, nunca o ambiente; o diário das execuções</td><td><code>Remoto</code>, <code>abrir_servidor</code>, <code>convite</code>, <code>qr_svg</code>, <code>Diario</code>, <code>despachar</code>, <code>atender</code></td><td>liberar outro comando para o celular</td></tr>
   <tr><td><code>rodando.rs</code></td><td><span class="camada">infra</span></td><td>O projeto no ar para o QA: sobe o comando configurado (com o ambiente de teste), espera o endereço responder, guarda as últimas linhas da saída e, ao sair de escopo (<code>Drop</code>), derruba a árvore de processos. Monta o MCP do navegador (Playwright, perfil isolado)</td><td><code>ProjetoNoAr</code>, <code>subir</code>, <code>bloco_para_prompt</code>, <code>mcp_navegador</code></td><td>mudar como o projeto sobe ou o navegador do QA</td></tr>
   <tr><td><code>integracoes.rs</code></td><td><span class="camada">infra</span></td><td>Jira e GitHub: sua configuração (<code>integracoes.json</code>), o token do Jira no Gerenciador de Credenciais do Windows (<code>keyring</code>), a busca no Jira (quadro ou JQL; Bearer ou e-mail + token; wiki e ADF viram Markdown) e no GitHub (pelo <code>gh</code>)</td><td><code>ConfigIntegracoes</code>, <code>ItemExterno</code>, <code>buscar_jira</code>, <code>buscar_github</code>, <code>adf_para_markdown</code>, <code>guardar_token</code></td><td>nova fonte de tasks; mudar campos trazidos</td></tr>
   <tr><td><code>entrada.rs</code></td><td><span class="camada ponte">ponte</span> + thread</td><td>A Entrada ao vivo: uma thread que busca as fontes do projeto aberto a cada intervalo (ou já, no "Atualizar"), marca o que é novo ou mudou e emite o evento <code>entrada</code>. O celular pede a de qualquer projeto: se não for o da janela, busca uma vez na hora</td><td><code>Entrada</code>, <code>iniciar</code>, <code>acompanhar</code>, <code>ver_projeto</code>, <code>buscar_fontes</code>, <code>VisaoEntrada</code></td><td>mudar a frequência ou o que conta como "mudou"</td></tr>
   <tr><td><code>analises.rs</code></td><td><span class="camada caso">casos de uso</span></td><td>As análises do projeto, fora das tasks: roda o Engenheiro de harness e o Analista de negócio, guarda a proposta e o relatório, aplica as partes do harness escolhidas (CLAUDE.md, permissões juntadas no <code>.claude/settings.json</code>, comando de teste, protegidos)</td><td><code>Analise</code>, <code>executar</code>, <code>aplicar_harness</code>, <code>mesclar_permissoes</code>, <code>ler_relatorio</code></td><td>nova análise; mudar o que o harness aplica</td></tr>
+  <tr><td><code>aparelhos.rs</code></td><td><span class="camada">infra</span></td><td>"Manter conectado": cria o token de um celular (32 bytes aleatórios, devolvido uma vez), guarda só o SHA-256 em <code>aparelhos.json</code>, confere o token a cada pedido (anota o último uso no máximo uma vez por minuto) e desconecta pelo id ou pelo próprio token</td><td><code>novo</code>, <code>conferir</code>, <code>listar</code>, <code>esquecer</code>, <code>esquecer_pelo_token</code>, <code>PREFIXO</code></td><td>mudar a validade dos tokens</td></tr>
+  <tr><td><code>widgets.rs</code></td><td><span class="camada ponte">ponte</span> + disco</td><td>Os widgets do PC: janelas pequenas (<code>widget-progresso</code>, <code>widget-etapas</code>, <code>widget-historico</code>) que carregam <code>ui/widget.html</code>; lembra quais estão abertos, a posição e o "na frente" em <code>widgets.json</code> e os reabre ao iniciar. Guarda também o <code>Contexto</code> (projeto e task abertos na janela principal), que os widgets seguem</td><td><code>TipoWidget</code>, <code>alternar</code>, <code>fixar</code>, <code>reabrir</code>, <code>lembrar</code>, <code>Contexto</code></td><td>widget novo; tamanho ou posição padrão</td></tr>
+  <tr><td><code>painel.rs</code></td><td><span class="camada caso">casos de uso</span></td><td>O resumo do projeto para os widgets (PC e Android): tasks em andamento com o gate, concluídas e as últimas 40 linhas do histórico geral; traduz o resumo para o idioma pedido (o widget do Android não tem o dicionário)</td><td><code>resumo</code>, <code>traduzir</code>, <code>ResumoPainel</code></td><td>outro dado nos widgets</td></tr>
+  <tr><td><code>outro_pc.rs</code></td><td><span class="camada">infra</span></td><td>Controlar outro PC: lê o convite (endereço e código, ou o link do QR code), confere com um ping, guarda em <code>outro-pc.json</code> e leva os comandos até o Crivo de lá (só nomes de comando válidos)</td><td><code>Conexao</code>, <code>ler_convite</code>, <code>OutroPc</code>, <code>conectar</code>, <code>chamar</code>, <code>progresso</code></td><td>—</td></tr>
+  <tr><td><code>i18n.rs</code></td><td><span class="camada regra">regra</span></td><td>O idioma do app no Rust: a linha do prompt que pede as respostas dos funcionários no idioma escolhido e o tradutor (os mesmos dicionários de <code>ui/i18n/</code>, por <code>include_str!</code>) para o resumo dos widgets do Android</td><td><code>Idioma</code>, <code>definir</code>, <code>linha_do_prompt</code>, <code>traduzir</code></td><td>idioma novo</td></tr>
   <tr><td><code>relatorio.rs</code></td><td><span class="camada regra">regra</span></td><td>Monta o HTML do relatório de regras de negócio a partir do JSON (fluxograma por fluxo, regras, positivos, atenção, prioridades), com o CSS embutido; e as regras em linhas curtas para o prompt</td><td><code>RelatorioDeNegocio</code>, <code>html</code>, <code>regras_para_prompt</code>, <code>esc</code></td><td>mudar o desenho do relatório (sem rodar a IA de novo)</td></tr>
 </table>
 
@@ -370,7 +375,14 @@
   <tr><td><code>mobile/src/qr.ts</code></td><td>Ler o QR code do PC com a câmera (plugin <code>barcode-scanner</code>, só no Android) e entender o convite</td><td><code>temCamera</code>, <code>lerConviteQr</code></td><td>—</td></tr>
   <tr><td><code>mobile/src/aparencia.ts</code></td><td>Pega o tema escolhido no PC e aplica no celular (Vidro vira Quente); guarda no <code>localStorage</code> para abrir já no tema</td><td><code>sincronizarAparencia</code>, <code>aplicarAparencia</code></td><td>—</td></tr>
   <tr><td><code>mobile/src/telas/*.ts</code>, <code>progresso.ts</code></td><td>Telas do celular (conectar com QR, projetos, projeto com tasks + Entrada + análises, task com todas as etapas, pendências e ajustes) e a folha de progresso (pergunta ao PC a cada 1,5 s, com Intervir)</td><td><code>telaConectar</code>, <code>telaTasks</code>, <code>telaTask</code>, <code>acompanhar</code></td><td>—</td></tr>
-  <tr><td><code>mobile/src-tauri/src/cliente.rs</code></td><td>HTTP até o PC (<code>ureq</code>, sem TLS) e a conexão guardada no celular</td><td><code>Conexao</code>, <code>tratar</code></td><td>—</td></tr>
+  <tr><td><code>mobile/src-tauri/src/cliente.rs</code></td><td>HTTP até o PC (<code>ureq</code>, sem TLS) e a conexão guardada no celular (<code>codigo</code> é o código de pareamento ou, com <code>manter</code>, o token do aparelho)</td><td><code>Conexao</code>, <code>tratar</code></td><td>—</td></tr>
+  <tr><td><code>src/i18n.ts</code></td><td>Tradução da tela: <code>t("frase em português", valores)</code> procura em <code>window.__I18N__</code> (o dicionário que <code>tema-inicial.ts</code> carrega de <code>ui/i18n/&lt;idioma&gt;.json</code>); <code>traduzir()</code> para os textos que vêm do Rust, com modelos <code>{0}</code>; o "locale" para datas e números</td><td><code>t</code>, <code>traduzir</code>, <code>idiomaAtual</code>, <code>localDoIdioma</code>, <code>numero</code></td><td>frase nova (e <code>npm run i18n</code>)</td></tr>
+  <tr><td><code>ui/i18n/en.json</code> · <code>es.json</code> · <code>de.json</code></td><td>Os dicionários: a chave é a frase em português; o valor, a tradução (com os mesmos <code>{nomes}</code>)</td><td>—</td><td>traduzir uma frase nova</td></tr>
+  <tr><td><code>scripts/i18n.mjs</code></td><td>Lista as frases do código (os <code>t()</code> do TS e as mensagens do Rust que chegam à tela) e diz o que falta ou sobra em cada dicionário</td><td><code>frasesDoTypeScript</code>, <code>frasesDoRust</code></td><td>uma frase do Rust não aparece na lista</td></tr>
+  <tr><td><code>src/navegacao.ts</code></td><td>O histórico de navegação (até 100 lugares): ‹ › na barra de título, <code>Alt+←/→</code> e os botões laterais do mouse</td><td><code>anotarLugar</code>, <code>voltarNoHistorico</code>, <code>avancarNoHistorico</code>, <code>iniciarNavegacao</code></td><td>outro lugar que conta como "página"</td></tr>
+  <tr><td><code>src/componentes/historico.ts</code></td><td>O histórico completo da task (Concluída): eventos de todas as fontes, filtros por tipo, ordem, agrupado por dia, tela cheia; o nome de cada ação</td><td><code>eventosDaTask</code>, <code>cartaoHistoricoCompleto</code>, <code>nomeDaAcao</code></td><td>tipo novo de evento</td></tr>
+  <tr><td><code>src/componentes/widgets.ts</code> · <code>src/widget.ts</code> · <code>ui/widget.html</code></td><td>O diálogo Widgets (ligar, na frente) e a página de cada widget, que segue o contexto da janela principal e os eventos <code>contexto</code>, <code>remoto</code> e <code>aparencia</code></td><td><code>abrirWidgets</code>, <code>iniciarContextoDosWidgets</code></td><td>desenho de um widget</td></tr>
+  <tr><td><code>mobile/plugins/widgets/</code></td><td>Plugin Tauri local com os widgets da tela inicial do Android (Kotlin): leem <code>conexao.json</code> e <code>widget.json</code>, pedem <code>painel_do_projeto</code> ao PC e mostram Progresso, Etapas (com Avançar) e Histórico</td><td><code>Crivo.kt</code>, <code>ProgressoWidget</code>, <code>EtapasWidget</code>, <code>HistoricoWidget</code></td><td>widget novo no Android</td></tr>
 </table>
 
 <h2 id="contrato">Contrato Rust ⇄ TS</h2>
@@ -413,7 +425,14 @@
   <tr><td><code>aplicar_harness</code> · <code>abrir_relatorio</code></td><td><code>pasta, partes</code> · <code>pasta</code></td><td>o que mudou · nada (abre no navegador)</td><td><code>api.aplicarHarness</code> · <code>api.abrirRelatorio</code></td></tr>
   <tr><td><code>ler_integracoes</code> · <code>salvar_integracoes</code> · <code>guardar_token_jira</code> · <code>esquecer_token_jira</code></td><td>— · <code>config</code> · <code>token</code> · —</td><td><code>VisaoIntegracoes</code> (o token nunca volta)</td><td><code>api.lerIntegracoes</code> · <code>api.salvarIntegracoes</code> · <code>api.guardarTokenJira</code> · <code>api.esquecerTokenJira</code></td></tr>
   <tr><td><code>ler_entrada</code> · <code>atualizar_entrada</code> · <code>criar_task_de_item</code></td><td>— · — · <code>pasta, item</code></td><td><code>VisaoEntrada</code> (+ evento "entrada") · nada · <code>VisaoTask</code></td><td><code>api.lerEntrada</code> · <code>api.atualizarEntrada</code> · <code>api.criarTaskDeItem</code></td></tr>
-  <tr><td><code>ler_aparencia</code> · <code>definir_aparencia</code></td><td>— · <code>aparencia</code></td><td><code>Aparencia</code></td><td><code>api.lerAparencia</code> · <code>api.definirAparencia</code></td></tr>
+  <tr><td><code>ler_aparencia</code> · <code>definir_aparencia</code></td><td>— · <code>aparencia</code> (com <code>idioma</code>)</td><td><code>Aparencia</code> (+ evento "aparencia")</td><td><code>api.lerAparencia</code> · <code>api.definirAparencia</code></td></tr>
+  <tr><td><code>ver_etapa</code> · <code>voltar_para</code></td><td><code>pasta, task_id, etapa</code></td><td><code>VisaoTask</code> (a de <code>ver_etapa</code> não é gravada)</td><td><code>api.verEtapa</code> · <code>api.voltarPara</code></td></tr>
+  <tr><td><code>aparelhos_listar</code> · <code>aparelhos_esquecer</code></td><td>— · <code>id</code></td><td><code>AparelhoConectado[]</code></td><td><code>api.aparelhosListar</code> · <code>api.aparelhosEsquecer</code></td></tr>
+  <tr><td><code>vscode_situacao</code> · <code>vscode_reenviar</code> · <code>vscode_abrir</code> · <code>vscode_colar_resposta</code></td><td>— · — · <code>pedido</code> · <code>texto</code></td><td><code>EsperaVsCode | null</code> · nada</td><td><code>api.vscodeSituacao</code> · <code>api.vscodeReenviar</code> · <code>api.vscodeAbrir</code> · <code>api.vscodeColarResposta</code></td></tr>
+  <tr><td><code>widgets_situacao</code> · <code>widget_alternar</code> · <code>widget_fixar</code></td><td>— · <code>tipo</code> · <code>tipo, sempre_na_frente</code></td><td><code>SituacaoWidget[]</code> · <code>boolean</code> · nada</td><td><code>api.widgetsSituacao</code> · <code>api.widgetAlternar</code> · <code>api.widgetFixar</code></td></tr>
+  <tr><td><code>contexto_atual</code> · <code>definir_contexto</code> · <code>painel_do_projeto</code></td><td>— · <code>pasta, task_id</code> · <code>pasta</code></td><td><code>ContextoAtual</code> (+ evento "contexto") · <code>ResumoPainel</code></td><td><code>api.contextoAtual</code> · <code>api.definirContexto</code> · <code>api.painelDoProjeto</code></td></tr>
+  <tr><td><code>widget_avancar</code> · <code>widget_abrir_task</code></td><td><code>pasta, task_id, justificativa</code> · <code>pasta, task_id</code></td><td><code>VisaoTask</code> · nada (foca a janela principal)</td><td><code>api.widgetAvancar</code> · <code>api.widgetAbrirTask</code></td></tr>
+  <tr><td><code>outro_pc_situacao</code> · <code>outro_pc_conectar</code> · <code>outro_pc_desconectar</code> · <code>outro_pc_chamar</code> · <code>outro_pc_progresso</code></td><td>— · <code>endereco, codigo</code> · — · <code>comando, args</code> · <code>desde</code></td><td><code>SituacaoOutroPc</code> (+ evento "outro-pc") · o que o PC de lá devolver</td><td>em <code>api.ts</code>: <code>chamar</code> leva ao outro PC tudo o que não está em <code>LOCAIS</code></td></tr>
 </table>
 
 <!-- ====================================================================== -->
@@ -442,7 +461,10 @@
       evidencias/         (opcional) prints do navegador do QA</pre>
 <h3>Na pasta do app (por usuário)</h3>
 <pre>%APPDATA%\dev.crivo\recentes.json
-%APPDATA%\dev.crivo\aparencia.json   tema, modo, efeito
+%APPDATA%\dev.crivo\aparencia.json   tema, modo, efeito, idioma
+%APPDATA%\dev.crivo\aparelhos.json   celulares com "Manter conectado": nome, datas e o hash do token
+%APPDATA%\dev.crivo\widgets.json     widgets abertos, posição e "na frente"
+%APPDATA%\dev.crivo\outro-pc.json    o outro PC que esta janela controla (endereço e código)
 %APPDATA%\dev.crivo\integracoes.json endereço do Jira, autenticação, e-mail, intervalo
 Gerenciador de Credenciais do Windows    "Crivo · Jira": o token (nunca em arquivo)
 %APPDATA%\dev.crivo\biblioteca\      seus conceitos, um &lt;id&gt;.md cada (todos os projetos)</pre>
@@ -630,6 +652,23 @@ c.push(aviso("Contexto preenchido", !spec.texto_da_secao("contexto").is_empty(),
   <li>A variante em <code>Tema</code> (<code>src-tauri/src/aparencia.rs</code>) e em <code>TemaApp</code> (<code>src/tema-inicial.ts</code>).</li>
   <li>Um item em <code>TEMAS</code> (<code>src/componentes/aparencia.ts</code>), com as cores da miniatura.</li>
 </ol>
+<h3>Uma frase nova na tela (e as traduções)</h3>
+<ol class="passos">
+  <li>Escreva em português, dentro de <code>t("…")</code> (de <code>src/i18n.ts</code>). O que muda vai em <code>{nome}</code>: <code>t("Rodada {rodada}", { rodada })</code>.</li>
+  <li>Se o texto vem do Rust (mensagem de erro, gate, histórico), a tela passa por <code>traduzir()</code>; prefira frases inteiras (<code>"Falharam: {}."</code>) a pedaços colados.</li>
+  <li><code>npm run i18n</code> lista o que falta; acrescente a tradução em <code>ui/i18n/en.json</code>, <code>es.json</code> e <code>de.json</code>.</li>
+</ol>
+<h3>Um idioma novo</h3>
+<ol class="passos">
+  <li>O dicionário <code>ui/i18n/&lt;código&gt;.json</code> (copie o <code>en.json</code> e traduza os valores).</li>
+  <li>A variante em <code>Idioma</code> (<code>src-tauri/src/i18n.rs</code>: o código, o <code>include_str!</code> e a linha do prompt) e em <code>IdiomaApp</code> (<code>src/tema-inicial.ts</code>, com o "lang" do HTML), e o "locale" em <code>localDoIdioma</code> (<code>src/i18n.ts</code>).</li>
+  <li>Um item em <code>IDIOMAS</code> (<code>src/componentes/aparencia.ts</code>).</li>
+</ol>
+<h3>Trocar o ícone do app</h3>
+<ol class="passos">
+  <li>Edite <code>src-tauri/icons/icone.svg</code> e rode <code>npx tauri icon src-tauri/icons/icone.svg -o src-tauri/icons</code>.</li>
+  <li>No celular: copie o SVG para <code>mobile/src-tauri/icons/</code>, ajuste <code>icone-android-frente.svg</code> (o Android recorta o ícone num círculo: a frente vai menor, sobre o fundo preto) e rode <code>npm run mobile:android:init</code> (ou só <code>tauri icon src-tauri/icons/icones.json</code> em <code>mobile/</code>).</li>
+</ol>
 <h3>Uma etapa nova</h3>
 <ol class="passos">
   <li>Variante em <code>Etapa</code> + <code>TODAS</code> + <code>nome()</code> (<code>modelo.rs</code>).</li>
@@ -650,6 +689,7 @@ c.push(aviso("Contexto preenchido", !spec.texto_da_secao("contexto").is_empty(),
   <tr><td><code>cargo test … -- --ignored --nocapture especificador_de_verdade</code></td><td>Ponta a ponta com o Claude real (centavos)</td></tr>
   <tr><td><code>cargo test … -- --ignored --nocapture qa_com_navegador_de_verdade</code></td><td>QA de ponta a ponta com o projeto no ar e o navegador (baixa o <code>@playwright/mcp</code> na primeira vez)</td></tr>
   <tr><td><code>cargo clippy --manifest-path src-tauri/Cargo.toml</code></td><td>Lint do Rust</td></tr>
+  <tr><td><code>npm run i18n</code></td><td>Frases do código sem tradução (ou sobrando) em <code>ui/i18n/</code></td></tr>
   <tr><td><code>npm run build:mobile</code></td><td>Compila a tela do celular (e copia o CSS do PC para <code>mobile/ui/base</code>); sirva <code>mobile/ui</code> para testar no navegador</td></tr>
 </table>
 </main>

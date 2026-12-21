@@ -1,6 +1,6 @@
 {
   "name": "crivo",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Crivo: entregas padronizadas com SDD, gates de qualidade, QA e code review por IA. Tauri + Rust + HTML/CSS/TS puros.",
   "type": "module",
@@ -13,8 +13,9 @@
     "tauri": "tauri",
     "build:mobile": "node scripts/estilos-mobile.mjs && tsc -p mobile/tsconfig.json",
     "mobile:dev": "cd mobile && tauri dev",
-    "mobile:android:init": "cd mobile && tauri android init --ci && tauri icon src-tauri/icons/icone.svg -o src-tauri/icons",
-    "mobile:android": "cd mobile && tauri android build --debug --apk --target aarch64"
+    "mobile:android:init": "cd mobile && tauri android init --ci && tauri icon src-tauri/icons/icones.json",
+    "mobile:android": "cd mobile && tauri android build --debug --apk --target aarch64",
+    "i18n": "node scripts/i18n.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",

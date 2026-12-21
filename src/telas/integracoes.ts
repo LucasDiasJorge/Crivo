@@ -24,6 +24,7 @@ import type {
   VisaoEntrada,
   VisaoIntegracoes,
 } from "../tipos.js";
+import { t, traduzir } from "../i18n.js";
 
 /** Liga o evento da Entrada (uma vez, em main.ts). */
 export async function iniciarEntrada(): Promise<void> {
@@ -41,7 +42,7 @@ export function desenharIntegracoes(): HTMLElement {
   const pagina = h(
     "div",
     { class: "pagina" },
-    h("p", { class: "vazio" }, "Carregando…"),
+    h("p", { class: "vazio" }, t("Carregando…")),
   );
   api
     .lerIntegracoes()
@@ -65,7 +66,7 @@ function conteudo(v: VisaoIntegracoes): HTMLElement[] {
   const url = h("input", {
     type: "url",
     value: c.jira_url,
-    placeholder: "https://suaempresa.atlassian.net",
+    placeholder: t("https://suaempresa.atlassian.net"),
     oninput: (e: Event) => (c.jira_url = (e.target as HTMLInputElement).value),
   });
   const autenticacao = h(
@@ -78,18 +79,18 @@ function conteudo(v: VisaoIntegracoes): HTMLElement[] {
     h(
       "option",
       { value: "bearer", selected: c.jira_autenticacao === "bearer" },
-      "Token pessoal (Jira Server / Data Center)",
+      t("Token pessoal (Jira Server / Data Center)"),
     ),
     h(
       "option",
       { value: "basico", selected: c.jira_autenticacao === "basico" },
-      "E-mail + API token (Jira Cloud)",
+      t("E-mail + API token (Jira Cloud)"),
     ),
   );
   const email = h("input", {
     type: "email",
     value: c.jira_email,
-    placeholder: "só no Jira Cloud",
+    placeholder: t("só no Jira Cloud"),
     oninput: (e: Event) =>
       (c.jira_email = (e.target as HTMLInputElement).value),
   });
@@ -104,8 +105,8 @@ function conteudo(v: VisaoIntegracoes): HTMLElement[] {
   const token = h("input", {
     type: "password",
     placeholder: v.jira_token_guardado
-      ? "•••••• guardado no cofre do Windows"
-      : "cole o token aqui",
+      ? t("•••••• guardado no cofre do Windows")
+      : t("cole o token aqui"),
     autocomplete: "off",
   });
 
@@ -113,7 +114,7 @@ function conteudo(v: VisaoIntegracoes): HTMLElement[] {
     try {
       let nova = await api.salvarIntegracoes(c);
       if (token.value.trim()) nova = await api.guardarTokenJira(token.value);
-      avisar("Integrações salvas.");
+      avisar(t("Integrações salvas."));
       desenharDeNovo(nova);
     } catch (erro) {
       avisarErro(erro);
@@ -122,7 +123,7 @@ function conteudo(v: VisaoIntegracoes): HTMLElement[] {
   const esquecer = async () => {
     try {
       desenharDeNovo(await api.esquecerTokenJira());
-      avisar("Token apagado do cofre.");
+      avisar(t("Token apagado do cofre."));
     } catch (erro) {
       avisarErro(erro);
     }
@@ -134,12 +135,12 @@ function conteudo(v: VisaoIntegracoes): HTMLElement[] {
     h(
       "header",
       { class: "cabecalho" },
-      h("span", { class: "rotulo" }, "Integrações"),
-      h("h1", null, "Jira e GitHub"),
+      h("span", { class: "rotulo" }, t("Integrações")),
+      h("h1", null, t("Jira e GitHub")),
       h(
         "p",
         { class: "suave-texto" },
-        "Traga as tasks do quadro do Jira e as issues do GitHub para a Entrada do projeto, atualizadas sozinhas. Cada item vira uma task com um clique.",
+        t("Traga as tasks do quadro do Jira e as issues do GitHub para a Entrada do projeto, atualizadas sozinhas. Cada item vira uma task com um clique."),
       ),
     ),
     h(
@@ -151,21 +152,21 @@ function conteudo(v: VisaoIntegracoes): HTMLElement[] {
         h(
           "div",
           { class: "cartao-topo" },
-          h("h2", null, "Sua conta"),
-          h("span", { class: "pequeno-texto" }, "vale para todos os projetos"),
+          h("h2", null, t("Sua conta")),
+          h("span", { class: "pequeno-texto" }, t("vale para todos os projetos")),
         ),
-        campo("Endereço do Jira", url),
-        campo("Autenticação", autenticacao),
-        campo("E-mail (Jira Cloud)", email),
+        campo(t("Endereço do Jira"), url),
+        campo(t("Autenticação"), autenticacao),
+        campo(t("E-mail (Jira Cloud)"), email),
         campo(
-          "Token do Jira",
+          t("Token do Jira"),
           token,
-          "Fica no Gerenciador de Credenciais do Windows, nunca num arquivo.",
+          t("Fica no Gerenciador de Credenciais do Windows, nunca num arquivo."),
         ),
         campo(
-          "Atualizar a cada (segundos)",
+          t("Atualizar a cada (segundos)"),
           intervalo,
-          "Mínimo 15. Padrão 60.",
+          t("Mínimo 15. Padrão 60."),
         ),
         h(
           "p",
@@ -178,12 +179,12 @@ function conteudo(v: VisaoIntegracoes): HTMLElement[] {
         h(
           "div",
           { class: "botoes" },
-          h("button", { class: "botao primario", onclick: salvar }, "Salvar"),
+          h("button", { class: "botao primario", onclick: salvar }, t("Salvar")),
           v.jira_token_guardado
             ? h(
                 "button",
                 { class: "botao fantasma", onclick: esquecer },
-                "Apagar o token",
+                t("Apagar o token"),
               )
             : null,
         ),
@@ -193,7 +194,7 @@ function conteudo(v: VisaoIntegracoes): HTMLElement[] {
         : h(
             "p",
             { class: "vazio" },
-            "Abra (e prepare) um projeto para escolher de onde vêm as tasks dele.",
+            t("Abra (e prepare) um projeto para escolher de onde vêm as tasks dele."),
           ),
     ),
   ];
@@ -216,7 +217,7 @@ function cartaoFontes(config: ConfigProjeto): HTMLElement {
     try {
       await api.salvarConfig(pastaAtual(), copia);
       await recarregarProjeto();
-      avisar("Fontes do projeto salvas. Buscando…");
+      avisar(t("Fontes do projeto salvas. Buscando…"));
     } catch (erro) {
       avisarErro(erro);
     }
@@ -227,14 +228,14 @@ function cartaoFontes(config: ConfigProjeto): HTMLElement {
     h(
       "div",
       { class: "cartao-topo" },
-      h("h2", null, `Fontes de ${estado.projeto?.nome ?? ""}`),
-      h("span", { class: "pequeno-texto" }, ".memoria/projeto.json"),
+      h("h2", null, t("Fontes de {v}", { v: estado.projeto?.nome ?? "" })),
+      h("span", { class: "pequeno-texto" }, t(".memoria/projeto.json")),
     ),
     campo(
-      "Quadro do Jira (id)",
+      t("Quadro do Jira (id)"),
       texto(
         f.jira_quadro,
-        "ex.: 42 (o número na URL do board)",
+        t("ex.: 42 (o número na URL do board)"),
         (v) => (f.jira_quadro = v),
       ),
     ),
@@ -245,10 +246,10 @@ function cartaoFontes(config: ConfigProjeto): HTMLElement {
         "project = ABC AND assignee = currentUser() AND statusCategory != Done",
         (v) => (f.jira_jql = v),
       ),
-      "Com quadro, filtra o quadro; sem quadro, é a busca inteira.",
+      t("Com quadro, filtra o quadro; sem quadro, é a busca inteira."),
     ),
     campo(
-      "Repositório do GitHub",
+      t("Repositório do GitHub"),
       texto(
         f.github_repositorio,
         "dono/repositorio",
@@ -256,10 +257,10 @@ function cartaoFontes(config: ConfigProjeto): HTMLElement {
       ),
     ),
     campo(
-      "Filtro do GitHub",
+      t("Filtro do GitHub"),
       texto(
         f.github_filtro,
-        "is:open assignee:@me",
+        t("is:open assignee:@me"),
         (v) => (f.github_filtro = v),
       ),
     ),
@@ -269,7 +270,7 @@ function cartaoFontes(config: ConfigProjeto): HTMLElement {
       h(
         "button",
         { class: "botao primario", onclick: salvar },
-        "Salvar fontes",
+        t("Salvar fontes"),
       ),
     ),
   );
@@ -290,8 +291,8 @@ export function cartaoEntrada(): HTMLElement {
     h(
       "div",
       { class: "botoes" },
-      h("h2", null, "Entrada"),
-      h("span", { class: "ponto-vivo", title: "atualiza sozinha" }),
+      h("h2", null, t("Entrada")),
+      h("span", { class: "ponto-vivo", title: t("atualiza sozinha") }),
     ),
     h(
       "div",
@@ -300,7 +301,7 @@ export function cartaoEntrada(): HTMLElement {
         ? h(
             "span",
             { class: "pequeno-texto" },
-            `atualizado ${dataCurta(v.atualizado_em)} · a cada ${v.intervalo_segundos}s`,
+            t("atualizado {v} · a cada {intervalo_segundos}s", { v: dataCurta(v.atualizado_em), intervalo_segundos: v.intervalo_segundos }),
           )
         : null,
       h(
@@ -308,9 +309,9 @@ export function cartaoEntrada(): HTMLElement {
         {
           class: "botao fantasma pequeno",
           onclick: () =>
-            void api.atualizarEntrada().then(() => avisar("Buscando…")),
+            void api.atualizarEntrada().then(() => avisar(t("Buscando…"))),
         },
-        "Atualizar",
+        t("Atualizar"),
       ),
     ),
   );
@@ -320,7 +321,7 @@ export function cartaoEntrada(): HTMLElement {
       h(
         "p",
         { class: "suave-texto" },
-        "Traga as tasks do Jira e as issues do GitHub deste projeto. ",
+        t("Traga as tasks do Jira e as issues do GitHub deste projeto. "),
       ),
       h(
         "button",
@@ -329,7 +330,7 @@ export function cartaoEntrada(): HTMLElement {
           style: "align-self:flex-start",
           onclick: () => definir({ tela: "integracoes", visao: null }),
         },
-        "Configurar Jira e GitHub",
+        t("Configurar Jira e GitHub"),
       ),
     );
     return cartao;
@@ -337,11 +338,11 @@ export function cartaoEntrada(): HTMLElement {
   cartao.append(
     topo,
     ...v.erros.map((e) =>
-      h("p", { class: "pequeno-texto", style: "color:var(--erro)" }, e),
+      h("p", { class: "pequeno-texto", style: "color:var(--erro)" }, traduzir(e)),
     ),
     v.itens.length
       ? h("ul", { class: "lista" }, v.itens.map(itemDaEntrada))
-      : h("p", { class: "vazio" }, "Nada na Entrada."),
+      : h("p", { class: "vazio" }, t("Nada na Entrada.")),
   );
   return cartao;
 }
@@ -368,10 +369,10 @@ function itemDaEntrada(i: ItemDaEntrada): HTMLElement {
         h(
           "span",
           { class: `selo ${i.origem === "jira" ? "destaque" : ""}` },
-          i.origem === "jira" ? "Jira" : "GitHub",
+          i.origem === "jira" ? t("Jira") : t("GitHub"),
         ),
         h("strong", { class: "mono" }, i.chave),
-        i.mudou ? h("span", { class: "selo aviso" }, "novo / mudou") : null,
+        i.mudou ? h("span", { class: "selo aviso" }, t("novo / mudou")) : null,
       ),
       h("div", null, i.titulo),
       h(
@@ -394,12 +395,12 @@ function itemDaEntrada(i: ItemDaEntrada): HTMLElement {
             class: "botao secundario pequeno",
             onclick: () => abrirTask(i.task_id!),
           },
-          "Abrir task",
+          t("Abrir task"),
         )
       : h(
           "button",
           { class: "botao primario pequeno", onclick: criar },
-          "Criar task",
+          t("Criar task"),
         ),
   );
 }

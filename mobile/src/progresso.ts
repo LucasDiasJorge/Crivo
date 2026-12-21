@@ -13,6 +13,7 @@ import { avisar } from "../../src/componentes/avisos.js";
 import { h, porId, trocar } from "../../src/dom.js";
 import { pc, progresso } from "./api.js";
 import { definir } from "./estado.js";
+import { t, traduzir } from "../../src/i18n.js";
 
 const INTERVALO_MS = 1500;
 /** Se a execução não começar em 10 s, desistimos de esperar (o PC recusou ou caiu). */
@@ -30,7 +31,7 @@ export async function acompanhar(titulo: string, pedir: () => Promise<unknown>, 
 
   const folha = porId("progresso");
   const log = h("ol", { class: "execucao-log" });
-  const tempo = h("span", { class: "pequeno-texto" }, "0s");
+  const tempo = h("span", { class: "pequeno-texto" }, t("0s"));
   trocar(
     folha,
     h(
@@ -40,8 +41,8 @@ export async function acompanhar(titulo: string, pedir: () => Promise<unknown>, 
       h(
         "div",
         { class: "botoes" },
-        aoIntervir ? h("button", { class: "botao secundario pequeno", onclick: aoIntervir }, "Intervir") : null,
-        h("button", { class: "botao perigo pequeno", onclick: () => void pc.pararExecucao().then(() => avisar("Pedido de parar enviado.")) }, "Parar"),
+        aoIntervir ? h("button", { class: "botao secundario pequeno", onclick: aoIntervir }, t("Intervir")) : null,
+        h("button", { class: "botao perigo pequeno", onclick: () => void pc.pararExecucao().then(() => avisar(t("Pedido de parar enviado."))) }, t("Parar")),
       ),
     ),
     log,
@@ -57,19 +58,19 @@ export async function acompanhar(titulo: string, pedir: () => Promise<unknown>, 
       tempo.textContent = `${Math.round((Date.now() - inicio) / 1000)}s`;
       const d = await progresso(comecou ? linhas : 0);
       if (d.geracao <= antes) {
-        if (Date.now() - inicio > ESPERA_INICIO_MS) throw new Error("A execução não começou no PC.");
+        if (Date.now() - inicio > ESPERA_INICIO_MS) throw new Error(t("A execução não começou no PC."));
         continue;
       }
       if (!comecou) {
         comecou = true;
         linhas = 0;
       }
-      for (const linha of d.linhas) log.appendChild(h("li", null, linha));
+      for (const linha of d.linhas) log.appendChild(h("li", null, traduzir(linha)));
       linhas += d.linhas.length;
       log.scrollTop = log.scrollHeight;
       if (d.executando === null) {
         if (d.erro) avisar(d.erro, "erro");
-        else avisar("Pronto.");
+        else avisar(t("Pronto."));
         break;
       }
     }

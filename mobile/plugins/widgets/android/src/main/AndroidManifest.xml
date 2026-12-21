@@ -1,0 +1,35 @@
+<!-- Os três widgets da tela inicial. O APPWIDGET_UPDATE vem do sistema; as ações
+     ATUALIZAR e AVANCAR vêm dos botões do próprio widget. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application>
+        <receiver
+            android:name="dev.crivo.widgets.ProgressoWidget"
+            android:exported="true"
+            android:label="@string/crivo_widget_progresso">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/crivo_widget_progresso_info" />
+        </receiver>
+        <receiver
+            android:name="dev.crivo.widgets.EtapasWidget"
+            android:exported="true"
+            android:label="@string/crivo_widget_etapas">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/crivo_widget_etapas_info" />
+        </receiver>
+        <receiver
+            android:name="dev.crivo.widgets.HistoricoWidget"
+            android:exported="true"
+            android:label="@string/crivo_widget_historico">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/crivo_widget_historico_info" />
+        </receiver>
+    </application>
+</manifest>

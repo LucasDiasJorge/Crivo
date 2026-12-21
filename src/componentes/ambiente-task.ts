@@ -11,6 +11,7 @@ import { pastaAtual } from "../estado.js";
 import type { VisaoTask } from "../tipos.js";
 import { avisar, avisarErro } from "./avisos.js";
 import { perguntar } from "./dialogo.js";
+import { t } from "../i18n.js";
 
 export function cartaoAmbienteTask(v: VisaoTask): HTMLElement {
   const id = v.task.id;
@@ -19,17 +20,17 @@ export function cartaoAmbienteTask(v: VisaoTask): HTMLElement {
     try {
       const atual = await api.lerAmbiente(pastaAtual(), id);
       const texto = await perguntar({
-        titulo: "Variáveis desta task",
-        texto: `Valem por cima do comum.env${atual.herdadas.length ? ` (que já tem: ${atual.herdadas.join(", ")})` : ""}. Ficam em .memoria/ambiente/${id}.env, fora do Git.`,
-        campo: "NOME=valor, uma por linha",
+        titulo: t("Variáveis desta task"),
+        texto: t("Valem por cima do comum.env{v}. Ficam em .memoria/ambiente/{id}.env, fora do Git.", { v: atual.herdadas.length ? t(" (que já tem: {v})", { v: atual.herdadas.join(", ") }) : "", id }),
+        campo: t("NOME=valor, uma por linha"),
         valorInicial: atual.texto,
         multilinha: true,
         opcional: true,
-        confirmar: "Salvar",
+        confirmar: t("Salvar"),
       });
       if (texto === null) return;
       const salvo = await api.salvarAmbiente(pastaAtual(), id, texto);
-      avisar(salvo.erros.length ? `Salvo, com ${salvo.erros.length} linha(s) ignorada(s).` : "Variáveis da task salvas.");
+      avisar(salvo.erros.length ? t("Salvo, com {length} linha(s) ignorada(s).", { length: salvo.erros.length }) : t("Variáveis da task salvas."));
       await abrirTask(id);
     } catch (erro) {
       avisarErro(erro);
@@ -47,7 +48,7 @@ export function cartaoAmbienteTask(v: VisaoTask): HTMLElement {
   return h(
     "section",
     { class: "cartao" },
-    h("span", { class: "rotulo" }, "Ambiente de teste"),
+    h("span", { class: "rotulo" }, t("Ambiente de teste")),
     v.ambiente.length
       ? h(
           "div",
@@ -55,23 +56,23 @@ export function cartaoAmbienteTask(v: VisaoTask): HTMLElement {
           v.ambiente.map((n) =>
             h(
               "span",
-              { class: `selo ${n.segredo ? "aviso" : ""}`, title: n.da_task ? "desta task" : "do comum.env" },
-              `$${n.nome}${n.da_task ? " · task" : ""}`,
+              { class: `selo ${n.segredo ? "aviso" : ""}`, title: n.da_task ? t("desta task") : t("do comum.env") },
+              `$${n.nome}${n.da_task ? t(" · task") : ""}`,
             ),
           ),
         )
-      : h("p", { class: "vazio" }, "Nenhuma variável."),
+      : h("p", { class: "vazio" }, t("Nenhuma variável.")),
     h(
       "p",
       { class: "pequeno-texto" },
-      `O Desenvolvedor e o QA recebem os valores no terminal; o prompt leva só os nomes. ${v.dados.length} arquivo(s) de dados de teste.`,
+      t("O Desenvolvedor e o QA recebem os valores no terminal; o prompt leva só os nomes. {length} arquivo(s) de dados de teste.", { length: v.dados.length }),
     ),
     h(
       "div",
       { class: "botoes" },
-      h("button", { class: "botao fantasma pequeno", onclick: editarDaTask }, "Variáveis desta task…"),
-      h("button", { class: "botao fantasma pequeno", onclick: abrirPasta }, "Dados da task"),
-      h("button", { class: "botao fantasma pequeno", onclick: () => irPara("ambiente") }, "Comum"),
+      h("button", { class: "botao fantasma pequeno", onclick: editarDaTask }, t("Variáveis desta task…")),
+      h("button", { class: "botao fantasma pequeno", onclick: abrirPasta }, t("Dados da task")),
+      h("button", { class: "botao fantasma pequeno", onclick: () => irPara("ambiente") }, t("Comum")),
     ),
   );
 }

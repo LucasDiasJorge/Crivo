@@ -15,6 +15,11 @@ interface EventoTauri<T> {
 interface Window {
   /** A aparência salva, injetada pelo Rust antes de qualquer script (veja tema-inicial.ts). */
   __APARENCIA__?: Aparencia;
+  /** Só nas janelas de widget: qual widget é ("progresso", "etapas", "historico"). Vem de widgets.rs. */
+  __WIDGET__?: string;
+  /** O idioma e o dicionário dele (ui/i18n/<idioma>.json), carregados por tema-inicial.ts. */
+  __IDIOMA__?: string;
+  __I18N__?: Record<string, string>;
   __TAURI__?: {
     core: {
       /** Chama um `#[tauri::command]` do Rust. A promise rejeita com a mensagem do erro. */

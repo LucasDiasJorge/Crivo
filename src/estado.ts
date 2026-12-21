@@ -6,7 +6,8 @@
  * Sem framework: dá para ler tudo em um minuto.
  */
 
-import type { Papel, ResumoProjeto, VisaoEntrada, VisaoFuncionario, VisaoTask } from "./tipos.js";
+import type { Papel, ResumoProjeto, SituacaoOutroPc, VisaoEntrada, VisaoFuncionario, VisaoTask } from "./tipos.js";
+import { t } from "./i18n.js";
 
 export type Tela = "inicio" | "projeto" | "equipe" | "funcionario" | "biblioteca" | "constituicao" | "ambiente" | "integracoes" | "analises" | "task";
 
@@ -20,8 +21,15 @@ export interface Estado {
   funcionario: Papel | null;
   /** A task aberta (só na tela "task"). */
   visao: VisaoTask | null;
+  /**
+   * Uma etapa que já passou, aberta para ver (clique na barra de etapas): a
+   * mesma task com a etapa trocada só na tela. `null` = mostra a etapa atual.
+   */
+  etapaVista: VisaoTask | null;
   /** Texto do que está rodando (Claude ou testes), ou `null`. Trava os botões. */
   executando: string | null;
+  /** O outro PC que este Crivo controla, ou `null` (trabalha com os próprios projetos). */
+  outroPc: SituacaoOutroPc | null;
 }
 
 export const estado: Estado = {
@@ -31,7 +39,9 @@ export const estado: Estado = {
   entrada: null,
   funcionario: null,
   visao: null,
+  etapaVista: null,
   executando: null,
+  outroPc: null,
 };
 
 type Ouvinte = () => void;
@@ -55,12 +65,12 @@ export function aoMudar(ouvinte: Ouvinte): void {
 
 /** A pasta do projeto aberto. Só chame em telas que exigem projeto. */
 export function pastaAtual(): string {
-  if (!estado.projeto) throw new Error("Nenhum projeto aberto.");
+  if (!estado.projeto) throw new Error(t("Nenhum projeto aberto."));
   return estado.projeto.pasta;
 }
 
 /** A task aberta. Só chame na tela da task. */
 export function visaoAtual(): VisaoTask {
-  if (!estado.visao) throw new Error("Nenhuma task aberta.");
+  if (!estado.visao) throw new Error(t("Nenhuma task aberta."));
   return estado.visao;
 }

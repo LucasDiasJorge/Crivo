@@ -21,6 +21,7 @@
     "src/**/*.ts",
     "../src/dom.ts",
     "../src/tipos.ts",
+    "../src/i18n.ts",
     "../src/markdown.ts",
     "../src/tema-inicial.ts",
     "../src/tauri.d.ts",

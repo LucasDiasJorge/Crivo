@@ -130,7 +130,7 @@ fn visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
 /// Avalia o gate com os fatos que só o disco sabe: arquivos protegidos alterados
 /// e segredos no código (em todos os projetos da task, do Implementar ao QA), e
 /// os projetos que o plano não cita (no Planejar).
-fn avaliar_gate(projeto: &Path, task: &Task, spec: &spec::Spec, config: &ConfigProjeto) -> Resultado<Gate> {
+pub(crate) fn avaliar_gate(projeto: &Path, task: &Task, spec: &spec::Spec, config: &ConfigProjeto) -> Resultado<Gate> {
     let membros = multiprojeto::membros(projeto, task);
     let mut fatos = if (Etapa::Implementar..=Etapa::Qa).contains(&task.etapa) {
         multiprojeto::fatos(&membros, &ambiente::carregar(projeto, &task.id)?)
@@ -235,6 +235,33 @@ pub fn voltar(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
     task.proposta = None;
     task.etapa = anterior;
     armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Volta a task direto para uma etapa anterior (clicando na barra de etapas),
+/// com uma linha só no histórico. As etapas seguintes vão precisar passar de
+/// novo pelos seus gates.
+pub fn voltar_para(projeto: &Path, id: &str, etapa: Etapa) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if etapa >= task.etapa {
+        return Err(regra!("Só dá para voltar para uma etapa anterior à atual ({}).", task.etapa.nome()));
+    }
+    task.registrar(format!("Voltou de {} para {}.", task.etapa.nome(), etapa.nome()));
+    task.proposta = None;
+    task.etapa = etapa;
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Como a task fica numa etapa que já passou: a mesma visão, com a etapa trocada
+/// só em memória (nada é gravado) e o gate daquela etapa avaliado agora.
+/// A tela mostra isso só para ler; a task continua onde está.
+pub fn ver_etapa(projeto: &Path, id: &str, etapa: Etapa) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if etapa > task.etapa {
+        return Err(regra!("{} ainda não foi feita: avance etapa por etapa.", etapa.nome()));
+    }
+    task.etapa = etapa;
     visao(projeto, task)
 }
 
@@ -1037,6 +1064,31 @@ mod testes {
         let v = avancar(&p.0, &id, "spike, sem critério ainda").unwrap();
         assert_eq!(v.task.etapa, Etapa::Planejar);
         assert!(v.task.historico.last().unwrap().texto.contains("SEM passar no gate"));
+    }
+
+    #[test]
+    fn ver_uma_etapa_passada_nao_muda_a_task_e_voltar_para_pula_direto() {
+        let p = ProjetoTeste::novo("navegar");
+        let id = criar_task(&p.0, "X").unwrap().task.id;
+        for _ in 0..3 {
+            avancar(&p.0, &id, "teste").unwrap();
+        }
+        assert_eq!(armazem::ler_task(&p.0, &id).unwrap().etapa, Etapa::Revisar);
+
+        // Ver Planejar: a visão vem com a etapa e o gate de lá; o disco não muda.
+        let vista = ver_etapa(&p.0, &id, Etapa::Planejar).unwrap();
+        assert_eq!(vista.task.etapa, Etapa::Planejar);
+        assert!(vista.gate.checagens.iter().any(|c| c.descricao.contains("plano") || c.descricao.contains("Plano")), "gate do Planejar");
+        assert_eq!(armazem::ler_task(&p.0, &id).unwrap().etapa, Etapa::Revisar);
+        assert!(ver_etapa(&p.0, &id, Etapa::Qa).is_err(), "etapa futura não se vê");
+
+        // Voltar direto para Especificar: uma linha só no histórico.
+        let antes = armazem::ler_task(&p.0, &id).unwrap().historico.len();
+        let v = voltar_para(&p.0, &id, Etapa::Especificar).unwrap();
+        assert_eq!(v.task.etapa, Etapa::Especificar);
+        assert_eq!(v.task.historico.len(), antes + 1);
+        assert!(v.task.historico.last().unwrap().texto.contains("Revisar para Especificar"));
+        assert!(voltar_para(&p.0, &id, Etapa::Qa).is_err(), "não avança por aqui");
     }
 
     #[test]
