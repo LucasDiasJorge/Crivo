@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use crate::erro::Resultado;
 use crate::modelo::{agora, Verificacao};
-use crate::processo::sem_janela;
+use crate::processo::{ler_tudo, sem_janela};
 use crate::regra;
 
 /// Quantos caracteres do fim da saída guardamos (o erro costuma estar no fim).
@@ -39,14 +39,8 @@ pub fn rodar(pasta: &Path, comando: &str, ambiente: &[(String, String)], ao_inic
     ao_iniciar(filho.id());
 
     // Lê stdout e stderr em paralelo (mesmo motivo de claude.rs: não travar).
-    let mut err = filho.stderr.take();
-    let leitor_erro = std::thread::spawn(move || {
-        let mut s = String::new();
-        if let Some(e) = err.as_mut() {
-            let _ = e.read_to_string(&mut s);
-        }
-        s
-    });
+    let err = filho.stderr.take();
+    let leitor_erro = std::thread::spawn(move || err.map(ler_tudo).unwrap_or_default());
     let mut saida = String::new();
     if let Some(mut out) = filho.stdout.take() {
         // Saída que não é UTF-8 válido não deve derrubar a verificação.
@@ -90,6 +84,13 @@ mod testes {
         let falha = rodar(Path::new("."), "exit 3", &[], |_| {}).unwrap();
         assert!(!falha.ok);
         assert_eq!(falha.codigo_saida, Some(3));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn erro_que_nao_e_utf8_aparece_na_saida() {
+        let falha = rodar(Path::new("."), r"printf 'n\343o achei\nteste quebrou\n' >&2; exit 1", &[], |_| {}).unwrap();
+        assert!(falha.saida.contains("n\u{FFFD}o achei\nteste quebrou"), "{}", falha.saida);
     }
 
     #[test]

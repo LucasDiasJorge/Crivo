@@ -5,6 +5,7 @@
 //! e quando ela sai de escopo (fim da função, erro, `?`, panic) o `Drop` libera a
 //! vaga sozinho. Não existe "esqueci de liberar".
 
+use std::io::{self, BufRead, BufReader, Read};
 use std::process::Command;
 use std::sync::Mutex;
 
@@ -101,6 +102,30 @@ pub fn sem_janela(cmd: &mut Command) -> &mut Command {
     cmd
 }
 
+/// Lê a saída de um processo linha a linha, até o fim. Diferente de
+/// `BufRead::lines()`, uma linha que não é UTF-8 (o `cmd` em português escreve na
+/// página de código 850) não interrompe a leitura: os bytes inválidos viram `�`.
+/// Parar antes do fim perderia o resto e fecharia o pipe de quem ainda escreve.
+pub fn ler_linhas(leitor: impl Read, mut ao_ler: impl FnMut(String)) -> io::Result<()> {
+    let mut leitor = BufReader::new(leitor);
+    let mut bytes = Vec::new();
+    while leitor.read_until(b'\n', &mut bytes)? > 0 {
+        let linha = bytes.strip_suffix(b"\n").unwrap_or(&bytes);
+        let linha = linha.strip_suffix(b"\r").unwrap_or(linha);
+        ao_ler(String::from_utf8_lossy(linha).into_owned());
+        bytes.clear();
+    }
+    Ok(())
+}
+
+/// Lê a saída inteira de um processo. `read_to_string` jogaria tudo fora por
+/// causa de um só byte que não é UTF-8. Se a leitura falhar, fica o que já veio.
+pub fn ler_tudo(mut leitor: impl Read) -> String {
+    let mut bytes = Vec::new();
+    let _ = leitor.read_to_end(&mut bytes);
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
 /// Encerra o processo e tudo o que ele abriu (o Claude pode ter rodado testes).
 pub fn matar_arvore(pid: u32) {
     #[cfg(windows)]
@@ -123,6 +148,18 @@ pub fn matar_arvore(pid: u32) {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn linha_que_nao_e_utf8_nao_interrompe_a_leitura() {
+        let mut linhas = Vec::new();
+        ler_linhas(&b"antes\r\nn\xe3o achei\r\n\nporta ocupada"[..], |l| linhas.push(l)).unwrap();
+        assert_eq!(linhas, ["antes", "n\u{FFFD}o achei", "", "porta ocupada"]);
+    }
+
+    #[test]
+    fn saida_inteira_sobrevive_a_byte_que_nao_e_utf8() {
+        assert_eq!(ler_tudo(&b"n\xe3o achei\nfim"[..]), "n\u{FFFD}o achei\nfim");
+    }
 
     #[test]
     fn segunda_reserva_falha_ate_a_primeira_sair_de_escopo() {
