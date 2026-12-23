@@ -231,6 +231,24 @@ pub fn substituir_secao(markdown: &str, nome: &str, conteudo: &str) -> String {
     }
 }
 
+/// Anota na seção `## Perguntas em aberto` que uma pergunta foi respondida:
+/// `- [x] pergunta → resposta`. Se a pergunta já está na seção (aberta ou com
+/// outra resposta), a linha dela é trocada; senão, entra no fim.
+pub fn anotar_resposta(markdown: &str, pergunta: &str, resposta: &str) -> String {
+    let em_uma_linha = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let nova = format!("- [x] {} → {}", em_uma_linha(pergunta), em_uma_linha(resposta));
+    let chave = normalizar(&em_uma_linha(pergunta));
+    let spec = analisar(markdown);
+    let mut linhas: Vec<String> = spec.texto_da_secao(PERGUNTAS).lines().map(str::to_string).collect();
+    // O texto da pergunta numa linha: sem o marcador e sem a resposta.
+    let da_linha = |l: &str| normalizar(sem_marcador(l).split(" → ").next().unwrap_or(""));
+    match linhas.iter().position(|l| da_linha(l) == chave) {
+        Some(i) => linhas[i] = nova,
+        None => linhas.push(nova),
+    }
+    substituir_secao(markdown, "Perguntas em aberto", linhas.join("\n").trim())
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -273,6 +291,23 @@ mod testes {
     fn cria_secao_que_falta_no_fim() {
         let novo = substituir_secao("# T\n\n## Objetivo\nx\n", "Plano", "p");
         assert!(novo.ends_with("## Plano\n\np\n"));
+    }
+
+    #[test]
+    fn resposta_vira_linha_marcada_na_spec() {
+        // Pergunta que já estava na spec: a linha dela é trocada, no lugar.
+        let md = anotar_resposta(EXEMPLO, "Qual escopo do OAuth?", "email\ne perfil");
+        let s = analisar(&md);
+        assert!(s.perguntas_abertas.is_empty());
+        assert!(md.contains("- [x] Qual escopo do OAuth? → email e perfil\n- [x] Precisa de 2FA? → não"));
+        assert_eq!(s.criterios.len(), 2, "o resto fica como estava");
+        // Pergunta nova: entra no fim. Responder de novo troca a resposta.
+        let md = anotar_resposta(&md, "E sem internet?", "avisa");
+        let md = anotar_resposta(&md, "E sem internet?", "tenta de novo");
+        assert_eq!(md.matches("E sem internet?").count(), 1);
+        assert!(md.contains("- [x] E sem internet? → tenta de novo"));
+        // Sem a seção, ela é criada.
+        assert!(anotar_resposta("# T\n", "A?", "b").contains("## Perguntas em aberto\n\n- [x] A? → b"));
     }
 
     #[test]

@@ -175,6 +175,7 @@ function cartaoTasks(p: ResumoProjeto): HTMLElement {
               h(
                 "div",
                 { class: "botoes" },
+                item.perguntas ? h("span", { class: "selo aviso" }, t("{perguntas} pergunta(s)", { perguntas: item.perguntas })) : null,
                 h(
                   "span",
                   {
@@ -249,7 +250,7 @@ function cartaoContexto(p: ResumoProjeto): HTMLElement {
 function cartaoComoFunciona(): HTMLElement {
   const resumo: Record<string, string> = {
     especificar:
-      t("Você escreve a spec (o Especificador ajuda). Gate: objetivo, critérios testáveis, sem perguntas abertas."),
+      t("O Entrevistador pergunta o que falta no escopo e você escreve a spec (o Especificador ajuda). Gate: objetivo, critérios testáveis, sem perguntas abertas."),
     planejar:
       t("O Planejador propõe arquivos e como testar cada critério. Gate: todo critério coberto e o seu aprovo."),
     implementar:

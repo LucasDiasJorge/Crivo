@@ -59,6 +59,7 @@ export function desenharLateral(): Filho[] {
       "button",
       { class: `lateral-item ${estado.visao?.task.id === item.id ? "ativo" : ""}`, onclick: () => abrirTask(item.id), title: item.id },
       h("span", { class: "nome" }, item.titulo),
+      item.perguntas ? h("span", { class: "conta-perguntas", title: t("{perguntas} pergunta(s) esperando você", { perguntas: item.perguntas }) }, String(item.perguntas)) : null,
       h("span", { class: "etapa-mini" }, nomeEtapa(item.etapa)),
     );
 

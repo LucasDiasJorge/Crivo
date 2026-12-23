@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::equipe::REGRAS;
 use crate::git::Diff;
-use crate::modelo::{ConfigProjeto, DecisaoAchado, Etapa, Papel, Task};
+use crate::modelo::{ConfigProjeto, DecisaoAchado, Etapa, Papel, Pergunta, Proposta, SituacaoPergunta, Task};
 use crate::spec::Spec;
 
 /// O que o dev pediu para um agente fazer. Cada ação pertence a uma etapa
@@ -18,6 +18,8 @@ use crate::spec::Spec;
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Acao {
+    /// Perguntar sobre o escopo antes de escrever a spec.
+    Perguntar,
     Especificar,
     Planejar,
     Implementar,
@@ -35,6 +37,7 @@ impl Acao {
     /// Quem faz.
     pub fn papel(self) -> Papel {
         match self {
+            Acao::Perguntar => Papel::Entrevistador,
             Acao::Especificar => Papel::Especificador,
             Acao::Planejar => Papel::Planejador,
             Acao::Implementar | Acao::CorrigirVerificacao | Acao::CorrigirRevisao | Acao::CorrigirQa => Papel::Desenvolvedor,
@@ -47,7 +50,7 @@ impl Acao {
     /// Em que etapa a ação é permitida. A memória só no fim (pedido do dev).
     pub fn etapa(self) -> Etapa {
         match self {
-            Acao::Especificar => Etapa::Especificar,
+            Acao::Perguntar | Acao::Especificar => Etapa::Especificar,
             Acao::Planejar => Etapa::Planejar,
             Acao::Implementar | Acao::CorrigirVerificacao => Etapa::Implementar,
             Acao::Revisar | Acao::CorrigirRevisao => Etapa::Revisar,
@@ -59,6 +62,7 @@ impl Acao {
     /// Identificador gravado no registro de execuções.
     pub fn id(self) -> &'static str {
         match self {
+            Acao::Perguntar => "perguntar",
             Acao::Especificar => "especificar",
             Acao::Planejar => "planejar",
             Acao::Implementar => "implementar",
@@ -138,17 +142,30 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
     m.push_str(ctx.spec_md.trim());
     m.push_str("\n\n");
     m.push_str(ctx.projetos);
+    bloco_respostas(&mut m, ctx.task);
     bloco_intervencoes(&mut m, ctx.task);
 
     match acao {
-        Acao::Especificar => {
+        Acao::Perguntar => {
+            bloco_decisoes(&mut m, ctx.decisoes);
             bloco_regras(&mut m, ctx.regras_de_negocio);
+            m.push_str("## Pedido\n\nPergunte o que falta decidir no escopo desta task, seguindo a sua skill.\n");
+        }
+        Acao::Especificar => {
+            bloco_decisoes(&mut m, ctx.decisoes);
+            bloco_regras(&mut m, ctx.regras_de_negocio);
+            if let Some(Proposta::Spec { texto, .. }) = &ctx.task.proposta {
+                bloco_proposta(&mut m, texto);
+            }
             m.push_str("## Pedido\n\nReescreva a spec seguindo a sua skill.\n");
         }
         Acao::Planejar => {
             bloco_decisoes(&mut m, ctx.decisoes);
             bloco_regras(&mut m, ctx.regras_de_negocio);
             bloco_ambiente(&mut m, ctx, false);
+            if let Some(Proposta::Plano { texto }) = &ctx.task.proposta {
+                bloco_proposta(&mut m, texto);
+            }
             m.push_str("## Pedido\n\nEscreva o plano de implementação.\n");
         }
         Acao::Implementar => {
@@ -257,6 +274,39 @@ fn bloco_ambiente(m: &mut String, ctx: &Contexto, disponiveis: bool) {
         m.push_str(&format!("Dados de teste (leia o que precisar, não altere): {}\n", ctx.dados.join(", ")));
     }
     m.push('\n');
+}
+
+/// A proposta que ele mesmo escreveu e você ainda não aplicou: quem roda de novo
+/// depois das respostas parte dela, em vez de começar do zero.
+fn bloco_proposta(m: &mut String, texto: &str) {
+    m.push_str(&format!("## Sua proposta anterior (ainda não aplicada: parta dela e mude só o que for preciso)\n\n{}\n\n", texto.trim()));
+}
+
+/// As perguntas que os agentes já fizeram: as respostas valem acima da spec e do
+/// plano, e ninguém repete nem supõe a resposta das que seguem em aberto.
+fn bloco_respostas(m: &mut String, task: &Task) {
+    // Respondida depois da última execução: nenhum agente viu ainda.
+    let ultima = task.execucoes.last().map(|e| e.em.as_str()).unwrap_or("");
+    let (abertas, respondidas): (Vec<&Pergunta>, Vec<&Pergunta>) = task.perguntas.iter().partition(|p| p.aberta());
+    if !respondidas.is_empty() {
+        m.push_str("## Respostas do dev sobre o escopo (valem acima da spec e do plano)\n\n");
+        for p in respondidas {
+            let nova = if p.respondida_em.as_deref().unwrap_or("") >= ultima { " (nova: ajuste o que ela muda no que já foi feito)" } else { "" };
+            let resposta = match p.situacao {
+                SituacaoPergunta::Delegada => "o dev deixou a escolha com você: decida pelo mais simples e diga no JSON o que escolheu",
+                _ => p.resposta.trim(),
+            };
+            m.push_str(&format!("- [{}]{nova} {} → {resposta}\n", p.id, p.texto));
+        }
+        m.push('\n');
+    }
+    if !abertas.is_empty() {
+        m.push_str("## Perguntas ainda sem resposta (não repita nem suponha a resposta)\n\n");
+        for p in abertas {
+            m.push_str(&format!("- [{}] {}\n", p.id, p.texto));
+        }
+        m.push('\n');
+    }
 }
 
 /// Suas intervenções ativas e as pendências em aberto. Valem acima do plano:
@@ -377,6 +427,27 @@ mod testes {
     }
 
     #[test]
+    fn respostas_vao_para_o_prompt_de_todos_e_as_abertas_nao_se_repetem() {
+        let mut task = Task { id: "001-a".into(), titulo: "A".into(), ..Default::default() };
+        for q in ["Quem aprova?", "Guarda o histórico?", "E no app?"] {
+            task.nova_pergunta(Papel::Entrevistador, q, "", vec![]);
+        }
+        task.perguntas[0].situacao = SituacaoPergunta::Respondida;
+        task.perguntas[0].resposta = "Só o admin".into();
+        task.perguntas[0].respondida_em = Some("2026-01-01T10:00:00-03:00".into());
+        task.perguntas[1].situacao = SituacaoPergunta::Delegada;
+        let s = spec::analisar("");
+        let config = ConfigProjeto::default();
+        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "" };
+        for acao in [Acao::Perguntar, Acao::Especificar, Acao::Planejar, Acao::Implementar, Acao::Revisar, Acao::Qa] {
+            let m = mensagem(acao, &ctx);
+            assert!(m.contains("[Q1] (nova: ajuste o que ela muda no que já foi feito) Quem aprova? → Só o admin"), "{acao:?}: {m}");
+            assert!(m.contains("Guarda o histórico? → o dev deixou a escolha com você"), "{acao:?}");
+            assert!(m.contains("- [Q3] E no app?\n"), "{acao:?}");
+        }
+    }
+
+    #[test]
     fn decisoes_sem_entradas_nao_entram() {
         let mut m = String::new();
         bloco_decisoes(&mut m, "# Decisões\n\nExplicação do arquivo.\n");
@@ -412,5 +483,6 @@ mod testes {
     fn memoria_so_na_etapa_concluida() {
         assert_eq!(Acao::Memoria.etapa(), Etapa::Concluida);
         assert_eq!(Acao::CorrigirQa.papel(), Papel::Desenvolvedor);
+        assert_eq!((Acao::Perguntar.papel(), Acao::Perguntar.etapa()), (Papel::Entrevistador, Etapa::Especificar));
     }
 }

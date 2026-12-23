@@ -13,9 +13,10 @@ import { atalhosDaSpec } from "../../../src/componentes/editor-visual.js";
 import { barraEtapas } from "../../../src/componentes/etapas.js";
 import { cartaoGate } from "../../../src/componentes/gate.js";
 import { faixaPendencias } from "../../../src/componentes/pendencias.js";
+import { cartaoPerguntas } from "../../../src/componentes/perguntas.js";
 import { custo, dataCurta, h } from "../../../src/dom.js";
 import { renderizarMarkdown } from "../../../src/markdown.js";
-import type { Acao, Achado, AjusteCriterio, ResultadoCriterio, TipoPendencia, VisaoTask } from "../../../src/tipos.js";
+import type { Acao, Achado, AjusteCriterio, Pergunta, ResultadoCriterio, RespostaPergunta, TipoPendencia, VisaoTask } from "../../../src/tipos.js";
 import { ETAPAS, indiceEtapa, NOME_SEVERIDADE } from "../../../src/tipos.js";
 import { pc } from "../api.js";
 import { definir, estado, pasta } from "../estado.js";
@@ -111,6 +112,28 @@ const acoesPendencias = {
   tirarNota: (id: string) => void trocarTask(() => pc.desativarNota(pasta(), estado.visao!.task.id, id)),
 };
 
+/** Salva as respostas às perguntas dos agentes; com `continuar`, roda o agente da etapa. */
+async function responderPerguntas(respostas: RespostaPergunta[], continuar: boolean): Promise<void> {
+  try {
+    definir({ visao: await pc.responderPerguntas(pasta(), estado.visao!.task.id, respostas) });
+  } catch (erro) {
+    avisarErro(erro);
+    return;
+  }
+  if (continuar) await rodar(...ACAO_DA_ETAPA[estado.visao!.task.etapa]);
+  else avisar(t("Respostas salvas na spec."));
+}
+
+/** O nome de quem perguntou (o celular não carrega a equipe). */
+const NOME_DO_AGENTE: Partial<Record<Pergunta["papel"], string>> = {
+  entrevistador: t("Entrevistador"),
+  especificador: t("Especificador"),
+  planejador: t("Planejador"),
+  desenvolvedor: t("Desenvolvedor"),
+  revisor: t("Revisor"),
+  qa: t("QA"),
+};
+
 async function adiarChecagem(descricao: string): Promise<void> {
   const r = await perguntarPendencia(t("Não travar \"{descricao}\"", { descricao }));
   if (r) await trocarTask(() => pc.adiarChecagem(pasta(), estado.visao!.task.id, descricao, r.tipo, r.texto));
@@ -148,6 +171,7 @@ export function telaTask(): HTMLElement {
     barraEtapas(v.task.etapa),
     h("p", { class: "pequeno-texto" }, `${v.task.id} · ${custo(v.custo_usd)}${v.task.origem ? ` · ${v.task.origem.chave}` : ""}`),
     faixaPendencias(v, acoesPendencias, estado.acompanhando),
+    cartaoPerguntas(v, { responder: (r, continuar) => void responderPerguntas(r, continuar), nomeDoAgente: (papel) => NOME_DO_AGENTE[papel] ?? papel }, estado.acompanhando),
     cartaoGate(v.gate, adiarChecagem),
     v.task.proposta ? cartaoProposta(v) : null,
     painelDaEtapa(v),
@@ -194,12 +218,15 @@ function cartaoProposta(v: VisaoTask): HTMLElement | null {
 /** O botão do agente da etapa, com a instrução extra opcional. */
 function cartaoAgente(v: VisaoTask): HTMLElement {
   const [acao, rotulo] = ACAO_DA_ETAPA[v.task.etapa];
+  const perguntar: [Acao, string] = ["perguntar", t("Perguntar sobre o escopo")];
   const instrucao = h("input", { type: "text", placeholder: t("Instrução extra (opcional)") });
   return h(
     "section",
     { class: "cartao" },
     instrucao,
     h("button", { class: "botao primario largo", disabled: estado.acompanhando, onclick: () => rodar(acao, rotulo, instrucao.value) }, rotulo),
+    // Antes da spec, o Entrevistador pergunta o que falta decidir.
+    v.task.etapa === "especificar" ? h("button", { class: "botao secundario largo", disabled: estado.acompanhando, onclick: () => rodar(...perguntar, instrucao.value) }, perguntar[1]) : null,
   );
 }
 

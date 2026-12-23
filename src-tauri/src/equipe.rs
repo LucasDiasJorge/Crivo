@@ -6,7 +6,7 @@
 //! - as **ferramentas** que ele pode usar (o Revisor não edita código, por exemplo);
 //! - o **modelo** padrão (ajustável por projeto, como a ferramenta).
 //!
-//! Os seis primeiros trabalham nas etapas da task. Os dois últimos trabalham no
+//! Os sete primeiros trabalham nas etapas da task. Os dois últimos trabalham no
 //! projeto (tela "Análises do projeto", em `analises.rs`).
 //!
 //! Os arquivos de skill e schema são embutidos no binário com `include_str!`:
@@ -59,7 +59,20 @@ pub const PROIBIDOS: &[&str] = &[
 ];
 
 /// A equipe inteira, na ordem em que aparece no fluxo.
-pub const EQUIPE: [Perfil; 8] = [
+pub const EQUIPE: [Perfil; 9] = [
+    Perfil {
+        papel: Papel::Entrevistador,
+        nome: "Entrevistador",
+        prefixo: "ENT",
+        descricao: "Antes da spec, pergunta o que falta decidir no escopo: limites, casos de borda, dados e integrações.",
+        skill: "perguntar",
+        skill_padrao: include_str!("../skills/perguntar.md"),
+        schema: include_str!("../schemas/perguntar.json"),
+        ferramentas: &["Read", "Glob", "Grep"],
+        edita_codigo: false,
+        modelo_padrao: "sonnet",
+        recebe_ambiente: false,
+    },
     Perfil {
         papel: Papel::Especificador,
         nome: "Especificador",
@@ -219,6 +232,19 @@ mod testes {
             let v: serde_json::Value = serde_json::from_str(p.schema).unwrap_or_else(|e| panic!("schema de {}: {e}", p.nome));
             assert_eq!(v["type"], "object", "schema de {} precisa ser um objeto", p.nome);
         }
+    }
+
+    #[test]
+    fn quem_trabalha_nas_etapas_pode_perguntar() {
+        // Do Entrevistador ao QA, a resposta tem o campo `perguntas`, obrigatório
+        // (o agente precisa pensar nele). O Arquivista e as análises não perguntam.
+        for p in &EQUIPE {
+            let v: serde_json::Value = serde_json::from_str(p.schema).unwrap();
+            let pergunta = !matches!(p.papel, Papel::Arquivista | Papel::Harness | Papel::Analista);
+            assert_eq!(v["properties"]["perguntas"].is_object(), pergunta, "{}", p.nome);
+            assert_eq!(v["required"].as_array().unwrap().iter().any(|r| r == "perguntas"), pergunta, "{}", p.nome);
+        }
+        assert!(REGRAS.contains("`perguntas`"));
     }
 
     #[test]

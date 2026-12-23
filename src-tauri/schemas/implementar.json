@@ -4,8 +4,22 @@
     "resumo": { "type": "string" },
     "arquivos_alterados": { "type": "array", "items": { "type": "string" } },
     "testes_rodados": { "type": "string" },
-    "pendencias": { "type": "array", "items": { "type": "string" } }
+    "pendencias": { "type": "array", "items": { "type": "string" } },
+    "perguntas": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "properties": {
+          "texto": { "type": "string", "description": "Uma dúvida só, em uma frase" },
+          "motivo": { "type": "string", "description": "O que muda na entrega conforme a resposta" },
+          "opcoes": { "type": "array", "items": { "type": "string" }, "maxItems": 4, "description": "Respostas prontas, a recomendada primeiro" }
+        },
+        "required": ["texto", "motivo", "opcoes"],
+        "additionalProperties": false
+      }
+    }
   },
-  "required": ["resumo", "arquivos_alterados", "testes_rodados", "pendencias"],
+  "required": ["resumo", "arquivos_alterados", "testes_rodados", "pendencias", "perguntas"],
   "additionalProperties": false
 }

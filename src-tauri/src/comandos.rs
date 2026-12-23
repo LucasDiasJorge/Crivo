@@ -29,7 +29,7 @@ use crate::biblioteca::Conceito;
 use crate::equipe::VisaoAgente;
 use crate::erro::{Erro, Resultado};
 use crate::fluxo::{self, VisaoTask};
-use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ItemMemoria, Papel, TipoPendencia};
+use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ItemMemoria, Papel, RespostaPergunta, TipoPendencia};
 use crate::processo::ProcessoAtual;
 use crate::projeto::{self, ResumoProjeto};
 use crate::prompts::Acao;
@@ -327,6 +327,12 @@ pub fn resolver_pendencia(pasta: String, task_id: String, pendencia_id: String, 
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn intervir(pasta: String, task_id: String, texto: String, na_spec: bool) -> Resultado<VisaoTask> {
     fluxo::intervir(&armazem::validar_projeto(&pasta)?, &task_id, &texto, na_spec)
+}
+
+/// Suas respostas às perguntas dos agentes sobre o escopo.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn responder_perguntas(pasta: String, task_id: String, respostas: Vec<RespostaPergunta>) -> Resultado<VisaoTask> {
+    fluxo::responder_perguntas(&armazem::validar_projeto(&pasta)?, &task_id, &respostas)
 }
 
 #[tauri::command(async, rename_all = "snake_case")]

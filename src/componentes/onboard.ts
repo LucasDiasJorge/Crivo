@@ -43,6 +43,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     titulo: t("O fluxo de uma task"),
     texto: t("Especificar, Planejar, Implementar, Revisar, QA e Concluída. Cada etapa só termina quando o gate dela passa."),
     itens: [
+      { nome: t("Perguntas sobre o escopo"), texto: t("Em Especificar, o Entrevistador pergunta o que falta decidir antes da spec. Os outros agentes também perguntam em vez de supor: escolha uma resposta, escreva a sua ou deixe com o agente, no cartão logo abaixo das etapas.") },
       { nome: t("Gates"), texto: t("Checagens locais, que não gastam token. Dá para pular um gate, mas com uma justificativa, que fica no histórico.") },
       { nome: t("Spec sem sintaxe"), texto: t("Escreva direto no documento formatado, sem lidar com a sintaxe do Markdown. + Critério e + Pergunta põem o item no lugar certo, e tudo salva sozinho.") },
       { nome: t("Correção em um botão"), texto: t("Teste falhou, achado aceito ou critério reprovado: o Desenvolvedor recebe só o que precisa corrigir.") },

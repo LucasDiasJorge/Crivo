@@ -153,6 +153,7 @@ export function telaTasks(): HTMLElement {
         "button",
         { class: "item-toque", onclick: () => void abrirTask(item.id) },
         h("span", { class: "nome" }, item.titulo),
+        item.perguntas ? h("span", { class: "conta-perguntas", title: t("{perguntas} pergunta(s) esperando você", { perguntas: item.perguntas }) }, String(item.perguntas)) : null,
         h("span", { class: "etapa-mini" }, nomeEtapa(item.etapa)),
       ),
     );

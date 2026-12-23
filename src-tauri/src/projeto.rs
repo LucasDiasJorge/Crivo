@@ -46,6 +46,8 @@ pub struct ItemTask {
     pub etapa: Etapa,
     pub criada_em: String,
     pub custo_usd: f64,
+    /// Perguntas dos agentes esperando a sua resposta.
+    pub perguntas: usize,
 }
 
 /// O que a tela do projeto mostra.
@@ -87,7 +89,7 @@ pub fn resumo(pasta: &Path) -> ResumoProjeto {
     let decisoes = armazem::ler_ou_vazio(&armazem::arquivo_decisoes(pasta)).lines().filter(|l| l.starts_with("## ")).count();
     let tasks = armazem::listar_tasks(pasta)
         .into_iter()
-        .map(|t| ItemTask { custo_usd: t.custo_total(), id: t.id, titulo: t.titulo, etapa: t.etapa, criada_em: t.criada_em })
+        .map(|t| ItemTask { custo_usd: t.custo_total(), perguntas: t.perguntas_abertas(), id: t.id, titulo: t.titulo, etapa: t.etapa, criada_em: t.criada_em })
         .collect();
     let mut config = armazem::ler_config(pasta);
     if !preparado && config.comando_teste.is_empty() {

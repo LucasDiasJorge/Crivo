@@ -69,6 +69,15 @@ pub fn avaliar(task: &Task, spec: &Spec, config: &ConfigProjeto, fatos: &Fatos) 
         Etapa::Qa => gate_qa(task, spec),
         Etapa::Concluida => Vec::new(),
     };
+    // Em qualquer etapa: um agente perguntou e está esperando você.
+    if !task.perguntas.is_empty() && task.etapa != Etapa::Concluida {
+        let abertas = task.perguntas_abertas();
+        checagens.push(bloqueia(
+            "Perguntas dos agentes respondidas",
+            abertas == 0,
+            format!("{abertas} pergunta(s) esperando você. Responda no cartão de perguntas ou deixe o agente decidir."),
+        ));
+    }
     // Do Implementar ao QA, onde há código mudando, a Constituição é conferida.
     if (Etapa::Implementar..=Etapa::Qa).contains(&task.etapa) {
         checagens.extend(gate_constituicao(fatos));
@@ -404,6 +413,19 @@ mod testes {
     fn palavra_inteira_nao_confunde_melhoria_com_melhor() {
         assert!(contem_palavra("ficou melhor assim", "melhor"));
         assert!(!contem_palavra("melhoria de busca", "melhor"));
+    }
+
+    #[test]
+    fn pergunta_de_agente_sem_resposta_bloqueia_em_qualquer_etapa() {
+        let mut t = task_em(Etapa::Especificar);
+        t.nova_pergunta(crate::modelo::Papel::Entrevistador, "Vale para o app também?", "", vec![]);
+        let aberta = |t: &Task| avaliar(t, &spec_boa(), &ConfigProjeto::default(), &Fatos::default());
+        assert!(!aberta(&t).passou);
+        t.etapa = Etapa::Planejar;
+        t.plano_aprovado = true;
+        assert!(!aberta(&t).passou, "a pergunta segue com a task");
+        t.perguntas[0].situacao = crate::modelo::SituacaoPergunta::Delegada;
+        assert!(aberta(&t).passou, "deixar o agente decidir também resolve");
     }
 
     #[test]

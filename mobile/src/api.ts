@@ -17,6 +17,7 @@ import type {
   DecisaoAchado,
   ItemExterno,
   ItemMemoria,
+  RespostaPergunta,
   ResumoProjeto,
   TipoPendencia,
   VisaoAnalises,
@@ -218,6 +219,7 @@ export const pc = {
   resolverPendencia: (pasta: string, task_id: string, pendencia_id: string, resolucao: string) =>
     chamar<VisaoTask>("resolver_pendencia", { pasta, task_id, pendencia_id, resolucao }),
   intervir: (pasta: string, task_id: string, texto: string, na_spec: boolean) => chamar<VisaoTask>("intervir", { pasta, task_id, texto, na_spec }),
+  responderPerguntas: (pasta: string, task_id: string, respostas: RespostaPergunta[]) => chamar<VisaoTask>("responder_perguntas", { pasta, task_id, respostas }),
   desativarNota: (pasta: string, task_id: string, nota_id: string) => chamar<VisaoTask>("desativar_nota", { pasta, task_id, nota_id }),
   // O projeto: Entrada (Jira/GitHub), análises e a aparência do PC
   /** A Entrada (Jira/GitHub) deste projeto; o PC busca na hora se a janela dele estiver em outro. */

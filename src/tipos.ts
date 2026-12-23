@@ -12,6 +12,7 @@ import { t } from "./i18n.js";
 export type Etapa =
   "especificar" | "planejar" | "implementar" | "revisar" | "qa" | "concluida";
 export type Papel =
+  | "entrevistador"
   | "especificador"
   | "planejador"
   | "desenvolvedor"
@@ -21,6 +22,7 @@ export type Papel =
   | "harness"
   | "analista";
 export type Acao =
+  | "perguntar"
   | "especificar"
   | "planejar"
   | "implementar"
@@ -269,6 +271,33 @@ export interface Task {
   origem: VinculoExterno | null;
   pendencias: Pendencia[];
   notas: Nota[];
+  /** O que os agentes perguntaram sobre o escopo (Q1, Q2…). */
+  perguntas: Pergunta[];
+  /** O que o Entrevistador entendeu da task ("" se ainda não rodou). */
+  entendimento: string;
+}
+
+/** Uma dúvida de escopo que um agente mandou para você. */
+export interface Pergunta {
+  id: string;
+  papel: Papel;
+  etapa: Etapa;
+  texto: string;
+  /** O que muda na entrega conforme a resposta. */
+  motivo: string;
+  /** Respostas prontas, a recomendada primeiro. */
+  opcoes: string[];
+  situacao: "aberta" | "respondida" | "delegada";
+  resposta: string;
+  criada_em: string;
+  respondida_em: string | null;
+}
+
+/** A sua resposta (`delegar`: o agente decide, e `resposta` é ignorada). */
+export interface RespostaPergunta {
+  id: string;
+  resposta: string;
+  delegar: boolean;
 }
 
 /** Algo que ficou para depois sem travar a task (P1, P2…). */
@@ -561,6 +590,8 @@ export interface ItemTask {
   etapa: Etapa;
   criada_em: string;
   custo_usd: number;
+  /** Perguntas dos agentes esperando a sua resposta. */
+  perguntas: number;
 }
 
 export interface ResumoProjeto {

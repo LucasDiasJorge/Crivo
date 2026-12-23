@@ -80,12 +80,14 @@ Especificar ──▶ Planejar ──▶ Implementar ──▶ Revisar ──▶
 
 | Etapa | Quem trabalha | O gate (checagens locais, sem IA) |
 |---|---|---|
-| **Especificar** | Você + Especificador | Objetivo escrito · ≥ 1 critério `CA-xx` · todo critério com texto · ids únicos · nenhuma pergunta em aberto · *(aviso)* termos vagos ("rápido", "fácil"…) e "então…" ausente · *(aviso)* fora do escopo vazio |
+| **Especificar** | Entrevistador + você + Especificador | Objetivo escrito · ≥ 1 critério `CA-xx` · todo critério com texto · ids únicos · nenhuma pergunta em aberto · *(aviso)* termos vagos ("rápido", "fácil"…) e "então…" ausente · *(aviso)* fora do escopo vazio |
 | **Planejar** | Planejador + você | Plano escrito · todo critério citado no plano (como será testado) · **você aprovou** (o aprovo cai sozinho se o plano mudar) |
 | **Implementar** | Desenvolvedor (ou você) | O comando de teste do projeto passou, rodado pelo app, **depois** da última mudança de código |
 | **Revisar** | Revisor | Revisão feita · nenhum achado `bloqueia` em aberto · achados aceitos já corrigidos (rodada nova) · nota mínima · revisão mais nova que o código |
 | **QA** | QA | Todo critério testado · todos passaram · toda linha com evidência · QA mais novo que o código |
 | **Concluída** | Você | — O commit e o PR são seus. Aqui, e só aqui, a memória do projeto pode crescer |
+
+Em qualquer etapa, uma [pergunta de agente](#perguntas-sobre-o-escopo) sem resposta também trava o gate.
 
 Pular um gate é possível, com **justificativa escrita**, que fica no histórico da task.
 
@@ -94,6 +96,19 @@ Pular um gate é possível, com **justificativa escrita**, que fica no históric
 - a etapa **seguinte** avança (com o gate, como o botão do rodapé).
 
 **Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores).
+
+## Perguntas sobre o escopo
+
+Os agentes perguntam em vez de supor. Uma pergunta existe quando a resposta muda o que vai ser entregue e não está na spec, nas decisões nem no código.
+
+- **Antes da spec**, o **Entrevistador** lê o rascunho (poucas linhas já bastam) e o código e faz de 3 a 7 perguntas: resultado, quem usa, limites, casos de borda e erros, dados que já existem, integrações, exigências. Ele também diz o que entendeu da task, para você conferir. Se o escopo já está fechado, não pergunta nada.
+- **Nas outras etapas**, o Especificador, o Planejador, o Desenvolvedor, o Revisor e o QA mandam as dúvidas junto com o trabalho (até 5 por vez): uma escolha que só apareceu no código, um comportamento que a spec não decide, um critério que dá para ler de dois jeitos.
+
+O cartão **Perguntas sobre o escopo** fica logo abaixo das etapas, no PC e no celular. Cada pergunta diz por que importa e traz respostas prontas, a recomendada primeiro. Você escolhe uma, escreve a sua ou clica em **O agente decide** (ele fica com o mais simples e diz o que escolheu). Depois:
+- **Responder e…** (escrever a spec, refazer o plano, ajustar o código, conforme a etapa) salva e roda o agente da etapa já com as respostas;
+- **Só salvar** guarda o que você respondeu até ali.
+
+Cada resposta vai para `## Perguntas em aberto` da spec (`- [x] pergunta → resposta`) e para o prompt de todos os agentes, acima da spec e do plano. **Mudar** troca uma resposta já dada. Para um agente perguntar mais ou menos, use os artigos dele (**Equipe** › **Abrir**) ou personalize a skill.
 
 ## Intervir, pendências e rejeições
 
@@ -136,6 +151,7 @@ Testado de ponta a ponta (haiku, US$ 0,0044): o app subiu um servidor de exemplo
 
 | Agente | Faz | Ferramentas | Edita código? | Modelo padrão |
 |---|---|---|---|---|
+| Entrevistador | Pergunta o que falta decidir no escopo, antes da spec | Read, Glob, Grep | não | sonnet |
 | Especificador | Reescreve o rascunho em spec SDD | Read, Glob, Grep | não | sonnet |
 | Planejador | Abordagem, arquivos, um teste por critério | Read, Glob, Grep | não | sonnet |
 | Desenvolvedor | Implementa e corrige | Read, Glob, Grep, Edit, Write, Bash | **sim** | sonnet |

@@ -8,9 +8,10 @@
 import { api } from "./api.js";
 import { avisar, avisarErro } from "./componentes/avisos.js";
 import { confirmar, perguntar, perguntarMais } from "./componentes/dialogo.js";
+import { salvarSpecPendente } from "./componentes/editor.js";
 import { abrirPainel, fecharPainel } from "./componentes/execucao.js";
 import { definir, estado, pastaAtual, type Tela, visaoAtual } from "./estado.js";
-import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, TipoPendencia, VisaoTask } from "./tipos.js";
+import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, RespostaPergunta, TipoPendencia, VisaoTask } from "./tipos.js";
 import type { Etapa } from "./tipos.js";
 import { ETAPAS, indiceEtapa, nomeEtapa } from "./tipos.js";
 import { t } from "./i18n.js";
@@ -76,7 +77,7 @@ export async function abrirArquivo(relativo: string): Promise<void> {
 export async function novaTask(): Promise<void> {
   const titulo = await perguntar({
     titulo: t("Nova task"),
-    texto: t("Um título curto. A spec você escreve em seguida (ou pede ao Especificador)."),
+    texto: t("Um título curto. Em seguida você rascunha a spec, e o Entrevistador pergunta o que falta decidir."),
     campo: t("Título"),
     confirmar: t("Criar"),
   });
@@ -92,6 +93,9 @@ export async function abrirTask(id: string): Promise<void> {
   await tentar(async () => mostrarTask(await api.abrirTask(pastaAtual(), id)));
 }
 
+/** Quantas perguntas dos agentes esperam você nesta task. */
+const perguntasAbertas = (v: VisaoTask): number => v.task.perguntas.filter((p) => p.situacao === "aberta").length;
+
 /** Põe a task na tela e mantém a lista da barra lateral em dia. */
 function mostrarTask(visao: VisaoTask): void {
   const projeto = estado.projeto;
@@ -100,6 +104,7 @@ function mostrarTask(visao: VisaoTask): void {
     if (item) {
       item.etapa = visao.task.etapa;
       item.custo_usd = visao.custo_usd;
+      item.perguntas = perguntasAbertas(visao);
     }
   }
   definir({ visao, tela: "task", etapaVista: null });
@@ -177,6 +182,7 @@ export async function aprovarPlano(aprovado: boolean): Promise<void> {
 // --- Execuções (IA e testes) -------------------------------------------------
 
 const TITULOS: Record<Acao, string> = {
+  perguntar: t("Entrevistador lendo o rascunho"),
   especificar: t("Especificador revisando a spec"),
   planejar: t("Planejador escrevendo o plano"),
   implementar: t("Desenvolvedor implementando"),
@@ -202,7 +208,8 @@ async function comPainel(titulo: string, fn: () => Promise<VisaoTask>): Promise<
     const visao = await fn();
     definir({ executando: null }, false);
     mostrarTask(visao);
-    avisar(t("Pronto."));
+    const perguntas = perguntasAbertas(visao);
+    avisar(perguntas ? t("Pronto. {perguntas} pergunta(s) esperando você.", { perguntas }) : t("Pronto."));
   } catch (erro) {
     definir({ executando: null }, false);
     avisarErro(erro);
@@ -373,6 +380,22 @@ export async function intervir(): Promise<void> {
   mostrarTask(v);
   avisar(t("Intervenção registrada."));
   if (repetir) await executarAcao(repetir.acao, repetir.instrucao);
+}
+
+/** O agente que continua o trabalho de cada etapa depois das suas respostas. */
+const ACAO_DA_ETAPA: Partial<Record<Etapa, Acao>> = { especificar: "especificar", planejar: "planejar", implementar: "implementar", revisar: "revisar", qa: "qa" };
+
+/** Salva as respostas às perguntas dos agentes; com `continuar`, roda o agente da etapa já com elas. */
+export async function responderPerguntas(respostas: RespostaPergunta[], continuar: boolean): Promise<void> {
+  const v = await tentar(async () => {
+    await salvarSpecPendente(); // as respostas também vão para o spec.md
+    return api.responderPerguntas(pastaAtual(), visaoAtual().task.id, respostas);
+  });
+  if (!v) return;
+  mostrarTask(v);
+  const acao = ACAO_DA_ETAPA[v.task.etapa];
+  if (continuar && acao) await executarAcao(acao);
+  else avisar(t("Respostas salvas na spec."));
 }
 
 export async function gravarMemoria(itens: ItemMemoria[]): Promise<boolean> {

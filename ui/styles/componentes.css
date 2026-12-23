@@ -1267,6 +1267,80 @@ details.cartao[open] > summary {
   align-items: center;
 }
 
+/* Cartão "Perguntas sobre o escopo" (componentes/perguntas.ts) */
+.perguntas {
+  margin: 0 0 var(--e4);
+}
+
+.perguntas .entendimento {
+  margin: 0;
+  color: var(--texto-2);
+}
+
+.lista-perguntas,
+.lista-respondidas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lista-perguntas > li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--e4) 0;
+  border-top: 1px solid var(--borda);
+}
+
+.lista-perguntas textarea {
+  width: 100%;
+  min-height: 0;
+  resize: vertical;
+  field-sizing: content;
+}
+
+.opcoes-pergunta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.opcoes-pergunta .filtro {
+  text-align: left;
+}
+
+/* Deixar com o agente não é uma resposta: aparece como uma saída à parte. */
+.opcoes-pergunta .delegar:not(.escolhido) {
+  border-style: dashed;
+}
+
+.lista-respondidas > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--e3);
+  padding: var(--e2) 0;
+}
+
+.lista-respondidas strong {
+  display: block;
+}
+
+/* Quantas perguntas esperam você, na lista de tasks. */
+.conta-perguntas {
+  flex-shrink: 0;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--destaque-suave);
+  color: var(--texto);
+  font-size: var(--tamanho-pp);
+  line-height: 18px;
+  text-align: center;
+}
+
 /* Um botão que parece link (ex.: "Não travar…" no gate). */
 .link-acao {
   display: block;

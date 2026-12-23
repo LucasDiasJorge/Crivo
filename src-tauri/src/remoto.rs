@@ -30,7 +30,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 use crate::erro::Resultado;
-use crate::modelo::{AjusteCriterio, DecisaoAchado, ItemMemoria, TipoPendencia};
+use crate::modelo::{AjusteCriterio, DecisaoAchado, ItemMemoria, RespostaPergunta, TipoPendencia};
 use crate::processo::ProcessoAtual;
 use crate::prompts::Acao;
 use crate::{aparelhos, armazem, comandos, fluxo, projeto, regra};
@@ -426,6 +426,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             &arg::<String>(args, "resolucao").unwrap_or_default(),
         )),
         "intervir" => json_de(fluxo::intervir(&projeto_permitido(app, args)?, &task_id, &arg::<String>(args, "texto")?, arg::<bool>(args, "na_spec").unwrap_or(false))),
+        "responder_perguntas" => json_de(fluxo::responder_perguntas(&projeto_permitido(app, args)?, &task_id, &arg::<Vec<RespostaPergunta>>(args, "respostas")?)),
         "desativar_nota" => json_de(fluxo::desativar_nota(&projeto_permitido(app, args)?, &task_id, &arg::<String>(args, "nota_id")?)),
         // Para o celular ficar com a cara do PC (mesmo tema e modo).
         "ler_aparencia" => json_de(Ok(crate::aparencia::ler(&app.path().app_config_dir()?))),

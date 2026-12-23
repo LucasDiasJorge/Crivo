@@ -18,6 +18,7 @@ import { localDoIdioma, t, traduzir } from "../i18n.js";
 
 /** Exemplos de artigo por papel, para o campo vazio dar uma ideia. */
 const EXEMPLOS_DE_ARTIGO: Record<Papel, string> = {
+  entrevistador: t("Sempre pergunte o que acontece com os dados que já existem."),
   especificador: t("Todo critério traz um exemplo com valores concretos."),
   planejador: t("Todo plano diz qual teste será escrito primeiro."),
   desenvolvedor: t("Escreva o teste antes do código e mostre-o falhando.\nSem unwrap() ou expect() fora dos testes."),

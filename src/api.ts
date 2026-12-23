@@ -37,6 +37,7 @@ import type {
   Papel,
   ProjetoDaTask,
   PromptMontado,
+  RespostaPergunta,
   ResumoProjeto,
   VisaoAmbiente,
   VisaoBiblioteca,
@@ -252,6 +253,9 @@ export const api = {
     chamar<VisaoTask>("resolver_pendencia", { pasta, task_id, pendencia_id, resolucao }),
   intervir: (pasta: string, task_id: string, texto: string, na_spec: boolean) =>
     chamar<VisaoTask>("intervir", { pasta, task_id, texto, na_spec }),
+  /** Suas respostas às perguntas dos agentes sobre o escopo. */
+  responderPerguntas: (pasta: string, task_id: string, respostas: RespostaPergunta[]) =>
+    chamar<VisaoTask>("responder_perguntas", { pasta, task_id, respostas }),
   desativarNota: (pasta: string, task_id: string, nota_id: string) =>
     chamar<VisaoTask>("desativar_nota", { pasta, task_id, nota_id }),
   gravarMemoria: (pasta: string, task_id: string, itens: ItemMemoria[]) =>

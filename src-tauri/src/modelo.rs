@@ -85,6 +85,8 @@ impl Etapa {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum Papel {
+    /// Antes da spec: pergunta o que falta decidir no escopo.
+    Entrevistador,
     Especificador,
     Planejador,
     Desenvolvedor,
@@ -294,6 +296,73 @@ pub struct Task {
     pub pendencias: Vec<Pendencia>,
     /// Suas intervenções no meio da task (N1, N2…): vão no prompt de todos.
     pub notas: Vec<Nota>,
+    /// O que os agentes perguntaram a você sobre o escopo (Q1, Q2…).
+    pub perguntas: Vec<Pergunta>,
+    /// O que o Entrevistador entendeu da task, para você conferir.
+    pub entendimento: String,
+}
+
+/// Em que pé está uma pergunta de um agente.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SituacaoPergunta {
+    /// Esperando você: trava o gate da etapa.
+    #[default]
+    Aberta,
+    Respondida,
+    /// Você deixou a escolha com o agente (ele decide e diz o que escolheu).
+    Delegada,
+}
+
+/// Uma dúvida de escopo que um agente mandou para você em vez de supor. A
+/// resposta vai para a spec (`## Perguntas em aberto`, como `[x]`) e para o
+/// prompt de todos, acima do plano.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Pergunta {
+    /// `Q1`, `Q2`…
+    pub id: String,
+    /// Quem perguntou.
+    pub papel: Papel,
+    /// Em que etapa.
+    pub etapa: Etapa,
+    pub texto: String,
+    /// O que muda na entrega conforme a resposta.
+    #[serde(default)]
+    pub motivo: String,
+    /// Respostas prontas para escolher (a recomendada primeiro). Pode ser vazia.
+    #[serde(default)]
+    pub opcoes: Vec<String>,
+    #[serde(default)]
+    pub situacao: SituacaoPergunta,
+    #[serde(default)]
+    pub resposta: String,
+    pub criada_em: String,
+    #[serde(default)]
+    pub respondida_em: Option<String>,
+}
+
+impl Pergunta {
+    pub fn aberta(&self) -> bool {
+        self.situacao == SituacaoPergunta::Aberta
+    }
+
+    /// A resposta como aparece na spec e no prompt.
+    pub fn resposta_escrita(&self) -> &str {
+        match self.situacao {
+            SituacaoPergunta::Delegada => "a critério do agente",
+            _ => self.resposta.trim(),
+        }
+    }
+}
+
+/// A sua resposta a uma pergunta (o que a tela manda).
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct RespostaPergunta {
+    pub id: String,
+    pub resposta: String,
+    /// Deixar o agente decidir (aí `resposta` é ignorada).
+    pub delegar: bool,
 }
 
 /// De onde vem uma pendência.
@@ -602,6 +671,35 @@ impl Task {
         id
     }
 
+    /// Quantas perguntas dos agentes esperam a sua resposta.
+    pub fn perguntas_abertas(&self) -> usize {
+        self.perguntas.iter().filter(|p| p.aberta()).count()
+    }
+
+    /// Guarda uma pergunta de um agente. Repetida (mesmo texto, já respondida ou
+    /// não) ou vazia não entra. Devolve se entrou.
+    pub fn nova_pergunta(&mut self, papel: Papel, texto: &str, motivo: &str, opcoes: Vec<String>) -> bool {
+        // Uma linha só: a pergunta também vai para uma linha da spec.
+        let texto = texto.split_whitespace().collect::<Vec<_>>().join(" ");
+        let chave = crate::spec::normalizar(&texto);
+        if texto.is_empty() || self.perguntas.iter().any(|p| crate::spec::normalizar(&p.texto) == chave) {
+            return false;
+        }
+        self.perguntas.push(Pergunta {
+            id: format!("Q{}", self.perguntas.len() + 1),
+            papel,
+            etapa: self.etapa,
+            texto,
+            motivo: motivo.trim().to_string(),
+            opcoes: opcoes.into_iter().map(|o| o.trim().to_string()).filter(|o| !o.is_empty()).collect(),
+            situacao: SituacaoPergunta::Aberta,
+            resposta: String::new(),
+            criada_em: agora(),
+            respondida_em: None,
+        });
+        true
+    }
+
     /// Soma do custo de todas as execuções, em dólares.
     pub fn custo_total(&self) -> f64 {
         self.execucoes.iter().map(|e| e.custo_usd).sum()
@@ -639,5 +737,19 @@ mod testes {
         let t: Task = serde_json::from_str(r#"{"id":"001-a","titulo":"A"}"#).unwrap();
         assert_eq!(t.etapa, Etapa::Especificar);
         assert!(t.revisoes.is_empty());
+        assert!(t.perguntas.is_empty());
+    }
+
+    #[test]
+    fn pergunta_repetida_ou_vazia_nao_entra() {
+        let mut t = Task::default();
+        assert!(t.nova_pergunta(Papel::Entrevistador, "Quem pode\n  aprovar?", "muda a permissão", vec!["Só o admin".into(), "  ".into()]));
+        assert_eq!((t.perguntas[0].id.as_str(), t.perguntas[0].texto.as_str()), ("Q1", "Quem pode aprovar?"));
+        assert_eq!(t.perguntas[0].opcoes, vec!["Só o admin"]);
+        assert!(!t.nova_pergunta(Papel::Planejador, "quem pode aprovar?", "", vec![]), "a mesma pergunta, de outro agente");
+        assert!(!t.nova_pergunta(Papel::Planejador, "  ", "", vec![]));
+        assert!(t.nova_pergunta(Papel::Planejador, "E se falhar?", "", vec![]));
+        assert_eq!(t.perguntas[1].id, "Q2");
+        assert_eq!(t.perguntas_abertas(), 2);
     }
 }

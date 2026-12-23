@@ -184,6 +184,7 @@ fn main() {
             comandos::resolver_pendencia,
             comandos::intervir,
             comandos::desativar_nota,
+            comandos::responder_perguntas,
             comandos::ler_analises,
             comandos::executar_analise,
             comandos::aplicar_harness,

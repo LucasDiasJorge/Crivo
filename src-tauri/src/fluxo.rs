@@ -24,8 +24,8 @@ use crate::git;
 use crate::memoria;
 use crate::multiprojeto::{self, Membro};
 use crate::modelo::{
-    agora, AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, Execucao, ItemMemoria, Nota, Papel, ProjetoDaTask, Proposta, RodadaQa, StatusCriterio, Task,
-    TipoPendencia,
+    agora, AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, Execucao, ItemMemoria, Nota, Papel, ProjetoDaTask, Proposta, RespostaPergunta, RodadaQa,
+    SituacaoPergunta, StatusCriterio, Task, TipoPendencia,
 };
 use crate::prompts::{self, Acao, Contexto, PartesDoSistema};
 use crate::regra;
@@ -634,7 +634,8 @@ pub fn aplicar_proposta(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
     let mut task = armazem::ler_task(projeto, id)?;
     match task.proposta.take() {
         Some(Proposta::Spec { texto, .. }) => {
-            armazem::gravar_spec(projeto, id, &texto)?;
+            // A proposta foi escrita antes de algumas respostas: elas não se perdem.
+            armazem::gravar_spec(projeto, id, &com_respostas(&texto, &task))?;
             task.registrar("Spec proposta aplicada.");
         }
         Some(Proposta::Plano { texto }) => {
@@ -818,6 +819,45 @@ pub fn intervir(projeto: &Path, id: &str, texto: &str, na_spec: bool) -> Resulta
     task.registrar(format!("Intervenção {nota_id}{}: {texto}", if na_spec { " (também na spec)" } else { "" }));
     armazem::gravar_task(projeto, &task)?;
     visao(projeto, task)
+}
+
+/// Suas respostas às perguntas dos agentes (várias de uma vez). Cada uma vai para
+/// a spec (como `[x]` em "Perguntas em aberto") e para o prompt de todos.
+/// Responder de novo troca a resposta.
+pub fn responder_perguntas(projeto: &Path, id: &str, respostas: &[RespostaPergunta]) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    // Confere todas antes de mudar qualquer uma.
+    for r in respostas {
+        if !task.perguntas.iter().any(|p| p.id == r.id) {
+            return Err(regra!("A pergunta {} não existe nesta task.", r.id));
+        }
+        if !r.delegar && r.resposta.trim().is_empty() {
+            return Err(regra!("Escreva a resposta de {} ou deixe o agente decidir.", r.id));
+        }
+    }
+    for r in respostas {
+        if let Some(p) = task.perguntas.iter_mut().find(|p| p.id == r.id) {
+            p.situacao = if r.delegar { SituacaoPergunta::Delegada } else { SituacaoPergunta::Respondida };
+            p.resposta = if r.delegar { String::new() } else { r.resposta.trim().to_string() };
+            p.respondida_em = Some(agora());
+        }
+        task.registrar(if r.delegar { format!("{}: você deixou o agente decidir.", r.id) } else { format!("{} respondida: {}", r.id, r.resposta.trim()) });
+    }
+    let spec_md = armazem::ler_spec(projeto, id)?;
+    let nova = com_respostas(&spec_md, &task);
+    if nova != spec_md {
+        armazem::gravar_spec(projeto, id, &nova)?;
+    }
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// A spec com todas as perguntas já respondidas anotadas em "Perguntas em aberto".
+fn com_respostas(spec_md: &str, task: &Task) -> String {
+    task.perguntas
+        .iter()
+        .filter(|p| !p.aberta())
+        .fold(spec_md.to_string(), |md, p| spec::anotar_resposta(&md, &p.texto, p.resposta_escrita()))
 }
 
 /// Tira uma intervenção dos próximos prompts (ela fica no histórico).
@@ -1338,6 +1378,36 @@ mod testes {
         let v = resolver_pendencia(&p.0, &id, "P1", "o time liberou").unwrap();
         assert!(!v.task.pendencias[0].aberta());
         assert!(v.task.qa[0].resultados[0].precisa_correcao(), "voltou a valer");
+    }
+
+    #[test]
+    fn responder_perguntas_libera_o_gate_e_fica_na_spec_mesmo_com_proposta_antiga() {
+        let p = ProjetoTeste::novo("perguntas");
+        let id = criar_task(&p.0, "Exportar pedidos").unwrap().task.id;
+        salvar_spec(&p.0, &id, "# Exportar\n\n## Objetivo\nExportar.\n\n## Critérios de aceite\n- CA-01: Dado um pedido, quando exporto, então baixa o arquivo\n").unwrap();
+        // O Especificador respondeu: uma proposta e duas perguntas.
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.nova_pergunta(Papel::Especificador, "Em que formato?", "muda a biblioteca", vec!["CSV".into(), "Excel".into()]);
+        t.nova_pergunta(Papel::Especificador, "Quem pode exportar?", "", vec![]);
+        t.proposta = Some(Proposta::Spec { texto: "# Exportar pedidos\n\n## Objetivo\nBaixar os pedidos.\n\n## Critérios de aceite\n- CA-01: Dado um pedido, quando exporto, então baixa o arquivo\n".into(), mudancas: vec![] });
+        armazem::gravar_task(&p.0, &t).unwrap();
+        assert!(!abrir_task(&p.0, &id).unwrap().gate.passou, "espera as respostas");
+
+        let r = |id: &str, resposta: &str, delegar| RespostaPergunta { id: id.into(), resposta: resposta.into(), delegar };
+        assert!(responder_perguntas(&p.0, &id, &[r("Q1", "CSV", false), r("Q2", "  ", false)]).is_err(), "resposta vazia");
+        assert_eq!(armazem::ler_task(&p.0, &id).unwrap().perguntas_abertas(), 2, "uma inválida: nenhuma muda");
+        assert!(responder_perguntas(&p.0, &id, &[r("Q9", "x", false)]).is_err());
+
+        let v = responder_perguntas(&p.0, &id, &[r("Q1", "CSV", false), r("Q2", "", true)]).unwrap();
+        assert!(v.gate.passou, "{:?}", v.gate.checagens);
+        assert!(v.spec_md.contains("- [x] Em que formato? → CSV\n- [x] Quem pode exportar? → a critério do agente"));
+
+        // Aplicar a proposta (escrita antes das respostas) não as perde.
+        let v = aplicar_proposta(&p.0, &id).unwrap();
+        assert!(v.spec_md.contains("Baixar os pedidos.") && v.spec_md.contains("Em que formato? → CSV"));
+        // Mudar de ideia troca a resposta, na mesma linha.
+        let v = responder_perguntas(&p.0, &id, &[r("Q1", "Excel", false)]).unwrap();
+        assert!(v.spec_md.contains("Em que formato? → Excel") && !v.spec_md.contains("→ CSV"));
     }
 
     #[test]

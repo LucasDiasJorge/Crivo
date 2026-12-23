@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "entendimento": { "type": "string", "description": "O que você entendeu que a task entrega, em até 3 frases" },
+    "perguntas": {
+      "type": "array",
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "properties": {
+          "texto": { "type": "string", "description": "Uma dúvida só, em uma frase" },
+          "motivo": { "type": "string", "description": "O que muda na entrega conforme a resposta" },
+          "opcoes": { "type": "array", "items": { "type": "string" }, "maxItems": 4, "description": "Respostas prontas, a recomendada primeiro" }
+        },
+        "required": ["texto", "motivo", "opcoes"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["entendimento", "perguntas"],
+  "additionalProperties": false
+}
