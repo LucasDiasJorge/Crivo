@@ -18,6 +18,9 @@ const INTERVALO = 6 * 60 * 60 * 1000;
 
 export const avisoDeVersao = h("div", { class: "lateral-atualizacao", role: "status", hidden: true });
 
+/** A versão instalada, abaixo dos ícones. Como o aviso, é um elemento só. */
+export const versaoDoApp = h("div", { class: "lateral-versao", hidden: true });
+
 /** A versão que foi dispensada em "Depois" (só até fechar o app). */
 let dispensada = "";
 
@@ -30,6 +33,13 @@ export function iniciarAtualizacao(): void {
       // Sem internet ou GitHub fora: fica quieto e tenta na próxima.
     }
   };
+  void api
+    .versaoApp()
+    .then((versao) => {
+      versaoDoApp.textContent = t("Versão {versao}", { versao });
+      versaoDoApp.hidden = false;
+    })
+    .catch(() => {}); // Fora do app (navegador comum) não há versão para mostrar.
   void verificar();
   setInterval(() => void verificar(), INTERVALO);
 }

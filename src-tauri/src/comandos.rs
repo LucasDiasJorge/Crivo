@@ -769,6 +769,12 @@ pub fn aparelhos_esquecer(app: AppHandle, id: String) -> Resultado<Vec<crate::ap
 
 // --- Atualização do app (atualizacao.rs) -------------------------------------
 
+/// A versão deste app, para mostrar na tela.
+#[tauri::command(async)]
+pub fn versao_app() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
 /// Há uma release mais nova que este app?
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn verificar_atualizacao() -> Resultado<Option<crate::atualizacao::NovaVersao>> {
