@@ -43,6 +43,7 @@ import type {
   VisaoConstituicao,
   VisaoFuncionario,
   VisaoTask,
+  NovaVersao,
 } from "./tipos.js";
 import { t } from "./i18n.js";
 
@@ -90,6 +91,10 @@ const LOCAIS = new Set([
   "outro_pc_situacao",
   "outro_pc_conectar",
   "outro_pc_desconectar",
+  // O app que se atualiza é o desta máquina.
+  "verificar_atualizacao",
+  "instalar_atualizacao",
+  "abrir_pagina_da_versao",
 ]);
 
 let outroPc: Promise<SituacaoOutroPc | null> | null = null;
@@ -140,6 +145,11 @@ async function executarLongo<T>(comando: string, argumentos: Record<string, unkn
 }
 
 export const api = {
+  // Versão nova do app (atualizacao.rs)
+  verificarAtualizacao: () => chamar<NovaVersao | null>("verificar_atualizacao"),
+  instalarAtualizacao: () => chamar<void>("instalar_atualizacao"),
+  abrirPaginaDaVersao: () => chamar<void>("abrir_pagina_da_versao"),
+
   // Projeto
   escolherPasta: () => chamar<string | null>("escolher_pasta"),
   projetosRecentes: () => chamar<string[]>("projetos_recentes"),

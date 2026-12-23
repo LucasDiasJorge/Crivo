@@ -106,6 +106,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     itens: [
       { nome: t("Aparência"), texto: t("Seis temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua.") },
       { nome: t("Idioma"), texto: t("Português, inglês, espanhol ou alemão, na tela e nas respostas dos funcionários. Também em Aparência.") },
+      { nome: t("Versão nova"), texto: t("Quando sai uma versão nova, um aviso aparece no pé da barra lateral. No Windows, o botão Atualizar baixa o instalador, confere e abre.") },
       { nome: t("Este guia"), texto: t("Volte a ele quando quiser, no ícone de interrogação. As funcionalidades novas entram aqui.") },
     ],
   },

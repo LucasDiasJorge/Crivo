@@ -29,6 +29,7 @@ mod anexos;
 mod aparelhos;
 mod aparencia;
 mod armazem;
+mod atualizacao;
 mod biblioteca;
 mod claude;
 mod comandos;
@@ -211,6 +212,9 @@ fn main() {
             comandos::janela_fechar,
             comandos::ler_aparencia,
             comandos::definir_aparencia,
+            comandos::verificar_atualizacao,
+            comandos::abrir_pagina_da_versao,
+            comandos::instalar_atualizacao,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Crivo");

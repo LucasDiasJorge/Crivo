@@ -1,0 +1,97 @@
+/**
+ * O aviso de versão nova, no pé da barra lateral (atualizacao.rs).
+ *
+ * É um elemento só, que a lateral reaproveita a cada redesenho. Quando a
+ * resposta chega, só ele muda: redesenhar a tela apagaria o que está digitado e
+ * ainda não foi salvo.
+ */
+
+import { api } from "../api.js";
+import { h, trocar } from "../dom.js";
+import { t } from "../i18n.js";
+import type { NovaVersao } from "../tipos.js";
+import { avisarErro } from "./avisos.js";
+import { confirmar } from "./dialogo.js";
+
+/** O app pode ficar aberto por dias: pergunta de novo de tempos em tempos. */
+const INTERVALO = 6 * 60 * 60 * 1000;
+
+export const avisoDeVersao = h("div", { class: "lateral-atualizacao", role: "status", hidden: true });
+
+/** A versão que foi dispensada em "Depois" (só até fechar o app). */
+let dispensada = "";
+
+export function iniciarAtualizacao(): void {
+  const verificar = async () => {
+    try {
+      const nova = await api.verificarAtualizacao();
+      if (nova && nova.versao !== dispensada) mostrar(nova);
+    } catch {
+      // Sem internet ou GitHub fora: fica quieto e tenta na próxima.
+    }
+  };
+  void verificar();
+  setInterval(() => void verificar(), INTERVALO);
+}
+
+function mostrar(nova: NovaVersao): void {
+  // Baixando: não troca o botão no meio do caminho.
+  if (avisoDeVersao.getAttribute("aria-busy") === "true") return;
+
+  const principal = h(
+    "button",
+    { class: "botao primario pequeno", onclick: () => void (nova.instala ? instalar() : abrirPagina()) },
+    nova.instala ? t("Atualizar") : t("Baixar"),
+  );
+
+  const instalar = async () => {
+    const sim = await confirmar(
+      t("Atualizar para a versão {versao}?", { versao: nova.versao }),
+      t("O Crivo baixa o instalador, confere o arquivo, fecha e abre a instalação. Antes, salve o que ainda não estiver salvo."),
+      t("Atualizar"),
+    );
+    if (!sim) return;
+    avisoDeVersao.setAttribute("aria-busy", "true");
+    principal.disabled = true;
+    principal.textContent = t("Baixando…");
+    try {
+      await api.instalarAtualizacao(); // deu certo: o app fecha sozinho
+    } catch (erro) {
+      avisarErro(erro);
+      avisoDeVersao.removeAttribute("aria-busy");
+      principal.disabled = false;
+      principal.textContent = t("Atualizar");
+    }
+  };
+
+  trocar(
+    avisoDeVersao,
+    h("strong", null, t("Nova versão {versao}", { versao: nova.versao })),
+    h("button", { class: "link", onclick: () => void abrirPagina() }, t("Ver o que mudou")),
+    h(
+      "div",
+      { class: "botoes" },
+      principal,
+      h(
+        "button",
+        {
+          class: "botao fantasma pequeno",
+          onclick: () => {
+            dispensada = nova.versao;
+            avisoDeVersao.hidden = true;
+          },
+        },
+        t("Depois"),
+      ),
+    ),
+  );
+  avisoDeVersao.hidden = false;
+}
+
+async function abrirPagina(): Promise<void> {
+  try {
+    await api.abrirPaginaDaVersao();
+  } catch (erro) {
+    avisarErro(erro);
+  }
+}

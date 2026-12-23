@@ -1184,5 +1184,22 @@
  "• Lista": "• List",
  "− coluna": "− column",
  "− linha": "− row",
- "☐ Caixa": "☐ Checkbox"
+ "☐ Caixa": "☐ Checkbox",
+ "A instalação automática só existe no Windows. Baixe pela página da release.": "Automatic installation only exists on Windows. Download it from the release page.",
+ "A release não informa o hash do instalador. Baixe pela página dela.": "The release does not list the installer's hash. Download it from the release page.",
+ "Atualizando o Crivo": "Updating Crivo",
+ "Atualizar para a versão {versao}?": "Update to version {versao}?",
+ "Baixando…": "Downloading…",
+ "Baixar": "Download",
+ "Depois": "Later",
+ "Esta release não tem o instalador do Windows.": "This release has no Windows installer.",
+ "Não alcancei o GitHub: {0}": "Could not reach GitHub: {0}",
+ "Não há versão nova para instalar.": "There is no new version to install.",
+ "Nova versão {versao}": "New version {versao}",
+ "O Crivo baixa o instalador, confere o arquivo, fecha e abre a instalação. Antes, salve o que ainda não estiver salvo.": "Crivo downloads the installer, checks the file, closes and starts the installation. First, save anything that is not saved yet.",
+ "O instalador baixado não confere com o hash da release. Nada foi aberto.": "The downloaded installer does not match the release hash. Nothing was opened.",
+ "Quando sai uma versão nova, um aviso aparece no pé da barra lateral. No Windows, o botão Atualizar baixa o instalador, confere e abre.": "When a new version comes out, a notice appears at the bottom of the sidebar. On Windows, the Update button downloads the installer, checks it and opens it.",
+ "Resposta inválida do GitHub: {0}": "Invalid response from GitHub: {0}",
+ "Ver o que mudou": "See what changed",
+ "Versão nova": "New version"
 }

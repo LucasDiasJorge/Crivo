@@ -1184,5 +1184,22 @@
  "• Lista": "• Liste",
  "− coluna": "− Spalte",
  "− linha": "− Zeile",
- "☐ Caixa": "☐ Kästchen"
+ "☐ Caixa": "☐ Kästchen",
+ "A instalação automática só existe no Windows. Baixe pela página da release.": "Die automatische Installation gibt es nur unter Windows. Laden Sie die Version über die Release-Seite herunter.",
+ "A release não informa o hash do instalador. Baixe pela página dela.": "Das Release nennt keinen Hash für das Installationsprogramm. Laden Sie es über die Release-Seite herunter.",
+ "Atualizando o Crivo": "Crivo wird aktualisiert",
+ "Atualizar para a versão {versao}?": "Auf Version {versao} aktualisieren?",
+ "Baixando…": "Wird heruntergeladen…",
+ "Baixar": "Herunterladen",
+ "Depois": "Später",
+ "Esta release não tem o instalador do Windows.": "Dieses Release enthält kein Installationsprogramm für Windows.",
+ "Não alcancei o GitHub: {0}": "GitHub ist nicht erreichbar: {0}",
+ "Não há versão nova para instalar.": "Es gibt keine neue Version zu installieren.",
+ "Nova versão {versao}": "Neue Version {versao}",
+ "O Crivo baixa o instalador, confere o arquivo, fecha e abre a instalação. Antes, salve o que ainda não estiver salvo.": "Crivo lädt das Installationsprogramm herunter, prüft die Datei, schließt sich und startet die Installation. Speichern Sie vorher alles, was noch nicht gespeichert ist.",
+ "O instalador baixado não confere com o hash da release. Nada foi aberto.": "Das heruntergeladene Installationsprogramm stimmt nicht mit dem Hash des Releases überein. Es wurde nichts geöffnet.",
+ "Quando sai uma versão nova, um aviso aparece no pé da barra lateral. No Windows, o botão Atualizar baixa o instalador, confere e abre.": "Wenn eine neue Version erscheint, wird unten in der Seitenleiste ein Hinweis angezeigt. Unter Windows lädt die Schaltfläche „Aktualisieren“ das Installationsprogramm herunter, prüft und öffnet es.",
+ "Resposta inválida do GitHub: {0}": "Ungültige Antwort von GitHub: {0}",
+ "Ver o que mudou": "Änderungen ansehen",
+ "Versão nova": "Neue Version"
 }

@@ -80,6 +80,13 @@ export interface ResumoPainel {
 }
 
 /** O outro PC que este Crivo controla (outro_pc.rs). */
+/** Uma release mais nova que o app (atualizacao.rs). */
+export interface NovaVersao {
+  versao: string;
+  /** `true` no Windows com o instalador na release: o app baixa e abre. */
+  instala: boolean;
+}
+
 export interface SituacaoOutroPc {
   endereco: string;
   versao: string;

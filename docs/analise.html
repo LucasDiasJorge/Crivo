@@ -97,11 +97,11 @@
 <p>Este documento é o mapa do Crivo para quem vai manter o código sem IA. Cada seção responde a uma pergunta: <em>o que existe</em>, <em>como as peças se falam</em>, <em>onde mexer</em> para mudar algo.</p>
 
 <div class="numeros">
-  <div><b>36</b><span>arquivos Rust no PC (com testes) + 3 no celular + o plugin dos widgets (Kotlin)</span></div>
-  <div><b>58</b><span>arquivos TypeScript (50 do PC, 8 do celular)</span></div>
+  <div><b>37</b><span>arquivos Rust no PC (com testes) + 3 no celular + o plugin dos widgets (Kotlin)</span></div>
+  <div><b>59</b><span>arquivos TypeScript (51 do PC, 8 do celular)</span></div>
   <div><b>6</b><span>arquivos CSS · 6 temas × claro/escuro · 4 idiomas</span></div>
   <div><b>9</b><span>skills (prompts) + 8 schemas + 5 conceitos de exemplo</span></div>
-  <div><b>133</b><span>testes Rust (126 + 5 de ponta a ponta + 2 do celular)</span></div>
+  <div><b>139</b><span>testes Rust (131 + 5 de ponta a ponta + 1 com rede + 2 do celular)</span></div>
   <div><b>0</b><span>frameworks no front</span></div>
 </div>
 
@@ -287,6 +287,7 @@
   <tr><td><code>verificacao.rs</code></td><td><span class="camada">infra</span></td><td>Roda o comando de teste do projeto no shell e guarda o fim da saída</td><td><code>rodar</code>, <code>MAX_SAIDA</code></td><td>mudar como a verificação roda</td></tr>
   <tr><td><code>processo.rs</code></td><td><span class="camada">infra</span></td><td>Uma execução por vez (RAII), PID para o "Parar", sem janela de console</td><td><code>ProcessoAtual</code>, <code>Reserva</code> (<code>Drop</code>), <code>sem_janela</code></td><td>permitir execuções paralelas (cuidado)</td></tr>
   <tr><td><code>aparencia.rs</code></td><td><span class="camada">infra</span></td><td>Tema, modo e efeito: grava <code>aparencia.json</code>, monta o script injetado na página e aplica na janela o tema da barra de título e o Mica/Acrílico</td><td><code>Aparencia</code>, <code>script_inicial</code>, <code>efeito_da_janela</code>, <code>aplicar</code></td><td>novo tema; outro efeito do Windows</td></tr>
+  <tr><td><code>atualizacao.rs</code></td><td><span class="camada regra">regra</span> + rede</td><td>Versão nova do app: compara a última release do GitHub com a atual e, no Windows, baixa o instalador, confere o hash do <code>SHA256SUMS.txt</code> e o abre. A tela não informa URL nem arquivo</td><td><code>comparar</code>, <code>baixar</code>, <code>ultima</code></td><td>mudar o nome dos arquivos da release; instalar em outro sistema</td></tr>
   <tr><td><code>erro.rs</code></td><td><span class="camada">infra</span></td><td>O tipo de erro único e a macro <code>regra!</code></td><td><code>Erro</code>, <code>Resultado&lt;T&gt;</code></td><td>novo tipo de falha</td></tr>
 </table>
 
@@ -361,6 +362,7 @@
   <tr><td><code>componentes/execucao.ts</code></td><td>Painel de progresso com tempo, "Intervir" e "Parar"</td><td><code>abrirPainel</code>, <code>adicionarLinha</code></td><td>—</td></tr>
   <tr><td><code>componentes/etapas.ts</code></td><td>Barra de etapas</td><td><code>barraEtapas</code></td><td>—</td></tr>
   <tr><td><code>componentes/dialogo.ts</code> · <code>avisos.ts</code></td><td>Diálogo modal com Promise (texto, uma escolha entre opções e caixas de marcar); avisos rápidos</td><td><code>perguntarMais</code>, <code>perguntar</code>, <code>confirmar</code>, <code>avisar</code></td><td>—</td></tr>
+  <tr><td><code>componentes/atualizacao.ts</code></td><td>O aviso de versão nova no pé da barra lateral; um elemento só, para não redesenhar a tela quando a resposta chega</td><td><code>iniciarAtualizacao</code>, <code>avisoDeVersao</code></td><td>mudar de quanto em quanto tempo confere</td></tr>
   <tr><td><code>ui/index.html</code></td><td>A moldura da página; carrega CSS e <code>js/main.js</code></td><td><code>#lateral</code>, <code>#conteudo</code>, <code>#execucao</code></td><td>novo elemento flutuante</td></tr>
   <tr><td><code>ui/styles/tokens.css</code></td><td>O tema padrão (Quente claro) e os tokens comuns: fontes, espaços, raios</td><td>variáveis <code>--*</code></td><td>mudar a cara do app</td></tr>
   <tr><td><code>ui/styles/temas.css</code></td><td>As variações: Quente escuro, Preto e branco (claro/escuro, estados por forma) e Vidro (claro/escuro, Fluent)</td><td><code>:root[data-tema=…][data-modo=…]</code></td><td>ajustar ou criar um tema</td></tr>
