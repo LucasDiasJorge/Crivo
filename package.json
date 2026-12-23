@@ -1,6 +1,6 @@
 {
   "name": "crivo",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Crivo: entregas padronizadas com SDD, gates de qualidade, QA e code review por IA. Tauri + Rust + HTML/CSS/TS puros.",
   "type": "module",
