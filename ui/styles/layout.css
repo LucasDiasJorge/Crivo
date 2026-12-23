@@ -335,6 +335,13 @@
   padding: 0 4px;
 }
 
+/* A versão instalada (componentes/atualizacao.ts). */
+.lateral-versao {
+  padding: 0 var(--e2);
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+}
+
 .icone-botao {
   display: inline-flex;
   align-items: center;

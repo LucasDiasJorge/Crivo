@@ -1320,5 +1320,8 @@
  "Traga as tasks do Jira e as issues do GitHub para cá.": "Trae aquí las tareas de Jira y las issues de GitHub.",
  "Artigos do workspace ({length})": "Artículos del workspace ({length})",
  "Nenhum projeto da task é um repositório Git: não há diff para revisar.": "Ningún proyecto de la tarea es un repositorio Git: no hay diff para revisar.",
- "Nenhuma pasta dos projetos desta task existe neste PC: confira em Projetos › Gerenciar.": "Ninguna carpeta de los proyectos de esta tarea existe en este PC: revisa en Proyectos › Gestionar."
+ "Nenhuma pasta dos projetos desta task existe neste PC: confira em Projetos › Gerenciar.": "Ninguna carpeta de los proyectos de esta tarea existe en este PC: revisa en Proyectos › Gestionar.",
+ "Versão {versao}": "Versión {versao}",
+ "Versão instalada": "Versión instalada",
+ "O número da versão do Crivo fica no pé da barra lateral, abaixo dos ícones.": "El número de versión de Crivo está al pie de la barra lateral, debajo de los iconos."
 }
