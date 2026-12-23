@@ -221,6 +221,7 @@ fn main() {
             comandos::janela_fechar,
             comandos::ler_aparencia,
             comandos::definir_aparencia,
+            comandos::versao_app,
             comandos::verificar_atualizacao,
             comandos::abrir_pagina_da_versao,
             comandos::instalar_atualizacao,
