@@ -22,7 +22,7 @@ import { definir, estado, pasta } from "../estado.js";
 import { acompanhar } from "../progresso.js";
 import { numero, t } from "../../../src/i18n.js";
 
-/** O funcionário de cada etapa: a ação e o texto do botão. */
+/** O agente de cada etapa: a ação e o texto do botão. */
 const ACAO_DA_ETAPA: Record<VisaoTask["task"]["etapa"], [Acao, string]> = {
   especificar: ["especificar", t("Pedir ao Especificador")],
   planejar: ["planejar", t("Pedir plano ao Planejador")],
@@ -77,12 +77,12 @@ async function perguntarPendencia(titulo: string): Promise<{ texto: string; tipo
   return r ? { texto: r.texto, tipo: r.escolha as TipoPendencia } : null;
 }
 
-/** Mudança de rumo ou de negócio. Com o PC rodando um funcionário: para, registra e roda de novo. */
+/** Mudança de rumo ou de negócio. Com o PC rodando um agente: para, registra e roda de novo. */
 async function intervir(): Promise<void> {
   const rodando = estado.acompanhando && ultima !== null;
   const r = await perguntarMais({
     titulo: t("Intervir na task"),
-    texto: rodando ? t("O funcionário é parado e roda de novo já com isto.") : t("Vale para todos os funcionários daqui em diante, acima do plano."),
+    texto: rodando ? t("O agente é parado e roda de novo já com isto.") : t("Vale para todos os agentes daqui em diante, acima do plano."),
     campo: t("O que mudou"),
     multilinha: true,
     marcar: [{ texto: t("Mudança de negócio: registrar também na spec") }, ...(rodando ? [{ texto: t("Rodar de novo com isto"), inicial: true }] : [])],
@@ -151,7 +151,7 @@ export function telaTask(): HTMLElement {
     cartaoGate(v.gate, adiarChecagem),
     v.task.proposta ? cartaoProposta(v) : null,
     painelDaEtapa(v),
-    cartaoFuncionario(v),
+    cartaoAgente(v),
     rodape(v),
   );
 }
@@ -191,8 +191,8 @@ function cartaoProposta(v: VisaoTask): HTMLElement | null {
   );
 }
 
-/** O botão do funcionário da etapa, com a instrução extra opcional. */
-function cartaoFuncionario(v: VisaoTask): HTMLElement {
+/** O botão do agente da etapa, com a instrução extra opcional. */
+function cartaoAgente(v: VisaoTask): HTMLElement {
   const [acao, rotulo] = ACAO_DA_ETAPA[v.task.etapa];
   const instrucao = h("input", { type: "text", placeholder: t("Instrução extra (opcional)") });
   return h(

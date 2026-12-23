@@ -1,14 +1,14 @@
 /**
  * Equipe e configuração: o comando de teste, a branch base, a nota mínima e,
- * para cada funcionário, a ferramenta, o modelo, o esforço e a skill.
+ * para cada agente, a ferramenta, o modelo, o esforço e a skill.
  */
 
-import { abrirFuncionario, recarregarProjeto } from "../acoes.js";
+import { abrirAgente, recarregarProjeto } from "../acoes.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { h } from "../dom.js";
 import { definir, estado, pastaAtual } from "../estado.js";
-import type { ConfigProjeto, Ferramenta, InfoFerramenta, Papel, VisaoFuncionario } from "../tipos.js";
+import type { ConfigProjeto, Ferramenta, InfoFerramenta, Papel, VisaoAgente } from "../tipos.js";
 import { t, traduzir } from "../i18n.js";
 
 /** As ferramentas e os modelos de cada uma (vêm do Rust: ferramentas.rs). */
@@ -99,7 +99,7 @@ export function desenharEquipe(): HTMLElement {
 
 /**
  * A equipe toda de uma vez: a mesma ferramenta (e, se quiser, o mesmo modelo e
- * esforço) para todos os funcionários. Aplica na cópia da config, junto com o
+ * esforço) para todos os agentes. Aplica na cópia da config, junto com o
  * que mais você tiver mudado na tela, e salva.
  */
 function cartaoEquipeToda(config: ConfigProjeto, salvar: () => Promise<void>): HTMLElement {
@@ -154,7 +154,7 @@ function cartaoEquipeToda(config: ConfigProjeto, salvar: () => Promise<void>): H
   return h(
     "section",
     { class: "cartao suave", style: "margin-bottom:16px" },
-    h("div", { class: "cartao-topo" }, h("h3", null, t("A equipe toda")), h("span", { class: "pequeno-texto" }, t("{length} funcionários", { length: estado.equipe.length }))),
+    h("div", { class: "cartao-topo" }, h("h3", null, t("A equipe toda")), h("span", { class: "pequeno-texto" }, t("{length} agentes", { length: estado.equipe.length }))),
     h("p", { class: "suave-texto" }, t("A mesma ferramenta para todos, de uma vez. Depois dá para ajustar um por um nos cartões abaixo.")),
     h(
       "div",
@@ -168,7 +168,7 @@ function cartaoEquipeToda(config: ConfigProjeto, salvar: () => Promise<void>): H
   );
 }
 
-function cartaoMembro(f: VisaoFuncionario, config: ConfigProjeto): HTMLElement {
+function cartaoMembro(f: VisaoAgente, config: ConfigProjeto): HTMLElement {
   // Garante uma entrada editável para este papel na cópia da config.
   const ajuste = (config.equipe[f.papel] ??= { ...f.config });
 
@@ -217,9 +217,9 @@ function cartaoMembro(f: VisaoFuncionario, config: ConfigProjeto): HTMLElement {
     h("p", { class: "pequeno-texto mono" }, f.ferramentas.join(" · ")),
     h(
       "div",
-      { class: "resumo-funcionario" },
+      { class: "resumo-agente" },
       h("span", { class: "pequeno-texto" }, t("Constituição própria: {length} artigo(s) · {length2} conceito(s)", { length: f.config.artigos.length, length2: f.config.conceitos.length })),
-      h("button", { class: "botao secundario pequeno", onclick: () => abrirFuncionario(f.papel) }, t("Abrir")),
+      h("button", { class: "botao secundario pequeno", onclick: () => abrirAgente(f.papel) }, t("Abrir")),
     ),
     h(
       "div",

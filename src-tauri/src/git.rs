@@ -3,7 +3,7 @@
 //! Regra do app: **o Git é do dev**. O app lê (branch, diff) e nunca escreve:
 //! sem commit, sem checkout, sem stash. A função `git()` só aceita os
 //! subcomandos de leitura da lista `LEITURA`; qualquer outro é recusado antes
-//! de rodar. Os funcionários de IA também são proibidos de escrever no Git
+//! de rodar. Os agentes de IA também são proibidos de escrever no Git
 //! (veja `equipe::PROIBIDOS`).
 
 use std::path::Path;

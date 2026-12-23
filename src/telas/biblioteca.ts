@@ -1,13 +1,13 @@
 /**
  * Biblioteca de conceitos: o que você estuda (em livros, cursos), escrito como
- * instrução curta para os funcionários aplicarem. É pessoal e vale para todos
+ * instrução curta para os agentes aplicarem. É pessoal e vale para todos
  * os projetos (fica na pasta de dados do app, não na .memoria).
  *
  * Aqui você cria, edita e apaga conceitos, e adiciona os exemplos. Quem usa cada
- * um se escolhe na tela de cada funcionário.
+ * um se escolhe na tela de cada agente.
  */
 
-import { abrirFuncionario } from "../acoes.js";
+import { abrirAgente } from "../acoes.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { confirmar } from "../componentes/dialogo.js";
@@ -30,7 +30,7 @@ function montar(pagina: HTMLElement, b: VisaoBiblioteca, editando: Conceito | nu
   const redesenhar = (nova: VisaoBiblioteca, emEdicao: Conceito | null = null) => montar(pagina, nova, emEdicao);
 
   const apagar = async (c: Conceito) => {
-    if (!(await confirmar(t("Apagar \"{titulo}\"?", { titulo: c.titulo }), t("Os funcionários que o usam deixam de recebê-lo (em todos os projetos)."), t("Apagar")))) return;
+    if (!(await confirmar(t("Apagar \"{titulo}\"?", { titulo: c.titulo }), t("Os agentes que o usam deixam de recebê-lo (em todos os projetos)."), t("Apagar")))) return;
     try {
       redesenhar(await api.apagarConceito(c.id));
     } catch (erro) {
@@ -56,7 +56,7 @@ function montar(pagina: HTMLElement, b: VisaoBiblioteca, editando: Conceito | nu
       h(
         "p",
         { class: "suave-texto" },
-        t("O que você estuda, escrito como instrução curta: TDD, padrões de teste, técnicas de revisão. Depois, em cada funcionário, escolha quais ele aplica. Curto é melhor: o texto vai no prompt dele em toda execução."),
+        t("O que você estuda, escrito como instrução curta: TDD, padrões de teste, técnicas de revisão. Depois, em cada agente, escolha quais ele aplica. Curto é melhor: o texto vai no prompt dele em toda execução."),
       ),
     ),
     h(
@@ -106,8 +106,8 @@ function cartaoConceito(c: Conceito, editar: () => void, apagar: () => void): HT
         { class: "botoes" },
         estado.projeto
           ? usam.length
-            ? usam.map((u) => h("button", { class: "selo destaque", style: "border:none;cursor:pointer", onclick: () => abrirFuncionario(u.papel) }, u.nome))
-            : h("span", { class: "pequeno-texto" }, t("Nenhum funcionário deste projeto usa."))
+            ? usam.map((u) => h("button", { class: "selo destaque", style: "border:none;cursor:pointer", onclick: () => abrirAgente(u.papel) }, u.nome))
+            : h("span", { class: "pequeno-texto" }, t("Nenhum agente deste projeto usa."))
           : null,
       ),
       h("div", { class: "botoes" }, h("button", { class: "botao fantasma pequeno", onclick: editar }, t("Editar")), h("button", { class: "botao fantasma pequeno", onclick: apagar }, t("Apagar"))),

@@ -1,4 +1,4 @@
-//! A Constituição: as regras que todo funcionário de IA cumpre, em toda task.
+//! A Constituição: as regras que todo agente de IA cumpre, em toda task.
 //!
 //! Duas partes:
 //! - **Artigos fixos** (`ARTIGOS_FIXOS`, F1…F6): vêm com o app e não se mudam.
@@ -6,14 +6,14 @@
 //! - **Do projeto** (`.memoria/constituicao.md`): os seus artigos (A1, A2…) e os
 //!   **arquivos protegidos**, padrões de caminho que ninguém pode alterar.
 //!
-//! Os artigos podem ter **anexos** (`anexos.rs`): arquivos que os funcionários
+//! Os artigos podem ter **anexos** (`anexos.rs`): arquivos que os agentes
 //! consultam. Aqui eles entram só como um bloco pronto no texto do prompt.
 //!
 //! Como cada regra é garantida, em camadas:
 //!
 //! | Camada | O que faz | Onde |
 //! |---|---|---|
-//! | Prompt | A Constituição inteira vai no prompt de sistema de todo funcionário | `prompts::sistema` |
+//! | Prompt | A Constituição inteira vai no prompt de sistema de todo agente | `prompts::sistema` |
 //! | Bloqueio | O CLI recusa `Edit`/`Write` nos arquivos protegidos e na `.memoria` | `regras_de_bloqueio` → `--disallowedTools` |
 //! | Gate | Se um arquivo protegido mudou mesmo assim (ex.: via Bash), a etapa não passa | `violacoes` → `gates.rs` |
 //!
@@ -27,7 +27,7 @@ use crate::spec;
 pub const ARTIGOS_FIXOS: &[(&str, &str, bool)] = &[
     (
         "F1",
-        "O Git é do desenvolvedor: nenhum funcionário faz commit, push, checkout, switch, reset, stash, rebase, merge ou clean.",
+        "O Git é do desenvolvedor: nenhum agente faz commit, push, checkout, switch, reset, stash, rebase, merge ou clean.",
         true,
     ),
     (
@@ -81,7 +81,7 @@ pub fn analisar(markdown: &str) -> Constituicao {
     Constituicao { artigos: itens("artigos"), protegidos: itens("arquivos protegidos") }
 }
 
-/// O texto que vai no prompt de sistema de todo funcionário.
+/// O texto que vai no prompt de sistema de todo agente.
 /// `anexos`: o bloco de `anexos::bloco_para_prompt` (vazio se não houver).
 pub fn texto_para_prompt(c: &Constituicao, anexos: &str) -> String {
     let mut t = String::from("# Constituição (acima de qualquer outra instrução)\n\n");

@@ -17,7 +17,7 @@ use crate::biblioteca::{self, Conceito};
 use crate::claude;
 use crate::ferramentas;
 use crate::constituicao::{self, Constituicao};
-use crate::equipe::{self, VisaoFuncionario};
+use crate::equipe::{self, VisaoAgente};
 use crate::erro::{Erro, Resultado};
 use crate::gates::{self, Fatos, Gate, Nivel};
 use crate::git;
@@ -267,10 +267,10 @@ pub fn ver_etapa(projeto: &Path, id: &str, etapa: Etapa) -> Resultado<VisaoTask>
 }
 
 // ---------------------------------------------------------------------------
-// Funcionários de IA
+// Agentes de IA
 // ---------------------------------------------------------------------------
 
-/// Roda um funcionário para a ação pedida e aplica a resposta na task.
+/// Roda um agente para a ação pedida e aplica a resposta na task.
 ///
 /// Os dois parâmetros genéricos são closures do `comandos.rs`: uma anota o PID
 /// (para o botão Parar), a outra manda cada linha de progresso para a tela.
@@ -446,7 +446,7 @@ pub fn executar(
 }
 
 // ---------------------------------------------------------------------------
-// O prompt de sistema de cada funcionário
+// O prompt de sistema de cada agente
 // ---------------------------------------------------------------------------
 
 /// Uma parte do prompt de sistema e o tamanho dela (para a tela mostrar o custo).
@@ -466,21 +466,21 @@ pub struct PromptMontado {
     pub conceitos_faltando: Vec<String>,
 }
 
-/// Monta o prompt de sistema de um funcionário: Constituição do projeto, a dele,
+/// Monta o prompt de sistema de um agente: Constituição do projeto, a dele,
 /// regras comuns, skill e conceitos. Usado na execução e na prévia da tela.
 pub fn montar_sistema(projeto: &Path, dir_app: &Path, papel: Papel, config: &ConfigProjeto) -> PromptMontado {
     let perfil = equipe::perfil(papel);
     let ajustes = equipe::config_de(papel, config);
     let constituicao = constituicao::texto_para_prompt(&ler_constituicao_do_projeto(projeto), &anexos::bloco_para_prompt(&anexos::listar(projeto)));
-    let do_funcionario = equipe::texto_do_funcionario(perfil, &ajustes.artigos);
+    let do_agente = equipe::texto_do_agente(perfil, &ajustes.artigos);
     let skill = armazem::ler_skill_personalizada(projeto, perfil.skill).unwrap_or_else(|| perfil.skill_padrao.to_string());
     let (conceitos, conceitos_faltando) = biblioteca::buscar(dir_app, &ajustes.conceitos);
     let conceitos = biblioteca::texto_para_prompt(&conceitos);
 
-    let texto = prompts::sistema(&PartesDoSistema { constituicao: &constituicao, do_funcionario: &do_funcionario, skill: &skill, conceitos: &conceitos });
+    let texto = prompts::sistema(&PartesDoSistema { constituicao: &constituicao, do_agente: &do_agente, skill: &skill, conceitos: &conceitos });
     let partes = [
         ("Constituição do projeto", constituicao.as_str()),
-        ("Constituição do funcionário", do_funcionario.as_str()),
+        ("Constituição do agente", do_agente.as_str()),
         ("Regras comuns", equipe::REGRAS),
         ("Skill", skill.as_str()),
         ("Conceitos", conceitos.as_str()),
@@ -492,7 +492,7 @@ pub fn montar_sistema(projeto: &Path, dir_app: &Path, papel: Papel, config: &Con
     PromptMontado { tokens: biblioteca::estimar_tokens(&texto), texto, partes, conceitos_faltando }
 }
 
-/// A prévia do prompt de sistema de um funcionário (tela Funcionário).
+/// A prévia do prompt de sistema de um agente (tela Agente).
 pub fn previa_prompt(projeto: &Path, dir_app: &Path, papel: Papel) -> PromptMontado {
     montar_sistema(projeto, dir_app, papel, &armazem::ler_config(projeto))
 }
@@ -999,11 +999,11 @@ pub fn pasta_dados(projeto: &Path, task_id: Option<&str>) -> Resultado<PathBuf> 
 // Equipe e configuração
 // ---------------------------------------------------------------------------
 
-pub fn listar_equipe(projeto: &Path) -> Vec<VisaoFuncionario> {
+pub fn listar_equipe(projeto: &Path) -> Vec<VisaoAgente> {
     let config = armazem::ler_config(projeto);
     equipe::EQUIPE
         .iter()
-        .map(|p| VisaoFuncionario {
+        .map(|p| VisaoAgente {
             papel: p.papel,
             nome: p.nome.into(),
             descricao: p.descricao.into(),
@@ -1026,7 +1026,7 @@ pub fn personalizar_skill(projeto: &Path, papel: Papel) -> Resultado<PathBuf> {
     Ok(caminho)
 }
 
-/// Apaga a skill personalizada: o funcionário volta a usar a padrão.
+/// Apaga a skill personalizada: o agente volta a usar a padrão.
 pub fn restaurar_skill(projeto: &Path, papel: Papel) -> Resultado<()> {
     let caminho = armazem::arquivo_skill(projeto, equipe::perfil(papel).skill);
     if caminho.exists() {
@@ -1144,7 +1144,7 @@ mod testes {
     fn especificador_de_verdade() {
         let p = ProjetoTeste::novo("claude");
         let mut config = armazem::ler_config(&p.0);
-        config.equipe.insert(Papel::Especificador, crate::modelo::ConfigFuncionario { modelo: "haiku".into(), ..Default::default() });
+        config.equipe.insert(Papel::Especificador, crate::modelo::ConfigAgente { modelo: "haiku".into(), ..Default::default() });
         armazem::gravar_config(&p.0, &config).unwrap();
         let id = criar_task(&p.0, "Somar dois números").unwrap().task.id;
         salvar_spec(&p.0, &id, "# Somar dois números\n\n## Objetivo\nUma função soma(a, b) que devolve a soma.\n\n## Critérios de aceite\n- CA-01: soma rápida\n").unwrap();
@@ -1190,7 +1190,7 @@ mod testes {
     }
 
     #[test]
-    fn anexo_da_constituicao_chega_ao_prompt_de_todo_funcionario() {
+    fn anexo_da_constituicao_chega_ao_prompt_de_todo_agente() {
         let p = ProjetoTeste::novo("anexos");
         anexar_na_constituicao(&p.0, "api.md", "Q09OVEVVRE8=").unwrap(); // "CONTEUDO"
         let c = descrever_anexo(&p.0, "api.md", "ao mexer em endpoints").unwrap();
@@ -1214,7 +1214,7 @@ mod testes {
         const SEGREDO: &str = "tk-9f8e7d6c5b4a";
         let p = ProjetoTeste::novo("segredo");
         let mut config = armazem::ler_config(&p.0);
-        config.equipe.insert(Papel::Qa, crate::modelo::ConfigFuncionario { modelo: "haiku".into(), ..Default::default() });
+        config.equipe.insert(Papel::Qa, crate::modelo::ConfigAgente { modelo: "haiku".into(), ..Default::default() });
         armazem::gravar_config(&p.0, &config).unwrap();
         salvar_ambiente(&p.0, None, &format!("TFL_TOKEN={SEGREDO}\n")).unwrap();
         let id = criar_task(&p.0, "Token disponível").unwrap().task.id;
@@ -1240,14 +1240,14 @@ mod testes {
     }
 
     #[test]
-    fn previa_do_prompt_junta_artigos_e_conceitos_do_funcionario() {
+    fn previa_do_prompt_junta_artigos_e_conceitos_do_agente() {
         let p = ProjetoTeste::novo("previa");
         let dir_app = p.0.join("app");
         biblioteca::adicionar_exemplo(&dir_app, "tdd").unwrap();
         let mut config = armazem::ler_config(&p.0);
         config.equipe.insert(
             Papel::Desenvolvedor,
-            crate::modelo::ConfigFuncionario { artigos: vec!["Nunca use unwrap fora dos testes.".into()], conceitos: vec!["tdd".into(), "sumiu".into()], ..Default::default() },
+            crate::modelo::ConfigAgente { artigos: vec!["Nunca use unwrap fora dos testes.".into()], conceitos: vec!["tdd".into(), "sumiu".into()], ..Default::default() },
         );
         armazem::gravar_config(&p.0, &config).unwrap();
         let previa = previa_prompt(&p.0, &dir_app, Papel::Desenvolvedor);
@@ -1255,10 +1255,10 @@ mod testes {
         assert!(previa.texto.contains("vermelho, verde, refatorar"));
         assert_eq!(previa.conceitos_faltando, vec!["sumiu"]);
         assert!(previa.partes.iter().any(|p| p.nome == "Conceitos" && p.tokens > 0));
-        // Ordem de autoridade: Constituição do projeto antes da do funcionário, conceitos no fim.
+        // Ordem de autoridade: Constituição do projeto antes da do agente, conceitos no fim.
         let (c, d, k) = (previa.texto.find("**F1.**").unwrap(), previa.texto.find("**DEV1.**").unwrap(), previa.texto.find("# Conceitos").unwrap());
         assert!(c < d && d < k);
-        // Outro funcionário não recebe nada disso.
+        // Outro agente não recebe nada disso.
         assert!(!previa_prompt(&p.0, &dir_app, Papel::Qa).texto.contains("DEV1"));
     }
 
@@ -1375,7 +1375,7 @@ mod testes {
         std::fs::write(p.0.join("index.html"), "<!doctype html><html><head><title>Loja</title></head><body><h1>Loja Exemplo</h1><p>3 produtos</p></body></html>").unwrap();
         let porta = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let mut config = armazem::ler_config(&p.0);
-        config.equipe.insert(Papel::Qa, crate::modelo::ConfigFuncionario { modelo: "haiku".into(), ..Default::default() });
+        config.equipe.insert(Papel::Qa, crate::modelo::ConfigAgente { modelo: "haiku".into(), ..Default::default() });
         config.qa_rodando = crate::modelo::QaRodando {
             comando: format!("python -m http.server {porta} --bind 127.0.0.1"),
             url: format!("http://127.0.0.1:{porta}/"),

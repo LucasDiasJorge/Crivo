@@ -1,5 +1,5 @@
 /**
- * A folha que sobe do pé da tela enquanto o PC roda um funcionário (ou os testes).
+ * A folha que sobe do pé da tela enquanto o PC roda um agente (ou os testes).
  *
  * O celular não espera a resposta da execução (pode levar minutos e o celular
  * pode dormir): pede para começar, e então pergunta ao PC a cada 1,5 s o que

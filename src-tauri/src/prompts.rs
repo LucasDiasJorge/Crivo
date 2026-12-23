@@ -1,4 +1,4 @@
-//! Monta o que cada funcionário recebe: o prompt de sistema (regras + skill) e a
+//! Monta o que cada agente recebe: o prompt de sistema (regras + skill) e a
 //! mensagem com o contexto da task.
 //!
 //! Economia de tokens começa aqui: cada ação leva só o que precisa. O Revisor
@@ -13,7 +13,7 @@ use crate::git::Diff;
 use crate::modelo::{ConfigProjeto, DecisaoAchado, Etapa, Papel, Task};
 use crate::spec::Spec;
 
-/// O que o dev pediu para um funcionário fazer. Cada ação pertence a uma etapa
+/// O que o dev pediu para um agente fazer. Cada ação pertence a uma etapa
 /// e é feita por um papel.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -106,20 +106,20 @@ pub struct Contexto<'a> {
 pub struct PartesDoSistema<'a> {
     /// A Constituição do projeto (F e A): acima de tudo.
     pub constituicao: &'a str,
-    /// Os artigos próprios do funcionário (DEV1, QA1…).
-    pub do_funcionario: &'a str,
+    /// Os artigos próprios do agente (DEV1, QA1…).
+    pub do_agente: &'a str,
     /// A skill do papel (padrão ou personalizada no projeto).
     pub skill: &'a str,
     /// Os conceitos da biblioteca que ele aplica.
     pub conceitos: &'a str,
 }
 
-/// Prompt de sistema: Constituição → do funcionário → regras comuns → skill → conceitos.
+/// Prompt de sistema: Constituição → do agente → regras comuns → skill → conceitos.
 /// Partes vazias ficam de fora.
 pub fn sistema(p: &PartesDoSistema) -> String {
     // No fim: em que idioma responder (vazio em português).
     let idioma = crate::i18n::linha_do_prompt();
-    [p.constituicao, p.do_funcionario, REGRAS, p.skill, p.conceitos, idioma.as_str()]
+    [p.constituicao, p.do_agente, REGRAS, p.skill, p.conceitos, idioma.as_str()]
         .iter()
         .map(|parte| parte.trim())
         .filter(|parte| !parte.is_empty())
@@ -239,7 +239,7 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
 }
 
 /// Nomes das variáveis (nunca os valores) e a lista dos dados de teste.
-/// `disponiveis`: o processo deste funcionário recebeu as variáveis? (Dev e QA sim.)
+/// `disponiveis`: o processo deste agente recebeu as variáveis? (Dev e QA sim.)
 fn bloco_ambiente(m: &mut String, ctx: &Contexto, disponiveis: bool) {
     if ctx.variaveis.is_empty() && ctx.dados.is_empty() {
         return;
@@ -402,7 +402,7 @@ mod testes {
 
     #[test]
     fn sistema_segue_a_ordem_e_pula_vazios() {
-        let t = sistema(&PartesDoSistema { constituicao: "CONST", do_funcionario: "", skill: "SKILL", conceitos: "CONCEITOS" });
+        let t = sistema(&PartesDoSistema { constituicao: "CONST", do_agente: "", skill: "SKILL", conceitos: "CONCEITOS" });
         let (c, s, k) = (t.find("CONST").unwrap(), t.find("SKILL").unwrap(), t.find("CONCEITOS").unwrap());
         assert!(c < s && s < k);
         assert!(!t.contains("\n\n\n\n"), "parte vazia não deixa buraco");

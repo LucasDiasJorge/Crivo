@@ -41,7 +41,7 @@ import type {
   VisaoAmbiente,
   VisaoBiblioteca,
   VisaoConstituicao,
-  VisaoFuncionario,
+  VisaoAgente,
   VisaoTask,
   NovaVersao,
 } from "./tipos.js";
@@ -160,7 +160,7 @@ export const api = {
   salvarConfig: (pasta: string, config: ConfigProjeto) =>
     chamar<ConfigProjeto>("salvar_config", { pasta, config }),
   listarEquipe: (pasta: string) =>
-    chamar<VisaoFuncionario[]>("listar_equipe", { pasta }),
+    chamar<VisaoAgente[]>("listar_equipe", { pasta }),
   personalizarSkill: (pasta: string, papel: Papel) =>
     chamar<string>("personalizar_skill", { pasta, papel }),
   restaurarSkill: (pasta: string, papel: Papel) =>
@@ -210,7 +210,7 @@ export const api = {
   ) =>
     chamar<VisaoTask>("definir_projetos_da_task", { pasta, task_id, projetos }),
 
-  // Funcionários e verificação
+  // Agentes e verificação
   executar: (pasta: string, task_id: string, acao: Acao, instrucao: string) =>
     executarLongo("executar", { pasta, task_id, acao, instrucao }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
   pararExecucao: () => chamar<boolean>("parar_execucao"),
@@ -306,7 +306,7 @@ export const api = {
   listarFerramentas: (pasta: string) =>
     chamar<InfoFerramenta[]>("listar_ferramentas", { pasta }),
 
-  // Biblioteca de conceitos (pessoal) e o prompt de cada funcionário
+  // Biblioteca de conceitos (pessoal) e o prompt de cada agente
   listarBiblioteca: () => chamar<VisaoBiblioteca>("listar_biblioteca"),
   salvarConceito: (conceito: Conceito) =>
     chamar<VisaoBiblioteca>("salvar_conceito", { conceito }),

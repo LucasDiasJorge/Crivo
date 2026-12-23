@@ -127,11 +127,11 @@ export type Nivel = "bloqueia" | "aviso";
 
 // --- Configuração ------------------------------------------------------------
 
-export interface ConfigFuncionario {
+export interface ConfigAgente {
   ferramenta: Ferramenta;
   modelo: string;
   esforco: string;
-  /** A "constituição do funcionário": artigos só dele (DEV1, QA1…). */
+  /** A "constituição do agente": artigos só dele (DEV1, QA1…). */
   artigos: string[];
   /** Ids dos conceitos da biblioteca que ele aplica. */
   conceitos: string[];
@@ -148,7 +148,7 @@ export interface ConfigProjeto {
   fontes: FontesDoProjeto;
   qa_rodando: QaRodando;
   /** `Partial<Record<...>>`: um objeto com as chaves de Papel, todas opcionais. */
-  equipe: Partial<Record<Papel, ConfigFuncionario>>;
+  equipe: Partial<Record<Papel, ConfigAgente>>;
 }
 
 // --- Task ----------------------------------------------------------------------
@@ -437,7 +437,7 @@ export interface InfoFerramenta {
   instalada: boolean;
 }
 
-// --- Biblioteca de conceitos e prompt de cada funcionário ---------------------------
+// --- Biblioteca de conceitos e prompt de cada agente ---------------------------
 
 export interface Conceito {
   id: string;
@@ -580,13 +580,13 @@ export interface ResumoProjeto {
   memoria_no_git: string[];
 }
 
-export interface VisaoFuncionario {
+export interface VisaoAgente {
   papel: Papel;
   nome: string;
   descricao: string;
   ferramentas: string[];
   edita_codigo: boolean;
-  config: ConfigFuncionario;
+  config: ConfigAgente;
   skill_personalizada: boolean;
   arquivo_skill: string;
 }

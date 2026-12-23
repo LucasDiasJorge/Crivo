@@ -26,7 +26,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::aparencia::{self, Aparencia};
 use crate::armazem;
 use crate::biblioteca::Conceito;
-use crate::equipe::VisaoFuncionario;
+use crate::equipe::VisaoAgente;
 use crate::erro::{Erro, Resultado};
 use crate::fluxo::{self, VisaoTask};
 use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ItemMemoria, Papel, TipoPendencia};
@@ -95,7 +95,7 @@ pub fn salvar_config(app: AppHandle, pasta: String, config: ConfigProjeto) -> Re
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
-pub fn listar_equipe(pasta: String) -> Resultado<Vec<VisaoFuncionario>> {
+pub fn listar_equipe(pasta: String) -> Resultado<Vec<VisaoAgente>> {
     Ok(fluxo::listar_equipe(&armazem::validar_projeto(&pasta)?))
 }
 
@@ -206,7 +206,7 @@ pub fn ver_etapa(pasta: String, task_id: String, etapa: Etapa) -> Resultado<Visa
 
 // --- Execuções demoradas ---------------------------------------------------
 
-/// Roda um funcionário de IA. Pode levar minutos: vai para `spawn_blocking`.
+/// Roda um agente de IA. Pode levar minutos: vai para `spawn_blocking`.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn executar(app: AppHandle, pasta: String, task_id: String, acao: Acao, instrucao: String) -> Resultado<VisaoTask> {
     let projeto = armazem::validar_projeto(&pasta)?;
@@ -390,7 +390,7 @@ pub fn abrir_pasta_dados(app: AppHandle, pasta: String, task_id: Option<String>)
     app.opener().open_path(dir.display().to_string(), None::<&str>).map_err(|e| Erro::Tauri(e.to_string()))
 }
 
-// --- Biblioteca de conceitos e prompt de cada funcionário -------------------
+// --- Biblioteca de conceitos e prompt de cada agente -------------------
 
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn listar_biblioteca(app: AppHandle) -> Resultado<fluxo::VisaoBiblioteca> {
@@ -413,7 +413,7 @@ pub fn adicionar_exemplo(app: AppHandle, id: String) -> Resultado<fluxo::VisaoBi
     fluxo::adicionar_exemplo(&dir_app(&app)?, &id)
 }
 
-/// O prompt de sistema que o funcionário vai receber, com o tamanho de cada parte.
+/// O prompt de sistema que o agente vai receber, com o tamanho de cada parte.
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn previa_prompt(app: AppHandle, pasta: String, papel: Papel) -> Resultado<fluxo::PromptMontado> {
     Ok(fluxo::previa_prompt(&armazem::validar_projeto(&pasta)?, &dir_app(&app)?, papel))

@@ -31,7 +31,7 @@ import { desenharConstituicao } from "./telas/constituicao.js";
 import { desenharEquipe } from "./telas/equipe.js";
 import { desenharIntegracoes, iniciarEntrada } from "./telas/integracoes.js";
 import { desenharAnalises } from "./telas/analises.js";
-import { desenharFuncionario } from "./telas/funcionario.js";
+import { desenharAgente } from "./telas/agente.js";
 import { desenharInicio } from "./telas/inicio.js";
 import { abasAjustes, desenharLateral } from "./telas/lateral.js";
 import { desenharProjeto } from "./telas/projeto.js";
@@ -46,7 +46,7 @@ function desenhar(): void {
   trocar(lateral, desenharLateral());
 
   // Mesma tela (ex.: a task foi atualizada): mantém a rolagem onde estava.
-  const chave = `${estado.tela}:${estado.visao?.task.id ?? estado.funcionario ?? ""}`;
+  const chave = `${estado.tela}:${estado.visao?.task.id ?? estado.agente ?? ""}`;
   const rolagem = chave === ultimaTela ? conteudo.scrollTop : 0;
   ultimaTela = chave;
 
@@ -60,8 +60,8 @@ function desenhar(): void {
     case "equipe":
       trocar(conteudo, comAbas(desenharEquipe()));
       break;
-    case "funcionario":
-      trocar(conteudo, comAbas(desenharFuncionario()));
+    case "agente":
+      trocar(conteudo, comAbas(desenharAgente()));
       break;
     case "biblioteca":
       trocar(conteudo, desenharBiblioteca());

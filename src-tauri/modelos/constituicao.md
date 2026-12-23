@@ -1,6 +1,6 @@
 # Constituição do projeto
 
-Regras que todo funcionário de IA cumpre, em toda task. Os artigos fixos do Crivo (F1 a F6) vêm antes destes e não se mudam.
+Regras que todo agente de IA cumpre, em toda task. Os artigos fixos do Crivo (F1 a F6) vêm antes destes e não se mudam.
 Seja breve: tudo aqui vai no prompt de toda execução.
 
 ## Artigos

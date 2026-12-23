@@ -1,6 +1,6 @@
-//! A equipe: os "funcionários" de IA, cada um com um papel fechado.
+//! A equipe: os "agentes" de IA, cada um com um papel fechado.
 //!
-//! Um funcionário é a combinação de:
+//! Um agente é a combinação de:
 //! - uma **skill** (o prompt do papel, em `skills/<nome>.md`);
 //! - um **schema** (o formato JSON da resposta, em `schemas/<nome>.json`);
 //! - as **ferramentas** que ele pode usar (o Revisor não edita código, por exemplo);
@@ -15,17 +15,17 @@
 
 use serde::Serialize;
 
-use crate::modelo::{ConfigFuncionario, ConfigProjeto, Papel};
+use crate::modelo::{ConfigAgente, ConfigProjeto, Papel};
 
-/// Regras que valem para todos os funcionários (anti-"AI slop").
+/// Regras que valem para todos os agentes (anti-"AI slop").
 pub const REGRAS: &str = include_str!("../skills/_regras.md");
 
-/// Perfil fixo de um funcionário. `&'static str` = texto que vive o programa
+/// Perfil fixo de um agente. `&'static str` = texto que vive o programa
 /// inteiro (está dentro do binário), então não precisa de `String`.
 pub struct Perfil {
     pub papel: Papel,
     pub nome: &'static str,
-    /// Prefixo dos artigos próprios do funcionário (DEV1, QA2…).
+    /// Prefixo dos artigos próprios do agente (DEV1, QA2…).
     pub prefixo: &'static str,
     pub descricao: &'static str,
     /// Nome do arquivo da skill, sem `.md` (também o nome do override no projeto).
@@ -43,7 +43,7 @@ pub struct Perfil {
     pub recebe_ambiente: bool,
 }
 
-/// Comandos que nenhum funcionário pode rodar, nunca (`--disallowedTools`).
+/// Comandos que nenhum agente pode rodar, nunca (`--disallowedTools`).
 /// O Git é do dev: o app só lê (veja `git.rs`).
 pub const PROIBIDOS: &[&str] = &[
     "Bash(git commit:*)",
@@ -173,17 +173,17 @@ pub fn perfil(papel: Papel) -> &'static Perfil {
 }
 
 /// A configuração efetiva: a do projeto, ou a padrão do perfil.
-pub fn config_de(papel: Papel, config: &ConfigProjeto) -> ConfigFuncionario {
+pub fn config_de(papel: Papel, config: &ConfigProjeto) -> ConfigAgente {
     let p = perfil(papel);
-    config.equipe.get(&papel).cloned().unwrap_or_else(|| ConfigFuncionario {
+    config.equipe.get(&papel).cloned().unwrap_or_else(|| ConfigAgente {
         modelo: p.modelo_padrao.into(),
         ..Default::default()
     })
 }
 
-/// O bloco do prompt de sistema com os artigos próprios do funcionário.
+/// O bloco do prompt de sistema com os artigos próprios do agente.
 /// Vazio se ele não tem nenhum.
-pub fn texto_do_funcionario(perfil: &Perfil, artigos: &[String]) -> String {
+pub fn texto_do_agente(perfil: &Perfil, artigos: &[String]) -> String {
     let artigos: Vec<&str> = artigos.iter().map(|a| a.trim()).filter(|a| !a.is_empty()).collect();
     if artigos.is_empty() {
         return String::new();
@@ -195,15 +195,15 @@ pub fn texto_do_funcionario(perfil: &Perfil, artigos: &[String]) -> String {
     t
 }
 
-/// O que a tela Equipe mostra de cada funcionário.
+/// O que a tela Equipe mostra de cada agente.
 #[derive(Serialize, Clone, Debug)]
-pub struct VisaoFuncionario {
+pub struct VisaoAgente {
     pub papel: Papel,
     pub nome: String,
     pub descricao: String,
     pub ferramentas: Vec<String>,
     pub edita_codigo: bool,
-    pub config: ConfigFuncionario,
+    pub config: ConfigAgente,
     /// O projeto tem a própria versão da skill em `.memoria/skills/`?
     pub skill_personalizada: bool,
     pub arquivo_skill: String,
@@ -241,19 +241,19 @@ mod testes {
     }
 
     #[test]
-    fn artigos_do_funcionario_levam_o_prefixo_do_papel() {
-        let t = texto_do_funcionario(perfil(Papel::Qa), &["Teste valores-limite.".into(), "  ".into()]);
+    fn artigos_do_agente_levam_o_prefixo_do_papel() {
+        let t = texto_do_agente(perfil(Papel::Qa), &["Teste valores-limite.".into(), "  ".into()]);
         assert!(t.contains("Constituição do QA"));
         assert!(t.contains("**QA1.** Teste valores-limite."));
         assert!(!t.contains("QA2"), "artigo vazio não conta");
-        assert!(texto_do_funcionario(perfil(Papel::Qa), &[]).is_empty());
+        assert!(texto_do_agente(perfil(Papel::Qa), &[]).is_empty());
     }
 
     #[test]
     fn config_do_projeto_vence_o_padrao() {
         let mut c = ConfigProjeto::default();
         assert_eq!(config_de(Papel::Revisor, &c).modelo, "opus");
-        c.equipe.insert(Papel::Revisor, ConfigFuncionario { modelo: "sonnet".into(), ..Default::default() });
+        c.equipe.insert(Papel::Revisor, ConfigAgente { modelo: "sonnet".into(), ..Default::default() });
         assert_eq!(config_de(Papel::Revisor, &c).modelo, "sonnet");
     }
 }

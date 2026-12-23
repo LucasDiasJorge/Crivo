@@ -1,5 +1,5 @@
 //! A biblioteca de conceitos: o que você estuda (em livros, cursos) escrito como
-//! instrução curta, para os funcionários aplicarem.
+//! instrução curta, para os agentes aplicarem.
 //!
 //! É **pessoal e vale para todos os projetos**: fica na pasta de dados do app,
 //! não na `.memoria` de um projeto.
@@ -11,9 +11,9 @@
 //!                     - texto do conceito
 //! ```
 //!
-//! Cada projeto escolhe, por funcionário, quais conceitos ele aplica (os ids, em
+//! Cada projeto escolhe, por agente, quais conceitos ele aplica (os ids, em
 //! `projeto.json` › `equipe` › `conceitos`). O texto dos escolhidos vai no prompt
-//! de sistema daquele funcionário, então seja breve: tudo é lido em toda execução.
+//! de sistema daquele agente, então seja breve: tudo é lido em toda execução.
 
 use std::path::{Path, PathBuf};
 
@@ -168,7 +168,7 @@ pub fn adicionar_exemplo(dir_app: &Path, id: &str) -> Resultado<Conceito> {
     Ok(c)
 }
 
-/// O bloco do prompt de sistema com os conceitos do funcionário.
+/// O bloco do prompt de sistema com os conceitos do agente.
 pub fn texto_para_prompt(conceitos: &[Conceito]) -> String {
     if conceitos.is_empty() {
         return String::new();

@@ -22,7 +22,7 @@ import type {
   VisaoAnalises,
   VisaoConstituicao,
   VisaoEntrada,
-  VisaoFuncionario,
+  VisaoAgente,
   VisaoTask,
 } from "../../src/tipos.js";
 import { t } from "../../src/i18n.js";
@@ -193,7 +193,7 @@ export async function progresso(desde: number): Promise<EstadoDiario> {
 export const pc = {
   projetosRecentes: () => chamar<string[]>("projetos_recentes"),
   abrirProjeto: (pasta: string) => chamar<ResumoProjeto>("abrir_projeto", { pasta }),
-  listarEquipe: (pasta: string) => chamar<VisaoFuncionario[]>("listar_equipe", { pasta }),
+  listarEquipe: (pasta: string) => chamar<VisaoAgente[]>("listar_equipe", { pasta }),
   lerConstituicao: (pasta: string) => chamar<VisaoConstituicao>("ler_constituicao", { pasta }),
   criarTask: (pasta: string, titulo: string) => chamar<VisaoTask>("criar_task", { pasta, titulo }),
   abrirTask: (pasta: string, task_id: string) => chamar<VisaoTask>("abrir_task", { pasta, task_id }),

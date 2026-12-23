@@ -25,7 +25,7 @@ const ARQUIVOS_DE_CONTEXTO: &[(&str, &str)] = &[
     ("AGENTS.md", "Instruções para agentes (padrão aberto)"),
     (".github/copilot-instructions.md", "Instruções do Copilot"),
     ("README.md", "Visão geral do projeto"),
-    (".memoria/constituicao.md", "Constituição: regras de todo funcionário e arquivos protegidos"),
+    (".memoria/constituicao.md", "Constituição: regras de todo agente e arquivos protegidos"),
     (".memoria/decisoes.md", "Decisões do projeto"),
 ];
 

@@ -108,7 +108,7 @@
 <!-- ====================================================================== -->
 <h2 id="visao">Em 30 segundos</h2>
 <div class="cartoes">
-  <div class="cartao"><strong>O que é</strong><p>Um app de mesa (Tauri) que conduz uma task por 6 etapas SDD, com um gate determinístico em cada uma, funcionários de IA em papéis fechados e uma tabela de evidências no fim.</p></div>
+  <div class="cartao"><strong>O que é</strong><p>Um app de mesa (Tauri) que conduz uma task por 6 etapas SDD, com um gate determinístico em cada uma, agentes de IA em papéis fechados e uma tabela de evidências no fim.</p></div>
   <div class="cartao"><strong>Quem faz o quê</strong><p><b>Rust</b>: regras, disco, Git (só leitura), processos (Claude Code, testes). <b>TypeScript</b>: desenhar a tela e chamar o Rust. <b>Claude Code CLI</b>: o trabalho de IA.</p></div>
   <div class="cartao"><strong>Onde ficam os dados</strong><p>Dentro de cada projeto, em <code>.memoria/</code>. Por task: <code>spec.md</code> (seu) e <code>estado.json</code> (do app). Nada em banco, nada na nuvem.</p></div>
   <div class="cartao"><strong>Princípio de desenho</strong><p>Camadas finas por fora e regras puras por dentro: dá para testar o coração (gates, spec, prompts, saídas) sem janela e sem IA.</p></div>
@@ -207,7 +207,7 @@
 
 <!-- ====================================================================== -->
 <h2 id="fluxo">Fluxo de uma task</h2>
-<p>Cada etapa tem um painel na tela, um funcionário, ações e um gate. A tabela diz onde cada coisa mora.</p>
+<p>Cada etapa tem um painel na tela, um agente, ações e um gate. A tabela diz onde cada coisa mora.</p>
 <table>
   <tr><th>Etapa</th><th>Painel (TS)</th><th>Ações (<code>prompts::Acao</code>)</th><th>Gate (<code>gates.rs</code>)</th><th>O que muda no disco</th></tr>
   <tr><td>1 · Especificar</td><td><code>etapas/especificar.ts</code></td><td><code>especificar</code> → proposta de spec</td><td><code>gate_especificar</code></td><td><code>spec.md</code> (só ao aplicar)</td></tr>
@@ -224,12 +224,12 @@
 <h2 id="clique">O caminho de um clique</h2>
 <h3>"Testar os critérios" (QA)</h3>
 <ol class="passos">
-  <li><b>Botão</b> no cartão do funcionário <small><code>src/componentes/funcionario.ts</code> → <code>onclick: executarAcao("qa", instrucao)</code></small></li>
+  <li><b>Botão</b> no cartão do agente <small><code>src/componentes/agente.ts</code> → <code>onclick: executarAcao("qa", instrucao)</code></small></li>
   <li><b>Ação</b>: trava os botões, abre o painel de progresso <small><code>src/acoes.ts</code> → <code>executarAcao</code> → <code>comPainel</code> · <code>componentes/execucao.ts</code> → <code>abrirPainel</code></small></li>
   <li><b>Ponte TS</b>: <code>invoke("executar", { pasta, task_id, acao, instrucao })</code> <small><code>src/api.ts</code> → <code>api.executar</code></small></li>
   <li class="destaque"><b>Comando Rust</b>: valida a pasta e manda o trabalho para uma thread de bloqueio <small><code>src-tauri/src/comandos.rs</code> → <code>executar</code> (<code>spawn_blocking</code>, <code>ProcessoAtual::reservar</code>)</small></li>
   <li><b>Caso de uso</b>: confere a etapa e as pré-condições (sem gastar token) <small><code>fluxo.rs</code> → <code>executar</code> → <code>conferir_pre_condicoes</code></small></li>
-  <li><b>Perfil do funcionário</b>: skill (do projeto ou padrão), ferramentas, schema, modelo, teto <small><code>equipe.rs</code> → <code>perfil</code>, <code>config_de</code> · <code>armazem.rs</code> → <code>ler_skill_personalizada</code></small></li>
+  <li><b>Perfil do agente</b>: skill (do projeto ou padrão), ferramentas, schema, modelo, teto <small><code>equipe.rs</code> → <code>perfil</code>, <code>config_de</code> · <code>armazem.rs</code> → <code>ler_skill_personalizada</code></small></li>
   <li><b>Prompt</b>: no sistema, Constituição do projeto → a do QA (QA1…) → regras → skill → conceitos; na mensagem, spec + lista de critérios <small><code>fluxo::montar_sistema</code> → <code>prompts::sistema(PartesDoSistema)</code>, <code>mensagem(Acao::Qa, …)</code></small></li>
   <li class="destaque"><b>Claude Code</b>: <code>claude -p --output-format stream-json --json-schema … --tools Read,Glob,Grep,Bash</code> <small><code>claude.rs</code> → <code>executar</code> (argumentos em <code>argumentos</code>)</small></li>
   <li><b>Progresso ao vivo</b>: cada linha JSON vira uma frase → evento "progresso" → painel <small><code>claude.rs</code> → <code>descrever_evento</code> · <code>comandos.rs</code> → <code>emit</code> · <code>main.ts</code> → <code>aoProgresso(adicionarLinha)</code></small></li>
@@ -268,13 +268,13 @@
   <tr><th>Arquivo</th><th>Camada</th><th>O que faz</th><th>Peças principais</th><th>Mexa aqui quando…</th></tr>
   <tr><td><code>main.rs</code></td><td><span class="camada">entrada</span></td><td>Monta o app Tauri: plugins, estado global, lista de comandos e, no <code>setup</code>, cria a janela (transparente, com a aparência injetada)</td><td><code>main()</code>, <code>setup</code>, <code>WebviewWindowBuilder</code>, <code>generate_handler!</code></td><td>criar um comando novo (registrar); mudar tamanho ou opções da janela</td></tr>
   <tr><td><code>comandos.rs</code></td><td><span class="camada ponte">ponte</span></td><td>Cada <code>#[tauri::command]</code> que o front chama. Fino: valida e delega</td><td><code>executar</code>, <code>rodar_verificacao</code>, <code>escolher_pasta</code>, <code>parar_execucao</code></td><td>expor algo novo ao front; mudar evento de progresso</td></tr>
-  <tr><td><code>fluxo.rs</code></td><td><span class="camada caso">casos de uso</span></td><td>As ações do dev: criar/abrir task, salvar spec, avançar/voltar, rodar funcionário (subindo o projeto para o QA, se configurado), aplicar proposta, decidir achado, ajustar critério, intervir, pendências, gravar memória</td><td><code>VisaoTask</code>, <code>executar</code>, <code>avancar</code>, <code>decidir_achado</code>, <code>ajustar_criterio</code>, <code>intervir</code>, <code>nova_pendencia</code>, <code>resolver_pendencia</code>, <code>tabela_markdown</code></td><td>mudar o que acontece numa ação (ordem, validação, o que grava)</td></tr>
+  <tr><td><code>fluxo.rs</code></td><td><span class="camada caso">casos de uso</span></td><td>As ações do dev: criar/abrir task, salvar spec, avançar/voltar, rodar agente (subindo o projeto para o QA, se configurado), aplicar proposta, decidir achado, ajustar critério, intervir, pendências, gravar memória</td><td><code>VisaoTask</code>, <code>executar</code>, <code>avancar</code>, <code>decidir_achado</code>, <code>ajustar_criterio</code>, <code>intervir</code>, <code>nova_pendencia</code>, <code>resolver_pendencia</code>, <code>tabela_markdown</code></td><td>mudar o que acontece numa ação (ordem, validação, o que grava)</td></tr>
   <tr><td><code>modelo.rs</code></td><td><span class="camada regra">regra</span></td><td>Todos os tipos gravados e enviados: <code>Task</code>, <code>Etapa</code>, <code>Papel</code>, <code>Achado</code>, <code>RodadaQa</code>, <code>Proposta</code>, <code>ConfigProjeto</code>, <code>Pendencia</code>, <code>Nota</code>, <code>AjusteCriterio</code>, <code>QaRodando</code></td><td><code>Etapa::proxima</code>, <code>Task::registrar</code>, <code>Task::nova_pendencia</code>, <code>ResultadoCriterio::precisa_correcao</code>, <code>agora()</code></td><td>novo campo no estado da task ou na config (espelhe em <code>tipos.ts</code>)</td></tr>
   <tr><td><code>spec.rs</code></td><td><span class="camada regra">regra</span></td><td>Lê o <code>spec.md</code>: título, seções, critérios <code>CA-xx</code>, perguntas abertas; troca uma seção</td><td><code>analisar</code>, <code>normalizar</code>, <code>substituir_secao</code>, <code>ler_criterio</code></td><td>mudar o formato aceito da spec</td></tr>
   <tr><td><code>gates.rs</code></td><td><span class="camada regra">regra</span></td><td>As checagens de cada etapa (bloqueia/aviso). Determinístico, sem IA. Uma checagem com pendência aberta vira aviso</td><td><code>avaliar</code>, <code>gate_*</code>, <code>referencia_checagem</code>, <code>TERMOS_VAGOS</code></td><td>criar ou afrouxar um critério de qualidade</td></tr>
-  <tr><td><code>equipe.rs</code></td><td><span class="camada regra">regra</span></td><td>Os 8 funcionários (6 das etapas + harness e analista, do projeto): skill e schema embutidos, ferramentas, se edita, modelo padrão, o prefixo dos artigos próprios (DEV, QA…), quem recebe o ambiente; comandos proibidos</td><td><code>EQUIPE</code>, <code>PROIBIDOS</code>, <code>perfil</code>, <code>config_de</code>, <code>texto_do_funcionario</code></td><td>mudar ferramentas/padrões de um papel; criar um papel</td></tr>
+  <tr><td><code>equipe.rs</code></td><td><span class="camada regra">regra</span></td><td>Os 8 agentes (6 das etapas + harness e analista, do projeto): skill e schema embutidos, ferramentas, se edita, modelo padrão, o prefixo dos artigos próprios (DEV, QA…), quem recebe o ambiente; comandos proibidos</td><td><code>EQUIPE</code>, <code>PROIBIDOS</code>, <code>perfil</code>, <code>config_de</code>, <code>texto_do_agente</code></td><td>mudar ferramentas/padrões de um papel; criar um papel</td></tr>
   <tr><td><code>prompts.rs</code></td><td><span class="camada regra">regra</span></td><td>O que cada ação manda à IA. Define o enum <code>Acao</code> (quem faz, em que etapa) e a ordem das partes do prompt de sistema</td><td><code>Acao</code>, <code>PartesDoSistema</code>, <code>sistema</code>, <code>mensagem</code>, <code>bloco_diff</code></td><td>mudar o contexto enviado (economia de tokens começa aqui)</td></tr>
-  <tr><td><code>saidas.rs</code></td><td><span class="camada regra">regra</span></td><td>Converte o JSON de cada funcionário em dados da task</td><td><code>aplicar</code>, structs <code>Saida*</code></td><td>mudou um schema</td></tr>
+  <tr><td><code>saidas.rs</code></td><td><span class="camada regra">regra</span></td><td>Converte o JSON de cada agente em dados da task</td><td><code>aplicar</code>, structs <code>Saida*</code></td><td>mudou um schema</td></tr>
   <tr><td><code>biblioteca.rs</code></td><td><span class="camada regra">regra</span> + disco</td><td>A biblioteca pessoal de conceitos (TDD, AAA…): um <code>.md</code> por conceito na pasta de dados do app, os exemplos embutidos, o bloco do prompt e a estimativa de tokens</td><td><code>Conceito</code>, <code>listar</code>, <code>buscar</code>, <code>salvar</code>, <code>exemplos</code>, <code>texto_para_prompt</code>, <code>estimar_tokens</code></td><td>outro formato de conceito; novo exemplo embutido</td></tr>
   <tr><td><code>constituicao.rs</code></td><td><span class="camada regra">regra</span></td><td>A Constituição: artigos fixos (F1–F6), leitura do <code>constituicao.md</code>, texto do prompt, regras de bloqueio do CLI, padrões estilo .gitignore e quais arquivos alterados ferem um protegido</td><td><code>ARTIGOS_FIXOS</code>, <code>analisar</code>, <code>texto_para_prompt</code>, <code>regras_de_bloqueio</code>, <code>violacoes</code>, <code>casa</code></td><td>novo artigo fixo; outra sintaxe de padrão</td></tr>
   <tr><td><code>anexos.rs</code></td><td><span class="camada regra">regra</span> + disco</td><td>Os anexos da Constituição: guarda a cópia em <code>.memoria/anexos/</code> (texto, PDF ou imagem; confere nome, tamanho e se dá para ler), quando consultar cada um (<code>anexos.json</code>) e o bloco do prompt, que leva só a lista, nunca o conteúdo</td><td><code>anexar</code>, <code>descrever</code>, <code>remover</code>, <code>listar</code>, <code>bloco_para_prompt</code></td><td>outro formato aceito; outro limite</td></tr>
@@ -294,8 +294,8 @@
 <h3>Prompts e modelos embutidos · <code>src-tauri/</code></h3>
 <table class="mapa">
   <tr><th>Caminho</th><th>O que é</th><th>Quem usa</th><th>Mexa aqui quando…</th></tr>
-  <tr><td><code>skills/_regras.md</code></td><td>Regras anti-ruído que valem para todos os funcionários</td><td><code>equipe::REGRAS</code> → <code>prompts::sistema</code></td><td>quer mudar o comportamento de todos</td></tr>
-  <tr><td><code>skills/especificar.md</code> · <code>planejar.md</code> · <code>implementar.md</code> · <code>revisar.md</code> · <code>qa.md</code> · <code>memoria.md</code></td><td>A skill (prompt) de cada papel</td><td><code>equipe::EQUIPE</code> (<code>include_str!</code>)</td><td>um funcionário faz algo errado ou demais</td></tr>
+  <tr><td><code>skills/_regras.md</code></td><td>Regras anti-ruído que valem para todos os agentes</td><td><code>equipe::REGRAS</code> → <code>prompts::sistema</code></td><td>quer mudar o comportamento de todos</td></tr>
+  <tr><td><code>skills/especificar.md</code> · <code>planejar.md</code> · <code>implementar.md</code> · <code>revisar.md</code> · <code>qa.md</code> · <code>memoria.md</code></td><td>A skill (prompt) de cada papel</td><td><code>equipe::EQUIPE</code> (<code>include_str!</code>)</td><td>um agente faz algo errado ou demais</td></tr>
   <tr><td><code>schemas/*.json</code></td><td>JSON Schema da resposta de cada papel (<code>--json-schema</code>)</td><td><code>equipe.rs</code>, espelhados em <code>saidas.rs</code></td><td>quer um campo novo na resposta</td></tr>
   <tr><td><code>modelos/spec.md</code></td><td>O modelo da spec de uma task nova</td><td><code>fluxo::criar_task</code></td><td>quer outra estrutura de spec</td></tr>
   <tr><td><code>modelos/conceitos/*.md</code></td><td>Os 5 conceitos de exemplo da biblioteca (TDD, AAA, valores-limite, caracterização, revisão por risco), resumos curtos escritos para o app</td><td><code>biblioteca::EXEMPLOS</code> (<code>include_str!</code>)</td><td>quer outro exemplo de fábrica</td></tr>
@@ -319,7 +319,7 @@
   <tr><td><code>widgets.rs</code></td><td><span class="camada ponte">ponte</span> + disco</td><td>Os widgets do PC: janelas pequenas (<code>widget-progresso</code>, <code>widget-etapas</code>, <code>widget-historico</code>) que carregam <code>ui/widget.html</code>; lembra quais estão abertos, a posição e o "na frente" em <code>widgets.json</code> e os reabre ao iniciar. Guarda também o <code>Contexto</code> (projeto e task abertos na janela principal), que os widgets seguem</td><td><code>TipoWidget</code>, <code>alternar</code>, <code>fixar</code>, <code>reabrir</code>, <code>lembrar</code>, <code>Contexto</code></td><td>widget novo; tamanho ou posição padrão</td></tr>
   <tr><td><code>painel.rs</code></td><td><span class="camada caso">casos de uso</span></td><td>O resumo do projeto para os widgets (PC e Android): tasks em andamento com o gate, concluídas e as últimas 40 linhas do histórico geral; traduz o resumo para o idioma pedido (o widget do Android não tem o dicionário)</td><td><code>resumo</code>, <code>traduzir</code>, <code>ResumoPainel</code></td><td>outro dado nos widgets</td></tr>
   <tr><td><code>outro_pc.rs</code></td><td><span class="camada">infra</span></td><td>Controlar outro PC: lê o convite (endereço e código, ou o link do QR code), confere com um ping, guarda em <code>outro-pc.json</code> e leva os comandos até o Crivo de lá (só nomes de comando válidos)</td><td><code>Conexao</code>, <code>ler_convite</code>, <code>OutroPc</code>, <code>conectar</code>, <code>chamar</code>, <code>progresso</code></td><td>—</td></tr>
-  <tr><td><code>i18n.rs</code></td><td><span class="camada regra">regra</span></td><td>O idioma do app no Rust: a linha do prompt que pede as respostas dos funcionários no idioma escolhido e o tradutor (os mesmos dicionários de <code>ui/i18n/</code>, por <code>include_str!</code>) para o resumo dos widgets do Android</td><td><code>Idioma</code>, <code>definir</code>, <code>linha_do_prompt</code>, <code>traduzir</code></td><td>idioma novo</td></tr>
+  <tr><td><code>i18n.rs</code></td><td><span class="camada regra">regra</span></td><td>O idioma do app no Rust: a linha do prompt que pede as respostas dos agentes no idioma escolhido e o tradutor (os mesmos dicionários de <code>ui/i18n/</code>, por <code>include_str!</code>) para o resumo dos widgets do Android</td><td><code>Idioma</code>, <code>definir</code>, <code>linha_do_prompt</code>, <code>traduzir</code></td><td>idioma novo</td></tr>
   <tr><td><code>relatorio.rs</code></td><td><span class="camada regra">regra</span></td><td>Monta o HTML do relatório de regras de negócio a partir do JSON (fluxograma por fluxo, regras, positivos, atenção, prioridades), com o CSS embutido; e as regras em linhas curtas para o prompt</td><td><code>RelatorioDeNegocio</code>, <code>html</code>, <code>regras_para_prompt</code>, <code>esc</code></td><td>mudar o desenho do relatório (sem rodar a IA de novo)</td></tr>
 </table>
 
@@ -333,14 +333,14 @@
   <tr><td><code>tipos.ts</code></td><td>Espelho dos tipos do Rust; lista <code>ETAPAS</code></td><td><code>VisaoTask</code>, <code>Proposta</code> (união discriminada)</td><td>mudou um struct no Rust</td></tr>
   <tr><td><code>dom.ts</code></td><td><code>h()</code> para criar elementos (texto sempre como texto), formatadores</td><td><code>h</code>, <code>trocar</code>, <code>custo</code>, <code>tokens</code>, <code>duracao</code></td><td>novo formatador</td></tr>
   <tr><td><code>tema-inicial.ts</code></td><td>Script comum (não módulo), carregado antes do CSS: lê <code>window.__APARENCIA__</code> e põe <code>data-tema</code>/<code>data-modo</code> no <code>&lt;html&gt;</code> antes da primeira pintura. Seus tipos e a função ficam globais</td><td><code>Aparencia</code>, <code>aplicarAparenciaNaPagina</code></td><td>novo tema (o tipo <code>TemaApp</code>)</td></tr>
-  <tr><td><code>componentes/barra-titulo.ts</code></td><td>A barra de título embutida: marca, trilha (projeto › tela › task/funcionário) e os botões minimizar, maximizar/restaurar e fechar (pergunta antes se há execução rodando). Arrastar e duplo clique vêm do <code>data-tauri-drag-region="deep"</code></td><td><code>desenharBarraTitulo</code>, <code>iniciarBarraTitulo</code>, <code>ICONES</code></td><td>outro botão na barra; outra trilha</td></tr>
+  <tr><td><code>componentes/barra-titulo.ts</code></td><td>A barra de título embutida: marca, trilha (projeto › tela › task/agente) e os botões minimizar, maximizar/restaurar e fechar (pergunta antes se há execução rodando). Arrastar e duplo clique vêm do <code>data-tauri-drag-region="deep"</code></td><td><code>desenharBarraTitulo</code>, <code>iniciarBarraTitulo</code>, <code>ICONES</code></td><td>outro botão na barra; outra trilha</td></tr>
   <tr><td><code>componentes/aparencia.ts</code></td><td>Diálogo de Aparência: temas com miniatura, modo, efeito; prévia ao vivo e gravação</td><td><code>abrirAparencia</code>, <code>iniciarAparencia</code>, <code>TEMAS</code></td><td>novo tema (a miniatura)</td></tr>
   <tr><td><code>tauri.d.ts</code></td><td>Tipos do <code>window.__TAURI__</code></td><td>—</td><td>usar outra parte da API global do Tauri</td></tr>
   <tr><td><code>telas/lateral.ts</code></td><td>Barra lateral enxuta: o projeto (clique para trocar), Visão geral, Ajustes do projeto, as tasks em andamento (concluídas recolhidas) e os ícones Biblioteca, Celular, Widgets, Aparência e Guia. Também as abas dos Ajustes</td><td><code>desenharLateral</code>, <code>ABAS_AJUSTES</code>, <code>abasAjustes</code></td><td>novo item de navegação ou aba de ajuste</td></tr>
   <tr><td><code>telas/inicio.ts</code></td><td>Abrir projeto, recentes</td><td><code>desenharInicio</code></td><td>—</td></tr>
   <tr><td><code>telas/projeto.ts</code></td><td>Preparar a .memoria, tasks, arquivos de contexto, como uma task anda; o aviso quando a .memoria já está no Git (com o comando para tirar)</td><td><code>cartaoPreparar</code>, <code>cartaoMemoriaNoGit</code>, <code>cartaoContexto</code></td><td>mostrar algo novo do projeto</td></tr>
-  <tr><td><code>telas/equipe.ts</code></td><td>Config do projeto e de cada funcionário; personalizar skill; o cartão "QA com o projeto rodando" (comando, endereço, espera, navegador)</td><td><code>cartaoMembro</code>, <code>cartaoQaRodando</code></td><td>novo campo de config</td></tr>
-  <tr><td><code>telas/funcionario.ts</code></td><td>Um funcionário: os artigos próprios (DEV1…), os conceitos da biblioteca que aplica, a skill e a prévia do prompt de sistema com os tokens de cada parte</td><td><code>desenharFuncionario</code>, <code>cartaoPrevia</code>, <code>EXEMPLOS_DE_ARTIGO</code></td><td>—</td></tr>
+  <tr><td><code>telas/equipe.ts</code></td><td>Config do projeto e de cada agente; personalizar skill; o cartão "QA com o projeto rodando" (comando, endereço, espera, navegador)</td><td><code>cartaoMembro</code>, <code>cartaoQaRodando</code></td><td>novo campo de config</td></tr>
+  <tr><td><code>telas/agente.ts</code></td><td>Um agente: os artigos próprios (DEV1…), os conceitos da biblioteca que aplica, a skill e a prévia do prompt de sistema com os tokens de cada parte</td><td><code>desenharAgente</code>, <code>cartaoPrevia</code>, <code>EXEMPLOS_DE_ARTIGO</code></td><td>—</td></tr>
   <tr><td><code>telas/biblioteca.ts</code></td><td>A biblioteca pessoal: lista (com quem usa cada conceito no projeto), editor de conceito e os exemplos para adicionar</td><td><code>desenharBiblioteca</code>, <code>editor</code>, <code>cartaoExemplos</code></td><td>—</td></tr>
   <tr><td><code>telas/constituicao.ts</code></td><td>Artigos fixos (só leitura), editor do <code>constituicao.md</code>, os anexos (lidos na tela e enviados em base64) e o resumo do que o Rust entendeu</td><td><code>desenharConstituicao</code>, <code>cartaoAnexos</code>, <code>cartaoDoProjeto</code></td><td>—</td></tr>
   <tr><td><code>telas/integracoes.ts</code></td><td>Tela "Jira e GitHub" (sua conta e as fontes do projeto) e o cartão da Entrada na Visão do projeto, trocado a cada evento <code>entrada</code></td><td><code>desenharIntegracoes</code>, <code>cartaoEntrada</code>, <code>iniciarEntrada</code></td><td>—</td></tr>
@@ -348,7 +348,7 @@
   <tr><td><code>telas/ambiente.ts</code></td><td>Variáveis do <code>comum.env</code> (segredos escondidos até "mostrar") e dados de teste do projeto</td><td><code>tabelaVariaveis</code>, <code>cartaoDados</code></td><td>—</td></tr>
   <tr><td><code>componentes/ambiente-task.ts</code></td><td>Cartão "Ambiente de teste" no Implementar e no QA: nomes das variáveis, editar as da task, dados da task</td><td><code>cartaoAmbienteTask</code></td><td>—</td></tr>
   <tr><td><code>telas/task.ts</code></td><td>Moldura da task: cabeçalho, etapas, painel da etapa, rodapé (voltar/gate/avançar)</td><td><code>painelDaEtapa</code>, <code>rodape</code></td><td>nova etapa (um <code>case</code>)</td></tr>
-  <tr><td><code>etapas/especificar.ts</code> · <code>planejar.ts</code></td><td>Editor da spec + gate + funcionário (+ aprovar plano)</td><td><code>desenharEspecificar</code>, <code>desenharPlanejar</code></td><td>mudar a tela dessas etapas</td></tr>
+  <tr><td><code>etapas/especificar.ts</code> · <code>planejar.ts</code></td><td>Editor da spec + gate + agente (+ aprovar plano)</td><td><code>desenharEspecificar</code>, <code>desenharPlanejar</code></td><td>mudar a tela dessas etapas</td></tr>
   <tr><td><code>etapas/implementar.ts</code></td><td>Desenvolvedor, relato, verificação, mudanças (<code>--stat</code>)</td><td><code>cartaoVerificacao</code>, <code>cartaoMudancas</code></td><td>—</td></tr>
   <tr><td><code>etapas/revisar.ts</code></td><td>Rodadas de revisão; cada achado com Aceitar (e dica para a correção), Já corrigi, Não procede…, Adiar…; "Aceitar os N sem decisão"; corrigir aceitos</td><td><code>cartaoRevisao</code>, <code>cartaoAchado</code></td><td>outra decisão para um achado</td></tr>
   <tr><td><code>etapas/qa.ts</code></td><td>Tabela de evidências por rodada, com a coluna Ajustar (dica, Conferi à mão…, Adiar…, Desfazer); copiar em Markdown; corrigir; testar de novo só os que faltam</td><td><code>tabelaEvidencias</code>, <code>precisaCorrecao</code></td><td>nova coluna na tabela</td></tr>
@@ -357,7 +357,7 @@
   <tr><td><code>componentes/editor.ts</code></td><td>Cartão da spec: o editor com autosave e gate ao vivo</td><td><code>editorSpec</code>, <code>cartaoCriterios</code></td><td>mudar o tempo de autosave</td></tr>
   <tr><td><code>componentes/editor-visual.ts</code></td><td>Editor visual de Markdown: escrever direto no documento formatado (barra, Enter/Backspace, tabelas, colar, desfazer). Spec, Constituição e celular</td><td><code>editorVisual</code>, <code>atalhosDaSpec</code></td><td>novo botão ou atalho no editor</td></tr>
   <tr><td><code>componentes/editor-markdown.ts</code></td><td>Junta o editor visual e o texto em Markdown (Visual | Markdown)</td><td><code>editorMarkdown</code></td><td>usar o editor em outra tela</td></tr>
-  <tr><td><code>componentes/funcionario.ts</code></td><td>Cartão de chamar um funcionário (modelo, teto, instrução)</td><td><code>cartaoFuncionario</code></td><td>—</td></tr>
+  <tr><td><code>componentes/agente.ts</code></td><td>Cartão de chamar um agente (modelo, teto, instrução)</td><td><code>cartaoAgente</code></td><td>—</td></tr>
   <tr><td><code>componentes/proposta.ts</code></td><td>Proposta de spec/plano: aplicar ou descartar</td><td><code>cartaoProposta</code></td><td>—</td></tr>
   <tr><td><code>componentes/execucao.ts</code></td><td>Painel de progresso com tempo, "Intervir" e "Parar"</td><td><code>abrirPainel</code>, <code>adicionarLinha</code></td><td>—</td></tr>
   <tr><td><code>componentes/etapas.ts</code></td><td>Barra de etapas</td><td><code>barraEtapas</code></td><td>—</td></tr>
@@ -403,7 +403,7 @@
   <tr><td><code>projetos_recentes</code></td><td>—</td><td><code>string[]</code></td><td><code>api.projetosRecentes</code></td></tr>
   <tr><td><code>abrir_projeto</code> · <code>preparar_projeto</code></td><td><code>pasta</code> (+ <code>criar_claude_md</code>)</td><td><code>ResumoProjeto</code></td><td><code>api.abrirProjeto</code> · <code>api.prepararProjeto</code></td></tr>
   <tr><td><code>salvar_config</code></td><td><code>pasta, config</code></td><td><code>ConfigProjeto</code></td><td><code>api.salvarConfig</code></td></tr>
-  <tr><td><code>listar_equipe</code></td><td><code>pasta</code></td><td><code>VisaoFuncionario[]</code></td><td><code>api.listarEquipe</code></td></tr>
+  <tr><td><code>listar_equipe</code></td><td><code>pasta</code></td><td><code>VisaoAgente[]</code></td><td><code>api.listarEquipe</code></td></tr>
   <tr><td><code>personalizar_skill</code> · <code>restaurar_skill</code></td><td><code>pasta, papel</code></td><td>caminho · nada</td><td><code>api.personalizarSkill</code> · <code>api.restaurarSkill</code></td></tr>
   <tr><td><code>abrir_arquivo</code></td><td><code>pasta, relativo</code></td><td>nada</td><td><code>api.abrirArquivo</code></td></tr>
   <tr><td><code>criar_task</code> · <code>abrir_task</code></td><td><code>pasta, titulo</code> · <code>pasta, task_id</code></td><td><code>VisaoTask</code></td><td><code>api.criarTask</code> · <code>api.abrirTask</code></td></tr>
@@ -482,7 +482,7 @@
 Gerenciador de Credenciais do Windows    "Crivo · Jira": o token (nunca em arquivo)
 %APPDATA%\dev.crivo\biblioteca\      seus conceitos, um &lt;id&gt;.md cada (todos os projetos)</pre>
 <p>As fontes de tasks do projeto (quadro/JQL do Jira, repositório/filtro do GitHub) ficam no <code>projeto.json</code>, em <code>fontes</code>; a task criada a partir de um item guarda o vínculo em <code>estado.json › origem</code>.</p>
-<p>Os artigos próprios e os conceitos escolhidos de cada funcionário ficam no <code>projeto.json</code> do projeto, em <code>equipe › &lt;papel&gt; › artigos</code> e <code>conceitos</code> (só os ids; o texto vem da biblioteca).</p>
+<p>Os artigos próprios e os conceitos escolhidos de cada agente ficam no <code>projeto.json</code> do projeto, em <code>equipe › &lt;papel&gt; › artigos</code> e <code>conceitos</code> (só os ids; o texto vem da biblioteca).</p>
 </div>
 <div>
 <h3><code>estado.json</code> (resumido)</h3>
@@ -540,7 +540,7 @@ Gerenciador de Credenciais do Windows    "Crivo · Jira": o token (nunca em arqu
 <h3>Constituição e segredos: as camadas</h3>
 <table>
   <tr><th>Camada</th><th>Onde</th><th>O que garante</th></tr>
-  <tr><td>Prompt</td><td><code>constituicao::texto_para_prompt</code> → <code>prompts::sistema</code></td><td>Todo funcionário lê F1–F6, A1… e a lista de anexos (<code>anexos::bloco_para_prompt</code>) antes de qualquer outra instrução; depois, os artigos só dele (DEV1…, <code>equipe::texto_do_funcionario</code>), as regras, a skill e os conceitos</td></tr>
+  <tr><td>Prompt</td><td><code>constituicao::texto_para_prompt</code> → <code>prompts::sistema</code></td><td>Todo agente lê F1–F6, A1… e a lista de anexos (<code>anexos::bloco_para_prompt</code>) antes de qualquer outra instrução; depois, os artigos só dele (DEV1…, <code>equipe::texto_do_agente</code>), as regras, a skill e os conceitos</td></tr>
   <tr><td>Bloqueio</td><td><code>constituicao::regras_de_bloqueio</code> → <code>--disallowedTools</code></td><td>Sem <code>Edit</code>/<code>Write</code> em protegidos e na <code>.memoria</code>; sem <code>Read</code> no ambiente</td></tr>
   <tr><td>Processo</td><td><code>Perfil::recebe_ambiente</code> + <code>claude::Pedido::ambiente</code></td><td>Só quem tem o terminal recebe os valores (Desenvolvedor, QA e Engenheiro de harness), e só no processo</td></tr>
   <tr><td>Máscara</td><td><code>ambiente::mascarar</code>, <code>mascarar_json</code> em <code>fluxo::executar</code> e <code>rodar_verificacao</code></td><td>O valor de um segredo vira <code>‹NOME›</code> na resposta, no progresso e na saída dos testes</td></tr>
@@ -638,18 +638,18 @@ c.push(aviso("Contexto preenchido", !spec.texto_da_secao("contexto").is_empty(),
   <li>Registrar em <code>main.rs</code> → <code>generate_handler![…]</code>.</li>
   <li>A chamada em <code>src/api.ts</code> e, se precisar, a ação em <code>src/acoes.ts</code>.</li>
 </ol>
-<h3>Um campo novo na resposta de um funcionário</h3>
+<h3>Um campo novo na resposta de um agente</h3>
 <ol class="passos">
   <li><code>schemas/&lt;papel&gt;.json</code> (em <code>properties</code> e <code>required</code>).</li>
   <li>O struct <code>Saida*</code> em <code>saidas.rs</code> e onde ele é aplicado.</li>
   <li>O tipo em <code>modelo.rs</code> (se for guardado) e em <code>src/tipos.ts</code>.</li>
   <li>A skill (<code>skills/&lt;papel&gt;.md</code>) explicando o campo.</li>
 </ol>
-<h3>Ensinar algo a um funcionário (artigo próprio ou conceito)</h3>
+<h3>Ensinar algo a um agente (artigo próprio ou conceito)</h3>
 <ol class="passos">
-  <li>Regra só dele: Equipe › <b>Abrir</b> no cartão do funcionário › "Constituição do …", um artigo por linha. Vai para <code>projeto.json</code>.</li>
-  <li>Conhecimento que serve para vários projetos: <b>Biblioteca de conceitos</b> › Novo conceito (título, fonte, instruções curtas), e depois, na tela do funcionário, <b>Adicionar</b>.</li>
-  <li>Confira a prévia do prompt na tela do funcionário: a ordem e o tamanho de cada parte.</li>
+  <li>Regra só dele: Equipe › <b>Abrir</b> no cartão do agente › "Constituição do …", um artigo por linha. Vai para <code>projeto.json</code>.</li>
+  <li>Conhecimento que serve para vários projetos: <b>Biblioteca de conceitos</b> › Novo conceito (título, fonte, instruções curtas), e depois, na tela do agente, <b>Adicionar</b>.</li>
+  <li>Confira a prévia do prompt na tela do agente: a ordem e o tamanho de cada parte.</li>
   <li>Exemplo de fábrica (para todo mundo que instalar o app): um <code>.md</code> em <code>src-tauri/modelos/conceitos/</code> e um item em <code>EXEMPLOS</code> (<code>biblioteca.rs</code>); o teste <code>todo_exemplo_tem_titulo_fonte_e_texto</code> confere o formato e o tamanho.</li>
 </ol>
 <h3>Proteger um arquivo ou criar um artigo</h3>
@@ -661,7 +661,7 @@ c.push(aviso("Contexto preenchido", !spec.texto_da_secao("contexto").is_empty(),
 <ol class="passos">
   <li>A variante em <code>DecisaoAchado</code> ou <code>AjusteCriterio</code> (<code>modelo.rs</code>; espelhe em <code>tipos.ts</code>).</li>
   <li>O que ela muda em <code>fluxo::decidir_achado</code> / <code>ajustar_criterio</code>, e se ela trava ou não em <code>gates::gate_revisar</code> / <code>precisa_correcao</code> (com teste).</li>
-  <li>Como ela aparece para o próximo funcionário: o histórico em <code>prompts.rs</code>.</li>
+  <li>Como ela aparece para o próximo agente: o histórico em <code>prompts.rs</code>.</li>
   <li>O botão em <code>etapas/revisar.ts</code> ou <code>etapas/qa.ts</code>, e o mesmo em <code>mobile/src/telas/task.ts</code>.</li>
 </ol>
 <h3>Um tema novo</h3>
@@ -691,7 +691,7 @@ c.push(aviso("Contexto preenchido", !spec.texto_da_secao("contexto").is_empty(),
 <ol class="passos">
   <li>Variante em <code>Etapa</code> + <code>TODAS</code> + <code>nome()</code> (<code>modelo.rs</code>).</li>
   <li><code>gate_&lt;etapa&gt;</code> e o braço no <code>match</code> de <code>gates::avaliar</code>.</li>
-  <li>Se tiver funcionário: <code>Acao</code> (<code>prompts.rs</code>), <code>Perfil</code> (<code>equipe.rs</code>), skill, schema, <code>saidas::aplicar</code>.</li>
+  <li>Se tiver agente: <code>Acao</code> (<code>prompts.rs</code>), <code>Perfil</code> (<code>equipe.rs</code>), skill, schema, <code>saidas::aplicar</code>.</li>
   <li>Front: item em <code>ETAPAS</code> (<code>tipos.ts</code>), arquivo em <code>src/etapas/</code>, <code>case</code> em <code>telas/task.ts</code>, coluna a mais em <code>.etapas</code> (CSS).</li>
 </ol>
 

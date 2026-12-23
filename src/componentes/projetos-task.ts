@@ -93,7 +93,7 @@ async function abrirDialogo(v: VisaoTask): Promise<void> {
         h(
           "p",
           { class: "suave-texto" },
-          t("Quando a task mexe em mais de um projeto (ex.: a API e o app). Todos os funcionários recebem acesso a eles, as decisões de cada um e o pedido de manter os contratos coerentes; o diff, a verificação e os gates cobrem todos."),
+          t("Quando a task mexe em mais de um projeto (ex.: a API e o app). Todos os agentes recebem acesso a eles, as decisões de cada um e o pedido de manter os contratos coerentes; o diff, a verificação e os gates cobrem todos."),
         ),
         lista.length
           ? h(

@@ -28,9 +28,9 @@ export const ABAS_AJUSTES: { tela: Tela; rotulo: string }[] = [
   { tela: "analises", rotulo: t("Harness e regras") },
 ];
 
-/** A tela atual é uma das abas de Ajustes? (O funcionário é parte de Equipe.) */
+/** A tela atual é uma das abas de Ajustes? (O agente é parte de Equipe.) */
 function emAjustes(): boolean {
-  return estado.tela === "funcionario" || ABAS_AJUSTES.some((a) => a.tela === estado.tela);
+  return estado.tela === "agente" || ABAS_AJUSTES.some((a) => a.tela === estado.tela);
 }
 
 /** Mostrar as tasks concluídas? (Só da tela: não precisa ir para o disco.) */
@@ -119,12 +119,12 @@ function botaoIcone(nome: NomeIcone, rotulo: string, aoClicar: () => void, ativo
 
 /** As abas no topo das telas de Ajustes do projeto (main.ts as coloca). */
 export function abasAjustes(): HTMLElement {
-  const atual = estado.tela === "funcionario" ? "equipe" : estado.tela;
+  const atual = estado.tela === "agente" ? "equipe" : estado.tela;
   return h(
     "nav",
     { class: "abas-ajustes", "aria-label": t("Ajustes do projeto") },
     ABAS_AJUSTES.map((a) =>
-      h("button", { class: `aba ${a.tela === atual ? "ativa" : ""}`, onclick: () => irPara(a.tela as Exclude<Tela, "task" | "funcionario">) }, a.rotulo),
+      h("button", { class: `aba ${a.tela === atual ? "ativa" : ""}`, onclick: () => irPara(a.tela as Exclude<Tela, "task" | "agente">) }, a.rotulo),
     ),
   );
 }

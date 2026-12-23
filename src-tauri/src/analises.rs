@@ -216,7 +216,7 @@ fn mensagem(projeto: &Path, analise: Analise, instrucao: &str) -> String {
     m
 }
 
-/// Roda a análise com a ferramenta e o modelo escolhidos para o funcionário.
+/// Roda a análise com a ferramenta e o modelo escolhidos para o agente.
 pub fn executar(
     projeto: &Path,
     dir_app: &Path,
@@ -432,7 +432,7 @@ mod testes {
 
     fn com_haiku(dir: &Path, papel: Papel) {
         let mut config = armazem::ler_config(dir);
-        config.equipe.insert(papel, crate::modelo::ConfigFuncionario { modelo: "haiku".into(), ..Default::default() });
+        config.equipe.insert(papel, crate::modelo::ConfigAgente { modelo: "haiku".into(), ..Default::default() });
         armazem::gravar_config(dir, &config).unwrap();
     }
 

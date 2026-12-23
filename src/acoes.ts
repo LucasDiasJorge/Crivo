@@ -59,12 +59,12 @@ export async function prepararProjeto(criarClaudeMd: boolean): Promise<void> {
   });
 }
 
-export function irPara(tela: Exclude<Tela, "task" | "funcionario">): void {
+export function irPara(tela: Exclude<Tela, "task" | "agente">): void {
   definir({ tela, visao: null, etapaVista: null });
 }
 
-export function abrirFuncionario(papel: Papel): void {
-  definir({ tela: "funcionario", funcionario: papel, visao: null, etapaVista: null });
+export function abrirAgente(papel: Papel): void {
+  definir({ tela: "agente", agente: papel, visao: null, etapaVista: null });
 }
 
 export async function abrirArquivo(relativo: string): Promise<void> {
@@ -347,15 +347,15 @@ export async function desativarNota(id: string): Promise<void> {
 /**
  * Intervir: uma mudança de rumo ou de negócio no meio da etapa. Vira uma nota
  * que vai no prompt de todos (e, se marcar, uma linha na spec). Com um
- * funcionário rodando, ele é parado e roda de novo já com a intervenção.
+ * agente rodando, ele é parado e roda de novo já com a intervenção.
  */
 export async function intervir(): Promise<void> {
   const rodando = estado.executando !== null && ultimaExecucao !== null;
   const r = await perguntarMais({
     titulo: t("Intervir na task"),
     texto: rodando
-      ? t("Há um funcionário trabalhando ({executando}). Ele é parado e roda de novo já com isto.", { executando: estado.executando })
-      : t("Vale para todos os funcionários daqui em diante, acima do plano. Ex.: \"O desconto agora é 15%\", \"não mexa no módulo de pagamentos\"."),
+      ? t("Há um agente trabalhando ({executando}). Ele é parado e roda de novo já com isto.", { executando: estado.executando })
+      : t("Vale para todos os agentes daqui em diante, acima do plano. Ex.: \"O desconto agora é 15%\", \"não mexa no módulo de pagamentos\"."),
     campo: t("O que mudou"),
     multilinha: true,
     marcar: [{ texto: t("É uma mudança de negócio: registrar também na spec (Mudanças durante a task)"), inicial: false }, ...(rodando ? [{ texto: t("Rodar de novo com isto"), inicial: true }] : [])],

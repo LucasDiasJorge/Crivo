@@ -1,5 +1,5 @@
 /**
- * O cartão de chamar um funcionário de IA: quem é, com que modelo, um campo
+ * O cartão de chamar um agente de IA: quem é, com que modelo, um campo
  * opcional de instrução e o botão. (Não há teto de gasto: o custo aparece depois.)
  */
 
@@ -22,7 +22,7 @@ interface Opcoes {
   principal?: boolean;
 }
 
-export function cartaoFuncionario(o: Opcoes): HTMLElement {
+export function cartaoAgente(o: Opcoes): HTMLElement {
   const perfil = estado.equipe.find((f) => f.papel === o.papel);
   const instrucao = h("input", { type: "text", placeholder: t("Instrução extra (opcional): ex. foque em segurança") });
   const ocupado = estado.executando !== null;

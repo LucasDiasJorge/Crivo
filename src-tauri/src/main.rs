@@ -9,7 +9,7 @@
 //!  front (src/*.ts)  ──invoke──▶  comandos.rs   adaptador Tauri: traduz o pedido, sem regra
 //!                                     │
 //!                                     ▼
-//!                                  fluxo.rs     casos de uso: abrir task, avançar, rodar funcionário…
+//!                                  fluxo.rs     casos de uso: abrir task, avançar, rodar agente…
 //!                                     │
 //!          ┌──────────────┬───────────┼─────────────┬──────────────┐
 //!          ▼              ▼           ▼             ▼              ▼

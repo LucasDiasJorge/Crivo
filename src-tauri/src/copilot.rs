@@ -1,4 +1,4 @@
-//! GitHub Copilot como ferramenta de um funcionário: a CLI e o chat do VS Code.
+//! GitHub Copilot como ferramenta de um agente: a CLI e o chat do VS Code.
 //!
 //! O Copilot não tem resposta por JSON Schema nem relatório de custo. O app pede
 //! a resposta no formato do schema e a lê de um jeito que cada um permite:

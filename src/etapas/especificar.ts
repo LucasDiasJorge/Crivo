@@ -5,7 +5,7 @@
 
 import { adiarChecagem } from "../acoes.js";
 import { cartaoCriterios, editorSpec } from "../componentes/editor.js";
-import { cartaoFuncionario } from "../componentes/funcionario.js";
+import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";
 import { cartaoProposta } from "../componentes/proposta.js";
 import { h } from "../dom.js";
@@ -22,7 +22,7 @@ export function desenharEspecificar(v: VisaoTask): HTMLElement {
       "aside",
       { class: "coluna coluna-lateral" },
       cartaoGate(v.gate, adiarChecagem),
-      cartaoFuncionario({
+      cartaoAgente({
         papel: "especificador",
         acao: "especificar",
         rotulo: t("Pedir ao Especificador"),

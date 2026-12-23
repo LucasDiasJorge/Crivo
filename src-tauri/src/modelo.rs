@@ -77,10 +77,10 @@ impl Etapa {
 }
 
 // ---------------------------------------------------------------------------
-// A equipe (funcionários de IA)
+// A equipe (agentes de IA)
 // ---------------------------------------------------------------------------
 
-/// O papel de cada funcionário de IA. O perfil completo (skill, ferramentas,
+/// O papel de cada agente de IA. O perfil completo (skill, ferramentas,
 /// schema da resposta) fica em `equipe.rs`.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(rename_all = "snake_case")]
@@ -97,7 +97,7 @@ pub enum Papel {
     Analista,
 }
 
-/// A ferramenta de IA que um funcionário usa (veja `ferramentas.rs`).
+/// A ferramenta de IA que um agente usa (veja `ferramentas.rs`).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Ferramenta {
@@ -121,10 +121,10 @@ impl Ferramenta {
     }
 }
 
-/// O que o dev pode ajustar em cada funcionário, por projeto.
+/// O que o dev pode ajustar em cada agente, por projeto.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
-pub struct ConfigFuncionario {
+pub struct ConfigAgente {
     /// Com que ferramenta ele trabalha.
     pub ferramenta: Ferramenta,
     /// Modelo: `haiku`, `sonnet`, `opus` ou um id completo (depende da ferramenta;
@@ -132,14 +132,14 @@ pub struct ConfigFuncionario {
     pub modelo: String,
     /// Esforço de raciocínio (`low`, `medium`, `high`). Vazio = padrão do CLI.
     pub esforco: String,
-    /// A "constituição do funcionário": artigos que só ele cumpre (DEV1, QA1…).
+    /// A "constituição do agente": artigos que só ele cumpre (DEV1, QA1…).
     /// Valem depois da Constituição do projeto e antes da skill.
     pub artigos: Vec<String>,
     /// Ids dos conceitos da biblioteca pessoal que ele aplica (TDD, AAA…).
     pub conceitos: Vec<String>,
 }
 
-impl Default for ConfigFuncionario {
+impl Default for ConfigAgente {
     fn default() -> Self {
         Self {
             ferramenta: Ferramenta::ClaudeCode,
@@ -177,8 +177,8 @@ pub struct ConfigProjeto {
     pub fontes: FontesDoProjeto,
     /// Como o QA testa com o projeto rodando (opcional; veja `rodando.rs`).
     pub qa_rodando: QaRodando,
-    /// Ajustes por funcionário. O que faltar usa o padrão de `equipe.rs`.
-    pub equipe: BTreeMap<Papel, ConfigFuncionario>,
+    /// Ajustes por agente. O que faltar usa o padrão de `equipe.rs`.
+    pub equipe: BTreeMap<Papel, ConfigAgente>,
 }
 
 impl Default for ConfigProjeto {
@@ -269,7 +269,7 @@ pub struct Task {
     pub etapa: Etapa,
     /// O dev aprovou o plano (gate humano da etapa Planejar).
     pub plano_aprovado: bool,
-    /// Quando o código foi alterado por último por um funcionário.
+    /// Quando o código foi alterado por último por um agente.
     /// Serve para saber se o QA e a revisão ficaram velhos.
     pub codigo_alterado_em: Option<String>,
     /// Último resultado do comando de teste do projeto.
@@ -280,7 +280,7 @@ pub struct Task {
     pub revisoes: Vec<Revisao>,
     /// Rodadas de QA, da primeira à última.
     pub qa: Vec<RodadaQa>,
-    /// Sugestão de um funcionário esperando o dev aplicar ou descartar.
+    /// Sugestão de um agente esperando o dev aplicar ou descartar.
     pub proposta: Option<Proposta>,
     /// Resumo de cada execução de IA: custo, tokens, duração.
     pub execucoes: Vec<Execucao>,
@@ -335,7 +335,7 @@ impl Pendencia {
 }
 
 /// Uma intervenção sua no meio da task: mudança de rumo ou de negócio. As
-/// ativas vão no prompt de todo funcionário, acima do plano.
+/// ativas vão no prompt de todo agente, acima do plano.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Nota {
@@ -513,7 +513,7 @@ pub struct RodadaQa {
 
 // --- Propostas e memória ---------------------------------------------------
 
-/// Uma sugestão de funcionário que só vale depois que o dev aplica.
+/// Uma sugestão de agente que só vale depois que o dev aplica.
 ///
 /// `#[serde(tag = "tipo")]` grava o enum como `{"tipo": "spec", "texto": ...}`:
 /// o campo `tipo` diz qual variante é. No TypeScript isso vira uma "union

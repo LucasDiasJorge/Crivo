@@ -15,7 +15,7 @@
 //!     anexos.json                 quando consultar cada anexo
 //!     ambiente/                   variáveis de teste (fora do Git: veja ambiente.rs)
 //!     dados/                      dados de teste (payloads, massas)
-//!     skills/<nome>.md            (opcional) skill personalizada de um funcionário
+//!     skills/<nome>.md            (opcional) skill personalizada de um agente
 //!     tasks/<NNN-slug>/
 //!       spec.md                   a spec SDD: é do dev, editável
 //!       estado.json               o que o app controla: etapa, QA, revisões, custo

@@ -67,7 +67,7 @@ function conteudo(c: VisaoConstituicao): HTMLElement[] {
       h(
         "p",
         { class: "suave-texto" },
-        t("Regras que todo funcionário cumpre, em toda task. Vão no prompt de todos, antes de qualquer outra instrução. As marcadas como garantidas o app também impõe: bloqueando no Claude Code ou barrando no gate."),
+        t("Regras que todo agente cumpre, em toda task. Vão no prompt de todos, antes de qualquer outra instrução. As marcadas como garantidas o app também impõe: bloqueando no Claude Code ou barrando no gate."),
       ),
     ),
     h(
@@ -211,7 +211,7 @@ function cartaoAnexos(iniciais: Anexo[]): HTMLElement {
       h(
         "p",
         { class: "pequeno-texto" },
-        t("Arquivos que explicam os artigos: o padrão de API, o guia de estilo, um contrato. Todo funcionário recebe a lista e lê o que tiver a ver com a task; o conteúdo não gasta tokens nas outras."),
+        t("Arquivos que explicam os artigos: o padrão de API, o guia de estilo, um contrato. Todo agente recebe a lista e lê o que tiver a ver com a task; o conteúdo não gasta tokens nas outras."),
       ),
       anexos.length ? h("ul", { class: "lista" }, anexos.map(linha)) : h("p", { class: "vazio" }, t("Nenhum ainda.")),
       h(

@@ -3,7 +3,7 @@
 //!
 //! - **Decisão** → acrescentada ao fim de `.memoria/decisoes.md`.
 //! - **Aprendizado** → acrescentado na seção `## Aprendizados` do `CLAUDE.md`
-//!   (que o Claude Code lê sozinho em toda execução: o próximo funcionário já
+//!   (que o Claude Code lê sozinho em toda execução: o próximo agente já
 //!   sabe, sem gastar tokens redescobrindo).
 
 use std::path::Path;

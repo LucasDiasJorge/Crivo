@@ -6,7 +6,7 @@
 import { adiarChecagem, executarAcao, irPara, rodarVerificacao } from "../acoes.js";
 import { cartaoAmbienteTask } from "../componentes/ambiente-task.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
-import { cartaoFuncionario } from "../componentes/funcionario.js";
+import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";
 import { dataCurta, duracao, h } from "../dom.js";
 import { estado } from "../estado.js";
@@ -22,7 +22,7 @@ export function desenharImplementar(v: VisaoTask): HTMLElement {
       "div",
       { class: "coluna" },
       cartaoSpecLeitura(v),
-      cartaoFuncionario({
+      cartaoAgente({
         papel: "desenvolvedor",
         acao: "implementar",
         rotulo: item.implementacao ? t("Implementar de novo") : t("Implementar"),

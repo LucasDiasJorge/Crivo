@@ -9,7 +9,7 @@
 //!   <task-id>.env     só desta task (vale por cima do comum)
 //! ```
 //!
-//! Como chegam aos funcionários sem passar pelo prompt:
+//! Como chegam aos agentes sem passar pelo prompt:
 //! 1. o **valor** vai como variável de ambiente do processo `claude` (e do comando
 //!    de teste): os comandos que a IA roda no terminal enxergam `$BASE_URL`;
 //! 2. no **prompt** vão só os **nomes**;
@@ -20,7 +20,7 @@
 //!
 //! **Dados de teste** (payloads, massas, coleções `.http`): arquivos locais (a `.memoria` inteira fica fora do Git),
 //! sem segredo, em `.memoria/dados/` (do projeto) e `.memoria/tasks/<id>/dados/`
-//! (da task). Os funcionários recebem a lista de caminhos e leem o que precisarem.
+//! (da task). Os agentes recebem a lista de caminhos e leem o que precisarem.
 
 use std::path::{Path, PathBuf};
 
@@ -103,7 +103,7 @@ pub fn mascarar(texto: &str, vars: &[Variavel]) -> String {
     saida
 }
 
-/// Mascara todos os textos de um JSON (a resposta de um funcionário), no lugar.
+/// Mascara todos os textos de um JSON (a resposta de um agente), no lugar.
 pub fn mascarar_json(valor: &mut Value, vars: &[Variavel]) {
     match valor {
         Value::String(s) => *s = mascarar(s, vars),

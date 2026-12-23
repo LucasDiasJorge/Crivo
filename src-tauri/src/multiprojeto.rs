@@ -4,7 +4,7 @@
 //! os **outros projetos da task** (`Task::projetos`), cada um com o papel dele.
 //! Para manter o contexto entre eles:
 //!
-//! - **prompt**: todo funcionário recebe o bloco "Projetos desta task" (pasta,
+//! - **prompt**: todo agente recebe o bloco "Projetos desta task" (pasta,
 //!   branch, comando de teste e as decisões de cada um) e acesso às pastas
 //!   (`--add-dir`; o Claude Code também lê o CLAUDE.md de cada uma);
 //! - **contratos**: o Planejador escreve os contratos entre os projetos (quem

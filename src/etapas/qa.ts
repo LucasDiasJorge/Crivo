@@ -10,7 +10,7 @@
 import { adiarChecagem, ajustarCriterio, copiarEvidencias, executarAcao, orientar } from "../acoes.js";
 import { cartaoAmbienteTask } from "../componentes/ambiente-task.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
-import { cartaoFuncionario } from "../componentes/funcionario.js";
+import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";
 import { dataCurta, h } from "../dom.js";
 import { estado } from "../estado.js";
@@ -43,7 +43,7 @@ export function desenharQa(v: VisaoTask): HTMLElement {
     h(
       "div",
       { class: "grade-task" },
-      cartaoFuncionario({
+      cartaoAgente({
         papel: "qa",
         acao: "qa",
         rotulo: ultima ? t("Testar de novo (rodada {v})", { v: rodadas.length + 1 }) : t("Testar os critérios"),

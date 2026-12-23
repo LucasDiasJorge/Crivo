@@ -1,9 +1,9 @@
-//! Converte a resposta JSON de cada funcionário em dados do app.
+//! Converte a resposta JSON de cada agente em dados do app.
 //!
 //! O Claude Code devolve o JSON já validado pelo schema (`--json-schema`), em
 //! `structured_output`. Aqui ele vira uma struct Rust com `serde_json::from_value`
 //! e depois é aplicado na `Task`. Se o JSON vier fora do formato, o erro diz qual
-//! funcionário respondeu errado, em vez de corromper a task.
+//! agente respondeu errado, em vez de corromper a task.
 //!
 //! Os structs `Saida*` espelham os arquivos de `schemas/`. Mudou um schema? Mude aqui.
 
@@ -95,7 +95,7 @@ fn ler<T: DeserializeOwned>(valor: &Value, quem: &str) -> Resultado<T> {
     serde_json::from_value(valor.clone()).map_err(|e| regra!("A resposta do {quem} veio fora do formato: {e}"))
 }
 
-/// Aplica a resposta do funcionário na task. Devolve uma frase para o histórico.
+/// Aplica a resposta do agente na task. Devolve uma frase para o histórico.
 pub fn aplicar(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> Resultado<String> {
     match acao {
         Acao::Especificar => {

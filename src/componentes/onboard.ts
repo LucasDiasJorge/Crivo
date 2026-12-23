@@ -54,7 +54,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     titulo: t("Você no controle"),
     texto: t("O plano muda, um ambiente cai, a IA erra. A faixa no topo da task e os botões de cada item existem para isso."),
     itens: [
-      { nome: t("Intervir"), texto: t("Escreva o que mudou. Se um funcionário estiver rodando, ele para e recomeça já com a mudança.") },
+      { nome: t("Intervir"), texto: t("Escreva o que mudou. Se um agente estiver rodando, ele para e recomeça já com a mudança.") },
       { nome: t("Pendências"), texto: t("O que depende de fora vira uma pendência e deixa de travar o gate, até você resolver.") },
       { nome: t("Achados da revisão"), texto: t("Aceite com uma dica, marque que já corrigiu, diga que não procede ou adie.") },
       { nome: t("Critérios do QA"), texto: t("Dê uma dica, confira à mão com a sua prova ou adie. Depois, teste de novo só os que faltam.") },
@@ -62,13 +62,13 @@ const PASSOS: ReadonlyArray<Passo> = [
   },
   {
     titulo: t("A equipe e as regras"),
-    texto: t("Cada funcionário de IA tem um papel fechado e só as ferramentas dele. Tudo fica em Ajustes do projeto."),
+    texto: t("Cada agente de IA tem um papel fechado e só as ferramentas dele. Tudo fica em Ajustes do projeto."),
     itens: [
-      { nome: t("Equipe"), texto: t("Escolha a ferramenta (Claude Code ou Copilot), o modelo e o esforço de cada funcionário, ou de todos de uma vez.") },
+      { nome: t("Equipe"), texto: t("Escolha a ferramenta (Claude Code ou Copilot), o modelo e o esforço de cada agente, ou de todos de uma vez.") },
       { nome: t("Constituição"), texto: t("As regras que todos cumprem e os arquivos que ninguém pode tocar. O gate confere.") },
-      { nome: t("Anexos da Constituição"), texto: t("Em Constituição, anexe texto, PDF ou imagem (um padrão de API, um guia). Cada funcionário lê o que tiver a ver com a task.") },
-      { nome: t("Regras de cada funcionário"), texto: t("Em Equipe, Abrir mostra os artigos e os conceitos só dele, a skill e a prévia do prompt.") },
-      { nome: t("Biblioteca de conceitos"), texto: t("O que você estuda, escrito como instrução curta, para dar a qualquer funcionário. É o ícone de livro, no pé da barra lateral.") },
+      { nome: t("Anexos da Constituição"), texto: t("Em Constituição, anexe texto, PDF ou imagem (um padrão de API, um guia). Cada agente lê o que tiver a ver com a task.") },
+      { nome: t("Regras de cada agente"), texto: t("Em Equipe, Abrir mostra os artigos e os conceitos só dele, a skill e a prévia do prompt.") },
+      { nome: t("Biblioteca de conceitos"), texto: t("O que você estuda, escrito como instrução curta, para dar a qualquer agente. É o ícone de livro, no pé da barra lateral.") },
     ],
   },
   {
@@ -78,7 +78,7 @@ const PASSOS: ReadonlyArray<Passo> = [
       { nome: t("Ambiente e dados"), texto: t("Variáveis e dados de teste. Os valores nunca vão para o prompt nem para o Git, e os segredos voltam mascarados.") },
       { nome: t("QA com o projeto rodando"), texto: t("Em Equipe, diga o comando e o endereço: o app sobe o projeto antes do QA e pode dar um navegador isolado a ele.") },
       { nome: t("Jira e GitHub"), texto: t("Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique. O Crivo só lê.") },
-      { nome: t("Harness e regras"), texto: t("Dois funcionários olham o projeto inteiro: um prepara o CLAUDE.md e as permissões; o outro desenha os fluxos e as regras de negócio.") },
+      { nome: t("Harness e regras"), texto: t("Dois agentes olham o projeto inteiro: um prepara o CLAUDE.md e as permissões; o outro desenha os fluxos e as regras de negócio.") },
       { nome: t("Vários projetos na mesma task"), texto: t("Na task, inclua outro projeto (a API e o app, por exemplo). O plano, a revisão e os testes passam a olhar os dois.") },
     ],
   },
@@ -105,7 +105,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     texto: t("Os últimos ajustes ficam no pé da barra lateral."),
     itens: [
       { nome: t("Aparência"), texto: t("Seis temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua.") },
-      { nome: t("Idioma"), texto: t("Português, inglês, espanhol ou alemão, na tela e nas respostas dos funcionários. Também em Aparência.") },
+      { nome: t("Idioma"), texto: t("Português, inglês, espanhol ou alemão, na tela e nas respostas dos agentes. Também em Aparência.") },
       { nome: t("Versão nova"), texto: t("Quando sai uma versão nova, um aviso aparece no pé da barra lateral. No Windows, o botão Atualizar baixa o instalador, confere e abre.") },
       { nome: t("Este guia"), texto: t("Volte a ele quando quiser, no ícone de interrogação. As funcionalidades novas entram aqui.") },
     ],
