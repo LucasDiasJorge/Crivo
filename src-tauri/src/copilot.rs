@@ -71,7 +71,9 @@ fn script_do_atalho_npm(atalho: &Path) -> Option<PathBuf> {
     let texto = std::fs::read_to_string(atalho).ok()?;
     let inicio = texto.find("%dp0%\\node_modules\\")? + "%dp0%\\".len();
     let fim = texto[inicio..].find('"')? + inicio;
-    let relativo = &texto[inicio..fim];
+    // O atalho escreve o caminho com `\`, que só no Windows separa pastas: monta
+    // parte por parte, para valer em qualquer sistema.
+    let relativo: PathBuf = texto[inicio..fim].split(['\\', '/']).collect();
     let caminho = atalho.parent()?.join(relativo);
     caminho.is_file().then_some(caminho)
 }
