@@ -8,6 +8,7 @@
 
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
+import { editorMarkdown } from "../componentes/editor-markdown.js";
 import { h, trocar } from "../dom.js";
 import { estado, pastaAtual } from "../estado.js";
 import type { VisaoConstituicao } from "../tipos.js";
@@ -29,27 +30,25 @@ export function desenharConstituicao(): HTMLElement {
 function conteudo(c: VisaoConstituicao): HTMLElement[] {
   const resumo = h("div", { class: "coluna" });
   const situacao = h("span", { class: "pequeno-texto" }, c.existe ? "" : t("ainda não existe: salve para criar"));
-  const area = h("textarea", { class: "editor", style: "min-height:46vh", spellcheck: "false", value: c.texto });
 
   const desenharResumo = (atual: VisaoConstituicao) => trocar(resumo, cartaoDoProjeto(atual));
   desenharResumo(c);
 
   const salvar = async () => {
     try {
-      const nova = await api.salvarConstituicao(pastaAtual(), area.value);
+      const nova = await api.salvarConstituicao(pastaAtual(), editor.texto());
       desenharResumo(nova);
-      situacao.textContent = "salvo";
+      situacao.textContent = t("salvo");
       avisar(t("Constituição salva. Vale a partir da próxima execução."));
     } catch (erro) {
       avisarErro(erro);
     }
   };
-  area.addEventListener("input", () => (situacao.textContent = t("não salvo")));
-  area.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-      e.preventDefault();
-      void salvar();
-    }
+  const editor = editorMarkdown({
+    texto: c.texto,
+    rotulo: t("Constituição"),
+    aoMudar: () => (situacao.textContent = t("não salvo")),
+    aoSalvar: () => void salvar(),
   });
 
   return [
@@ -74,8 +73,8 @@ function conteudo(c: VisaoConstituicao): HTMLElement[] {
         h(
           "section",
           { class: "cartao" },
-          h("div", { class: "cartao-topo" }, h("span", { class: "caminho" }, t(".memoria/constituicao.md")), situacao),
-          area,
+          h("div", { class: "cartao-topo" }, h("span", { class: "caminho" }, t(".memoria/constituicao.md")), h("div", { class: "botoes" }, situacao, editor.alternador)),
+          editor.corpo,
           h(
             "div",
             { class: "cartao-topo" },

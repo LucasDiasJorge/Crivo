@@ -1,84 +1,66 @@
 /**
- * Editor do spec.md: um <textarea> que salva sozinho enquanto você digita.
+ * O cartão do spec.md: o editor (visual ou Markdown) que salva sozinho enquanto
+ * você digita.
  *
- * Técnica "debounce": cada tecla reinicia um cronômetro de 700 ms; só quando
+ * Técnica "debounce": cada mudança reinicia um cronômetro de 700 ms; só quando
  * você para de digitar o texto é salvo. O Rust devolve a task com o gate
  * reavaliado, e só o cartão do gate é trocado (o editor fica intacto, então o
  * cursor não pula).
  */
 
+import { adiarChecagem } from "../acoes.js";
 import { api } from "../api.js";
 import { h } from "../dom.js";
-import { definir, pastaAtual } from "../estado.js";
+import { definir, estado, pastaAtual } from "../estado.js";
 import type { VisaoTask } from "../tipos.js";
 import { avisarErro } from "./avisos.js";
 import { renderizarMarkdown } from "../markdown.js";
+import { editorMarkdown } from "./editor-markdown.js";
+import { atalhosDaSpec } from "./editor-visual.js";
 import { cartaoGate } from "./gate.js";
 import { t } from "../i18n.js";
 
 const ESPERA_MS = 700;
 
-/** Editar o texto ou ver formatado. Lembrado entre as telas (só nesta sessão). */
-let modo: "editar" | "ver" = "editar";
-
 export function editorSpec(visao: VisaoTask): HTMLElement {
-  const situacao = h("span", { class: "pequeno-texto" }, t("salvo"));
-  const area = h("textarea", { class: "editor", spellcheck: "false", value: visao.spec_md });
+  const caminho = h("span", { class: "caminho" }, t(".memoria/tasks/{id}/spec.md", { id: visao.task.id }));
+  // Uma etapa que já passou abre só para ler.
+  if (visao === estado.etapaVista) {
+    return h("section", { class: "cartao" }, h("div", { class: "cartao-topo" }, caminho), renderizarMarkdown(visao.spec_md));
+  }
+
+  const situacao = h("span", { class: "pequeno-texto", role: "status" }, t("salvo"));
   let cronometro: number | undefined;
 
   const salvar = async () => {
-    situacao.textContent = "salvando…";
+    clearTimeout(cronometro);
+    cronometro = undefined;
+    situacao.textContent = t("salvando…");
     try {
-      const nova = await api.salvarSpec(pastaAtual(), visao.task.id, area.value);
+      const nova = await api.salvarSpec(pastaAtual(), visao.task.id, editor.texto());
       // Atualiza o estado sem redesenhar a tela inteira...
       definir({ visao: nova }, false);
       // ...e troca só o que depende do texto: o gate e os critérios reconhecidos.
-      document.getElementById("cartao-gate")?.replaceWith(cartaoGate(nova.gate));
+      document.getElementById("cartao-gate")?.replaceWith(cartaoGate(nova.gate, adiarChecagem));
       document.getElementById("cartao-criterios")?.replaceWith(cartaoCriterios(nova));
-      situacao.textContent = "salvo";
+      if (cronometro === undefined) situacao.textContent = t("salvo");
     } catch (erro) {
       situacao.textContent = t("não salvou");
       avisarErro(erro);
     }
   };
 
-  area.addEventListener("input", () => {
-    situacao.textContent = "editando…";
-    clearTimeout(cronometro);
-    cronometro = window.setTimeout(salvar, ESPERA_MS);
-  });
-  // Ctrl+S salva na hora.
-  area.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-      e.preventDefault();
+  const editor = editorMarkdown({
+    texto: visao.spec_md,
+    rotulo: t("Spec da task"),
+    atalhos: atalhosDaSpec(),
+    aoMudar: () => {
+      situacao.textContent = t("editando…");
       clearTimeout(cronometro);
-      void salvar();
-    }
-  });
-
-  // O corpo do cartão: o editor, ou a spec formatada (do texto atual, mesmo não salvo).
-  const corpo = h("div");
-  const alternador = h("div", { class: "segmentado", role: "group", "aria-label": t("Modo da spec") });
-  const mostrar = () => {
-    corpo.replaceChildren(modo === "editar" ? area : renderizarMarkdown(area.value));
-    alternador.replaceChildren(
-      h("button", { type: "button", class: modo === "editar" ? "escolhido" : "", onclick: () => ((modo = "editar"), mostrar()) }, t("Editar")),
-      h("button", { type: "button", class: modo === "ver" ? "escolhido" : "", onclick: () => ((modo = "ver"), mostrar()) }, t("Ver")),
-    );
-  };
-  mostrar();
-
-  return h(
-    "section",
-    { class: "cartao" },
-    h(
-      "div",
-      { class: "cartao-topo" },
-      h("span", { class: "caminho" }, t(".memoria/tasks/{id}/spec.md", { id: visao.task.id })),
-      h("div", { class: "botoes" }, situacao, alternador),
-    ),
-    corpo,
-    h(
+      cronometro = window.setTimeout(salvar, ESPERA_MS);
+    },
+    aoSalvar: () => void salvar(), // Ctrl+S salva na hora
+    ajudaMarkdown: h(
       "p",
       { class: "pequeno-texto" },
       t("Markdown. Critérios no formato "),
@@ -87,6 +69,13 @@ export function editorSpec(visao: VisaoTask): HTMLElement {
       h("code", null, t("- [ ] pergunta")),
       ".",
     ),
+  });
+
+  return h(
+    "section",
+    { class: "cartao" },
+    h("div", { class: "cartao-topo" }, caminho, h("div", { class: "botoes" }, situacao, editor.alternador)),
+    editor.corpo,
   );
 }
 

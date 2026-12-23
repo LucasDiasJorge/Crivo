@@ -98,7 +98,7 @@
 
 <div class="numeros">
   <div><b>35</b><span>arquivos Rust no PC (com testes) + 3 no celular + o plugin dos widgets (Kotlin)</span></div>
-  <div><b>55</b><span>arquivos TypeScript (47 do PC, 8 do celular)</span></div>
+  <div><b>58</b><span>arquivos TypeScript (50 do PC, 8 do celular)</span></div>
   <div><b>6</b><span>arquivos CSS · 6 temas × claro/escuro · 4 idiomas</span></div>
   <div><b>9</b><span>skills (prompts) + 8 schemas + 5 conceitos de exemplo</span></div>
   <div><b>127</b><span>testes Rust (120 + 5 de ponta a ponta + 2 do celular)</span></div>
@@ -251,7 +251,9 @@
 
 <h3>Digitar na spec</h3>
 <ol class="passos">
-  <li><b>Tecla</b> no <code>&lt;textarea&gt;</code> reinicia um cronômetro de 700 ms (debounce) <small><code>componentes/editor.ts</code> → <code>editorSpec</code></small></li>
+  <li><b>Tecla</b> no documento formatado: o editor arruma a estrutura e guarda o passo do desfazer <small><code>componentes/editor-visual.ts</code> → <code>mudou</code></small></li>
+  <li><b>De volta para Markdown</b>: só o que mudou é escrito de novo; o resto sai igual ao arquivo <small><code>markdown-escrever.ts</code> → <code>escreverMarkdown</code></small></li>
+  <li><b>Espera</b>: cada mudança reinicia um cronômetro de 700 ms (debounce) <small><code>componentes/editor.ts</code> → <code>editorSpec</code></small></li>
   <li><b>Salvar</b>: <code>api.salvarSpec</code> → <code>comandos::salvar_spec</code> → <code>fluxo::salvar_spec</code> (se o plano mudou, a aprovação cai)</li>
   <li><b>Gate ao vivo</b>: só o cartão do gate e o dos critérios são trocados; o editor fica intacto (o cursor não pula) <small><code>estado.definir(…, false)</code> + <code>replaceWith(cartaoGate(...))</code></small></li>
 </ol>
@@ -350,7 +352,9 @@
   <tr><td><code>etapas/qa.ts</code></td><td>Tabela de evidências por rodada, com a coluna Ajustar (dica, Conferi à mão…, Adiar…, Desfazer); copiar em Markdown; corrigir; testar de novo só os que faltam</td><td><code>tabelaEvidencias</code>, <code>precisaCorrecao</code></td><td>nova coluna na tabela</td></tr>
   <tr><td><code>etapas/concluida.ts</code></td><td>Resumo, evidências, memória (rascunho editável), execuções, histórico</td><td><code>cartaoMemoria</code>, <code>editorItem</code></td><td>—</td></tr>
   <tr><td><code>componentes/gate.ts</code></td><td>Cartão do gate (função pura, usada também no celular): cada checagem que trava tem "Não travar…"; a presa a uma pendência mostra o selo P<i>n</i></td><td><code>cartaoGate</code></td><td>outro visual de checagem</td></tr>
-  <tr><td><code>componentes/editor.ts</code></td><td>Editor da spec com autosave e gate ao vivo</td><td><code>editorSpec</code>, <code>cartaoCriterios</code></td><td>mudar o tempo de autosave</td></tr>
+  <tr><td><code>componentes/editor.ts</code></td><td>Cartão da spec: o editor com autosave e gate ao vivo</td><td><code>editorSpec</code>, <code>cartaoCriterios</code></td><td>mudar o tempo de autosave</td></tr>
+  <tr><td><code>componentes/editor-visual.ts</code></td><td>Editor visual de Markdown: escrever direto no documento formatado (barra, Enter/Backspace, tabelas, colar, desfazer). Spec, Constituição e celular</td><td><code>editorVisual</code>, <code>atalhosDaSpec</code></td><td>novo botão ou atalho no editor</td></tr>
+  <tr><td><code>componentes/editor-markdown.ts</code></td><td>Junta o editor visual e o texto em Markdown (Visual | Markdown)</td><td><code>editorMarkdown</code></td><td>usar o editor em outra tela</td></tr>
   <tr><td><code>componentes/funcionario.ts</code></td><td>Cartão de chamar um funcionário (modelo, teto, instrução)</td><td><code>cartaoFuncionario</code></td><td>—</td></tr>
   <tr><td><code>componentes/proposta.ts</code></td><td>Proposta de spec/plano: aplicar ou descartar</td><td><code>cartaoProposta</code></td><td>—</td></tr>
   <tr><td><code>componentes/execucao.ts</code></td><td>Painel de progresso com tempo, "Intervir" e "Parar"</td><td><code>abrirPainel</code>, <code>adicionarLinha</code></td><td>—</td></tr>
@@ -366,7 +370,8 @@
 <h3>Front · novos arquivos</h3>
 <table class="mapa">
   <tr><th>Arquivo</th><th>O que faz</th><th>Peças principais</th><th>Mexa aqui quando…</th></tr>
-  <tr><td><code>src/markdown.ts</code></td><td>Leitor de Markdown seguro (sem <code>innerHTML</code>): títulos, listas com ☐/☑, tabelas, código, citações</td><td><code>renderizarMarkdown</code></td><td>a spec usa algo que ainda não aparece formatado</td></tr>
+  <tr><td><code>src/markdown.ts</code></td><td>Leitor de Markdown seguro (sem <code>innerHTML</code>): títulos, listas com ☐/☑, tabelas, código, citações</td><td><code>renderizarMarkdown</code>, <code>lerParaEditar</code></td><td>a spec usa algo que ainda não aparece formatado (e <code>markdown-escrever.ts</code>, para editar)</td></tr>
+  <tr><td><code>src/markdown-escrever.ts</code></td><td>Do documento editado para o <code>.md</code>, mantendo idêntico o que não foi tocado (cada bloco guarda o trecho de origem)</td><td><code>carregarMarkdown</code>, <code>escreverMarkdown</code></td><td>um elemento novo no editor</td></tr>
   <tr><td><code>src/componentes/projetos-task.ts</code></td><td>Barra dos projetos da task e o diálogo para incluir/tirar projetos com o papel de cada um</td><td><code>barraProjetos</code></td><td>—</td></tr>
   <tr><td><code>src/componentes/pendencias.ts</code></td><td>A faixa "Pendências e intervenções" no topo da task (função pura, usada também no celular): Intervir, + pendência, Resolver, Tirar</td><td><code>faixaPendencias</code></td><td>outra ação na faixa</td></tr>
   <tr><td><code>src/componentes/icones.ts</code></td><td>Ícones de traço em SVG (biblioteca, celular, aparência…), montados com <code>createElementNS</code></td><td><code>icone</code></td><td>novo ícone</td></tr>

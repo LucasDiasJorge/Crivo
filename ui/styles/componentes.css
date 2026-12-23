@@ -1012,6 +1012,168 @@ dialog form {
   text-underline-offset: 2px;
 }
 
+/* --- Editor visual (componentes/editor-visual.ts) --------------------------- */
+
+.editor-visual {
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-m);
+  transition: border-color var(--transicao), box-shadow var(--transicao);
+}
+
+.editor-visual:focus-within {
+  border-color: var(--destaque);
+  box-shadow: 0 0 0 3px var(--destaque-suave);
+}
+
+/* Fica à vista enquanto a spec rola. */
+.barra-editor {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  padding: 6px;
+  border-bottom: 1px solid var(--borda);
+  border-radius: var(--raio-m) var(--raio-m) 0 0;
+  background: var(--superficie-flutuante);
+}
+
+.barra-editor .grupo {
+  display: flex;
+  gap: 2px;
+}
+
+.barra-editor .grupo:not(:last-child) {
+  padding-right: 6px;
+  margin-right: 6px;
+  border-right: 1px solid var(--borda);
+}
+
+.barra-editor button {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--raio-p);
+  background: none;
+  color: var(--texto-2);
+  font-size: var(--tamanho-p);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.barra-editor button code {
+  background: none;
+  padding: 0;
+}
+
+.barra-editor button:hover:not(:disabled) {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+
+.barra-editor button:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
+}
+
+.barra-editor button.ativo {
+  background: var(--superficie-3);
+  color: var(--texto);
+  box-shadow: inset 0 0 0 1px var(--borda-forte);
+}
+
+.barra-editor button.forte {
+  color: var(--destaque-forte);
+  font-weight: 600;
+}
+
+.barra-editor button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.documento {
+  min-height: 56vh;
+  padding: var(--e4) var(--e5) var(--e5);
+  outline: none;
+  cursor: text;
+  /* Sem isto, o navegador trocaria os espaços digitados por espaços especiais. */
+  white-space: pre-wrap;
+}
+
+.documento p,
+.documento li {
+  position: relative;
+}
+
+/* A ajuda em cinza das linhas vazias. É só desenho: não entra no arquivo. */
+.documento p[data-ajuda]::after,
+.documento li[data-ajuda]::after {
+  content: attr(data-ajuda);
+  color: var(--texto-3);
+  pointer-events: none;
+}
+
+.documento p[data-ajuda]::after,
+.documento li[data-ajuda]:has(> br:first-child)::after {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.documento li.tarefa[data-ajuda]:has(> br:first-child)::after {
+  left: 1.7em;
+}
+
+/* Os comentários do modelo (<!-- … -->): a orientação de cada seção. */
+.documento .dica {
+  color: var(--texto-3);
+  font-size: var(--tamanho-p);
+  font-style: italic;
+  cursor: text;
+  user-select: none;
+}
+
+.documento > .dica {
+  margin-top: 0.35em;
+}
+
+.documento > .dica + * {
+  margin-top: 0.35em;
+}
+
+/* A caixa fica no recuo do item (o clique nela é tratado no editor). */
+.documento li.tarefa {
+  list-style: none;
+  margin-left: -1.4em;
+  padding-left: 1.7em;
+}
+
+.documento li.tarefa::before {
+  content: "☐";
+  position: absolute;
+  left: 0.2em;
+  top: 0;
+  color: var(--texto-2);
+  cursor: pointer;
+}
+
+.documento li.tarefa.feita::before {
+  content: "☑";
+  color: var(--ok);
+}
+
+.documento td,
+.documento th {
+  min-width: 90px;
+}
+
+.documento th {
+  white-space: pre-wrap;
+}
+
 details.cartao > summary {
   font-weight: 500;
   color: var(--texto);

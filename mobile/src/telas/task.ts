@@ -8,6 +8,8 @@
 
 import { avisar, avisarErro } from "../../../src/componentes/avisos.js";
 import { perguntar, perguntarMais } from "../../../src/componentes/dialogo.js";
+import { editorMarkdown } from "../../../src/componentes/editor-markdown.js";
+import { atalhosDaSpec } from "../../../src/componentes/editor-visual.js";
 import { barraEtapas } from "../../../src/componentes/etapas.js";
 import { cartaoGate } from "../../../src/componentes/gate.js";
 import { faixaPendencias } from "../../../src/componentes/pendencias.js";
@@ -218,29 +220,27 @@ function painelDaEtapa(v: VisaoTask): HTMLElement | null {
   }
 }
 
-/** A spec: ver formatada ou editar (com Salvar explícito: no celular não há autosave). */
+/**
+ * A spec: ver, editar no documento formatado (o mesmo editor do PC) ou no texto
+ * em Markdown. O Salvar é explícito: no celular não há autosave.
+ */
 function cartaoSpec(v: VisaoTask): HTMLElement {
-  const cartao = h("section", { class: "cartao" });
+  const editor = editorMarkdown({ texto: v.spec_md, rotulo: t("Spec"), atalhos: atalhosDaSpec() });
+  const salvar = () => trocarTask(() => pc.salvarSpec(pasta(), v.task.id, editor.texto()), t("Spec salva."));
+  const conteudo = h("div");
+  const alternador = h("div", { class: "segmentado" });
   const desenhar = () => {
-    const area = h("textarea", { class: "editor", spellcheck: "false", value: v.spec_md });
-    const salvar = () => trocarTask(() => pc.salvarSpec(pasta(), v.task.id, area.value), t("Spec salva."));
-    cartao.replaceChildren(
-      h(
-        "div",
-        { class: "cartao-topo" },
-        h("span", { class: "rotulo" }, t("Spec")),
-        h(
-          "div",
-          { class: "segmentado" },
-          h("button", { class: modoSpec === "ver" ? "escolhido" : "", onclick: () => ((modoSpec = "ver"), desenhar()) }, t("Ver")),
-          h("button", { class: modoSpec === "editar" ? "escolhido" : "", onclick: () => ((modoSpec = "editar"), desenhar()) }, t("Editar")),
-        ),
-      ),
-      ...(modoSpec === "ver" ? [renderizarMarkdown(v.spec_md)] : [area, h("button", { class: "botao primario largo", onclick: salvar }, t("Salvar spec"))]),
-    );
+    const botao = (modo: "ver" | "editar", rotulo: string) =>
+      h("button", { class: modoSpec === modo ? "escolhido" : "", onclick: () => ((modoSpec = modo), desenhar()) }, rotulo);
+    alternador.replaceChildren(botao("ver", t("Ver")), botao("editar", t("Editar")));
+    // Voltar para Ver mostra o que você escreveu, mesmo antes de salvar.
+    if (modoSpec === "ver") conteudo.replaceChildren(renderizarMarkdown(editor.texto()));
+    else conteudo.replaceChildren(editor.alternador, editor.corpo);
+    rodape.hidden = modoSpec === "ver" && editor.texto() === v.spec_md;
   };
+  const rodape = h("button", { class: "botao primario largo", onclick: salvar }, t("Salvar spec"));
   desenhar();
-  return cartao;
+  return h("section", { class: "cartao" }, h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, t("Spec")), alternador), conteudo, rodape);
 }
 
 function cartaoAprovar(v: VisaoTask): HTMLElement {
