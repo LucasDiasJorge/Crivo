@@ -1,0 +1,139 @@
+# Publica a release da versão que está na main: gera o instalador do Windows e o
+# APK, calcula os hashes e cria a tag e a release. Só roda quando alguém clica:
+# Actions › Publicar release › Run workflow. Passo a passo no README ("Publicar
+# uma versão").
+name: Publicar release
+
+on:
+  workflow_dispatch:
+    inputs:
+      rascunho:
+        description: Deixar como rascunho, para testar os arquivos antes de publicar
+        type: boolean
+        default: false
+
+# Só o último job escreve no repositório.
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  conferir:
+    name: Conferir a versão
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      versao: ${{ steps.versao.outputs.versao }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Só a partir da main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Escolha a branch main em Run workflow."
+          exit 1
+      - name: Versão igual em todos os arquivos, com notas
+        id: versao
+        run: |
+          versao=$(node scripts/release.mjs versao)
+          echo "versao=$versao" >> "$GITHUB_OUTPUT"
+      - name: Ainda não publicada
+        env:
+          VERSAO: ${{ steps.versao.outputs.versao }}
+        run: |
+          tag=$(git ls-remote --tags origin "refs/tags/v$VERSAO")
+          if [ -n "$tag" ]; then
+            echo "::error::A v$VERSAO já foi publicada. Suba a versão antes de publicar outra."
+            exit 1
+          fi
+
+  windows:
+    name: Instalador do Windows
+    needs: conferir
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - run: npm ci
+      - run: npm run build -- --bundles nsis
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows
+          path: src-tauri/target/release/bundle/nsis/Crivo_${{ needs.conferir.outputs.versao }}_x64-setup.exe
+          if-no-files-found: error
+
+  android:
+    name: APK do Android
+    needs: conferir
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      chave: ${{ steps.chave.outputs.chave }}
+    env:
+      NDK: 29.0.14206865
+      VERSAO: ${{ needs.conferir.outputs.versao }}
+    steps:
+      - uses: actions/checkout@v6
+      # A mesma chave em toda versão: sem ela, o celular não atualiza por cima.
+      - name: Chave de assinatura
+        id: chave
+        env:
+          CHAVE: ${{ secrets.CHAVE_ANDROID }}
+        run: |
+          if [ -z "$CHAVE" ]; then
+            echo "::warning::Sem o segredo CHAVE_ANDROID, o APK sai com uma chave nova: será preciso desinstalar o app anterior."
+            echo "chave=nova" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir -p ~/.android
+          printf '%s' "$CHAVE" | base64 --decode > ~/.android/debug.keystore
+          "$JAVA_HOME_21_X64/bin/keytool" -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey
+          echo "chave=guardada" >> "$GITHUB_OUTPUT"
+      - name: NDK e alvo do Rust
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null
+          rustup target add aarch64-linux-android
+      - run: npm ci
+      - name: Gerar o APK
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64" NDK_HOME="$ANDROID_HOME/ndk/$NDK"
+          npm run mobile:android:init
+          npm run mobile:android
+          mv mobile/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk "Crivo_${VERSAO}_android.apk"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android
+          path: Crivo_${{ needs.conferir.outputs.versao }}_android.apk
+          if-no-files-found: error
+
+  publicar:
+    name: Publicar
+    needs: [conferir, windows, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSAO: ${{ needs.conferir.outputs.versao }}
+      CHAVE: ${{ needs.android.outputs.chave }}
+      RASCUNHO: ${{ inputs.rascunho }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          path: arquivos
+          merge-multiple: true
+      # O app confere este arquivo antes de instalar (src-tauri/src/atualizacao.rs).
+      - name: Hashes
+        working-directory: arquivos
+        run: |
+          sha256sum -b "Crivo_${VERSAO}_x64-setup.exe" "Crivo_${VERSAO}_android.apk" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Criar a release
+        run: |
+          node scripts/release.mjs notas "$CHAVE" > notas.md
+          opcoes=()
+          if [ "$RASCUNHO" = "true" ]; then opcoes+=(--draft); fi
+          gh release create "v$VERSAO" arquivos/* --target "$GITHUB_SHA" --title "Crivo $VERSAO" --notes-file notas.md "${opcoes[@]}"

@@ -29,11 +29,19 @@ No Windows, o Crivo **avisa quando sai uma versão nova**, no pé da barra later
 
 ## Publicar uma versão
 
-O aviso de versão nova depende do formato da release:
+1. Suba a versão nos arquivos do PC, do celular e do npm e na tabela acima. `node scripts/release.mjs versao` diz se faltou algum.
+2. Escreva as novidades em `docs/notas/X.Y.Z.md` e leve tudo para a `main`.
+3. No GitHub, abra **Actions › Publicar release › Run workflow**. Ele gera o instalador e o APK, calcula os hashes e cria a tag e a release `vX.Y.Z`. Marque **rascunho** para testar os arquivos antes de publicar.
 
-1. Suba a versão em `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json` (e nos do `mobile/`) e gere os instaladores.
-2. Crie a release no GitHub com a tag `vX.Y.Z`, sem marcar como rascunho nem pré-lançamento.
-3. Anexe `Crivo_X.Y.Z_x64-setup.exe` e o `SHA256SUMS.txt` com o hash dele. Sem os dois, o botão só leva à página da release.
+O aviso de versão nova depende desse formato: a tag `vX.Y.Z`, o `Crivo_X.Y.Z_x64-setup.exe` e o `SHA256SUMS.txt`. Sem os dois arquivos, o botão só leva à página da release.
+
+**Assinatura do APK (uma vez só):** o Android só atualiza por cima se a assinatura for a mesma. Guarde a chave do seu PC no segredo `CHAVE_ANDROID` do repositório (**Settings › Secrets and variables › Actions**). Este comando a copia; cole direto no campo do segredo:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\debug.keystore")) | Set-Clipboard
+```
+
+Sem o segredo, cada APK sai com uma chave nova, e as notas da release avisam que é preciso desinstalar o anterior.
 
 ## Telas
 
@@ -460,7 +468,9 @@ src-tauri/      backend em Rust
   schemas/        o JSON Schema da resposta de cada funcionário
   modelos/        modelos de spec.md, CLAUDE.md e da .memoria; conceitos/ (exemplos da biblioteca)
 CLAUDE.md       instruções para agentes de IA (a regra do guia, como testar, convenções)
-scripts/        estilos-mobile.mjs (copia CSS e dicionários para o celular) e i18n.mjs
+scripts/        estilos-mobile.mjs (copia CSS e dicionários para o celular), i18n.mjs e release.mjs
+.github/        o workflow que publica as releases
+docs/notas/     as novidades de cada versão, usadas na release
 docs/analise.html  o mapa do projeto
 ```
 
