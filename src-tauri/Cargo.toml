@@ -36,6 +36,8 @@ ureq = { version = "2", features = ["json"] }
 # Jira fica lá, nunca num arquivo.
 keyring = { version = "3", features = ["windows-native"] }
 qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
+# Os anexos da Constituição chegam da tela em base64 (anexos.rs).
+base64 = "0.22"
 # SHA-256: o PC guarda só o hash do token de "manter conectado" (aparelhos.rs).
 sha2 = "0.11"
 

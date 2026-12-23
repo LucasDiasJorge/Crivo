@@ -198,6 +198,9 @@ As regras que todo funcionário cumpre, em toda task (**Ajustes do projeto** ›
 
 - **Artigos fixos (F1–F6)**, que vêm com o app: o Git é do dev, a spec é o escopo, segredos ficam no ambiente, arquivos protegidos não se tocam, a `.memoria/` é do app, nada de documentação não pedida.
 - **Artigos do projeto (A1, A2…)** e **arquivos protegidos** (padrões estilo `.gitignore`), em `.memoria/constituicao.md`.
+- **Anexos**: arquivos que explicam os artigos (o padrão de API do time, um guia de estilo, um contrato em PDF, um diagrama). Aceita texto, PDF e imagem, até 10 MB cada e 20 por projeto; um Word ou Excel, exporte antes para PDF ou CSV, porque os funcionários não leem esses formatos. O app guarda uma cópia em `.memoria/anexos/`, e em cada anexo você diz **quando consultar** ("ao criar ou mudar um endpoint"). Um artigo pode citar o anexo pelo nome.
+
+**O conteúdo dos anexos não vai no prompt**, só a lista com o caminho e quando consultar: o funcionário abre o que tiver a ver com a task. Assim um PDF grande não gasta tokens em toda execução. O que precisa valer sempre deve ser um artigo.
 
 Cada regra é garantida em camadas, e não só pedida:
 
@@ -245,6 +248,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
     projeto.json             comando de teste, branch base, nota mínima, modelos
     decisoes.md              decisões do projeto, com o porquê
     constituicao.md          artigos do projeto e arquivos protegidos
+    anexos/                  anexos da Constituição (anexos.json: quando consultar cada um)
     ambiente/                variáveis de teste (fora do Git: .gitignore com *)
     dados/                   dados de teste sem segredo
     skills/<nome>.md         (opcional) suas versões das skills
@@ -391,7 +395,7 @@ npm run build        # gera o instalador em src-tauri/target/release/bundle/
 Testes:
 
 ```powershell
-npm run check                                                     # tsc + os 120 testes do Rust
+npm run check                                                     # tsc + os 126 testes do Rust
 npm run i18n                                                      # frases sem tradução em ui/i18n/
 cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
 cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 5 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, máscara de segredo no QA, harness, regras de negócio e QA com navegador
@@ -426,6 +430,7 @@ src-tauri/      backend em Rust
   src/            main, comandos (ponte), fluxo (casos de uso), regras e infraestrutura;
                   remoto.rs (servidor do celular), ferramentas.rs + copilot.rs, multiprojeto.rs,
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
+                  constituicao.rs + anexos.rs,
                   rodando.rs (o projeto no ar para o QA), aparelhos.rs (manter conectado),
                   widgets.rs + painel.rs (widgets), outro_pc.rs, i18n.rs
   icons/          icone.svg (a fonte de todos os ícones: `npx tauri icon`)

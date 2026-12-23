@@ -330,7 +330,9 @@ fn atender(mut pedido: Request, app: &AppHandle, codigo: &str, erradas: &AtomicU
         }
         (Method::Post, c) if c.starts_with("/api/") => {
             let mut corpo = String::new();
-            let _ = pedido.as_reader().take(2_000_000).read_to_string(&mut corpo);
+            // Um anexo vem inteiro no corpo, em base64 (4 caracteres a cada 3 bytes).
+            let limite = if c == "/api/anexar_na_constituicao" { crate::anexos::MAXIMO_DE_BYTES / 3 * 4 + 100_000 } else { 2_000_000 };
+            let _ = pedido.as_reader().take(limite as u64).read_to_string(&mut corpo);
             let args: Value = serde_json::from_str(&corpo).unwrap_or(Value::Null);
             despachar(app, &c["/api/".len()..], &args)
         }
@@ -453,6 +455,9 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             json_de(Ok(crate::ferramentas::catalogo(&config.executavel_claude, &config.executavel_copilot)))
         }
         "salvar_constituicao" => json_de(fluxo::salvar_constituicao(&projeto_permitido(app, args)?, &arg::<String>(args, "texto")?)),
+        "anexar_na_constituicao" => json_de(fluxo::anexar_na_constituicao(&projeto_permitido(app, args)?, &arg::<String>(args, "nome")?, &arg::<String>(args, "conteudo")?)),
+        "descrever_anexo" => json_de(fluxo::descrever_anexo(&projeto_permitido(app, args)?, &arg::<String>(args, "nome")?, &arg::<String>(args, "descricao")?)),
+        "remover_anexo" => json_de(fluxo::remover_anexo(&projeto_permitido(app, args)?, &arg::<String>(args, "nome")?)),
         "previa_prompt" => json_de(Ok(fluxo::previa_prompt(&projeto_permitido(app, args)?, &app.path().app_config_dir()?, arg(args, "papel")?))),
         // A cópia da skill fica no outro PC: edite lá (aqui só se cria).
         "personalizar_skill" => json_de(fluxo::personalizar_skill(&projeto_permitido(app, args)?, arg(args, "papel")?).map(|c| c.display().to_string())),

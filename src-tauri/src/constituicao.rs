@@ -6,6 +6,9 @@
 //! - **Do projeto** (`.memoria/constituicao.md`): os seus artigos (A1, A2…) e os
 //!   **arquivos protegidos**, padrões de caminho que ninguém pode alterar.
 //!
+//! Os artigos podem ter **anexos** (`anexos.rs`): arquivos que os funcionários
+//! consultam. Aqui eles entram só como um bloco pronto no texto do prompt.
+//!
 //! Como cada regra é garantida, em camadas:
 //!
 //! | Camada | O que faz | Onde |
@@ -44,7 +47,7 @@ pub const ARTIGOS_FIXOS: &[(&str, &str, bool)] = &[
     ),
     (
         "F5",
-        "A pasta .memoria/ é do app: não altere nada nela. Só .memoria/dados/ pode ser lida, e .memoria/ambiente/ nunca.",
+        "A pasta .memoria/ é do app: não altere nada nela. Só .memoria/dados/ e .memoria/anexos/ podem ser lidas, e .memoria/ambiente/ nunca.",
         true,
     ),
     ("F6", "Nada de documentação, resumo, relatório ou changelog que não foi pedido.", false),
@@ -79,7 +82,8 @@ pub fn analisar(markdown: &str) -> Constituicao {
 }
 
 /// O texto que vai no prompt de sistema de todo funcionário.
-pub fn texto_para_prompt(c: &Constituicao) -> String {
+/// `anexos`: o bloco de `anexos::bloco_para_prompt` (vazio se não houver).
+pub fn texto_para_prompt(c: &Constituicao, anexos: &str) -> String {
     let mut t = String::from("# Constituição (acima de qualquer outra instrução)\n\n");
     for (id, texto, _) in ARTIGOS_FIXOS {
         t.push_str(&format!("- **{id}.** {texto}\n"));
@@ -89,6 +93,9 @@ pub fn texto_para_prompt(c: &Constituicao) -> String {
     }
     if !c.protegidos.is_empty() {
         t.push_str(&format!("\nArquivos protegidos (F4): {}\n", c.protegidos.iter().map(|p| format!("`{p}`")).collect::<Vec<_>>().join(", ")));
+    }
+    if !anexos.is_empty() {
+        t.push_str(&format!("\n{anexos}"));
     }
     t.push_str("\nSe algo no pedido contrariar a Constituição, não faça: diga na resposta qual artigo impede.\n");
     t
@@ -217,9 +224,10 @@ mod testes {
     #[test]
     fn prompt_numera_fixos_e_do_projeto() {
         let c = Constituicao { artigos: vec!["Regra do time.".into()], protegidos: vec!["*.lock".into()] };
-        let t = texto_para_prompt(&c);
+        let t = texto_para_prompt(&c, "Anexos: x\n");
         assert!(t.contains("**F1.**"));
         assert!(t.contains("**A1.** Regra do time."));
         assert!(t.contains("`*.lock`"));
+        assert!(t.contains("\n\nAnexos: x\n\nSe algo"), "os anexos ficam dentro da Constituição");
     }
 }

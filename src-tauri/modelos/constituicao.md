@@ -8,6 +8,7 @@ Seja breve: tudo aqui vai no prompt de toda execução.
 - Toda consulta SQL usa parâmetros; nunca concatenar texto do usuário.
 - Nenhuma dependência nova sem a aprovação do dev.
 - Erros de API seguem o formato { "erro": "...", "codigo": "..." }.
+- Endpoints seguem o anexo padrao-api.md (anexe o arquivo na tela da Constituição).
 -->
 
 ## Arquivos protegidos

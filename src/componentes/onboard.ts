@@ -66,6 +66,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     itens: [
       { nome: t("Equipe"), texto: t("Escolha a ferramenta (Claude Code ou Copilot), o modelo e o esforço de cada funcionário, ou de todos de uma vez.") },
       { nome: t("Constituição"), texto: t("As regras que todos cumprem e os arquivos que ninguém pode tocar. O gate confere.") },
+      { nome: t("Anexos da Constituição"), texto: t("Em Constituição, anexe texto, PDF ou imagem (um padrão de API, um guia). Cada funcionário lê o que tiver a ver com a task.") },
       { nome: t("Regras de cada funcionário"), texto: t("Em Equipe, Abrir mostra os artigos e os conceitos só dele, a skill e a prévia do prompt.") },
       { nome: t("Biblioteca de conceitos"), texto: t("O que você estuda, escrito como instrução curta, para dar a qualquer funcionário. É o ícone de livro, no pé da barra lateral.") },
     ],

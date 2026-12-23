@@ -1129,6 +1129,16 @@ details.cartao[open] > summary {
   font-size: var(--tamanho-p);
 }
 
+/* Um anexo da Constituição: o nome e, embaixo, quando consultar. */
+.anexo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
 /* Diálogo Celular: QR code ao lado do endereço e do código. */
 .conexao-celular {
   display: flex;
