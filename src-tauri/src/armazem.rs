@@ -11,6 +11,8 @@
 //!     projeto.json                configuração (comando de teste, modelos…)
 //!     decisoes.md                 decisões do projeto (só cresce no fim das tasks)
 //!     constituicao.md             artigos do projeto e arquivos protegidos
+//!     anexos/                     anexos da Constituição (veja anexos.rs)
+//!     anexos.json                 quando consultar cada anexo
 //!     ambiente/                   variáveis de teste (fora do Git: veja ambiente.rs)
 //!     dados/                      dados de teste (payloads, massas)
 //!     skills/<nome>.md            (opcional) skill personalizada de um funcionário
@@ -136,13 +138,21 @@ pub fn garantir_fora_do_git(memoria: &Path) -> Resultado<bool> {
 /// Grava texto de forma atômica (arquivo temporário + rename).
 /// Dentro da `.memoria`, garante antes que ela esteja fora do Git.
 pub fn gravar(caminho: &Path, conteudo: &str) -> Resultado<()> {
+    gravar_bytes(caminho, conteudo.as_bytes())
+}
+
+/// Como `gravar`, para qualquer conteúdo (os anexos podem ser PDF ou imagem).
+pub fn gravar_bytes(caminho: &Path, conteudo: &[u8]) -> Resultado<()> {
     if let Some(pai) = caminho.parent() {
         fs::create_dir_all(pai)?;
     }
     if let Some(memoria) = caminho.ancestors().find(|a| a.file_name().is_some_and(|n| n == PASTA_MEMORIA)) {
         garantir_fora_do_git(memoria)?;
     }
-    let tmp = caminho.with_extension("tmp");
+    // "a.md" → "a.md.tmp" (e não "a.tmp", que poderia ser outro arquivo da pasta).
+    let mut nome_tmp = caminho.file_name().unwrap_or_default().to_os_string();
+    nome_tmp.push(".tmp");
+    let tmp = caminho.with_file_name(nome_tmp);
     fs::write(&tmp, conteudo)?;
     fs::rename(&tmp, caminho)?;
     Ok(())

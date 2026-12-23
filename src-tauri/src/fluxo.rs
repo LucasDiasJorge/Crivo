@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::ambiente::{self, ArquivoDado, Variavel};
+use crate::anexos::{self, Anexo};
 use crate::armazem;
 use crate::biblioteca::{self, Conceito};
 use crate::claude;
@@ -470,7 +471,7 @@ pub struct PromptMontado {
 pub fn montar_sistema(projeto: &Path, dir_app: &Path, papel: Papel, config: &ConfigProjeto) -> PromptMontado {
     let perfil = equipe::perfil(papel);
     let ajustes = equipe::config_de(papel, config);
-    let constituicao = constituicao::texto_para_prompt(&ler_constituicao_do_projeto(projeto));
+    let constituicao = constituicao::texto_para_prompt(&ler_constituicao_do_projeto(projeto), &anexos::bloco_para_prompt(&anexos::listar(projeto)));
     let do_funcionario = equipe::texto_do_funcionario(perfil, &ajustes.artigos);
     let skill = armazem::ler_skill_personalizada(projeto, perfil.skill).unwrap_or_else(|| perfil.skill_padrao.to_string());
     let (conceitos, conceitos_faltando) = biblioteca::buscar(dir_app, &ajustes.conceitos);
@@ -901,6 +902,7 @@ pub struct VisaoConstituicao {
     pub fixos: Vec<ArtigoFixo>,
     pub artigos: Vec<String>,
     pub protegidos: Vec<String>,
+    pub anexos: Vec<Anexo>,
 }
 
 pub fn ler_constituicao(projeto: &Path) -> VisaoConstituicao {
@@ -915,6 +917,7 @@ pub fn ler_constituicao(projeto: &Path) -> VisaoConstituicao {
             .collect(),
         artigos: c.artigos,
         protegidos: c.protegidos,
+        anexos: anexos::listar(projeto),
         texto,
         existe,
     }
@@ -925,6 +928,25 @@ pub fn salvar_constituicao(projeto: &Path, texto: &str) -> Resultado<VisaoConsti
         return Err(regra!("Prepare o projeto antes."));
     }
     armazem::gravar(&armazem::arquivo_constituicao(projeto), texto)?;
+    Ok(ler_constituicao(projeto))
+}
+
+/// Anexa um arquivo à Constituição (`conteudo` em base64). Mesmo nome = substitui.
+pub fn anexar_na_constituicao(projeto: &Path, nome: &str, conteudo: &str) -> Resultado<VisaoConstituicao> {
+    if !armazem::pasta_memoria(projeto).is_dir() {
+        return Err(regra!("Prepare o projeto antes."));
+    }
+    anexos::anexar(projeto, nome, conteudo)?;
+    Ok(ler_constituicao(projeto))
+}
+
+pub fn descrever_anexo(projeto: &Path, nome: &str, descricao: &str) -> Resultado<VisaoConstituicao> {
+    anexos::descrever(projeto, nome, descricao)?;
+    Ok(ler_constituicao(projeto))
+}
+
+pub fn remover_anexo(projeto: &Path, nome: &str) -> Resultado<VisaoConstituicao> {
+    anexos::remover(projeto, nome)?;
     Ok(ler_constituicao(projeto))
 }
 
@@ -1165,6 +1187,22 @@ mod testes {
         let c = salvar_constituicao(&p.0, "## Artigos\n- Regra.\n## Arquivos protegidos\n- *.lock\n").unwrap();
         assert_eq!(c.artigos, vec!["Regra."]);
         assert_eq!(c.protegidos, vec!["*.lock"]);
+    }
+
+    #[test]
+    fn anexo_da_constituicao_chega_ao_prompt_de_todo_funcionario() {
+        let p = ProjetoTeste::novo("anexos");
+        anexar_na_constituicao(&p.0, "api.md", "Q09OVEVVRE8=").unwrap(); // "CONTEUDO"
+        let c = descrever_anexo(&p.0, "api.md", "ao mexer em endpoints").unwrap();
+        assert_eq!(c.anexos.len(), 1);
+        for perfil in equipe::EQUIPE {
+            let texto = previa_prompt(&p.0, &p.0, perfil.papel).texto;
+            assert!(texto.contains("`.memoria/anexos/api.md`: ao mexer em endpoints"), "{}", perfil.nome);
+            assert!(!texto.contains("CONTEUDO"), "o conteúdo não gasta token em toda execução");
+            assert!(perfil.ferramentas.contains(&"Read"), "{} precisa conseguir ler o anexo", perfil.nome);
+        }
+        assert!(remover_anexo(&p.0, "api.md").unwrap().anexos.is_empty());
+        assert!(!previa_prompt(&p.0, &p.0, Papel::Qa).texto.contains("Anexos da Constituição"));
     }
 
     /// Ponta a ponta: o QA de verdade recebe o segredo no terminal, e o valor não

@@ -25,6 +25,7 @@
 // Cada `mod` abaixo corresponde a um arquivo em src/. A ordem não importa.
 mod ambiente;
 mod analises;
+mod anexos;
 mod aparelhos;
 mod aparencia;
 mod armazem;
@@ -168,6 +169,9 @@ fn main() {
             comandos::tabela_evidencias,
             comandos::ler_constituicao,
             comandos::salvar_constituicao,
+            comandos::anexar_na_constituicao,
+            comandos::descrever_anexo,
+            comandos::remover_anexo,
             comandos::ler_ambiente,
             comandos::salvar_ambiente,
             comandos::abrir_pasta_dados,

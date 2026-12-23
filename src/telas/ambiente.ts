@@ -184,6 +184,8 @@ export function cartaoDados(dados: ArquivoDado[], taskId: string | null): HTMLEl
   );
 }
 
-function tamanho(bytes: number): string {
-  return bytes < 1024 ? `${bytes} B` : `${numero(bytes / 1024, 1)} KB`;
+/** 2048 → "2,0 KB". Usada também nos anexos da Constituição. */
+export function tamanho(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  return bytes < 1024 * 1024 ? `${numero(bytes / 1024, 1)} KB` : `${numero(bytes / 1024 / 1024, 1)} MB`;
 }

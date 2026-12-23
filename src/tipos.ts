@@ -522,12 +522,23 @@ export interface ArtigoFixo {
   garantido: boolean;
 }
 
+/** Um arquivo anexado à Constituição (anexos.rs). */
+export interface Anexo {
+  nome: string;
+  caminho: string;
+  bytes: number;
+  /** Quando consultar: vai no prompt, ao lado do caminho. */
+  descricao: string;
+}
+
 export interface VisaoConstituicao {
   texto: string;
   existe: boolean;
   fixos: ArtigoFixo[];
   artigos: string[];
   protegidos: string[];
+  /** Ausente ao controlar outro PC com um Crivo anterior aos anexos. */
+  anexos?: Anexo[];
 }
 
 export interface ArquivoContexto {

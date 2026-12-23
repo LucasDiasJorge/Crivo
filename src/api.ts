@@ -254,6 +254,13 @@ export const api = {
     chamar<VisaoConstituicao>("ler_constituicao", { pasta }),
   salvarConstituicao: (pasta: string, texto: string) =>
     chamar<VisaoConstituicao>("salvar_constituicao", { pasta, texto }),
+  /** `conteudo`: o arquivo em base64. Mesmo nome = substitui. */
+  anexarNaConstituicao: (pasta: string, nome: string, conteudo: string) =>
+    chamar<VisaoConstituicao>("anexar_na_constituicao", { pasta, nome, conteudo }),
+  descreverAnexo: (pasta: string, nome: string, descricao: string) =>
+    chamar<VisaoConstituicao>("descrever_anexo", { pasta, nome, descricao }),
+  removerAnexo: (pasta: string, nome: string) =>
+    chamar<VisaoConstituicao>("remover_anexo", { pasta, nome }),
   lerAmbiente: (pasta: string, task_id: string | null) =>
     chamar<VisaoAmbiente>("ler_ambiente", { pasta, task_id }),
   salvarAmbiente: (pasta: string, task_id: string | null, texto: string) =>

@@ -97,11 +97,11 @@
 <p>Este documento é o mapa do Crivo para quem vai manter o código sem IA. Cada seção responde a uma pergunta: <em>o que existe</em>, <em>como as peças se falam</em>, <em>onde mexer</em> para mudar algo.</p>
 
 <div class="numeros">
-  <div><b>35</b><span>arquivos Rust no PC (com testes) + 3 no celular + o plugin dos widgets (Kotlin)</span></div>
+  <div><b>36</b><span>arquivos Rust no PC (com testes) + 3 no celular + o plugin dos widgets (Kotlin)</span></div>
   <div><b>58</b><span>arquivos TypeScript (50 do PC, 8 do celular)</span></div>
   <div><b>6</b><span>arquivos CSS · 6 temas × claro/escuro · 4 idiomas</span></div>
   <div><b>9</b><span>skills (prompts) + 8 schemas + 5 conceitos de exemplo</span></div>
-  <div><b>127</b><span>testes Rust (120 + 5 de ponta a ponta + 2 do celular)</span></div>
+  <div><b>133</b><span>testes Rust (126 + 5 de ponta a ponta + 2 do celular)</span></div>
   <div><b>0</b><span>frameworks no front</span></div>
 </div>
 
@@ -277,6 +277,7 @@
   <tr><td><code>saidas.rs</code></td><td><span class="camada regra">regra</span></td><td>Converte o JSON de cada funcionário em dados da task</td><td><code>aplicar</code>, structs <code>Saida*</code></td><td>mudou um schema</td></tr>
   <tr><td><code>biblioteca.rs</code></td><td><span class="camada regra">regra</span> + disco</td><td>A biblioteca pessoal de conceitos (TDD, AAA…): um <code>.md</code> por conceito na pasta de dados do app, os exemplos embutidos, o bloco do prompt e a estimativa de tokens</td><td><code>Conceito</code>, <code>listar</code>, <code>buscar</code>, <code>salvar</code>, <code>exemplos</code>, <code>texto_para_prompt</code>, <code>estimar_tokens</code></td><td>outro formato de conceito; novo exemplo embutido</td></tr>
   <tr><td><code>constituicao.rs</code></td><td><span class="camada regra">regra</span></td><td>A Constituição: artigos fixos (F1–F6), leitura do <code>constituicao.md</code>, texto do prompt, regras de bloqueio do CLI, padrões estilo .gitignore e quais arquivos alterados ferem um protegido</td><td><code>ARTIGOS_FIXOS</code>, <code>analisar</code>, <code>texto_para_prompt</code>, <code>regras_de_bloqueio</code>, <code>violacoes</code>, <code>casa</code></td><td>novo artigo fixo; outra sintaxe de padrão</td></tr>
+  <tr><td><code>anexos.rs</code></td><td><span class="camada regra">regra</span> + disco</td><td>Os anexos da Constituição: guarda a cópia em <code>.memoria/anexos/</code> (texto, PDF ou imagem; confere nome, tamanho e se dá para ler), quando consultar cada um (<code>anexos.json</code>) e o bloco do prompt, que leva só a lista, nunca o conteúdo</td><td><code>anexar</code>, <code>descrever</code>, <code>remover</code>, <code>listar</code>, <code>bloco_para_prompt</code></td><td>outro formato aceito; outro limite</td></tr>
   <tr><td><code>ambiente.rs</code></td><td><span class="camada regra">regra</span> + disco</td><td>Variáveis de teste (<code>.env</code> comum e da task, fora do Git), o que é segredo, a máscara <code>‹NOME›</code>, a caça de segredo no código e a lista dos dados de teste</td><td><code>analisar</code>, <code>carregar</code>, <code>mascarar</code>, <code>mascarar_json</code>, <code>segredos_no_texto</code>, <code>listar_dados</code></td><td>outra pista de segredo no nome; outro formato de arquivo</td></tr>
   <tr><td><code>memoria.rs</code></td><td><span class="camada regra">regra</span> + disco</td><td>Formata e grava decisões (<code>decisoes.md</code>) e aprendizados (<code>CLAUDE.md</code>)</td><td><code>gravar</code>, <code>formatar_decisao</code>, <code>acrescentar_aprendizados</code></td><td>mudar o formato da memória</td></tr>
   <tr><td><code>armazem.rs</code></td><td><span class="camada">infra</span></td><td>Todo acesso a disco: caminhos da <code>.memoria</code>, ids validados, gravação atômica, recentes. Toda gravação dentro da <code>.memoria</code> garante antes o <code>.memoria/.gitignore</code> com <code>*</code> (a pasta nunca vai para o Git)</td><td><code>ler_task</code>, <code>gravar_task</code>, <code>gravar</code>, <code>garantir_fora_do_git</code>, <code>validar_id</code>, <code>slug</code></td><td>mudar onde/como os arquivos ficam</td></tr>
@@ -340,7 +341,7 @@
   <tr><td><code>telas/equipe.ts</code></td><td>Config do projeto e de cada funcionário; personalizar skill; o cartão "QA com o projeto rodando" (comando, endereço, espera, navegador)</td><td><code>cartaoMembro</code>, <code>cartaoQaRodando</code></td><td>novo campo de config</td></tr>
   <tr><td><code>telas/funcionario.ts</code></td><td>Um funcionário: os artigos próprios (DEV1…), os conceitos da biblioteca que aplica, a skill e a prévia do prompt de sistema com os tokens de cada parte</td><td><code>desenharFuncionario</code>, <code>cartaoPrevia</code>, <code>EXEMPLOS_DE_ARTIGO</code></td><td>—</td></tr>
   <tr><td><code>telas/biblioteca.ts</code></td><td>A biblioteca pessoal: lista (com quem usa cada conceito no projeto), editor de conceito e os exemplos para adicionar</td><td><code>desenharBiblioteca</code>, <code>editor</code>, <code>cartaoExemplos</code></td><td>—</td></tr>
-  <tr><td><code>telas/constituicao.ts</code></td><td>Artigos fixos (só leitura), editor do <code>constituicao.md</code> e o resumo do que o Rust entendeu</td><td><code>desenharConstituicao</code>, <code>cartaoDoProjeto</code></td><td>—</td></tr>
+  <tr><td><code>telas/constituicao.ts</code></td><td>Artigos fixos (só leitura), editor do <code>constituicao.md</code>, os anexos (lidos na tela e enviados em base64) e o resumo do que o Rust entendeu</td><td><code>desenharConstituicao</code>, <code>cartaoAnexos</code>, <code>cartaoDoProjeto</code></td><td>—</td></tr>
   <tr><td><code>telas/integracoes.ts</code></td><td>Tela "Jira e GitHub" (sua conta e as fontes do projeto) e o cartão da Entrada na Visão do projeto, trocado a cada evento <code>entrada</code></td><td><code>desenharIntegracoes</code>, <code>cartaoEntrada</code>, <code>iniciarEntrada</code></td><td>—</td></tr>
   <tr><td><code>telas/analises.ts</code></td><td>Tela "Harness e regras de negócio": gerar, ver o baseline, marcar o que aplicar do harness, abrir o relatório</td><td><code>desenharAnalises</code>, <code>cartaoHarness</code>, <code>cartaoRegras</code></td><td>—</td></tr>
   <tr><td><code>telas/ambiente.ts</code></td><td>Variáveis do <code>comum.env</code> (segredos escondidos até "mostrar") e dados de teste do projeto</td><td><code>tabelaVariaveis</code>, <code>cartaoDados</code></td><td>—</td></tr>
@@ -422,6 +423,7 @@
   <tr><td><code>previa_prompt</code></td><td><code>pasta, papel</code></td><td><code>PromptMontado</code></td><td><code>api.previaPrompt</code></td></tr>
   <tr><td><code>janela_minimizar</code> · <code>janela_alternar_maximizar</code> · <code>janela_maximizada</code> · <code>janela_fechar</code></td><td>— (o Tauri injeta a janela)</td><td>nada · <code>boolean</code> · <code>boolean</code> · nada</td><td><code>api.janelaMinimizar</code> · <code>api.janelaAlternarMaximizar</code> · <code>api.janelaMaximizada</code> · <code>api.janelaFechar</code></td></tr>
   <tr><td><code>ler_constituicao</code> · <code>salvar_constituicao</code></td><td><code>pasta</code> (+ <code>texto</code>)</td><td><code>VisaoConstituicao</code></td><td><code>api.lerConstituicao</code> · <code>api.salvarConstituicao</code></td></tr>
+  <tr><td><code>anexar_na_constituicao</code> · <code>descrever_anexo</code> · <code>remover_anexo</code></td><td><code>pasta, nome</code> (+ <code>conteudo</code> em base64 · + <code>descricao</code> · —)</td><td><code>VisaoConstituicao</code></td><td><code>api.anexarNaConstituicao</code> · <code>api.descreverAnexo</code> · <code>api.removerAnexo</code></td></tr>
   <tr><td><code>ler_ambiente</code> · <code>salvar_ambiente</code></td><td><code>pasta, task_id | null</code> (+ <code>texto</code>)</td><td><code>VisaoAmbiente</code></td><td><code>api.lerAmbiente</code> · <code>api.salvarAmbiente</code></td></tr>
   <tr><td><code>abrir_pasta_dados</code></td><td><code>pasta, task_id | null</code></td><td>nada (abre o Explorer)</td><td><code>api.abrirPastaDados</code></td></tr>
   <tr><td><code>listar_ferramentas</code></td><td><code>pasta</code></td><td><code>InfoFerramenta[]</code></td><td><code>api.listarFerramentas</code></td></tr>
@@ -454,6 +456,8 @@
     projeto.json          ConfigProjeto
     decisoes.md           decisões (fim da task, a pedido)
     constituicao.md       artigos do projeto + arquivos protegidos
+    anexos/               anexos da Constituição (cópias)
+    anexos.json           quando consultar cada anexo
     harness.json          a última proposta do Engenheiro de harness (e o que foi aplicado)
     regras-de-negocio.json  o relatório do Analista (vai para o prompt das etapas)
     regras-de-negocio.html  o mesmo relatório, para ler e compartilhar
@@ -533,7 +537,7 @@ Gerenciador de Credenciais do Windows    "Crivo · Jira": o token (nunca em arqu
 <h3>Constituição e segredos: as camadas</h3>
 <table>
   <tr><th>Camada</th><th>Onde</th><th>O que garante</th></tr>
-  <tr><td>Prompt</td><td><code>constituicao::texto_para_prompt</code> → <code>prompts::sistema</code></td><td>Todo funcionário lê F1–F6 e A1… antes de qualquer outra instrução; depois, os artigos só dele (DEV1…, <code>equipe::texto_do_funcionario</code>), as regras, a skill e os conceitos</td></tr>
+  <tr><td>Prompt</td><td><code>constituicao::texto_para_prompt</code> → <code>prompts::sistema</code></td><td>Todo funcionário lê F1–F6, A1… e a lista de anexos (<code>anexos::bloco_para_prompt</code>) antes de qualquer outra instrução; depois, os artigos só dele (DEV1…, <code>equipe::texto_do_funcionario</code>), as regras, a skill e os conceitos</td></tr>
   <tr><td>Bloqueio</td><td><code>constituicao::regras_de_bloqueio</code> → <code>--disallowedTools</code></td><td>Sem <code>Edit</code>/<code>Write</code> em protegidos e na <code>.memoria</code>; sem <code>Read</code> no ambiente</td></tr>
   <tr><td>Processo</td><td><code>Perfil::recebe_ambiente</code> + <code>claude::Pedido::ambiente</code></td><td>Só quem tem o terminal recebe os valores (Desenvolvedor, QA e Engenheiro de harness), e só no processo</td></tr>
   <tr><td>Máscara</td><td><code>ambiente::mascarar</code>, <code>mascarar_json</code> em <code>fluxo::executar</code> e <code>rodar_verificacao</code></td><td>O valor de um segredo vira <code>‹NOME›</code> na resposta, no progresso e na saída dos testes</td></tr>

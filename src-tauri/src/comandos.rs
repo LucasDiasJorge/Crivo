@@ -356,6 +356,22 @@ pub fn salvar_constituicao(pasta: String, texto: String) -> Resultado<fluxo::Vis
     fluxo::salvar_constituicao(&armazem::validar_projeto(&pasta)?, &texto)
 }
 
+/// `conteudo`: o arquivo em base64, lido pela tela.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn anexar_na_constituicao(pasta: String, nome: String, conteudo: String) -> Resultado<fluxo::VisaoConstituicao> {
+    fluxo::anexar_na_constituicao(&armazem::validar_projeto(&pasta)?, &nome, &conteudo)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn descrever_anexo(pasta: String, nome: String, descricao: String) -> Resultado<fluxo::VisaoConstituicao> {
+    fluxo::descrever_anexo(&armazem::validar_projeto(&pasta)?, &nome, &descricao)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn remover_anexo(pasta: String, nome: String) -> Resultado<fluxo::VisaoConstituicao> {
+    fluxo::remover_anexo(&armazem::validar_projeto(&pasta)?, &nome)
+}
+
 /// `task_id` nulo (do JS: `null`) = o ambiente comum do projeto.
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn ler_ambiente(pasta: String, task_id: Option<String>) -> Resultado<fluxo::VisaoAmbiente> {
