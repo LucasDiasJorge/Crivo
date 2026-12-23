@@ -13,7 +13,7 @@ import { abrirArquivo } from "../acoes.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { h, trocar } from "../dom.js";
-import { estado, pastaAtual } from "../estado.js";
+import { estado, noWorkspace, pastaAtual, rotuloDoEscopo } from "../estado.js";
 import type { ArquivoDado, Variavel, VisaoAmbiente } from "../tipos.js";
 import { numero, t } from "../i18n.js";
 
@@ -35,13 +35,14 @@ function conteudo(a: VisaoAmbiente): HTMLElement[] {
     h(
       "header",
       { class: "cabecalho" },
-      h("span", { class: "rotulo" }, t("Projeto")),
+      h("span", { class: "rotulo" }, rotuloDoEscopo()),
       h("h1", null, t("Ambiente e dados de teste")),
       h(
         "p",
         { class: "suave-texto" },
         t("O que o QA e o Desenvolvedor precisam para testar de verdade. Os valores nunca vão para o prompt: chegam como variáveis de ambiente do processo, e o que voltar com um segredo é mascarado."),
       ),
+      noWorkspace() ? h("p", { class: "suave-texto" }, t("Vale nas tasks do workspace. As tasks de cada projeto usam o ambiente dele.")) : null,
     ),
     h("div", { class: "grade-2" }, cartaoVariaveis(a), cartaoDados(a.dados, null)),
   ];

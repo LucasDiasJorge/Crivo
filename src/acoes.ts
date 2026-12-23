@@ -75,15 +75,27 @@ export async function abrirArquivo(relativo: string): Promise<void> {
 // --- Task ----------------------------------------------------------------------
 
 export async function novaTask(): Promise<void> {
-  const titulo = await perguntar({
+  // Num workspace, a task nasce com todos os projetos: desmarque os que ela não toca.
+  const projetos = estado.projeto?.workspace?.projetos.filter((p) => p.existe) ?? [];
+  const resposta = await perguntarMais({
     titulo: t("Nova task"),
     texto: t("Um título curto. Em seguida você rascunha a spec, e o Entrevistador pergunta o que falta decidir."),
     campo: t("Título"),
+    marcar: projetos.map((p) => ({ texto: p.papel ? `${p.nome} · ${p.papel}` : p.nome, inicial: true })),
+    rotuloMarcar: t("Projetos desta task"),
     confirmar: t("Criar"),
   });
-  if (!titulo) return;
+  if (!resposta) return;
+  const escolhidos = projetos.filter((_, i) => resposta.marcados[i]);
+  if (projetos.length && !escolhidos.length) {
+    avisar(t("Escolha ao menos um projeto para a task."), "erro");
+    return;
+  }
   await tentar(async () => {
-    const visao = await api.criarTask(pastaAtual(), titulo);
+    let visao = await api.criarTask(pastaAtual(), resposta.texto);
+    if (escolhidos.length && escolhidos.length < projetos.length) {
+      visao = await api.definirProjetosDaTask(pastaAtual(), visao.task.id, escolhidos.map(({ pasta, papel }) => ({ pasta, papel })));
+    }
     mostrarTask(visao);
     await recarregarListaDeTasks();
   });

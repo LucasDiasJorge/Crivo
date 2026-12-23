@@ -1,6 +1,8 @@
 /**
  * Visão do projeto: preparar a .memoria (na primeira vez), as tasks e os
  * arquivos de contexto que os agentes leem (CLAUDE.md e afins).
+ *
+ * Um workspace usa esta mesma tela, com os projetos dele no lugar da branch.
  */
 
 import {
@@ -11,16 +13,18 @@ import {
   prepararProjeto,
 } from "../acoes.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
+import { cartaoProjetosDoWorkspace, cartaoTasksDosProjetos } from "../componentes/workspaces.js";
 import { custo, dataCurta, h } from "../dom.js";
-import { estado } from "../estado.js";
+import { estado, rotuloDoEscopo } from "../estado.js";
 import type { ResumoProjeto } from "../tipos.js";
 import { ETAPAS, nomeEtapa } from "../tipos.js";
 import { cartaoEntrada } from "./integracoes.js";
-import { t } from "../i18n.js";
+import { t, traduzir } from "../i18n.js";
 
 export function desenharProjeto(): HTMLElement {
   const p = estado.projeto;
   if (!p) return h("div");
+  const w = p.workspace;
 
   return h(
     "div",
@@ -28,15 +32,17 @@ export function desenharProjeto(): HTMLElement {
     h(
       "header",
       { class: "cabecalho" },
-      h("span", { class: "rotulo" }, t("Projeto")),
+      h("span", { class: "rotulo" }, rotuloDoEscopo()),
       h("h1", null, p.nome),
       h(
         "div",
         { class: "meta" },
         h("span", { class: "mono" }, p.pasta),
-        p.branch
-          ? h("span", null, t("branch {branch}", { branch: p.branch }))
-          : h("span", null, t("fora do Git")),
+        w
+          ? h("span", null, t("{n} projeto(s)", { n: w.projetos.length }))
+          : p.branch
+            ? h("span", null, t("branch {branch}", { branch: p.branch }))
+            : h("span", null, t("fora do Git")),
         h("span", null, t("{decisoes} decisão(ões) registrada(s)", { decisoes: p.decisoes })),
       ),
     ),
@@ -48,7 +54,9 @@ export function desenharProjeto(): HTMLElement {
       h(
         "div",
         { class: "coluna" },
+        w ? cartaoProjetosDoWorkspace(p, w) : null,
         p.preparado ? cartaoTasks(p) : null,
+        w ? cartaoTasksDosProjetos(w) : null,
         p.preparado ? cartaoEntrada() : null,
         cartaoComoFunciona(),
       ),
@@ -211,7 +219,9 @@ function cartaoContexto(p: ResumoProjeto): HTMLElement {
     h(
       "p",
       { class: "pequeno-texto" },
-      t("O que a IA lê sobre o projeto. O Claude Code carrega o CLAUDE.md sozinho em toda execução: mantenha-o curto."),
+      p.workspace
+        ? t("O que vale para todos os projetos, em toda task deles. Os agentes também leem o CLAUDE.md de cada projeto.")
+        : t("O que a IA lê sobre o projeto. O Claude Code carrega o CLAUDE.md sozinho em toda execução: mantenha-o curto."),
     ),
     h(
       "ul",
@@ -224,7 +234,7 @@ function cartaoContexto(p: ResumoProjeto): HTMLElement {
             "div",
             null,
             h("span", { class: "mono" }, a.caminho),
-            h("div", { class: "pequeno-texto" }, a.descricao),
+            h("div", { class: "pequeno-texto" }, traduzir(a.descricao)),
           ),
           a.existe
             ? h(
@@ -293,11 +303,11 @@ function cartaoDeOutros(p: ResumoProjeto): HTMLElement {
   return h(
     "section",
     { class: "cartao" },
-    h("h2", null, t("Tasks de outros projetos")),
+    h("h2", null, t("Tasks de fora que mexem aqui")),
     h(
       "p",
       { class: "pequeno-texto" },
-      t("Tasks que moram em outro projeto e também mexem neste. A spec, o plano e os contratos delas estão lá."),
+      t("Tasks que moram em outro projeto, ou em um workspace, e também mexem neste. A spec, o plano e os contratos delas estão lá."),
     ),
     h(
       "ul",

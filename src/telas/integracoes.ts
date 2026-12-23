@@ -321,7 +321,7 @@ export function cartaoEntrada(): HTMLElement {
       h(
         "p",
         { class: "suave-texto" },
-        t("Traga as tasks do Jira e as issues do GitHub deste projeto. "),
+        t("Traga as tasks do Jira e as issues do GitHub para cá."),
       ),
       h(
         "button",

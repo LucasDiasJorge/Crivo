@@ -88,7 +88,7 @@ pub fn resumo(projeto: &Path) -> Resultado<ResumoPainel> {
     historico.truncate(LINHAS_HISTORICO);
 
     Ok(ResumoPainel {
-        projeto: projeto.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        projeto: crate::workspace::nome(projeto),
         pasta: projeto.display().to_string(),
         tasks,
         concluidas,

@@ -63,6 +63,16 @@ export function aoMudar(ouvinte: Ouvinte): void {
   ouvintes.add(ouvinte);
 }
 
+/** O que está aberto é um workspace (vários projetos), e não um projeto só? */
+export function noWorkspace(): boolean {
+  return Boolean(estado.projeto?.workspace);
+}
+
+/** "Projeto" ou "Workspace", para o rótulo no topo das telas. */
+export function rotuloDoEscopo(): string {
+  return noWorkspace() ? t("Workspace") : t("Projeto");
+}
+
 /** A pasta do projeto aberto. Só chame em telas que exigem projeto. */
 export function pastaAtual(): string {
   if (!estado.projeto) throw new Error(t("Nenhum projeto aberto."));

@@ -614,6 +614,10 @@ pub struct ItemMemoria {
     pub texto: String,
     #[serde(default)]
     pub motivo: String,
+    /// Em que memória gravar: a pasta de um workspace ou de um projeto ligado a
+    /// esta task. Vazio = onde a task mora.
+    #[serde(default)]
+    pub destino: String,
 }
 
 // --- Registro ----------------------------------------------------------------

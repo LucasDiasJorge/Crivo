@@ -13,7 +13,7 @@ import { avisar, avisarErro } from "../componentes/avisos.js";
 import { confirmar } from "../componentes/dialogo.js";
 import { editorMarkdown } from "../componentes/editor-markdown.js";
 import { h, trocar } from "../dom.js";
-import { estado, pastaAtual } from "../estado.js";
+import { estado, noWorkspace, pastaAtual, rotuloDoEscopo } from "../estado.js";
 import type { Anexo, VisaoConstituicao } from "../tipos.js";
 import { t, traduzir } from "../i18n.js";
 import { tamanho } from "./ambiente.js";
@@ -38,7 +38,7 @@ function conteudo(c: VisaoConstituicao): HTMLElement[] {
   const resumo = h("div", { class: "coluna" });
   const situacao = h("span", { class: "pequeno-texto" }, c.existe ? "" : t("ainda não existe: salve para criar"));
 
-  const desenharResumo = (atual: VisaoConstituicao) => trocar(resumo, cartaoDoProjeto(atual));
+  const desenharResumo = (atual: VisaoConstituicao) => trocar(resumo, cartaoDoProjeto(atual), cartaoHerdados(atual));
   desenharResumo(c);
 
   const salvar = async () => {
@@ -62,13 +62,14 @@ function conteudo(c: VisaoConstituicao): HTMLElement[] {
     h(
       "header",
       { class: "cabecalho" },
-      h("span", { class: "rotulo" }, t("Projeto")),
+      h("span", { class: "rotulo" }, rotuloDoEscopo()),
       h("h1", null, t("Constituição")),
       h(
         "p",
         { class: "suave-texto" },
         t("Regras que todo agente cumpre, em toda task. Vão no prompt de todos, antes de qualquer outra instrução. As marcadas como garantidas o app também impõe: bloqueando no Claude Code ou barrando no gate."),
       ),
+      noWorkspace() ? h("p", { class: "suave-texto" }, t("A do workspace vale em todos os projetos dele, inclusive nas tasks que moram em cada projeto.")) : null,
     ),
     h(
       "div",
@@ -102,6 +103,28 @@ function conteudo(c: VisaoConstituicao): HTMLElement[] {
       h("aside", { class: "coluna coluna-lateral" }, resumo),
     ),
   ];
+}
+
+/** O que vem dos workspaces do projeto (só leitura: muda-se lá). `null` se não há. */
+function cartaoHerdados(c: VisaoConstituicao): HTMLElement | null {
+  const herdados = c.herdados ?? [];
+  if (!herdados.length) return null;
+  // A mesma numeração do prompt: W1, W2… seguindo de um workspace para o outro.
+  let numero = 0;
+  return h(
+    "section",
+    { class: "cartao" },
+    herdados.map((w) => [
+      h("span", { class: "rotulo" }, t("Do workspace {nome}", { nome: w.workspace })),
+      h(
+        "ul",
+        { class: "lista" },
+        w.artigos.map((a) => h("li", null, h("span", null, h("strong", null, `W${++numero}. `), a))),
+        w.protegidos.map((p) => h("li", null, h("code", null, p))),
+      ),
+    ]).flat(),
+    h("p", { class: "pequeno-texto" }, t("Também vale aqui. Para mudar, abra o workspace.")),
+  );
 }
 
 function cartaoFixos(c: VisaoConstituicao): HTMLElement {
@@ -246,7 +269,7 @@ function cartaoDoProjeto(c: VisaoConstituicao): HTMLElement {
   return h(
     "section",
     { class: "cartao" },
-    h("span", { class: "rotulo" }, t("Artigos do projeto ({length})", { length: c.artigos.length })),
+    h("span", { class: "rotulo" }, noWorkspace() ? t("Artigos do workspace ({length})", { length: c.artigos.length }) : t("Artigos do projeto ({length})", { length: c.artigos.length })),
     c.artigos.length
       ? h(
           "ol",

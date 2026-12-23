@@ -29,12 +29,13 @@ use crate::biblioteca::Conceito;
 use crate::equipe::VisaoAgente;
 use crate::erro::{Erro, Resultado};
 use crate::fluxo::{self, VisaoTask};
-use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ItemMemoria, Papel, RespostaPergunta, TipoPendencia};
+use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ItemMemoria, Papel, ProjetoDaTask, RespostaPergunta, TipoPendencia};
 use crate::processo::ProcessoAtual;
 use crate::projeto::{self, ResumoProjeto};
 use crate::prompts::Acao;
 use crate::regra;
 use crate::remoto::{self, Diario, Remoto, SituacaoRemoto};
+use crate::workspace::{self, ItemWorkspace};
 
 /// Evento emitido a cada passo de uma execução (o front escuta em `execucao.ts`).
 const EVENTO_PROGRESSO: &str = "progresso";
@@ -70,13 +71,57 @@ pub fn projetos_recentes(app: AppHandle) -> Resultado<Vec<String>> {
 pub fn abrir_projeto(app: AppHandle, pasta: String) -> Resultado<ResumoProjeto> {
     let p = armazem::validar_projeto(&pasta)?;
     let dir = dir_app(&app)?;
-    armazem::lembrar_recente(&dir, &pasta)?;
+    // Os workspaces têm a lista deles (e ela não esquece os antigos).
+    if !workspace::eh_workspace(&p) {
+        armazem::lembrar_recente(&dir, &pasta)?;
+    }
     let mut resumo = projeto::abrir(&p);
     // Tasks de outros projetos (recentes) que também mexem neste.
     resumo.tasks_de_outros = crate::multiprojeto::tasks_relacionadas(&dir, &p);
     // A Entrada passa a acompanhar este projeto (Jira e GitHub, ao vivo).
     app.state::<crate::entrada::Entrada>().acompanhar(p.clone());
     Ok(resumo)
+}
+
+// --- Workspaces ------------------------------------------------------------
+
+#[tauri::command(async)]
+pub fn listar_workspaces() -> Vec<ItemWorkspace> {
+    workspace::listar()
+}
+
+/// Cria um workspace e devolve a pasta dele (para abrir em seguida).
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn criar_workspace(nome: String, projetos: Vec<ProjetoDaTask>) -> Resultado<String> {
+    Ok(workspace::criar(&nome, &projetos)?.display().to_string())
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn salvar_workspace(pasta: String, nome: String, projetos: Vec<ProjetoDaTask>) -> Resultado<()> {
+    workspace::salvar(&armazem::validar_projeto(&pasta)?, &nome, &projetos)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn apagar_workspace(pasta: String) -> Resultado<()> {
+    workspace::apagar(&armazem::validar_projeto(&pasta)?)
+}
+
+/// Escolhe um `.code-workspace` do VS Code e lê as pastas dele. `None` se cancelar.
+/// Nada é criado: a tela mostra o que veio e você confirma.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn importar_workspace(app: AppHandle) -> Resultado<Option<workspace::Importado>> {
+    let escolha = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog().file().set_title("Importar workspace do VS Code").add_filter("VS Code", &["code-workspace"]).blocking_pick_file()
+    })
+    .await
+    .map_err(|e| regra!("O diálogo falhou: {e}"))?;
+    escolha.and_then(|a| a.as_path().map(|c| workspace::importar_vscode(c))).transpose()
+}
+
+/// Abre o projeto (ou o workspace, com todos os projetos dele) no VS Code.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn abrir_no_vscode(pasta: String) -> Resultado<()> {
+    crate::copilot::abrir_pasta_no_vscode(&armazem::validar_projeto(&pasta)?)
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
@@ -157,7 +202,7 @@ pub fn avancar(pasta: String, task_id: String, justificativa: String) -> Resulta
 
 /// Define os outros projetos da task (task com mais de um projeto).
 #[tauri::command(async, rename_all = "snake_case")]
-pub fn definir_projetos_da_task(pasta: String, task_id: String, projetos: Vec<crate::modelo::ProjetoDaTask>) -> Resultado<VisaoTask> {
+pub fn definir_projetos_da_task(pasta: String, task_id: String, projetos: Vec<ProjetoDaTask>) -> Resultado<VisaoTask> {
     fluxo::definir_projetos_da_task(&armazem::validar_projeto(&pasta)?, &task_id, projetos)
 }
 

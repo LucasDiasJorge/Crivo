@@ -229,6 +229,9 @@ pub fn executar(
     if !armazem::pasta_memoria(projeto).is_dir() {
         return Err(regra!("Prepare o projeto antes."));
     }
+    if crate::workspace::eh_workspace(projeto) {
+        return Err(regra!("O workspace não tem código para analisar: abra um dos projetos dele."));
+    }
     let config = armazem::ler_config(projeto);
     let papel = analise.papel();
     let perfil = equipe::perfil(papel);

@@ -220,6 +220,15 @@ export interface ItemMemoria {
   titulo: string;
   texto: string;
   motivo: string;
+  /** Em que memória gravar: uma pasta de `VisaoTask.destinos_da_memoria`. Vazio = onde a task mora. */
+  destino?: string;
+}
+
+/** Outro lugar onde a memória da task pode ser gravada (um workspace ou um projeto). */
+export interface DestinoMemoria {
+  pasta: string;
+  nome: string;
+  workspace: boolean;
 }
 
 /**
@@ -451,6 +460,8 @@ export interface VisaoTask {
   ambiente: NomeVariavel[];
   dados: ArquivoDado[];
   projetos: VisaoProjetoDaTask[];
+  /** Ausente ao controlar outro PC com um Crivo anterior aos workspaces. */
+  destinos_da_memoria?: DestinoMemoria[];
 }
 
 // --- Ferramentas de IA ------------------------------------------------------------
@@ -575,6 +586,8 @@ export interface VisaoConstituicao {
   protegidos: string[];
   /** Ausente ao controlar outro PC com um Crivo anterior aos anexos. */
   anexos?: Anexo[];
+  /** O que vem dos workspaces do projeto e também vale aqui. */
+  herdados?: { workspace: string; artigos: string[]; protegidos: string[] }[];
 }
 
 export interface ArquivoContexto {
@@ -609,6 +622,45 @@ export interface ResumoProjeto {
   tasks_de_outros: TaskDeOutroProjeto[];
   /** Arquivos da .memoria que já estão no Git (commitados antes do .gitignore). */
   memoria_no_git: string[];
+  /** Preenchido quando o que está aberto é um workspace (workspace.rs). */
+  workspace?: ResumoWorkspace | null;
+  /** Os workspaces de que este projeto faz parte. */
+  workspaces?: { nome: string; pasta: string }[];
+}
+
+// --- Workspaces -----------------------------------------------------------------
+
+/** O que um workspace tem a mais que um projeto: os projetos dele. */
+export interface ResumoWorkspace {
+  projetos: ProjetoDoWorkspace[];
+  /** O `.code-workspace` gerado para o VS Code. */
+  arquivo_vscode: string;
+}
+
+export interface ProjetoDoWorkspace {
+  pasta: string;
+  nome: string;
+  papel: string;
+  /** A pasta ainda existe neste PC? */
+  existe: boolean;
+  preparado: boolean;
+  branch: string | null;
+  tasks: ItemTask[];
+}
+
+/** Um workspace na lista do Início. */
+export interface ItemWorkspace {
+  nome: string;
+  pasta: string;
+  projetos: string[];
+  tasks_em_andamento: number;
+}
+
+/** O que veio de um `.code-workspace` (para conferir antes de criar). */
+export interface WorkspaceImportado {
+  nome: string;
+  projetos: ProjetoDaTask[];
+  ignoradas: string[];
 }
 
 export interface VisaoAgente {

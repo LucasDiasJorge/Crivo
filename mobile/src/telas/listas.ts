@@ -107,7 +107,41 @@ export function telaProjetos(): HTMLElement {
       ),
     )
     .catch(avisarErro);
-  return h("section", { class: "cartao" }, h("span", { class: "rotulo" }, t("Projetos abertos no PC")), lista);
+  const workspaces = h("div");
+  void desenharWorkspaces(workspaces);
+  return h("div", { class: "coluna" }, workspaces, h("section", { class: "cartao" }, h("span", { class: "rotulo" }, t("Projetos abertos no PC")), lista));
+}
+
+/** Os workspaces do PC (criar e mudar é lá; daqui, abrir e trabalhar neles). */
+async function desenharWorkspaces(alvo: HTMLElement): Promise<void> {
+  // Um PC com o Crivo de antes dos workspaces não conhece o comando: nada a mostrar.
+  const itens = await pc.listarWorkspaces().catch(() => []);
+  if (!itens.length) {
+    alvo.remove();
+    return;
+  }
+  alvo.replaceWith(
+    h(
+      "section",
+      { class: "cartao" },
+      h("span", { class: "rotulo" }, t("Workspaces")),
+      h("ul", { class: "lista lista-toque" }, itens.map((w) => linhaDeAbrir(w.pasta, w.nome, w.projetos.join(" · ")))),
+    ),
+  );
+}
+
+/** Uma linha que abre um projeto ou um workspace. */
+function linhaDeAbrir(caminho: string, nome: string, detalhe: string): HTMLElement {
+  return h(
+    "li",
+    null,
+    h(
+      "button",
+      { class: "item-toque", onclick: () => void abrirProjeto(caminho) },
+      h("div", null, h("strong", null, nome), detalhe ? h("span", { class: "pequeno-texto" }, detalhe) : null),
+      h("span", { class: "seta" }, "›"),
+    ),
+  );
 }
 
 async function abrirProjeto(p: string): Promise<void> {
@@ -195,7 +229,22 @@ export function telaTasks(): HTMLElement {
       ),
     ),
     entrada,
+    cartaoEscopo(projeto),
     analises,
+  );
+}
+
+/** Num workspace, os projetos dele; num projeto, os workspaces de que faz parte. */
+function cartaoEscopo(projeto: ResumoProjeto): HTMLElement | null {
+  const itens = projeto.workspace
+    ? projeto.workspace.projetos.filter((m) => m.existe).map((m) => linhaDeAbrir(m.pasta, m.nome, m.papel))
+    : (projeto.workspaces ?? []).map((w) => linhaDeAbrir(w.pasta, w.nome, ""));
+  if (!itens.length) return null;
+  return h(
+    "section",
+    { class: "cartao" },
+    h("span", { class: "rotulo" }, projeto.workspace ? t("Projetos do workspace") : t("Workspaces deste projeto")),
+    h("ul", { class: "lista lista-toque" }, itens),
   );
 }
 

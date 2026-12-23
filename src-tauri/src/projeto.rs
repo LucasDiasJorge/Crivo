@@ -12,6 +12,7 @@ use crate::armazem::{self, PASTA_MEMORIA};
 use crate::erro::Resultado;
 use crate::git;
 use crate::modelo::{ConfigProjeto, Etapa};
+use crate::workspace;
 
 const MODELO_CLAUDE_MD: &str = include_str!("../modelos/CLAUDE.md");
 const MODELO_DECISOES: &str = include_str!("../modelos/decisoes.md");
@@ -27,6 +28,13 @@ const ARQUIVOS_DE_CONTEXTO: &[(&str, &str)] = &[
     ("README.md", "Visão geral do projeto"),
     (".memoria/constituicao.md", "Constituição: regras de todo agente e arquivos protegidos"),
     (".memoria/decisoes.md", "Decisões do projeto"),
+];
+
+/// Num workspace não há código: só os arquivos que valem para todos os projetos.
+const ARQUIVOS_DE_CONTEXTO_DO_WORKSPACE: &[(&str, &str)] = &[
+    ("CLAUDE.md", "Aprendizados que valem para todos os projetos do workspace"),
+    (".memoria/constituicao.md", "Constituição: regras de todo agente e arquivos protegidos, em todos os projetos"),
+    (".memoria/decisoes.md", "Decisões que valem para todos os projetos"),
 ];
 
 /// Um arquivo de contexto e se ele existe.
@@ -69,9 +77,68 @@ pub struct ResumoProjeto {
     /// Tasks de outros projetos que também mexem neste (preenchido por quem
     /// conhece os recentes: comandos::abrir_projeto).
     pub tasks_de_outros: Vec<crate::multiprojeto::TaskDeOutroProjeto>,
+    /// Preenchido quando o que está aberto é um workspace (workspace.rs).
+    pub workspace: Option<ResumoWorkspace>,
+    /// Os workspaces de que este projeto faz parte.
+    pub workspaces: Vec<RefWorkspace>,
     /// Arquivos da `.memoria` que já estão no Git (commitados antes do
     /// `.gitignore`). O `.gitignore` não os tira: a tela avisa e mostra o comando.
     pub memoria_no_git: Vec<String>,
+}
+
+/// O que a tela mostra a mais num workspace: os projetos dele, com as tasks de cada um.
+#[derive(Serialize, Clone, Debug)]
+pub struct ResumoWorkspace {
+    pub projetos: Vec<ProjetoDoWorkspace>,
+    /// O `.code-workspace` gerado para o VS Code.
+    pub arquivo_vscode: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct ProjetoDoWorkspace {
+    pub pasta: String,
+    pub nome: String,
+    pub papel: String,
+    /// A pasta ainda existe neste PC?
+    pub existe: bool,
+    pub preparado: bool,
+    pub branch: Option<String>,
+    pub tasks: Vec<ItemTask>,
+}
+
+/// Um workspace de que o projeto faz parte (o link para subir de escopo).
+#[derive(Serialize, Clone, Debug)]
+pub struct RefWorkspace {
+    pub nome: String,
+    pub pasta: String,
+}
+
+fn itens_das_tasks(pasta: &Path) -> Vec<ItemTask> {
+    armazem::listar_tasks(pasta)
+        .into_iter()
+        .map(|t| ItemTask { custo_usd: t.custo_total(), perguntas: t.perguntas_abertas(), id: t.id, titulo: t.titulo, etapa: t.etapa, criada_em: t.criada_em })
+        .collect()
+}
+
+fn resumo_do_workspace(pasta: &Path) -> Option<ResumoWorkspace> {
+    let w = workspace::ler(pasta)?;
+    let projetos = w
+        .projetos
+        .into_iter()
+        .map(|p| {
+            let dir = Path::new(&p.pasta);
+            ProjetoDoWorkspace {
+                nome: workspace::nome(dir),
+                existe: dir.is_dir(),
+                preparado: armazem::pasta_memoria(dir).is_dir(),
+                branch: git::branch_atual(dir),
+                tasks: itens_das_tasks(dir),
+                papel: p.papel,
+                pasta: p.pasta,
+            }
+        })
+        .collect();
+    Some(ResumoWorkspace { projetos, arquivo_vscode: workspace::arquivo_vscode(pasta).display().to_string() })
 }
 
 /// Abre o projeto: garante a `.memoria` fora do Git e lê o resumo.
@@ -87,16 +154,15 @@ pub fn abrir(pasta: &Path) -> ResumoProjeto {
 pub fn resumo(pasta: &Path) -> ResumoProjeto {
     let preparado = armazem::pasta_memoria(pasta).is_dir();
     let decisoes = armazem::ler_ou_vazio(&armazem::arquivo_decisoes(pasta)).lines().filter(|l| l.starts_with("## ")).count();
-    let tasks = armazem::listar_tasks(pasta)
-        .into_iter()
-        .map(|t| ItemTask { custo_usd: t.custo_total(), perguntas: t.perguntas_abertas(), id: t.id, titulo: t.titulo, etapa: t.etapa, criada_em: t.criada_em })
-        .collect();
+    let tasks = itens_das_tasks(pasta);
     let mut config = armazem::ler_config(pasta);
     if !preparado && config.comando_teste.is_empty() {
         config.comando_teste = detectar_comando_teste(pasta);
     }
     ResumoProjeto {
-        nome: pasta.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        nome: workspace::nome(pasta),
+        workspace: resumo_do_workspace(pasta),
+        workspaces: workspace::do_projeto(pasta).iter().map(|w| RefWorkspace { nome: workspace::nome(w), pasta: w.display().to_string() }).collect(),
         pasta: pasta.display().to_string(),
         preparado,
         repositorio_git: git::eh_repositorio(pasta),
@@ -170,7 +236,8 @@ pub fn preparar(pasta: &Path, criar_claude_md: bool) -> Resultado<Vec<String>> {
 
 /// Os arquivos de instrução conhecidos, com o tamanho de cada um.
 pub fn arquivos_contexto(pasta: &Path) -> Vec<ArquivoContexto> {
-    ARQUIVOS_DE_CONTEXTO
+    let lista = if workspace::eh_workspace(pasta) { ARQUIVOS_DE_CONTEXTO_DO_WORKSPACE } else { ARQUIVOS_DE_CONTEXTO };
+    lista
         .iter()
         .map(|(caminho, descricao)| {
             let texto = std::fs::read_to_string(pasta.join(caminho));

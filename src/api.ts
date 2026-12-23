@@ -34,6 +34,7 @@ import type {
   InfoFerramenta,
   SituacaoRemoto,
   ItemMemoria,
+  ItemWorkspace,
   Papel,
   ProjetoDaTask,
   PromptMontado,
@@ -44,6 +45,7 @@ import type {
   VisaoConstituicao,
   VisaoAgente,
   VisaoTask,
+  WorkspaceImportado,
   NovaVersao,
 } from "./tipos.js";
 import { t } from "./i18n.js";
@@ -168,6 +170,16 @@ export const api = {
     chamar<void>("restaurar_skill", { pasta, papel }),
   abrirArquivo: (pasta: string, relativo: string) =>
     chamar<void>("abrir_arquivo", { pasta, relativo }),
+
+  // Workspaces (workspace.rs). Um workspace se abre com `abrirProjeto`.
+  listarWorkspaces: () => chamar<ItemWorkspace[]>("listar_workspaces"),
+  criarWorkspace: (nome: string, projetos: ProjetoDaTask[]) =>
+    chamar<string>("criar_workspace", { nome, projetos }),
+  salvarWorkspace: (pasta: string, nome: string, projetos: ProjetoDaTask[]) =>
+    chamar<void>("salvar_workspace", { pasta, nome, projetos }),
+  apagarWorkspace: (pasta: string) => chamar<void>("apagar_workspace", { pasta }),
+  importarWorkspace: () => chamar<WorkspaceImportado | null>("importar_workspace"),
+  abrirNoVsCode: (pasta: string) => chamar<void>("abrir_no_vscode", { pasta }),
 
   // Task
   criarTask: (pasta: string, titulo: string) =>

@@ -27,6 +27,8 @@ interface OpcoesPergunta {
 interface OpcoesMais extends OpcoesPergunta {
   escolha?: { rotulo: string; opcoes: { valor: string; texto: string }[]; inicial?: string };
   marcar?: { texto: string; inicial?: boolean }[];
+  /** Um título acima das caixas de marcar. */
+  rotuloMarcar?: string;
 }
 
 export interface RespostaMais {
@@ -90,6 +92,7 @@ export function perguntarMais(opcoes: OpcoesMais): Promise<RespostaMais | null> 
       opcoes.texto ? h("p", { class: "suave-texto" }, opcoes.texto) : null,
       entrada ? h("label", { class: "campo" }, h("span", null, opcoes.campo), entrada) : null,
       escolha,
+      opcoes.rotuloMarcar && caixas.length ? h("span", { class: "rotulo" }, opcoes.rotuloMarcar) : null,
       (opcoes.marcar ?? []).map((m, i) => h("label", { class: "opcao" }, caixas[i], h("span", null, m.texto))),
       h("div", { class: "botoes", style: "justify-content:flex-end" }, cancelar, ok),
     );

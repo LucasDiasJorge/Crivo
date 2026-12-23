@@ -89,7 +89,7 @@ mod testes {
     use super::*;
 
     fn item(tipo: TipoMemoria) -> ItemMemoria {
-        ItemMemoria { tipo, titulo: "Usar SQLite".into(), texto: "Banco local.".into(), motivo: "Sem servidor.".into() }
+        ItemMemoria { tipo, titulo: "Usar SQLite".into(), texto: "Banco local.".into(), motivo: "Sem servidor.".into(), destino: String::new() }
     }
 
     #[test]

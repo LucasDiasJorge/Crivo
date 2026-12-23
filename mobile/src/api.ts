@@ -17,6 +17,7 @@ import type {
   DecisaoAchado,
   ItemExterno,
   ItemMemoria,
+  ItemWorkspace,
   RespostaPergunta,
   ResumoProjeto,
   TipoPendencia,
@@ -192,6 +193,7 @@ export async function progresso(desde: number): Promise<EstadoDiario> {
 
 /** Os comandos do PC, tipados (mesmos nomes do app de mesa). */
 export const pc = {
+  listarWorkspaces: () => chamar<ItemWorkspace[]>("listar_workspaces"),
   projetosRecentes: () => chamar<string[]>("projetos_recentes"),
   abrirProjeto: (pasta: string) => chamar<ResumoProjeto>("abrir_projeto", { pasta }),
   listarEquipe: (pasta: string) => chamar<VisaoAgente[]>("listar_equipe", { pasta }),

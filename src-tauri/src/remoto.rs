@@ -33,7 +33,7 @@ use crate::erro::Resultado;
 use crate::modelo::{AjusteCriterio, DecisaoAchado, ItemMemoria, RespostaPergunta, TipoPendencia};
 use crate::processo::ProcessoAtual;
 use crate::prompts::Acao;
-use crate::{aparelhos, armazem, comandos, fluxo, projeto, regra};
+use crate::{aparelhos, armazem, comandos, fluxo, projeto, regra, workspace};
 
 pub const PORTA: u16 = 7420;
 /// Quantas portas tentar a partir de `PORTA` (7420..=7429).
@@ -349,11 +349,14 @@ fn arg<T: DeserializeOwned>(args: &Value, nome: &str) -> Resultado<T> {
     serde_json::from_value(args.get(nome).cloned().unwrap_or(Value::Null)).map_err(|_| regra!("Falta o argumento \"{nome}\"."))
 }
 
-/// A pasta do projeto, só se for um dos recentes (abertos no PC).
+/// A pasta do projeto, só se for um dos recentes (abertos no PC), um workspace ou
+/// um projeto de um workspace (quem o pôs lá foi o dono do PC).
 fn projeto_permitido(app: &AppHandle, args: &Value) -> Resultado<PathBuf> {
     let pasta: String = arg(args, "pasta")?;
     let dir = app.path().app_config_dir()?;
-    if !armazem::ler_recentes(&dir).iter().any(|p| p == &pasta) {
+    let caminho = std::path::Path::new(&pasta);
+    let permitido = armazem::ler_recentes(&dir).iter().any(|p| p == &pasta) || workspace::eh_workspace(caminho) || !workspace::do_projeto(caminho).is_empty();
+    if !permitido {
         return Err(regra!("Abra este projeto no Crivo do PC primeiro."));
     }
     armazem::validar_projeto(&pasta)
@@ -376,6 +379,11 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
     let task_id: String = arg(args, "task_id").unwrap_or_default();
     let resposta = match comando {
         "projetos_recentes" => json_de(Ok(armazem::ler_recentes(&app.path().app_config_dir()?))),
+        "listar_workspaces" => json_de(Ok(workspace::listar())),
+        // Criar e mudar workspaces dá acesso a pastas novas: só no próprio PC.
+        "criar_workspace" | "salvar_workspace" | "apagar_workspace" | "importar_workspace" => {
+            Err(regra!("Workspaces se criam e se mudam no próprio PC. Daqui dá para abrir e trabalhar neles."))
+        }
         "abrir_projeto" => json_de(Ok(projeto::abrir(&projeto_permitido(app, args)?))),
         "listar_equipe" => json_de(Ok(fluxo::listar_equipe(&projeto_permitido(app, args)?))),
         "ler_constituicao" => json_de(Ok(fluxo::ler_constituicao(&projeto_permitido(app, args)?))),
@@ -501,7 +509,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         "ler_ambiente" | "salvar_ambiente" | "guardar_token_jira" | "esquecer_token_jira" => {
             Err(regra!("Por segurança, o ambiente de teste e o token do Jira só se mexem no próprio PC (a conexão na rede local é HTTP, sem criptografia)."))
         }
-        "abrir_arquivo" | "abrir_pasta_dados" | "abrir_relatorio" | "escolher_pasta" => Err(regra!("Isso abre no PC de lá: faça no próprio PC.")),
+        "abrir_no_vscode" | "abrir_arquivo" | "abrir_pasta_dados" | "abrir_relatorio" | "escolher_pasta" => Err(regra!("Isso abre no PC de lá: faça no próprio PC.")),
         "gravar_memoria" => json_de(fluxo::gravar_memoria(&projeto_permitido(app, args)?, &task_id, &arg::<Vec<ItemMemoria>>(args, "itens")?)),
         "tabela_evidencias" => json_de(fluxo::tabela_evidencias(&projeto_permitido(app, args)?, &task_id)),
         "parar_execucao" => json_de(Ok(app.state::<ProcessoAtual>().parar())),

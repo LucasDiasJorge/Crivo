@@ -730,6 +730,11 @@ dialog form {
   align-self: flex-start;
 }
 
+/* O papel de cada projeto (componentes/lista-projetos.ts) ocupa a linha toda. */
+.lista-projetos li > .campo {
+  flex: 1;
+}
+
 /* A parte da direita de um item de lista não encolhe (ex.: "28 linhas · Abrir").
    Só quando há duas partes: item com um filho só precisa quebrar a linha. */
 .lista li > :last-child:not(:first-child) {

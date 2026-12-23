@@ -224,7 +224,30 @@ Quando uma entrega mexe em mais de um projeto (a API e o app, por exemplo): na t
 | O Planejador escreve os **contratos entre projetos** (quem produz, quem consome, como testar); o gate avisa se o plano não cita um projeto | skill `planejar.md`, `gates::gate_planejar` |
 | O Revisor recebe o diff de cada projeto e confere **os dois lados de cada contrato** | `multiprojeto::diff_combinado`, skill `revisar.md` |
 | A verificação roda o comando de teste **de cada projeto**; os gates conferem os protegidos (Constituição de cada um) e segredos em todos | `multiprojeto::verificar_todos`, `multiprojeto::fatos` |
-| Abrindo o outro projeto, a tela mostra as **tasks de outros projetos que mexem nele** | `multiprojeto::tasks_relacionadas` |
+| Abrindo o outro projeto, a tela mostra as **tasks de fora que mexem nele** (de outros projetos e de workspaces) | `multiprojeto::tasks_relacionadas` |
+
+Se os projetos andam sempre juntos, em vez de montar isso em cada task, crie um **workspace**.
+
+## Workspaces
+
+Um workspace reúne vários projetos sob um escopo só, como no VS Code. No **Início › Workspaces**, crie um (nome, projetos e o papel de cada um) ou **importe um `.code-workspace`** do VS Code: o Crivo lê as pastas, mostra o que veio e você confirma.
+
+O workspace se abre como um projeto e tem tudo o que um projeto tem: tasks, decisões, Constituição, ambiente, equipe e Entrada. O que muda:
+
+| | No workspace | Nas tasks de cada projeto dele |
+|---|---|---|
+| **Tasks** | Nascem com todos os projetos (desmarque os que ela não toca). O plano, o diff, os testes, a revisão e os gates olham cada um | Continuam só do projeto |
+| **Decisões** | Vão para o Planejador e o Revisor | Entram junto com as do projeto, marcadas com o nome do workspace |
+| **Constituição e anexos** | Valem em todos os projetos | Valem também: os artigos entram como W1, W2…, e os arquivos protegidos são bloqueados no CLI e no gate, contados a partir da raiz de cada projeto |
+| **Aprendizados** | No `CLAUDE.md` do workspace | O Claude Code lê junto com o `CLAUDE.md` do projeto |
+| **Teste e branch base** | Os de cada projeto. O workspace pode ter um teste a mais, do conjunto | Os do projeto |
+| **Ambiente, equipe e QA rodando** | Os do workspace (a equipe começa igual à do primeiro projeto preparado) | Os do projeto |
+
+- **No fim da task, você escolhe onde gravar cada item da memória**: numa task de workspace, nele ou em um dos projetos (só os que já têm `.memoria`); numa task de projeto, nele ou no workspace.
+- **Nada muda nas pastas dos projetos.** O workspace mora na pasta de dados do app (`%APPDATA%\dev.crivo\workspaces\<nome>\`), com a sua própria `.memoria/`. Um projeto pode estar em vários, e apagar o workspace apaga só a memória dele.
+- **Abrir no VS Code** abre todos juntos, pelo `<nome>.code-workspace` que o Crivo mantém em dia. As configurações que você puser nesse arquivo ficam; só a lista de pastas é do Crivo.
+- **Harness e regras de negócio** são de cada projeto: o workspace não tem código. As regras já mapeadas dos projetos entram nas tasks dele.
+- **No celular e em outro PC**, dá para abrir e trabalhar nos workspaces. Criar, mudar e apagar é só no próprio PC, porque isso libera o acesso a pastas novas.
 
 ## A Constituição
 
@@ -292,6 +315,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
 ```
 
 - **A `.memoria/` nunca vai para o Git.** O app grava um `.memoria/.gitignore` com `*` ao preparar o projeto, ao abri-lo e em toda gravação lá dentro, sem mexer no `.gitignore` do projeto. Se a pasta já tinha arquivos commitados (de antes dessa regra), a Visão geral avisa e mostra o comando que os tira do Git sem apagar do disco (`git rm -r --cached .memoria`); o app não roda nada no Git, só lê. O `CLAUDE.md` fica na raiz e é versionado normalmente.
+- Um **workspace** tem uma `.memoria/` igual, fora dos projetos, com o `workspace.json` (o nome e os projetos). Veja [Workspaces](#workspaces).
 - A memória **só cresce no fim da task, a pedido seu**: na etapa Concluída, o Arquivista sugere (ou você escreve) itens; **decisões** vão para `decisoes.md` e **aprendizados** para a seção `## Aprendizados` do `CLAUDE.md`. O backend recusa gravar memória em qualquer outra etapa.
 - O Planejador e o Revisor recebem as decisões no prompt: o review aponta quando o código contraria uma decisão registrada.
 
@@ -373,7 +397,7 @@ Um Crivo pode ser o controle remoto de outro, na mesma rede, do mesmo jeito que 
 
 ## Guia do Crivo (onboard)
 
-Na primeira vez que o app abre, um guia em passos apresenta o Crivo e tudo o que ele faz: o fluxo da task, as intervenções, a equipe, os ajustes do projeto, a memória, o celular e os widgets, e a aparência. O primeiro passo já deixa trocar o idioma. **Pular o guia** (ou `Esc`) fecha; depois, ele fica no **ícone de interrogação**, no pé da barra lateral.
+Na primeira vez que o app abre, um guia em passos apresenta o Crivo e tudo o que ele faz: o fluxo da task, as intervenções, a equipe, os ajustes do projeto, os workspaces, a memória, o celular e os widgets, e a aparência. O primeiro passo já deixa trocar o idioma. **Pular o guia** (ou `Esc`) fecha; depois, ele fica no **ícone de interrogação**, no pé da barra lateral.
 
 **Toda funcionalidade nova entra no guia, na mesma entrega**: um item em `PASSOS` (`src/componentes/onboard.ts`). A regra também está no [`CLAUDE.md`](CLAUDE.md), para os agentes de IA.
 
@@ -439,7 +463,7 @@ npm run build        # gera o instalador em src-tauri/target/release/bundle/
 Testes:
 
 ```powershell
-npm run check                                                     # tsc + os 131 testes do Rust
+npm run check                                                     # tsc + os 146 testes do Rust
 npm run i18n                                                      # frases sem tradução em ui/i18n/
 cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
 cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 5 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, máscara de segredo no QA, harness, regras de negócio e QA com navegador; e 1 que baixa a última release
@@ -473,7 +497,8 @@ mobile/         o app Android (Tauri mobile): controle remoto do PC pelo Wi-Fi
   plugins/widgets/  os widgets da tela inicial do Android (Kotlin) e a ponte com o Rust
 src-tauri/      backend em Rust
   src/            main, comandos (ponte), fluxo (casos de uso), regras e infraestrutura;
-                  remoto.rs (servidor do celular), ferramentas.rs + copilot.rs, multiprojeto.rs,
+                  remoto.rs (servidor do celular), ferramentas.rs + copilot.rs,
+                  multiprojeto.rs + workspace.rs (vários projetos),
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
                   constituicao.rs + anexos.rs,
                   rodando.rs (o projeto no ar para o QA), aparelhos.rs (manter conectado),
@@ -501,6 +526,7 @@ docs/analise.html  o mapa do projeto
 - **Novo conceito ou artigo de agente:** pela tela (Biblioteca de conceitos; Equipe › Abrir). Para um exemplo novo que venha com o app: um `.md` em `src-tauri/modelos/conceitos/` e um item em `EXEMPLOS` (`src-tauri/src/biblioteca.rs`).
 - **Novo tema:** um bloco por modo em `ui/styles/temas.css`, a variante em `Tema` (`aparencia.rs`) e em `TemaApp` (`src/tema-inicial.ts`), e um item em `TEMAS` (`src/componentes/aparencia.ts`).
 - **Nova ferramenta de IA:** variante em `Ferramenta` (`modelo.rs`), item em `catalogo` e braço em `executar` (`ferramentas.rs`); o módulo dela segue o formato de `copilot.rs`.
+- **Algo que o workspace passa para os projetos dele:** parta de `workspace::do_projeto` (`src-tauri/src/workspace.rs`), que diz de quais workspaces um projeto faz parte. O que olha o código numa task passa por `multiprojeto::com_codigo`, que pula a pasta do workspace.
 - **Novo comando pelo celular:** um braço em `remoto::despachar` (lista fechada) e a função em `mobile/src/api.ts`.
 - **Nova frase na tela:** em português, dentro de `t("…")`; depois `npm run i18n` e a tradução em `ui/i18n/en.json`, `es.json` e `de.json`.
 - **Novo idioma:** uma variante em `Idioma` (`src-tauri/src/i18n.rs`, com o dicionário no `include_str!`), em `IdiomaApp` (`src/tema-inicial.ts`) e em `IDIOMAS` (`src/componentes/aparencia.ts`), e o arquivo `ui/i18n/<código>.json`.
@@ -516,6 +542,7 @@ Detalhes, com o caminho de cada clique pelo código: [`docs/analise.html`](docs/
 ## Limitações conhecidas
 
 - Uma execução por vez (de propósito: simples e previsível).
+- Workspaces: do `.code-workspace` do VS Code entram só as pastas deste PC (as remotas ficam de fora), e um workspace não entra dentro de outro.
 - Testado no Windows. O código tem os caminhos de Linux/macOS (shell, `kill`), mas não foi rodado lá.
 - O QA só prova o que o projeto deixa provar: sem testes nem comando, o critério volta como "não testado".
 - O leitor de Markdown cobre o que as specs usam (sem HTML embutido nem imagens).
@@ -524,7 +551,7 @@ Detalhes, com o caminho de cada clique pelo código: [`docs/analise.html`](docs/
 - Manter conectado guarda o endereço com a porta. Se o PC abrir o acesso em outra porta (porque outro programa pegou a 7420), conecte de novo.
 - Os widgets do Android foram instalados e registrados no celular, mas o desenho deles na tela inicial não foi conferido.
 - As traduções (inglês, espanhol e alemão) foram feitas por IA: revise as frases que importam para você.
-- QA com o projeto rodando: numa task com vários projetos, sobe só o comando do projeto principal. O navegador só existe com o Claude Code (o Copilot não recebe MCP).
+- QA com o projeto rodando: numa task com vários projetos, sobe só o comando do projeto principal (numa task de workspace, o do workspace, na pasta dele). O navegador só existe com o Claude Code (o Copilot não recebe MCP).
 - O tema Vidro depende do Windows 11 (Mica/Acrílico). Em outro sistema, o fundo fica sem o efeito.
 - Sem a moldura do Windows, o menu de layouts de encaixe do Windows 11 (passar o mouse no maximizar) não aparece.
 - O app nunca commita nem abre PR: isso é seu.
