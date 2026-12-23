@@ -15,6 +15,7 @@
 
 import { aoEventoCom, aoProgresso, outroPcAtual } from "./api.js";
 import { iniciarAparencia } from "./componentes/aparencia.js";
+import { iniciarAtualizacao } from "./componentes/atualizacao.js";
 import { desenharBarraTitulo, iniciarBarraTitulo } from "./componentes/barra-titulo.js";
 import { iniciarCelular } from "./componentes/celular.js";
 import { adicionarLinha } from "./componentes/execucao.js";
@@ -110,3 +111,4 @@ void iniciarEntrada();
 void iniciarBarraTitulo();
 desenhar();
 iniciarOnboard();
+iniciarAtualizacao();

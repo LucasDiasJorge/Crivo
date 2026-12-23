@@ -715,3 +715,36 @@ pub fn aparelhos_esquecer(app: AppHandle, id: String) -> Resultado<Vec<crate::ap
     crate::aparelhos::esquecer(&dir, &id)?;
     Ok(crate::aparelhos::listar(&dir))
 }
+
+// --- Atualização do app (atualizacao.rs) -------------------------------------
+
+/// Há uma release mais nova que este app?
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn verificar_atualizacao() -> Resultado<Option<crate::atualizacao::NovaVersao>> {
+    Ok(crate::atualizacao::comparar(&crate::atualizacao::ultima()?, env!("CARGO_PKG_VERSION"), cfg!(windows)))
+}
+
+/// Abre no navegador a página da última release (novidades e arquivos).
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn abrir_pagina_da_versao(app: AppHandle) -> Resultado<()> {
+    app.opener().open_url(crate::atualizacao::PAGINA, None::<&str>).map_err(|e| Erro::Tauri(e.to_string()))
+}
+
+/// Baixa e abre o instalador da release nova, e fecha o app para ele poder
+/// trocar os arquivos. Só no Windows.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn instalar_atualizacao(app: AppHandle) -> Resultado<()> {
+    use crate::atualizacao;
+    if !cfg!(windows) {
+        return Err(regra!("A instalação automática só existe no Windows. Baixe pela página da release."));
+    }
+    // Segura a vaga até o app fechar: nada começa a rodar durante o download.
+    let processo = app.state::<ProcessoAtual>();
+    let _vaga = processo.reservar("Atualizando o Crivo")?;
+    let pasta = std::env::temp_dir().join("crivo-atualizacao");
+    let instalador = atualizacao::baixar(&atualizacao::ultima()?, env!("CARGO_PKG_VERSION"), &pasta, atualizacao::buscar)?;
+    std::process::Command::new(&instalador).spawn()?;
+    app.state::<Remoto>().desligar();
+    app.exit(0);
+    Ok(())
+}

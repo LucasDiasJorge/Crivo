@@ -167,6 +167,36 @@
   gap: 2px;
 }
 
+/* Versão nova (componentes/atualizacao.ts): encostado nos ícones do pé. */
+.lateral-atualizacao {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--e2);
+  padding: var(--e3);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+  background: var(--superficie);
+  font-size: var(--tamanho-p);
+}
+
+.lateral-atualizacao .link {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--destaque-forte);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.lateral-atualizacao:not([hidden]) + .lateral-icones {
+  margin-top: 0;
+}
+
 .lateral-titulo {
   display: flex;
   justify-content: space-between;

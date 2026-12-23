@@ -1184,5 +1184,22 @@
  "• Lista": "• Lista",
  "− coluna": "− columna",
  "− linha": "− fila",
- "☐ Caixa": "☐ Casilla"
+ "☐ Caixa": "☐ Casilla",
+ "A instalação automática só existe no Windows. Baixe pela página da release.": "La instalación automática solo existe en Windows. Descárguela desde la página de la release.",
+ "A release não informa o hash do instalador. Baixe pela página dela.": "La release no informa el hash del instalador. Descárguelo desde su página.",
+ "Atualizando o Crivo": "Actualizando Crivo",
+ "Atualizar para a versão {versao}?": "¿Actualizar a la versión {versao}?",
+ "Baixando…": "Descargando…",
+ "Baixar": "Descargar",
+ "Depois": "Después",
+ "Esta release não tem o instalador do Windows.": "Esta release no tiene el instalador de Windows.",
+ "Não alcancei o GitHub: {0}": "No pude conectar con GitHub: {0}",
+ "Não há versão nova para instalar.": "No hay una versión nueva para instalar.",
+ "Nova versão {versao}": "Nueva versión {versao}",
+ "O Crivo baixa o instalador, confere o arquivo, fecha e abre a instalação. Antes, salve o que ainda não estiver salvo.": "Crivo descarga el instalador, comprueba el archivo, se cierra y abre la instalación. Antes, guarde lo que aún no esté guardado.",
+ "O instalador baixado não confere com o hash da release. Nada foi aberto.": "El instalador descargado no coincide con el hash de la release. No se abrió nada.",
+ "Quando sai uma versão nova, um aviso aparece no pé da barra lateral. No Windows, o botão Atualizar baixa o instalador, confere e abre.": "Cuando sale una versión nueva, aparece un aviso al pie de la barra lateral. En Windows, el botón Actualizar descarga el instalador, lo comprueba y lo abre.",
+ "Resposta inválida do GitHub: {0}": "Respuesta no válida de GitHub: {0}",
+ "Ver o que mudou": "Ver qué cambió",
+ "Versão nova": "Versión nueva"
 }

@@ -25,6 +25,16 @@ Na [última release](https://github.com/LucasDiasJorge/crivo/releases/latest):
 | `Crivo_1.0.2_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
 | `Crivo_1.0.2_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
 
+No Windows, o Crivo **avisa quando sai uma versão nova**, no pé da barra lateral. **Atualizar** baixa o instalador da release, confere o hash com o `SHA256SUMS.txt`, fecha o app e abre a instalação; **Ver o que mudou** abre a página da release. Ele confere ao abrir e a cada 6 horas, consultando a API pública do GitHub. O aviso vale para quem instalou uma versão que já o tem, e o app do Android não o mostra.
+
+## Publicar uma versão
+
+O aviso de versão nova depende do formato da release:
+
+1. Suba a versão em `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json` (e nos do `mobile/`) e gere os instaladores.
+2. Crie a release no GitHub com a tag `vX.Y.Z`, sem marcar como rascunho nem pré-lançamento.
+3. Anexe `Crivo_X.Y.Z_x64-setup.exe` e o `SHA256SUMS.txt` com o hash dele. Sem os dois, o botão só leva à página da release.
+
 ## Telas
 
 Os prints usam um projeto de exemplo (uma lojinha em Python) com três tasks em etapas diferentes.
@@ -405,10 +415,10 @@ npm run build        # gera o instalador em src-tauri/target/release/bundle/
 Testes:
 
 ```powershell
-npm run check                                                     # tsc + os 126 testes do Rust
+npm run check                                                     # tsc + os 131 testes do Rust
 npm run i18n                                                      # frases sem tradução em ui/i18n/
 cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
-cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 5 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, máscara de segredo no QA, harness, regras de negócio e QA com navegador
+cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 5 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, máscara de segredo no QA, harness, regras de negócio e QA com navegador; e 1 que baixa a última release
 ```
 
 ## Estrutura do repositório
@@ -443,7 +453,8 @@ src-tauri/      backend em Rust
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
                   constituicao.rs + anexos.rs,
                   rodando.rs (o projeto no ar para o QA), aparelhos.rs (manter conectado),
-                  widgets.rs + painel.rs (widgets), outro_pc.rs, i18n.rs
+                  widgets.rs + painel.rs (widgets), outro_pc.rs, i18n.rs,
+                  atualizacao.rs (avisa e instala a versão nova)
   icons/          icone.svg (a fonte de todos os ícones: `npx tauri icon`)
   skills/         o prompt de cada funcionário (+ regras comuns)
   schemas/        o JSON Schema da resposta de cada funcionário
