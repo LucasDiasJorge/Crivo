@@ -12,7 +12,7 @@ use std::collections::VecDeque;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::json;
@@ -24,6 +24,10 @@ use crate::regra;
 
 /// Quantas linhas da saída do projeto guardar (para explicar se ele cair).
 const LINHAS_GUARDADAS: usize = 30;
+
+/// Quanto esperar o resto da saída depois que o projeto termina. Tem limite
+/// porque um processo que ele abriu pode continuar vivo e segurar a saída aberta.
+const ESPERA_DO_FINAL_DA_SAIDA: Duration = Duration::from_secs(2);
 
 pub struct ProjetoNoAr {
     filho: Child,
@@ -66,12 +70,17 @@ pub fn subir(
 
     // As últimas linhas da saída, para dizer por que o projeto caiu.
     let saida: Arc<Mutex<VecDeque<String>>> = Arc::default();
+    // Ninguém manda nada por este canal: cada leitor segura uma ponta, e o canal
+    // se desfaz quando todos terminam de ler.
+    let (lendo, fim_da_leitura) = mpsc::channel::<()>();
     for leitor in [filho.stdout.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>), filho.stderr.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)]
         .into_iter()
         .flatten()
     {
         let saida = Arc::clone(&saida);
+        let lendo = lendo.clone();
         std::thread::spawn(move || {
+            let _lendo = lendo;
             for linha in BufReader::new(leitor).lines().map_while(Result::ok) {
                 let mut s = saida.lock().unwrap_or_else(|e| e.into_inner());
                 if s.len() == LINHAS_GUARDADAS {
@@ -81,6 +90,7 @@ pub fn subir(
             }
         });
     }
+    drop(lendo);
     let no_ar = ProjetoNoAr { filho, comando: comando.to_string(), url: cfg.url.trim().to_string() };
     let final_da_saida = || saida.lock().map(|s| s.iter().cloned().collect::<Vec<_>>().join("\n")).unwrap_or_default();
 
@@ -98,6 +108,9 @@ pub fn subir(
             return Err(regra!("Interrompido enquanto o projeto subia."));
         }
         if let Ok(Some(status)) = no_ar.filho.try_wait() {
+            // O processo terminou, mas os leitores podem ainda não ter guardado as
+            // últimas linhas, justo as que explicam a queda.
+            let _ = fim_da_leitura.recv_timeout(ESPERA_DO_FINAL_DA_SAIDA);
             return Err(regra!("O projeto parou antes de responder (código {:?}). Final da saída:\n{}", status.code(), final_da_saida()));
         }
         // Qualquer resposta HTTP (até 404) quer dizer que o servidor está no ar.
@@ -174,6 +187,18 @@ mod testes {
         let texto = erro.to_string();
         assert!(texto.contains("parou antes de responder"), "{texto}");
         assert!(texto.contains("porta ocupada"), "{texto}");
+    }
+
+    /// Só fora do Windows: o `&` que deixa um processo para trás é do `sh`.
+    #[cfg(not(windows))]
+    #[test]
+    fn projeto_que_cai_nao_espera_quem_ficou_com_a_saida_aberta() {
+        // O `sleep` herda a saída e a segura aberta depois que o projeto cai.
+        let cfg = QaRodando { comando: "sleep 20 & echo porta ocupada; exit 3".into(), url: "http://127.0.0.1:9".into(), espera_segundos: 20, ..Default::default() };
+        let inicio = Instant::now();
+        let erro = subir(&std::env::temp_dir(), &cfg, &[], &|| false, &mut |_| {}).err().expect("deveria falhar");
+        assert!(inicio.elapsed() < Duration::from_secs(15), "esperou o processo que ficou para trás: {:?}", inicio.elapsed());
+        assert!(erro.to_string().contains("porta ocupada"), "{erro}");
     }
 
     #[test]
