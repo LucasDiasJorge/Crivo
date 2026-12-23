@@ -98,7 +98,7 @@
 
 <div class="numeros">
   <div><b>35</b><span>arquivos Rust no PC (com testes) + 3 no celular + o plugin dos widgets (Kotlin)</span></div>
-  <div><b>54</b><span>arquivos TypeScript (46 do PC, 8 do celular)</span></div>
+  <div><b>55</b><span>arquivos TypeScript (47 do PC, 8 do celular)</span></div>
   <div><b>6</b><span>arquivos CSS · 6 temas × claro/escuro · 4 idiomas</span></div>
   <div><b>9</b><span>skills (prompts) + 8 schemas + 5 conceitos de exemplo</span></div>
   <div><b>127</b><span>testes Rust (120 + 5 de ponta a ponta + 2 do celular)</span></div>
@@ -332,7 +332,7 @@
   <tr><td><code>componentes/barra-titulo.ts</code></td><td>A barra de título embutida: marca, trilha (projeto › tela › task/funcionário) e os botões minimizar, maximizar/restaurar e fechar (pergunta antes se há execução rodando). Arrastar e duplo clique vêm do <code>data-tauri-drag-region="deep"</code></td><td><code>desenharBarraTitulo</code>, <code>iniciarBarraTitulo</code>, <code>ICONES</code></td><td>outro botão na barra; outra trilha</td></tr>
   <tr><td><code>componentes/aparencia.ts</code></td><td>Diálogo de Aparência: temas com miniatura, modo, efeito; prévia ao vivo e gravação</td><td><code>abrirAparencia</code>, <code>iniciarAparencia</code>, <code>TEMAS</code></td><td>novo tema (a miniatura)</td></tr>
   <tr><td><code>tauri.d.ts</code></td><td>Tipos do <code>window.__TAURI__</code></td><td>—</td><td>usar outra parte da API global do Tauri</td></tr>
-  <tr><td><code>telas/lateral.ts</code></td><td>Barra lateral enxuta: o projeto (clique para trocar), Visão geral, Ajustes do projeto, as tasks em andamento (concluídas recolhidas) e os ícones Biblioteca, Celular e Aparência. Também as abas dos Ajustes</td><td><code>desenharLateral</code>, <code>ABAS_AJUSTES</code>, <code>abasAjustes</code></td><td>novo item de navegação ou aba de ajuste</td></tr>
+  <tr><td><code>telas/lateral.ts</code></td><td>Barra lateral enxuta: o projeto (clique para trocar), Visão geral, Ajustes do projeto, as tasks em andamento (concluídas recolhidas) e os ícones Biblioteca, Celular, Widgets, Aparência e Guia. Também as abas dos Ajustes</td><td><code>desenharLateral</code>, <code>ABAS_AJUSTES</code>, <code>abasAjustes</code></td><td>novo item de navegação ou aba de ajuste</td></tr>
   <tr><td><code>telas/inicio.ts</code></td><td>Abrir projeto, recentes</td><td><code>desenharInicio</code></td><td>—</td></tr>
   <tr><td><code>telas/projeto.ts</code></td><td>Preparar a .memoria, tasks, arquivos de contexto, como uma task anda; o aviso quando a .memoria já está no Git (com o comando para tirar)</td><td><code>cartaoPreparar</code>, <code>cartaoMemoriaNoGit</code>, <code>cartaoContexto</code></td><td>mostrar algo novo do projeto</td></tr>
   <tr><td><code>telas/equipe.ts</code></td><td>Config do projeto e de cada funcionário; personalizar skill; o cartão "QA com o projeto rodando" (comando, endereço, espera, navegador)</td><td><code>cartaoMembro</code>, <code>cartaoQaRodando</code></td><td>novo campo de config</td></tr>
@@ -382,6 +382,7 @@
   <tr><td><code>src/navegacao.ts</code></td><td>O histórico de navegação (até 100 lugares): ‹ › na barra de título, <code>Alt+←/→</code> e os botões laterais do mouse</td><td><code>anotarLugar</code>, <code>voltarNoHistorico</code>, <code>avancarNoHistorico</code>, <code>iniciarNavegacao</code></td><td>outro lugar que conta como "página"</td></tr>
   <tr><td><code>src/componentes/historico.ts</code></td><td>O histórico completo da task (Concluída): eventos de todas as fontes, filtros por tipo, ordem, agrupado por dia, tela cheia; o nome de cada ação</td><td><code>eventosDaTask</code>, <code>cartaoHistoricoCompleto</code>, <code>nomeDaAcao</code></td><td>tipo novo de evento</td></tr>
   <tr><td><code>src/componentes/widgets.ts</code> · <code>src/widget.ts</code> · <code>ui/widget.html</code></td><td>O diálogo Widgets (ligar, na frente) e a página de cada widget, que segue o contexto da janela principal e os eventos <code>contexto</code>, <code>remoto</code> e <code>aparencia</code></td><td><code>abrirWidgets</code>, <code>iniciarContextoDosWidgets</code></td><td>desenho de um widget</td></tr>
+  <tr><td><code>src/componentes/onboard.ts</code></td><td>O guia do Crivo (onboard): um diálogo em passos com todas as funcionalidades. Abre sozinho na primeira vez (lembrado no <code>localStorage</code>) e depois pelo ícone de interrogação</td><td><code>PASSOS</code>, <code>iniciarOnboard</code>, <code>abrirOnboard</code></td><td><b>toda funcionalidade nova</b></td></tr>
   <tr><td><code>mobile/plugins/widgets/</code></td><td>Plugin Tauri local com os widgets da tela inicial do Android (Kotlin): leem <code>conexao.json</code> e <code>widget.json</code>, pedem <code>painel_do_projeto</code> ao PC e mostram Progresso, Etapas (com Avançar) e Histórico</td><td><code>Crivo.kt</code>, <code>ProgressoWidget</code>, <code>EtapasWidget</code>, <code>HistoricoWidget</code></td><td>widget novo no Android</td></tr>
 </table>
 
@@ -596,6 +597,11 @@ Gerenciador de Credenciais do Windows    "Crivo · Jira": o token (nunca em arqu
 
 <!-- ====================================================================== -->
 <h2 id="receitas">Receitas para estender</h2>
+<h3>Toda funcionalidade nova: o guia do Crivo (obrigatório)</h3>
+<ol class="passos">
+  <li>Um item em <code>PASSOS</code> (<code>src/componentes/onboard.ts</code>), no passo do assunto dela: o que resolve e onde fica na tela. Se ela mudou ou saiu do app, o item muda ou sai junto.</li>
+  <li>As traduções das frases novas (veja "Uma frase nova na tela"). A regra completa está no <code>CLAUDE.md</code>.</li>
+</ol>
 <h3>Uma checagem nova no gate</h3>
 <pre>// src-tauri/src/gates.rs, dentro de gate_especificar():
 c.push(aviso("Contexto preenchido", !spec.texto_da_secao("contexto").is_empty(), "Diga onde no código."));

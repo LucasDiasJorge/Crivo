@@ -1,7 +1,7 @@
 /**
  * A barra lateral, enxuta de propósito: o projeto (que também troca de
  * projeto), dois destinos (Visão geral e Ajustes do projeto), as tasks em
- * andamento e, no rodapé, três ícones (biblioteca, celular, aparência).
+ * andamento e, no rodapé, cinco ícones (biblioteca, celular, widgets, aparência e guia).
  *
  * As telas de configuração (Equipe, Constituição, Ambiente, Jira e GitHub,
  * Harness) viraram abas da página "Ajustes do projeto" (veja `abasAjustes`).
@@ -10,6 +10,7 @@
 import { abrirTask, escolherProjeto, irPara, novaTask } from "../acoes.js";
 import { abrirAparencia } from "../componentes/aparencia.js";
 import { abrirCelular } from "../componentes/celular.js";
+import { abrirOnboard } from "../componentes/onboard.js";
 import { abrirWidgets } from "../componentes/widgets.js";
 import { icone, type NomeIcone } from "../componentes/icones.js";
 import { type Filho, h } from "../dom.js";
@@ -43,6 +44,7 @@ export function desenharLateral(): Filho[] {
     botaoIcone("celular", t("Celular"), abrirCelular),
     botaoIcone("widgets", t("Widgets"), abrirWidgets),
     botaoIcone("aparencia", t("Aparência"), abrirAparencia),
+    botaoIcone("guia", t("Guia do Crivo"), abrirOnboard),
   );
 
   if (!projeto) {

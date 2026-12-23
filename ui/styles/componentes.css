@@ -1326,3 +1326,83 @@ dialog.tela-cheia {
   margin-left: auto;
   white-space: nowrap;
 }
+
+/* O guia do Crivo (onboard). A altura fixa evita que os botões pulem de lugar
+   entre um passo e outro; se faltar espaço, só a lista rola. */
+dialog:has(> .onboard) {
+  width: min(640px, 92vw);
+}
+
+.onboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e3);
+  height: min(610px, 82vh);
+}
+
+.onboard p {
+  margin: 0;
+}
+
+.onboard-itens {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.onboard-itens li {
+  padding: 10px 0;
+  border-top: 1px solid var(--borda);
+}
+
+.onboard-itens strong {
+  display: block;
+  font-weight: 600;
+}
+
+.onboard-itens span {
+  font-size: var(--tamanho-p);
+  color: var(--texto-2);
+}
+
+.onboard-rodape {
+  padding-top: var(--e2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--e3);
+}
+
+/* Um ponto por passo; o atual é uma barra (forma, não só cor). */
+.onboard-passos {
+  display: flex;
+}
+
+.onboard-passos button {
+  border: none;
+  background: none;
+  padding: 8px 4px;
+  cursor: pointer;
+}
+
+.onboard-passos button::before {
+  content: "";
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--borda-forte);
+  transition: width var(--transicao), background var(--transicao);
+}
+
+.onboard-passos button:hover::before {
+  background: var(--texto-3);
+}
+
+.onboard-passos button.atual::before {
+  width: 20px;
+  background: var(--destaque);
+}

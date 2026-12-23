@@ -323,6 +323,12 @@ Arraste pelo topo; cada um pode ficar **na frente** das outras janelas. O app le
 
 Um Crivo pode ser o controle remoto de outro, na mesma rede, do mesmo jeito que o celular: no PC que vai trabalhar, **Celular › Ligar**; no outro, na tela inicial, **Controlar outro PC** (endereço e código, ou cole o link do QR code). A partir daí, a janela inteira mostra os projetos e as tasks de lá (a barra de título mostra **Outro PC · endereço**). O Claude, o Git e os arquivos ficam no PC de lá; as execuções são acompanhadas daqui. O que só faz sentido no próprio PC (variáveis de ambiente, token do Jira, abrir arquivos e pastas) é recusado. **Desconectar** fica na tela inicial.
 
+## Guia do Crivo (onboard)
+
+Na primeira vez que o app abre, um guia em passos apresenta o Crivo e tudo o que ele faz: o fluxo da task, as intervenções, a equipe, os ajustes do projeto, a memória, o celular e os widgets, e a aparência. O primeiro passo já deixa trocar o idioma. **Pular o guia** (ou `Esc`) fecha; depois, ele fica no **ícone de interrogação**, no pé da barra lateral.
+
+**Toda funcionalidade nova entra no guia, na mesma entrega**: um item em `PASSOS` (`src/componentes/onboard.ts`). A regra também está no [`CLAUDE.md`](CLAUDE.md), para os agentes de IA.
+
 ## Janela e aparência
 
 A janela não tem a moldura do Windows: a **barra de título é da própria tela** (marca, onde você está e os botões de minimizar, maximizar/restaurar e fechar, no jeito do Windows 11). Arrastar a barra move a janela e o duplo clique maximiza (atributo `data-tauri-drag-region`); as bordas continuam redimensionando. Fechar a janela para o Claude ou o teste que estiver rodando.
@@ -332,7 +338,7 @@ A **barra lateral** mostra só o essencial:
 - **Visão geral**;
 - **Ajustes do projeto**, com as abas Equipe, Constituição, Ambiente e dados, Jira e GitHub, e Harness e regras;
 - as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
-- no pé, quatro ícones: Biblioteca de conceitos, Celular, Widgets e Aparência.
+- no pé, cinco ícones: Biblioteca de conceitos, Celular, Widgets, Aparência e o Guia do Crivo.
 
 Seis temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
 
@@ -407,7 +413,7 @@ src/            TypeScript da tela (compilado para ui/js/ pelo tsc)
   tema-inicial.ts aplica o tema e carrega o idioma antes da primeira pintura (script comum, não módulo)
   telas/          início, projeto, equipe, task, barra lateral
   etapas/         um painel por etapa da task
-  componentes/    peças reutilizáveis (gate, editor, painel de execução…)
+  componentes/    peças reutilizáveis (gate, editor, painel de execução…) e o guia (onboard.ts)
   markdown.ts     o leitor de Markdown (spec formatada), usado também pelo celular
 ui/             o que a janela carrega: index.html, widget.html, styles/ (tokens, temas…),
                 i18n/ (en, es, de: os dicionários) e js/ (gerado)
@@ -426,12 +432,14 @@ src-tauri/      backend em Rust
   skills/         o prompt de cada funcionário (+ regras comuns)
   schemas/        o JSON Schema da resposta de cada funcionário
   modelos/        modelos de spec.md, CLAUDE.md e da .memoria; conceitos/ (exemplos da biblioteca)
+CLAUDE.md       instruções para agentes de IA (a regra do guia, como testar, convenções)
 scripts/        estilos-mobile.mjs (copia CSS e dicionários para o celular) e i18n.mjs
 docs/analise.html  o mapa do projeto
 ```
 
 ## Como estender (receitas curtas)
 
+- **Toda funcionalidade nova (obrigatório):** além da receita dela, um item em `PASSOS` (`src/componentes/onboard.ts`), para aparecer no guia do Crivo, com as traduções.
 - **Nova checagem de gate:** uma linha em `gate_<etapa>()` de `src-tauri/src/gates.rs` + um teste no fim do arquivo. A tela mostra sozinha.
 - **Mudar o comportamento de um funcionário:** edite `src-tauri/skills/<nome>.md` (para todos) ou personalize pelo app (só no projeto).
 - **Mudar o que um funcionário devolve:** `src-tauri/schemas/<nome>.json` + o struct `Saida*` em `saidas.rs` + o tipo em `src/tipos.ts`.

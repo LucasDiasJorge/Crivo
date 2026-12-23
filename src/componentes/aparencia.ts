@@ -32,7 +32,7 @@ const MODOS: ReadonlyArray<[ModoApp, string]> = [
 ];
 
 /** Os idiomas, cada um escrito nele mesmo (assim qualquer um acha o seu). */
-const IDIOMAS: ReadonlyArray<[IdiomaApp, string]> = [
+export const IDIOMAS: ReadonlyArray<[IdiomaApp, string]> = [
   ["pt", "Português"],
   ["en", "English"],
   ["es", "Español"],
@@ -76,6 +76,12 @@ async function mudar(parte: Partial<Aparencia>, redesenhar: () => void): Promise
     avisarErro(erro);
   }
 }
+
+/** O idioma em uso. */
+export const idiomaEscolhido = (): IdiomaApp => atual.idioma ?? "pt";
+
+/** Troca o idioma e recarrega a página (o guia usa, no primeiro passo). */
+export const mudarIdioma = (idioma: IdiomaApp): Promise<void> => mudar({ idioma }, () => {});
 
 /** Abre o diálogo. */
 export function abrirAparencia(): void {

@@ -1,10 +1,11 @@
 /**
  * Ponto de entrada do front. Carregado pelo index.html (como js/main.js).
  *
- * Faz três coisas:
+ * Faz quatro coisas:
  * 1. liga o evento de progresso do Rust ao painel de execução;
  * 2. desenha a tela de acordo com o estado (e redesenha a cada mudança);
- * 3. mostra a tela inicial.
+ * 3. mostra a tela inicial;
+ * 4. abre o guia do Crivo, na primeira vez.
  *
  * (O tema já foi aplicado antes, por tema-inicial.ts; aqui só passamos a
  * acompanhar a troca de claro/escuro do sistema.)
@@ -17,6 +18,7 @@ import { iniciarAparencia } from "./componentes/aparencia.js";
 import { desenharBarraTitulo, iniciarBarraTitulo } from "./componentes/barra-titulo.js";
 import { iniciarCelular } from "./componentes/celular.js";
 import { adicionarLinha } from "./componentes/execucao.js";
+import { iniciarOnboard } from "./componentes/onboard.js";
 import { porId, trocar } from "./dom.js";
 import { aoMudar, definir, estado } from "./estado.js";
 import { anotarLugar, iniciarNavegacao } from "./navegacao.js";
@@ -107,3 +109,4 @@ void iniciarCelular();
 void iniciarEntrada();
 void iniciarBarraTitulo();
 desenhar();
+iniciarOnboard();

@@ -1,0 +1,235 @@
+/**
+ * O guia do Crivo (onboard): um diálogo em passos que apresenta o app e tudo o
+ * que ele faz. Abre sozinho na primeira vez e, depois, pelo ícone de
+ * interrogação no pé da barra lateral.
+ *
+ * REGRA DO PROJETO: toda funcionalidade nova entra aqui, na mesma entrega, como
+ * um item em `PASSOS` (veja CLAUDE.md). Se ela mudar ou sair do app, o item
+ * muda ou sai junto.
+ *
+ * Para acrescentar uma:
+ * 1. ponha `{ nome: t("…"), texto: t("…") }` no passo do assunto dela (ou crie
+ *    um passo, se for um assunto novo): uma ou duas frases, dizendo o que
+ *    resolve e onde fica na tela;
+ * 2. rode `npm run i18n` e traduza as frases em ui/i18n/ (en, es, de).
+ */
+
+import { h, porId, trocar } from "../dom.js";
+import { t } from "../i18n.js";
+import { IDIOMAS, idiomaEscolhido, mudarIdioma } from "./aparencia.js";
+
+interface Funcionalidade {
+  nome: string;
+  texto: string;
+}
+
+interface Passo {
+  titulo: string;
+  texto: string;
+  itens: ReadonlyArray<Funcionalidade>;
+}
+
+const PASSOS: ReadonlyArray<Passo> = [
+  {
+    titulo: t("Bem-vindo ao Crivo"),
+    texto: t("O Crivo conduz cada entrega feita com IA: spec primeiro, um gate de qualidade por etapa e prova no fim. Quem decide é você."),
+    itens: [
+      { nome: t("Antes de começar"), texto: t("Instale o Claude Code e faça login nele. É ele que lê e edita o código; o Crivo organiza o trabalho em volta.") },
+      { nome: t("Abra um projeto"), texto: t("Em Abrir projeto, escolha a pasta do código. O Crivo mostra o que vai criar nela e espera o seu clique.") },
+      { nome: t("Crie a primeira task"), texto: t("Com o projeto preparado, use o + ao lado de Tasks, na barra lateral. Cada task é uma entrega.") },
+    ],
+  },
+  {
+    titulo: t("O fluxo de uma task"),
+    texto: t("Especificar, Planejar, Implementar, Revisar, QA e Concluída. Cada etapa só termina quando o gate dela passa."),
+    itens: [
+      { nome: t("Gates"), texto: t("Checagens locais, que não gastam token. Dá para pular um gate, mas com uma justificativa, que fica no histórico.") },
+      { nome: t("Spec formatada"), texto: t("No cartão da spec, Editar mostra o texto e Ver mostra a versão formatada. Ela salva sozinha.") },
+      { nome: t("Correção em um botão"), texto: t("Teste falhou, achado aceito ou critério reprovado: o Desenvolvedor recebe só o que precisa corrigir.") },
+      { nome: t("Tabela de evidências"), texto: t("O QA testa cada critério de aceite e devolve a prova, em uma tabela pronta para o PR.") },
+      { nome: t("Voltar sem se perder"), texto: t("Clique em uma etapa que já passou para rever ou trazer a task de volta. As setas ‹ › da barra de título funcionam como em um navegador.") },
+    ],
+  },
+  {
+    titulo: t("Você no controle"),
+    texto: t("O plano muda, um ambiente cai, a IA erra. A faixa no topo da task e os botões de cada item existem para isso."),
+    itens: [
+      { nome: t("Intervir"), texto: t("Escreva o que mudou. Se um funcionário estiver rodando, ele para e recomeça já com a mudança.") },
+      { nome: t("Pendências"), texto: t("O que depende de fora vira uma pendência e deixa de travar o gate, até você resolver.") },
+      { nome: t("Achados da revisão"), texto: t("Aceite com uma dica, marque que já corrigiu, diga que não procede ou adie.") },
+      { nome: t("Critérios do QA"), texto: t("Dê uma dica, confira à mão com a sua prova ou adie. Depois, teste de novo só os que faltam.") },
+    ],
+  },
+  {
+    titulo: t("A equipe e as regras"),
+    texto: t("Cada funcionário de IA tem um papel fechado e só as ferramentas dele. Tudo fica em Ajustes do projeto."),
+    itens: [
+      { nome: t("Equipe"), texto: t("Escolha a ferramenta (Claude Code ou Copilot), o modelo e o esforço de cada funcionário, ou de todos de uma vez.") },
+      { nome: t("Constituição"), texto: t("As regras que todos cumprem e os arquivos que ninguém pode tocar. O gate confere.") },
+      { nome: t("Regras de cada funcionário"), texto: t("Em Equipe, Abrir mostra os artigos e os conceitos só dele, a skill e a prévia do prompt.") },
+      { nome: t("Biblioteca de conceitos"), texto: t("O que você estuda, escrito como instrução curta, para dar a qualquer funcionário. É o ícone de livro, no pé da barra lateral.") },
+    ],
+  },
+  {
+    titulo: t("O seu projeto"),
+    texto: t("O que a IA precisa saber para trabalhar de verdade no seu código. Também em Ajustes do projeto."),
+    itens: [
+      { nome: t("Ambiente e dados"), texto: t("Variáveis e dados de teste. Os valores nunca vão para o prompt nem para o Git, e os segredos voltam mascarados.") },
+      { nome: t("QA com o projeto rodando"), texto: t("Em Equipe, diga o comando e o endereço: o app sobe o projeto antes do QA e pode dar um navegador isolado a ele.") },
+      { nome: t("Jira e GitHub"), texto: t("Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique. O Crivo só lê.") },
+      { nome: t("Harness e regras"), texto: t("Dois funcionários olham o projeto inteiro: um prepara o CLAUDE.md e as permissões; o outro desenha os fluxos e as regras de negócio.") },
+      { nome: t("Vários projetos na mesma task"), texto: t("Na task, inclua outro projeto (a API e o app, por exemplo). O plano, a revisão e os testes passam a olhar os dois.") },
+    ],
+  },
+  {
+    titulo: t("Memória, histórico e custo"),
+    texto: t("O que o projeto aprende fica com você, em arquivos simples, na pasta .memoria do projeto."),
+    itens: [
+      { nome: t("Memória sob controle"), texto: t("Decisões e aprendizados só são gravados no fim da task, se você pedir. A pasta .memoria fica fora do Git.") },
+      { nome: t("Histórico completo"), texto: t("Na etapa Concluída: tudo o que aconteceu na task, com filtros e tela cheia.") },
+      { nome: t("Custo à vista"), texto: t("Com o Claude Code, cada execução mostra o custo e os tokens. Não há teto: você para quando quiser, em Parar.") },
+    ],
+  },
+  {
+    titulo: t("Fora da janela"),
+    texto: t("Acompanhe e conduza as tasks sem estar na frente do Crivo. O trabalho continua no PC."),
+    itens: [
+      { nome: t("Celular"), texto: t("No Android e no mesmo Wi-Fi, leia o QR code e faça quase tudo o que faz aqui. O app também tem widgets para a tela inicial.") },
+      { nome: t("Widgets"), texto: t("Janelinhas na área de trabalho com o progresso, a etapa da task aberta e o histórico geral.") },
+      { nome: t("Controlar outro PC"), texto: t("Na tela inicial, use este Crivo como controle remoto de outro, na mesma rede.") },
+    ],
+  },
+  {
+    titulo: t("Do seu jeito"),
+    texto: t("Os últimos ajustes ficam no pé da barra lateral."),
+    itens: [
+      { nome: t("Aparência"), texto: t("Seis temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua.") },
+      { nome: t("Idioma"), texto: t("Português, inglês, espanhol ou alemão, na tela e nas respostas dos funcionários. Também em Aparência.") },
+      { nome: t("Este guia"), texto: t("Volte a ele quando quiser, no ícone de interrogação. As funcionalidades novas entram aqui.") },
+    ],
+  },
+];
+
+/**
+ * Marca, no localStorage da janela, que o guia já foi visto. Fica fora do Rust
+ * de propósito: é só da tela e, se sumir, o pior que acontece é o guia abrir de novo.
+ */
+const CHAVE_VISTO = "crivo-onboard-visto";
+
+function jaViu(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_VISTO) !== null;
+  } catch {
+    return true; // Sem localStorage não dá para lembrar: melhor não abrir toda vez.
+  }
+}
+
+function lembrar(visto: boolean): void {
+  try {
+    if (visto) localStorage.setItem(CHAVE_VISTO, "1");
+    else localStorage.removeItem(CHAVE_VISTO);
+  } catch {
+    // Sem localStorage: o guia continua disponível pelo ícone.
+  }
+}
+
+/** Chamado uma vez, no main.ts: abre o guia na primeira vez que o app é usado. */
+export function iniciarOnboard(): void {
+  if (!jaViu()) abrirOnboard();
+}
+
+/** Abre o guia no primeiro passo. */
+export function abrirOnboard(): void {
+  const dialogo = porId<HTMLDialogElement>("dialogo");
+  let atual = 0;
+
+  const ir = (passo: number): void => {
+    atual = passo;
+    desenhar();
+  };
+
+  const desenhar = (): void => {
+    const passo = PASSOS[atual];
+    const ultimo = atual === PASSOS.length - 1;
+    const principal = h(
+      "button",
+      { type: "button", class: "botao primario", onclick: () => (ultimo ? dialogo.close() : ir(atual + 1)) },
+      ultimo ? t("Começar a usar") : t("Próximo"),
+    );
+    trocar(
+      dialogo,
+      h(
+        "div",
+        { class: "onboard" },
+        h("span", { class: "rotulo" }, t("Guia do Crivo · {n} de {total}", { n: atual + 1, total: PASSOS.length })),
+        h("h2", { id: "onboard-titulo" }, passo.titulo),
+        h("p", { class: "suave-texto" }, passo.texto),
+        atual === 0 ? escolhaDeIdioma() : null,
+        h("ul", { class: "onboard-itens" }, passo.itens.map((item) => h("li", null, h("strong", null, item.nome), h("span", null, item.texto)))),
+        h(
+          "div",
+          { class: "onboard-rodape" },
+          h(
+            "div",
+            { class: "onboard-passos" },
+            PASSOS.map((p, i) =>
+              h("button", {
+                type: "button",
+                class: i === atual ? "atual" : "",
+                title: p.titulo,
+                "aria-label": p.titulo,
+                "aria-current": i === atual ? "step" : null,
+                onclick: () => ir(i),
+              }),
+            ),
+          ),
+          h(
+            "div",
+            { class: "botoes" },
+            ultimo ? null : h("button", { type: "button", class: "botao fantasma", onclick: () => dialogo.close() }, t("Pular o guia")),
+            atual > 0 ? h("button", { type: "button", class: "botao secundario", onclick: () => ir(atual - 1) }, t("Anterior")) : null,
+            principal,
+          ),
+        ),
+      ),
+    );
+    principal.focus();
+  };
+
+  dialogo.setAttribute("aria-labelledby", "onboard-titulo");
+  // Vale para "Pular", "Começar a usar" e Esc. Trocar o idioma recarrega a
+  // página sem passar por aqui: o guia reabre, já no idioma escolhido.
+  dialogo.addEventListener(
+    "close",
+    () => {
+      dialogo.removeAttribute("aria-labelledby");
+      lembrar(true);
+    },
+    { once: true },
+  );
+  dialogo.showModal();
+  desenhar();
+}
+
+/** No primeiro passo: quem não lê português troca o idioma sem procurar a Aparência. */
+function escolhaDeIdioma(): HTMLElement {
+  return h(
+    "div",
+    { class: "segmentado", role: "group", "aria-label": t("Idioma") },
+    IDIOMAS.map(([id, nome]) =>
+      h(
+        "button",
+        {
+          type: "button",
+          class: idiomaEscolhido() === id ? "escolhido" : "",
+          onclick: () => {
+            if (idiomaEscolhido() === id) return;
+            lembrar(false); // a página recarrega: o guia abre de novo, traduzido
+            void mudarIdioma(id);
+          },
+        },
+        nome,
+      ),
+    ),
+  );
+}
