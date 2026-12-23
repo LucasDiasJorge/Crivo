@@ -1,14 +1,14 @@
 /**
  * Equipe e configuração: o comando de teste, a branch base, a nota mínima e,
- * para cada funcionário, a ferramenta, o modelo, o esforço e a skill.
+ * para cada agente, a ferramenta, o modelo, o esforço e a skill.
  */
 
-import { abrirFuncionario, recarregarProjeto } from "../acoes.js";
+import { abrirAgente, recarregarProjeto } from "../acoes.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { h } from "../dom.js";
-import { definir, estado, pastaAtual } from "../estado.js";
-import type { ConfigProjeto, Ferramenta, InfoFerramenta, Papel, VisaoFuncionario } from "../tipos.js";
+import { definir, estado, noWorkspace, pastaAtual, rotuloDoEscopo } from "../estado.js";
+import type { ConfigProjeto, Ferramenta, InfoFerramenta, Papel, VisaoAgente } from "../tipos.js";
 import { t, traduzir } from "../i18n.js";
 
 /** As ferramentas e os modelos de cada uma (vêm do Rust: ferramentas.rs). */
@@ -67,18 +67,19 @@ export function desenharEquipe(): HTMLElement {
       "header",
       { class: "cabecalho" },
       h("span", { class: "rotulo" }, t("Configuração")),
-      h("h1", null, t("Equipe e projeto")),
+      h("h1", null, noWorkspace() ? t("Equipe do workspace") : t("Equipe e projeto")),
       h("p", { class: "suave-texto" }, t("Gravado em .memoria/projeto.json. Modelos menores custam menos: use opus só onde o raciocínio paga.")),
     ),
     h(
       "section",
       { class: "cartao", style: "margin-bottom:24px" },
-      h("h2", null, t("Projeto")),
+      h("h2", null, rotuloDoEscopo()),
+      noWorkspace() ? h("p", { class: "suave-texto" }, t("A branch base e o comando de teste são os de cada projeto. Aqui, só um teste a mais, do conjunto, se houver: ele roda na pasta do workspace.")) : null,
       h(
         "div",
         { class: "campos" },
-        campoTexto(t("Comando de teste (gate de Implementar)"), config.comando_teste, (v) => (config.comando_teste = v), t("cargo test")),
-        campoTexto(t("Branch base (diff do Revisor)"), config.branch_base, (v) => (config.branch_base = v), "main"),
+        campoTexto(noWorkspace() ? t("Teste do conjunto (opcional)") : t("Comando de teste (gate de Implementar)"), config.comando_teste, (v) => (config.comando_teste = v), t("cargo test")),
+        noWorkspace() ? null : campoTexto(t("Branch base (diff do Revisor)"), config.branch_base, (v) => (config.branch_base = v), "main"),
         campoNumero(t("Nota mínima da revisão (0–10)"), config.nota_minima, "0.5", (v) => (config.nota_minima = v)),
         campoNumero(t("Limite do diff (caracteres)"), config.limite_diff, "1000", (v) => (config.limite_diff = v)),
         campoTexto(t("Executável do claude (vazio = PATH)"), config.executavel_claude, (v) => (config.executavel_claude = v)),
@@ -99,7 +100,7 @@ export function desenharEquipe(): HTMLElement {
 
 /**
  * A equipe toda de uma vez: a mesma ferramenta (e, se quiser, o mesmo modelo e
- * esforço) para todos os funcionários. Aplica na cópia da config, junto com o
+ * esforço) para todos os agentes. Aplica na cópia da config, junto com o
  * que mais você tiver mudado na tela, e salva.
  */
 function cartaoEquipeToda(config: ConfigProjeto, salvar: () => Promise<void>): HTMLElement {
@@ -154,7 +155,7 @@ function cartaoEquipeToda(config: ConfigProjeto, salvar: () => Promise<void>): H
   return h(
     "section",
     { class: "cartao suave", style: "margin-bottom:16px" },
-    h("div", { class: "cartao-topo" }, h("h3", null, t("A equipe toda")), h("span", { class: "pequeno-texto" }, t("{length} funcionários", { length: estado.equipe.length }))),
+    h("div", { class: "cartao-topo" }, h("h3", null, t("A equipe toda")), h("span", { class: "pequeno-texto" }, t("{length} agentes", { length: estado.equipe.length }))),
     h("p", { class: "suave-texto" }, t("A mesma ferramenta para todos, de uma vez. Depois dá para ajustar um por um nos cartões abaixo.")),
     h(
       "div",
@@ -168,7 +169,7 @@ function cartaoEquipeToda(config: ConfigProjeto, salvar: () => Promise<void>): H
   );
 }
 
-function cartaoMembro(f: VisaoFuncionario, config: ConfigProjeto): HTMLElement {
+function cartaoMembro(f: VisaoAgente, config: ConfigProjeto): HTMLElement {
   // Garante uma entrada editável para este papel na cópia da config.
   const ajuste = (config.equipe[f.papel] ??= { ...f.config });
 
@@ -217,9 +218,9 @@ function cartaoMembro(f: VisaoFuncionario, config: ConfigProjeto): HTMLElement {
     h("p", { class: "pequeno-texto mono" }, f.ferramentas.join(" · ")),
     h(
       "div",
-      { class: "resumo-funcionario" },
+      { class: "resumo-agente" },
       h("span", { class: "pequeno-texto" }, t("Constituição própria: {length} artigo(s) · {length2} conceito(s)", { length: f.config.artigos.length, length2: f.config.conceitos.length })),
-      h("button", { class: "botao secundario pequeno", onclick: () => abrirFuncionario(f.papel) }, t("Abrir")),
+      h("button", { class: "botao secundario pequeno", onclick: () => abrirAgente(f.papel) }, t("Abrir")),
     ),
     h(
       "div",
@@ -283,6 +284,7 @@ function cartaoQaRodando(config: ConfigProjeto): HTMLElement {
       { class: "suave-texto" },
       t("Antes do QA, o app sobe o projeto com este comando e espera o endereço responder; no fim (ou no Parar), derruba tudo. Vazio = o QA testa só com testes e comandos."),
     ),
+    noWorkspace() ? h("p", { class: "suave-texto" }, t("Vale nas tasks do workspace, e o comando roda na pasta dele: use um que suba os projetos juntos.")) : null,
     h(
       "div",
       { class: "campos" },

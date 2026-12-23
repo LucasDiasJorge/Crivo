@@ -155,7 +155,7 @@ export function abrirAparencia(): void {
               h("button", { type: "button", class: (atual.idioma ?? "pt") === id ? "escolhido" : "", onclick: () => mudar({ idioma: id }, desenhar) }, nome),
             ),
           ),
-          h("span", { class: "pequeno-texto" }, t("Também é o idioma das respostas dos funcionários.")),
+          h("span", { class: "pequeno-texto" }, t("Também é o idioma das respostas dos agentes.")),
         ),
         efeitos,
         h("div", { class: "botoes", style: "justify-content:flex-end" }, h("button", { type: "submit", class: "botao primario" }, t("Pronto"))),

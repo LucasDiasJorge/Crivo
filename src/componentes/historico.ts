@@ -18,6 +18,7 @@ import { localDoIdioma, numero, t, traduzir } from "../i18n.js";
 
 /** O nome de cada ação, para tabelas e histórico (o id vem do Rust, ex.: "corrigir_revisao"). */
 const NOME_DA_ACAO: Record<string, string> = {
+  perguntar: t("Perguntar"),
   especificar: t("Especificar"),
   planejar: t("Planejar"),
   implementar: t("Implementar"),

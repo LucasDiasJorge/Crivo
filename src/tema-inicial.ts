@@ -29,7 +29,7 @@ interface Aparencia {
   tema: TemaApp;
   modo: ModoApp;
   efeito: EfeitoApp;
-  /** O idioma da tela (e das respostas dos funcionários). */
+  /** O idioma da tela (e das respostas dos agentes). */
   idioma?: IdiomaApp;
 }
 

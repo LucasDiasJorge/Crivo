@@ -1,5 +1,5 @@
 /**
- * O cartão de uma proposta de funcionário (nova spec ou plano): o que mudou,
+ * O cartão de uma proposta de agente (nova spec ou plano): o que mudou,
  * o texto proposto e os botões Aplicar / Descartar. Nada muda no spec.md sem
  * o seu clique.
  */

@@ -1,9 +1,9 @@
-//! Converte a resposta JSON de cada funcionário em dados do app.
+//! Converte a resposta JSON de cada agente em dados do app.
 //!
 //! O Claude Code devolve o JSON já validado pelo schema (`--json-schema`), em
 //! `structured_output`. Aqui ele vira uma struct Rust com `serde_json::from_value`
 //! e depois é aplicado na `Task`. Se o JSON vier fora do formato, o erro diz qual
-//! funcionário respondeu errado, em vez de corromper a task.
+//! agente respondeu errado, em vez de corromper a task.
 //!
 //! Os structs `Saida*` espelham os arquivos de `schemas/`. Mudou um schema? Mude aqui.
 
@@ -11,6 +11,7 @@ use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::equipe;
 use crate::erro::Resultado;
 use crate::modelo::{
     agora, Achado, DecisaoAchado, ItemMemoria, Proposta, RelatoImplementacao, ResultadoCriterio, Revisao,
@@ -19,6 +20,23 @@ use crate::modelo::{
 use crate::prompts::Acao;
 use crate::regra;
 use crate::spec::Spec;
+
+/// Uma pergunta de escopo, como o agente mandou (`perguntas` no schema de todos
+/// os que trabalham nas etapas).
+#[derive(Deserialize)]
+struct PerguntaBruta {
+    texto: String,
+    #[serde(default)]
+    motivo: String,
+    #[serde(default)]
+    opcoes: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct SaidaEntrevistador {
+    #[serde(default)]
+    entendimento: String,
+}
 
 #[derive(Deserialize)]
 struct SaidaEspecificador {
@@ -95,9 +113,33 @@ fn ler<T: DeserializeOwned>(valor: &Value, quem: &str) -> Resultado<T> {
     serde_json::from_value(valor.clone()).map_err(|e| regra!("A resposta do {quem} veio fora do formato: {e}"))
 }
 
-/// Aplica a resposta do funcionário na task. Devolve uma frase para o histórico.
+/// Aplica a resposta do agente na task e guarda as perguntas que ele fez para
+/// você. Devolve uma frase para o histórico.
 pub fn aplicar(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> Resultado<String> {
+    let nome = equipe::perfil(acao.papel()).nome;
+    // As perguntas são lidas antes de mexer na task: fora do formato, nada muda.
+    let brutas: Vec<PerguntaBruta> = match valor.get("perguntas") {
+        Some(v) => ler(v, nome)?,
+        None => Vec::new(),
+    };
+    let frase = aplicar_resposta(acao, valor, task, spec)?;
+    let feitas = brutas.into_iter().filter(|p| !p.texto.trim().is_empty()).map(|p| task.nova_pergunta(acao.papel(), &p.texto, &p.motivo, p.opcoes)).filter(|entrou| *entrou).count();
+    if acao == Acao::Perguntar {
+        return Ok(if feitas == 0 { "Entrevistador não tem mais perguntas sobre o escopo.".into() } else { format!("{nome} fez {feitas} pergunta(s) sobre o escopo.") });
+    }
+    if feitas > 0 {
+        task.registrar(format!("{nome} fez {feitas} pergunta(s) sobre o escopo."));
+    }
+    Ok(frase)
+}
+
+fn aplicar_resposta(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> Resultado<String> {
     match acao {
+        Acao::Perguntar => {
+            let s: SaidaEntrevistador = ler(valor, "Entrevistador")?;
+            task.entendimento = s.entendimento.trim().to_string();
+            Ok(String::new()) // a frase depende de quantas perguntas entraram
+        }
         Acao::Especificar => {
             let s: SaidaEspecificador = ler(valor, "Especificador")?;
             if s.spec.trim().is_empty() {
@@ -225,6 +267,32 @@ mod testes {
         assert_eq!(r[0].id, "CA-01");
         assert!(r[0].observacao.starts_with("(da rodada 1)"));
         assert_eq!(r[1].evidencia, "ok agora");
+    }
+
+    #[test]
+    fn perguntas_de_qualquer_agente_ficam_na_task() {
+        let mut t = Task::default();
+        let v = json!({"entendimento": " Exportar o relatório. ", "perguntas": [
+            {"texto": "Em que formato?", "motivo": "muda a biblioteca", "opcoes": ["CSV", "Excel"]},
+            {"texto": "", "motivo": "", "opcoes": []}
+        ]});
+        assert_eq!(aplicar(Acao::Perguntar, &v, &mut t, &Spec::default()).unwrap(), "Entrevistador fez 1 pergunta(s) sobre o escopo.");
+        assert_eq!(t.entendimento, "Exportar o relatório.");
+        assert_eq!(t.perguntas[0].opcoes, vec!["CSV", "Excel"]);
+
+        // O Especificador propõe a spec e pergunta na mesma resposta.
+        let v = json!({"spec": "# T", "mudancas": [], "perguntas": [{"texto": "Quem exporta?", "motivo": "", "opcoes": []}]});
+        aplicar(Acao::Especificar, &v, &mut t, &Spec::default()).unwrap();
+        assert!(matches!(t.proposta, Some(Proposta::Spec { .. })));
+        assert_eq!((t.perguntas[1].id.as_str(), t.perguntas[1].papel), ("Q2", crate::modelo::Papel::Especificador));
+        assert!(t.historico.iter().any(|e| e.texto == "Especificador fez 1 pergunta(s) sobre o escopo."));
+
+        // Sem dúvida nova, o Entrevistador diz isso.
+        let v = json!({"entendimento": "", "perguntas": []});
+        assert!(aplicar(Acao::Perguntar, &v, &mut t, &Spec::default()).unwrap().contains("não tem mais perguntas"));
+        // Skill ou ferramenta antiga, sem o campo: continua valendo.
+        aplicar(Acao::Planejar, &json!({"plano": "p"}), &mut t, &Spec::default()).unwrap();
+        assert_eq!(t.perguntas.len(), 2);
     }
 
     #[test]

@@ -22,6 +22,14 @@ import { t } from "../i18n.js";
 
 const ESPERA_MS = 700;
 
+/** Salva agora o que o editor aberto ainda não salvou (`null` = nada pendente). */
+let salvarAgora: (() => Promise<void>) | null = null;
+
+/** Antes de algo mudar o spec.md por fora do editor: o que você digitou vai primeiro. */
+export async function salvarSpecPendente(): Promise<void> {
+  await salvarAgora?.();
+}
+
 export function editorSpec(visao: VisaoTask): HTMLElement {
   const caminho = h("span", { class: "caminho" }, t(".memoria/tasks/{id}/spec.md", { id: visao.task.id }));
   // Uma etapa que já passou abre só para ler.
@@ -35,6 +43,7 @@ export function editorSpec(visao: VisaoTask): HTMLElement {
   const salvar = async () => {
     clearTimeout(cronometro);
     cronometro = undefined;
+    salvarAgora = null;
     situacao.textContent = t("salvando…");
     try {
       const nova = await api.salvarSpec(pastaAtual(), visao.task.id, editor.texto());
@@ -58,6 +67,7 @@ export function editorSpec(visao: VisaoTask): HTMLElement {
       situacao.textContent = t("editando…");
       clearTimeout(cronometro);
       cronometro = window.setTimeout(salvar, ESPERA_MS);
+      salvarAgora = salvar;
     },
     aoSalvar: () => void salvar(), // Ctrl+S salva na hora
     ajudaMarkdown: h(

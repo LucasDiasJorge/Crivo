@@ -216,7 +216,7 @@ fn mensagem(projeto: &Path, analise: Analise, instrucao: &str) -> String {
     m
 }
 
-/// Roda a análise com a ferramenta e o modelo escolhidos para o funcionário.
+/// Roda a análise com a ferramenta e o modelo escolhidos para o agente.
 pub fn executar(
     projeto: &Path,
     dir_app: &Path,
@@ -228,6 +228,9 @@ pub fn executar(
 ) -> Resultado<VisaoAnalises> {
     if !armazem::pasta_memoria(projeto).is_dir() {
         return Err(regra!("Prepare o projeto antes."));
+    }
+    if crate::workspace::eh_workspace(projeto) {
+        return Err(regra!("O workspace não tem código para analisar: abra um dos projetos dele."));
     }
     let config = armazem::ler_config(projeto);
     let papel = analise.papel();
@@ -432,7 +435,7 @@ mod testes {
 
     fn com_haiku(dir: &Path, papel: Papel) {
         let mut config = armazem::ler_config(dir);
-        config.equipe.insert(papel, crate::modelo::ConfigFuncionario { modelo: "haiku".into(), ..Default::default() });
+        config.equipe.insert(papel, crate::modelo::ConfigAgente { modelo: "haiku".into(), ..Default::default() });
         armazem::gravar_config(dir, &config).unwrap();
     }
 

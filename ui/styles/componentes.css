@@ -730,6 +730,11 @@ dialog form {
   align-self: flex-start;
 }
 
+/* O papel de cada projeto (componentes/lista-projetos.ts) ocupa a linha toda. */
+.lista-projetos li > .campo {
+  flex: 1;
+}
+
 /* A parte da direita de um item de lista não encolhe (ex.: "28 linhas · Abrir").
    Só quando há duas partes: item com um filho só precisa quebrar a linha. */
 .lista li > :last-child:not(:first-child) {
@@ -848,10 +853,10 @@ dialog form {
     0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
-/* --- Funcionário e biblioteca --------------------------------------------- */
+/* --- Agente e biblioteca --------------------------------------------- */
 
 /* No cartão da Equipe: "Constituição própria: N artigos · M conceitos  [Abrir]". */
-.resumo-funcionario {
+.resumo-agente {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1265,6 +1270,80 @@ details.cartao[open] > summary {
   grid-template-columns: auto 1fr auto;
   gap: var(--e3);
   align-items: center;
+}
+
+/* Cartão "Perguntas sobre o escopo" (componentes/perguntas.ts) */
+.perguntas {
+  margin: 0 0 var(--e4);
+}
+
+.perguntas .entendimento {
+  margin: 0;
+  color: var(--texto-2);
+}
+
+.lista-perguntas,
+.lista-respondidas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lista-perguntas > li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--e4) 0;
+  border-top: 1px solid var(--borda);
+}
+
+.lista-perguntas textarea {
+  width: 100%;
+  min-height: 0;
+  resize: vertical;
+  field-sizing: content;
+}
+
+.opcoes-pergunta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.opcoes-pergunta .filtro {
+  text-align: left;
+}
+
+/* Deixar com o agente não é uma resposta: aparece como uma saída à parte. */
+.opcoes-pergunta .delegar:not(.escolhido) {
+  border-style: dashed;
+}
+
+.lista-respondidas > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--e3);
+  padding: var(--e2) 0;
+}
+
+.lista-respondidas strong {
+  display: block;
+}
+
+/* Quantas perguntas esperam você, na lista de tasks. */
+.conta-perguntas {
+  flex-shrink: 0;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--destaque-suave);
+  color: var(--texto);
+  font-size: var(--tamanho-pp);
+  line-height: 18px;
+  text-align: center;
 }
 
 /* Um botão que parece link (ex.: "Não travar…" no gate). */

@@ -2,7 +2,7 @@
 //!
 //! Por que o CLI e não a API direto? O CLI já sabe ler arquivos, editar e rodar
 //! comandos no projeto, respeita o `CLAUDE.md` e usa o login que você já tem.
-//! O app só escolhe, por funcionário: o modelo, as ferramentas e o formato da
+//! O app só escolhe, por agente: o modelo, as ferramentas e o formato da
 //! resposta. Não há teto de gasto (`--max-budget-usd`): o custo só é registrado.
 //!
 //! As opções que economizam tokens estão em `argumentos()` (cada uma comentada).
@@ -22,7 +22,7 @@ use crate::erro::Resultado;
 use crate::processo::sem_janela;
 use crate::regra;
 
-/// O pedido de uma execução. Montado em `fluxo.rs` a partir do perfil do funcionário.
+/// O pedido de uma execução. Montado em `fluxo.rs` a partir do perfil do agente.
 pub struct Pedido {
     pub pasta: PathBuf,
     /// Caminho do executável escolhido pelo dev (vazio = procurar no PATH).

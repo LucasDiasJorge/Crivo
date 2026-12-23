@@ -9,7 +9,7 @@
 //!  front (src/*.ts)  ──invoke──▶  comandos.rs   adaptador Tauri: traduz o pedido, sem regra
 //!                                     │
 //!                                     ▼
-//!                                  fluxo.rs     casos de uso: abrir task, avançar, rodar funcionário…
+//!                                  fluxo.rs     casos de uso: abrir task, avançar, rodar agente…
 //!                                     │
 //!          ┌──────────────┬───────────┼─────────────┬──────────────┐
 //!          ▼              ▼           ▼             ▼              ▼
@@ -59,6 +59,7 @@ mod saidas;
 mod spec;
 mod verificacao;
 mod widgets;
+mod workspace;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
@@ -86,6 +87,7 @@ fn main() {
         .setup(|app| {
             let dir_config = app.path().app_config_dir()?;
             app.state::<outro_pc::OutroPc>().carregar(&dir_config);
+            workspace::iniciar(&dir_config);
             let salva = aparencia::ler(&dir_config);
             i18n::definir(salva.idioma);
             let construtor = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -130,6 +132,12 @@ fn main() {
             comandos::projetos_recentes,
             comandos::abrir_projeto,
             comandos::preparar_projeto,
+            comandos::listar_workspaces,
+            comandos::criar_workspace,
+            comandos::salvar_workspace,
+            comandos::apagar_workspace,
+            comandos::importar_workspace,
+            comandos::abrir_no_vscode,
             comandos::salvar_config,
             comandos::listar_equipe,
             comandos::personalizar_skill,
@@ -184,6 +192,7 @@ fn main() {
             comandos::resolver_pendencia,
             comandos::intervir,
             comandos::desativar_nota,
+            comandos::responder_perguntas,
             comandos::ler_analises,
             comandos::executar_analise,
             comandos::aplicar_harness,

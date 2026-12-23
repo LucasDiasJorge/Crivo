@@ -398,6 +398,17 @@
   padding: 40px 48px 140px;
 }
 
+/* As abas de Ajustes, acima da página (main.ts › comAbas). */
+.pagina-abas {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 40px 48px 0;
+}
+
+.pagina-abas + .pagina {
+  padding-top: 0;
+}
+
 .pagina-estreita {
   max-width: 760px;
 }

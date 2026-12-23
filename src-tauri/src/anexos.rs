@@ -8,11 +8,11 @@
 //! ```
 //!
 //! O **conteúdo não vai no prompt**: a Constituição entra em toda execução de todo
-//! funcionário, e um PDF ali custaria tokens sempre. Vai a lista (o caminho e
-//! quando consultar), e o funcionário lê com a ferramenta `Read` o que tiver a ver
+//! agente, e um PDF ali custaria tokens sempre. Vai a lista (o caminho e
+//! quando consultar), e o agente lê com a ferramenta `Read` o que tiver a ver
 //! com a task. É o mesmo jeito dos dados de teste (`ambiente.rs`).
 //!
-//! Por isso só entram arquivos que os funcionários conseguem ler: texto, PDF e
+//! Por isso só entram arquivos que os agentes conseguem ler: texto, PDF e
 //! imagem. A pasta é a fonte da verdade: descrição sem arquivo é ignorada.
 
 use std::collections::BTreeMap;
@@ -106,7 +106,7 @@ pub fn anexar(projeto: &Path, nome: &str, conteudo: &str) -> Resultado<()> {
     let extensao = Path::new(nome).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     // Um byte zero não aparece em texto: é como o Git separa texto de binário.
     if !BINARIOS_LEGIVEIS.contains(&extensao.as_str()) && bytes.contains(&0) {
-        return Err(regra!("Os funcionários não conseguem ler {nome}. Anexe texto, PDF ou imagem (um Word ou Excel, exporte para PDF ou CSV)."));
+        return Err(regra!("Os agentes não conseguem ler {nome}. Anexe texto, PDF ou imagem (um Word ou Excel, exporte para PDF ou CSV)."));
     }
     let destino = pasta(projeto).join(nome);
     if !destino.exists() && listar(projeto).len() >= MAXIMO_DE_ANEXOS {

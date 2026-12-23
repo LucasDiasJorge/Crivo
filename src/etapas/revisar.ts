@@ -8,7 +8,7 @@
 
 import { abrirArquivo, adiarChecagem, decidirAchado, executarAcao, orientar } from "../acoes.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
-import { cartaoFuncionario } from "../componentes/funcionario.js";
+import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";
 import { dataCurta, h } from "../dom.js";
 import { estado } from "../estado.js";
@@ -32,7 +32,7 @@ export function desenharRevisar(v: VisaoTask): HTMLElement {
       "div",
       { class: "coluna" },
       cartaoSpecLeitura(v),
-      cartaoFuncionario({
+      cartaoAgente({
         papel: "revisor",
         acao: "revisar",
         rotulo: ultima ? t("Revisar de novo (rodada {v})", { v: revisoes.length + 1 }) : t("Revisar"),

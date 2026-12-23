@@ -12,6 +12,7 @@ import { t } from "./i18n.js";
 export type Etapa =
   "especificar" | "planejar" | "implementar" | "revisar" | "qa" | "concluida";
 export type Papel =
+  | "entrevistador"
   | "especificador"
   | "planejador"
   | "desenvolvedor"
@@ -21,6 +22,7 @@ export type Papel =
   | "harness"
   | "analista";
 export type Acao =
+  | "perguntar"
   | "especificar"
   | "planejar"
   | "implementar"
@@ -127,11 +129,11 @@ export type Nivel = "bloqueia" | "aviso";
 
 // --- Configuração ------------------------------------------------------------
 
-export interface ConfigFuncionario {
+export interface ConfigAgente {
   ferramenta: Ferramenta;
   modelo: string;
   esforco: string;
-  /** A "constituição do funcionário": artigos só dele (DEV1, QA1…). */
+  /** A "constituição do agente": artigos só dele (DEV1, QA1…). */
   artigos: string[];
   /** Ids dos conceitos da biblioteca que ele aplica. */
   conceitos: string[];
@@ -148,7 +150,7 @@ export interface ConfigProjeto {
   fontes: FontesDoProjeto;
   qa_rodando: QaRodando;
   /** `Partial<Record<...>>`: um objeto com as chaves de Papel, todas opcionais. */
-  equipe: Partial<Record<Papel, ConfigFuncionario>>;
+  equipe: Partial<Record<Papel, ConfigAgente>>;
 }
 
 // --- Task ----------------------------------------------------------------------
@@ -218,6 +220,15 @@ export interface ItemMemoria {
   titulo: string;
   texto: string;
   motivo: string;
+  /** Em que memória gravar: uma pasta de `VisaoTask.destinos_da_memoria`. Vazio = onde a task mora. */
+  destino?: string;
+}
+
+/** Outro lugar onde a memória da task pode ser gravada (um workspace ou um projeto). */
+export interface DestinoMemoria {
+  pasta: string;
+  nome: string;
+  workspace: boolean;
 }
 
 /**
@@ -269,6 +280,33 @@ export interface Task {
   origem: VinculoExterno | null;
   pendencias: Pendencia[];
   notas: Nota[];
+  /** O que os agentes perguntaram sobre o escopo (Q1, Q2…). */
+  perguntas: Pergunta[];
+  /** O que o Entrevistador entendeu da task ("" se ainda não rodou). */
+  entendimento: string;
+}
+
+/** Uma dúvida de escopo que um agente mandou para você. */
+export interface Pergunta {
+  id: string;
+  papel: Papel;
+  etapa: Etapa;
+  texto: string;
+  /** O que muda na entrega conforme a resposta. */
+  motivo: string;
+  /** Respostas prontas, a recomendada primeiro. */
+  opcoes: string[];
+  situacao: "aberta" | "respondida" | "delegada";
+  resposta: string;
+  criada_em: string;
+  respondida_em: string | null;
+}
+
+/** A sua resposta (`delegar`: o agente decide, e `resposta` é ignorada). */
+export interface RespostaPergunta {
+  id: string;
+  resposta: string;
+  delegar: boolean;
 }
 
 /** Algo que ficou para depois sem travar a task (P1, P2…). */
@@ -422,6 +460,8 @@ export interface VisaoTask {
   ambiente: NomeVariavel[];
   dados: ArquivoDado[];
   projetos: VisaoProjetoDaTask[];
+  /** Ausente ao controlar outro PC com um Crivo anterior aos workspaces. */
+  destinos_da_memoria?: DestinoMemoria[];
 }
 
 // --- Ferramentas de IA ------------------------------------------------------------
@@ -437,7 +477,7 @@ export interface InfoFerramenta {
   instalada: boolean;
 }
 
-// --- Biblioteca de conceitos e prompt de cada funcionário ---------------------------
+// --- Biblioteca de conceitos e prompt de cada agente ---------------------------
 
 export interface Conceito {
   id: string;
@@ -546,6 +586,8 @@ export interface VisaoConstituicao {
   protegidos: string[];
   /** Ausente ao controlar outro PC com um Crivo anterior aos anexos. */
   anexos?: Anexo[];
+  /** O que vem dos workspaces do projeto e também vale aqui. */
+  herdados?: { workspace: string; artigos: string[]; protegidos: string[] }[];
 }
 
 export interface ArquivoContexto {
@@ -561,6 +603,8 @@ export interface ItemTask {
   etapa: Etapa;
   criada_em: string;
   custo_usd: number;
+  /** Perguntas dos agentes esperando a sua resposta. */
+  perguntas: number;
 }
 
 export interface ResumoProjeto {
@@ -578,15 +622,54 @@ export interface ResumoProjeto {
   tasks_de_outros: TaskDeOutroProjeto[];
   /** Arquivos da .memoria que já estão no Git (commitados antes do .gitignore). */
   memoria_no_git: string[];
+  /** Preenchido quando o que está aberto é um workspace (workspace.rs). */
+  workspace?: ResumoWorkspace | null;
+  /** Os workspaces de que este projeto faz parte. */
+  workspaces?: { nome: string; pasta: string }[];
 }
 
-export interface VisaoFuncionario {
+// --- Workspaces -----------------------------------------------------------------
+
+/** O que um workspace tem a mais que um projeto: os projetos dele. */
+export interface ResumoWorkspace {
+  projetos: ProjetoDoWorkspace[];
+  /** O `.code-workspace` gerado para o VS Code. */
+  arquivo_vscode: string;
+}
+
+export interface ProjetoDoWorkspace {
+  pasta: string;
+  nome: string;
+  papel: string;
+  /** A pasta ainda existe neste PC? */
+  existe: boolean;
+  preparado: boolean;
+  branch: string | null;
+  tasks: ItemTask[];
+}
+
+/** Um workspace na lista do Início. */
+export interface ItemWorkspace {
+  nome: string;
+  pasta: string;
+  projetos: string[];
+  tasks_em_andamento: number;
+}
+
+/** O que veio de um `.code-workspace` (para conferir antes de criar). */
+export interface WorkspaceImportado {
+  nome: string;
+  projetos: ProjetoDaTask[];
+  ignoradas: string[];
+}
+
+export interface VisaoAgente {
   papel: Papel;
   nome: string;
   descricao: string;
   ferramentas: string[];
   edita_codigo: boolean;
-  config: ConfigFuncionario;
+  config: ConfigAgente;
   skill_personalizada: boolean;
   arquivo_skill: string;
 }

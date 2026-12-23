@@ -20,7 +20,7 @@ import { desenharBarraTitulo, iniciarBarraTitulo } from "./componentes/barra-tit
 import { iniciarCelular } from "./componentes/celular.js";
 import { adicionarLinha } from "./componentes/execucao.js";
 import { iniciarOnboard } from "./componentes/onboard.js";
-import { porId, trocar } from "./dom.js";
+import { h, porId, trocar } from "./dom.js";
 import { aoMudar, definir, estado } from "./estado.js";
 import { anotarLugar, iniciarNavegacao } from "./navegacao.js";
 import { iniciarContextoDosWidgets } from "./componentes/widgets.js";
@@ -31,7 +31,7 @@ import { desenharConstituicao } from "./telas/constituicao.js";
 import { desenharEquipe } from "./telas/equipe.js";
 import { desenharIntegracoes, iniciarEntrada } from "./telas/integracoes.js";
 import { desenharAnalises } from "./telas/analises.js";
-import { desenharFuncionario } from "./telas/funcionario.js";
+import { desenharAgente } from "./telas/agente.js";
 import { desenharInicio } from "./telas/inicio.js";
 import { abasAjustes, desenharLateral } from "./telas/lateral.js";
 import { desenharProjeto } from "./telas/projeto.js";
@@ -46,7 +46,7 @@ function desenhar(): void {
   trocar(lateral, desenharLateral());
 
   // Mesma tela (ex.: a task foi atualizada): mantém a rolagem onde estava.
-  const chave = `${estado.tela}:${estado.visao?.task.id ?? estado.funcionario ?? ""}`;
+  const chave = `${estado.tela}:${estado.visao?.task.id ?? estado.agente ?? ""}`;
   const rolagem = chave === ultimaTela ? conteudo.scrollTop : 0;
   ultimaTela = chave;
 
@@ -60,8 +60,8 @@ function desenhar(): void {
     case "equipe":
       trocar(conteudo, comAbas(desenharEquipe()));
       break;
-    case "funcionario":
-      trocar(conteudo, comAbas(desenharFuncionario()));
+    case "agente":
+      trocar(conteudo, comAbas(desenharAgente()));
       break;
     case "biblioteca":
       trocar(conteudo, desenharBiblioteca());
@@ -87,8 +87,9 @@ function desenhar(): void {
 
 /** As telas de Ajustes do projeto ganham as abas no topo da página. */
 function comAbas(pagina: HTMLElement): HTMLElement {
-  pagina.prepend(abasAjustes());
-  return pagina;
+  // Fora da `pagina`: quase toda tela dessas busca os dados e redesenha a página
+  // inteira quando eles chegam, e as abas iriam embora junto.
+  return h("div", null, h("div", { class: "pagina-abas" }, abasAjustes()), pagina);
 }
 
 // Primeiro anota o lugar (voltar/avançar), depois desenha (os botões ‹ › já veem a pilha nova).

@@ -34,15 +34,18 @@ import type {
   InfoFerramenta,
   SituacaoRemoto,
   ItemMemoria,
+  ItemWorkspace,
   Papel,
   ProjetoDaTask,
   PromptMontado,
+  RespostaPergunta,
   ResumoProjeto,
   VisaoAmbiente,
   VisaoBiblioteca,
   VisaoConstituicao,
-  VisaoFuncionario,
+  VisaoAgente,
   VisaoTask,
+  WorkspaceImportado,
   NovaVersao,
 } from "./tipos.js";
 import { t } from "./i18n.js";
@@ -160,13 +163,23 @@ export const api = {
   salvarConfig: (pasta: string, config: ConfigProjeto) =>
     chamar<ConfigProjeto>("salvar_config", { pasta, config }),
   listarEquipe: (pasta: string) =>
-    chamar<VisaoFuncionario[]>("listar_equipe", { pasta }),
+    chamar<VisaoAgente[]>("listar_equipe", { pasta }),
   personalizarSkill: (pasta: string, papel: Papel) =>
     chamar<string>("personalizar_skill", { pasta, papel }),
   restaurarSkill: (pasta: string, papel: Papel) =>
     chamar<void>("restaurar_skill", { pasta, papel }),
   abrirArquivo: (pasta: string, relativo: string) =>
     chamar<void>("abrir_arquivo", { pasta, relativo }),
+
+  // Workspaces (workspace.rs). Um workspace se abre com `abrirProjeto`.
+  listarWorkspaces: () => chamar<ItemWorkspace[]>("listar_workspaces"),
+  criarWorkspace: (nome: string, projetos: ProjetoDaTask[]) =>
+    chamar<string>("criar_workspace", { nome, projetos }),
+  salvarWorkspace: (pasta: string, nome: string, projetos: ProjetoDaTask[]) =>
+    chamar<void>("salvar_workspace", { pasta, nome, projetos }),
+  apagarWorkspace: (pasta: string) => chamar<void>("apagar_workspace", { pasta }),
+  importarWorkspace: () => chamar<WorkspaceImportado | null>("importar_workspace"),
+  abrirNoVsCode: (pasta: string) => chamar<void>("abrir_no_vscode", { pasta }),
 
   // Task
   criarTask: (pasta: string, titulo: string) =>
@@ -210,7 +223,7 @@ export const api = {
   ) =>
     chamar<VisaoTask>("definir_projetos_da_task", { pasta, task_id, projetos }),
 
-  // Funcionários e verificação
+  // Agentes e verificação
   executar: (pasta: string, task_id: string, acao: Acao, instrucao: string) =>
     executarLongo("executar", { pasta, task_id, acao, instrucao }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
   pararExecucao: () => chamar<boolean>("parar_execucao"),
@@ -252,6 +265,9 @@ export const api = {
     chamar<VisaoTask>("resolver_pendencia", { pasta, task_id, pendencia_id, resolucao }),
   intervir: (pasta: string, task_id: string, texto: string, na_spec: boolean) =>
     chamar<VisaoTask>("intervir", { pasta, task_id, texto, na_spec }),
+  /** Suas respostas às perguntas dos agentes sobre o escopo. */
+  responderPerguntas: (pasta: string, task_id: string, respostas: RespostaPergunta[]) =>
+    chamar<VisaoTask>("responder_perguntas", { pasta, task_id, respostas }),
   desativarNota: (pasta: string, task_id: string, nota_id: string) =>
     chamar<VisaoTask>("desativar_nota", { pasta, task_id, nota_id }),
   gravarMemoria: (pasta: string, task_id: string, itens: ItemMemoria[]) =>
@@ -306,7 +322,7 @@ export const api = {
   listarFerramentas: (pasta: string) =>
     chamar<InfoFerramenta[]>("listar_ferramentas", { pasta }),
 
-  // Biblioteca de conceitos (pessoal) e o prompt de cada funcionário
+  // Biblioteca de conceitos (pessoal) e o prompt de cada agente
   listarBiblioteca: () => chamar<VisaoBiblioteca>("listar_biblioteca"),
   salvarConceito: (conceito: Conceito) =>
     chamar<VisaoBiblioteca>("salvar_conceito", { conceito }),

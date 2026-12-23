@@ -106,7 +106,7 @@ pub struct Atencao {
 }
 
 impl RelatorioDeNegocio {
-    /// Todas as regras, para o prompt dos funcionários (curto: uma por linha).
+    /// Todas as regras, para o prompt dos agentes (curto: uma por linha).
     pub fn regras_para_prompt(&self, maximo: usize) -> String {
         let mut linhas = Vec::new();
         for f in &self.fluxos {

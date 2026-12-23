@@ -1,5 +1,5 @@
 /**
- * Harness e regras de negócio: os dois funcionários que trabalham no projeto,
+ * Harness e regras de negócio: os dois agentes que trabalham no projeto,
  * fora das tasks (o lado do Rust é analises.rs).
  *
  * - Engenheiro de harness: propõe CLAUDE.md, permissões do Claude Code,
@@ -12,7 +12,7 @@
  * As execuções usam o mesmo painel de progresso (e o mesmo "Parar") das tasks.
  */
 
-import { abrirArquivo, abrirFuncionario, recarregarProjeto } from "../acoes.js";
+import { abrirArquivo, abrirAgente, recarregarProjeto } from "../acoes.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { perguntar } from "../componentes/dialogo.js";
@@ -87,7 +87,7 @@ function conteudo(
       h(
         "p",
         { class: "suave-texto" },
-        t("Dois funcionários que olham o projeto inteiro, fora das tasks. Rode quando o projeto mudar bastante: o resultado fica na .memoria e serve de contexto para todas as tasks."),
+        t("Dois agentes que olham o projeto inteiro, fora das tasks. Rode quando o projeto mudar bastante: o resultado fica na .memoria e serve de contexto para todas as tasks."),
       ),
     ),
     // Uma coluna (com espaço entre os cartões), como nas outras telas.
@@ -139,9 +139,9 @@ function cartaoHarness(
         "button",
         {
           class: "botao fantasma pequeno",
-          onclick: () => abrirFuncionario("harness"),
+          onclick: () => abrirAgente("harness"),
         },
-        t("Ajustar funcionário"),
+        t("Ajustar agente"),
       ),
       h(
         "button",
@@ -325,9 +325,9 @@ function cartaoRegras(r: ResumoRegras | null, rodar: () => void): HTMLElement {
         "button",
         {
           class: "botao fantasma pequeno",
-          onclick: () => abrirFuncionario("analista"),
+          onclick: () => abrirAgente("analista"),
         },
-        t("Ajustar funcionário"),
+        t("Ajustar agente"),
       ),
       h(
         "button",

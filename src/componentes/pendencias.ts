@@ -21,7 +21,7 @@ export interface AcoesPendencias {
   tirarNota: (id: string) => void;
 }
 
-/** `executando`: há um funcionário rodando (o botão vira "Intervir agora"). */
+/** `executando`: há um agente rodando (o botão vira "Intervir agora"). */
 export function faixaPendencias(v: VisaoTask, a: AcoesPendencias, executando: boolean): HTMLElement {
   const abertas = v.task.pendencias.filter((p) => !p.resolvida_em);
   const notas = v.task.notas.filter((n) => n.ativa);

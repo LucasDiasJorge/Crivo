@@ -8,9 +8,10 @@
 import { api } from "./api.js";
 import { avisar, avisarErro } from "./componentes/avisos.js";
 import { confirmar, perguntar, perguntarMais } from "./componentes/dialogo.js";
+import { salvarSpecPendente } from "./componentes/editor.js";
 import { abrirPainel, fecharPainel } from "./componentes/execucao.js";
 import { definir, estado, pastaAtual, type Tela, visaoAtual } from "./estado.js";
-import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, TipoPendencia, VisaoTask } from "./tipos.js";
+import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, RespostaPergunta, TipoPendencia, VisaoTask } from "./tipos.js";
 import type { Etapa } from "./tipos.js";
 import { ETAPAS, indiceEtapa, nomeEtapa } from "./tipos.js";
 import { t } from "./i18n.js";
@@ -59,12 +60,12 @@ export async function prepararProjeto(criarClaudeMd: boolean): Promise<void> {
   });
 }
 
-export function irPara(tela: Exclude<Tela, "task" | "funcionario">): void {
+export function irPara(tela: Exclude<Tela, "task" | "agente">): void {
   definir({ tela, visao: null, etapaVista: null });
 }
 
-export function abrirFuncionario(papel: Papel): void {
-  definir({ tela: "funcionario", funcionario: papel, visao: null, etapaVista: null });
+export function abrirAgente(papel: Papel): void {
+  definir({ tela: "agente", agente: papel, visao: null, etapaVista: null });
 }
 
 export async function abrirArquivo(relativo: string): Promise<void> {
@@ -74,15 +75,27 @@ export async function abrirArquivo(relativo: string): Promise<void> {
 // --- Task ----------------------------------------------------------------------
 
 export async function novaTask(): Promise<void> {
-  const titulo = await perguntar({
+  // Num workspace, a task nasce com todos os projetos: desmarque os que ela não toca.
+  const projetos = estado.projeto?.workspace?.projetos.filter((p) => p.existe) ?? [];
+  const resposta = await perguntarMais({
     titulo: t("Nova task"),
-    texto: t("Um título curto. A spec você escreve em seguida (ou pede ao Especificador)."),
+    texto: t("Um título curto. Em seguida você rascunha a spec, e o Entrevistador pergunta o que falta decidir."),
     campo: t("Título"),
+    marcar: projetos.map((p) => ({ texto: p.papel ? `${p.nome} · ${p.papel}` : p.nome, inicial: true })),
+    rotuloMarcar: t("Projetos desta task"),
     confirmar: t("Criar"),
   });
-  if (!titulo) return;
+  if (!resposta) return;
+  const escolhidos = projetos.filter((_, i) => resposta.marcados[i]);
+  if (projetos.length && !escolhidos.length) {
+    avisar(t("Escolha ao menos um projeto para a task."), "erro");
+    return;
+  }
   await tentar(async () => {
-    const visao = await api.criarTask(pastaAtual(), titulo);
+    let visao = await api.criarTask(pastaAtual(), resposta.texto);
+    if (escolhidos.length && escolhidos.length < projetos.length) {
+      visao = await api.definirProjetosDaTask(pastaAtual(), visao.task.id, escolhidos.map(({ pasta, papel }) => ({ pasta, papel })));
+    }
     mostrarTask(visao);
     await recarregarListaDeTasks();
   });
@@ -92,6 +105,9 @@ export async function abrirTask(id: string): Promise<void> {
   await tentar(async () => mostrarTask(await api.abrirTask(pastaAtual(), id)));
 }
 
+/** Quantas perguntas dos agentes esperam você nesta task. */
+const perguntasAbertas = (v: VisaoTask): number => v.task.perguntas.filter((p) => p.situacao === "aberta").length;
+
 /** Põe a task na tela e mantém a lista da barra lateral em dia. */
 function mostrarTask(visao: VisaoTask): void {
   const projeto = estado.projeto;
@@ -100,6 +116,7 @@ function mostrarTask(visao: VisaoTask): void {
     if (item) {
       item.etapa = visao.task.etapa;
       item.custo_usd = visao.custo_usd;
+      item.perguntas = perguntasAbertas(visao);
     }
   }
   definir({ visao, tela: "task", etapaVista: null });
@@ -177,6 +194,7 @@ export async function aprovarPlano(aprovado: boolean): Promise<void> {
 // --- Execuções (IA e testes) -------------------------------------------------
 
 const TITULOS: Record<Acao, string> = {
+  perguntar: t("Entrevistador lendo o rascunho"),
   especificar: t("Especificador revisando a spec"),
   planejar: t("Planejador escrevendo o plano"),
   implementar: t("Desenvolvedor implementando"),
@@ -202,7 +220,8 @@ async function comPainel(titulo: string, fn: () => Promise<VisaoTask>): Promise<
     const visao = await fn();
     definir({ executando: null }, false);
     mostrarTask(visao);
-    avisar(t("Pronto."));
+    const perguntas = perguntasAbertas(visao);
+    avisar(perguntas ? t("Pronto. {perguntas} pergunta(s) esperando você.", { perguntas }) : t("Pronto."));
   } catch (erro) {
     definir({ executando: null }, false);
     avisarErro(erro);
@@ -347,15 +366,15 @@ export async function desativarNota(id: string): Promise<void> {
 /**
  * Intervir: uma mudança de rumo ou de negócio no meio da etapa. Vira uma nota
  * que vai no prompt de todos (e, se marcar, uma linha na spec). Com um
- * funcionário rodando, ele é parado e roda de novo já com a intervenção.
+ * agente rodando, ele é parado e roda de novo já com a intervenção.
  */
 export async function intervir(): Promise<void> {
   const rodando = estado.executando !== null && ultimaExecucao !== null;
   const r = await perguntarMais({
     titulo: t("Intervir na task"),
     texto: rodando
-      ? t("Há um funcionário trabalhando ({executando}). Ele é parado e roda de novo já com isto.", { executando: estado.executando })
-      : t("Vale para todos os funcionários daqui em diante, acima do plano. Ex.: \"O desconto agora é 15%\", \"não mexa no módulo de pagamentos\"."),
+      ? t("Há um agente trabalhando ({executando}). Ele é parado e roda de novo já com isto.", { executando: estado.executando })
+      : t("Vale para todos os agentes daqui em diante, acima do plano. Ex.: \"O desconto agora é 15%\", \"não mexa no módulo de pagamentos\"."),
     campo: t("O que mudou"),
     multilinha: true,
     marcar: [{ texto: t("É uma mudança de negócio: registrar também na spec (Mudanças durante a task)"), inicial: false }, ...(rodando ? [{ texto: t("Rodar de novo com isto"), inicial: true }] : [])],
@@ -373,6 +392,22 @@ export async function intervir(): Promise<void> {
   mostrarTask(v);
   avisar(t("Intervenção registrada."));
   if (repetir) await executarAcao(repetir.acao, repetir.instrucao);
+}
+
+/** O agente que continua o trabalho de cada etapa depois das suas respostas. */
+const ACAO_DA_ETAPA: Partial<Record<Etapa, Acao>> = { especificar: "especificar", planejar: "planejar", implementar: "implementar", revisar: "revisar", qa: "qa" };
+
+/** Salva as respostas às perguntas dos agentes; com `continuar`, roda o agente da etapa já com elas. */
+export async function responderPerguntas(respostas: RespostaPergunta[], continuar: boolean): Promise<void> {
+  const v = await tentar(async () => {
+    await salvarSpecPendente(); // as respostas também vão para o spec.md
+    return api.responderPerguntas(pastaAtual(), visaoAtual().task.id, respostas);
+  });
+  if (!v) return;
+  mostrarTask(v);
+  const acao = ACAO_DA_ETAPA[v.task.etapa];
+  if (continuar && acao) await executarAcao(acao);
+  else avisar(t("Respostas salvas na spec."));
 }
 
 export async function gravarMemoria(itens: ItemMemoria[]): Promise<boolean> {

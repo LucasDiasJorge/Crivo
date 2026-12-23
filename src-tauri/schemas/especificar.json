@@ -2,8 +2,22 @@
   "type": "object",
   "properties": {
     "spec": { "type": "string", "description": "Markdown completo da nova spec" },
-    "mudancas": { "type": "array", "items": { "type": "string" }, "maxItems": 5 }
+    "mudancas": { "type": "array", "items": { "type": "string" }, "maxItems": 5 },
+    "perguntas": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "properties": {
+          "texto": { "type": "string", "description": "Uma dúvida só, em uma frase" },
+          "motivo": { "type": "string", "description": "O que muda na entrega conforme a resposta" },
+          "opcoes": { "type": "array", "items": { "type": "string" }, "maxItems": 4, "description": "Respostas prontas, a recomendada primeiro" }
+        },
+        "required": ["texto", "motivo", "opcoes"],
+        "additionalProperties": false
+      }
+    }
   },
-  "required": ["spec", "mudancas"],
+  "required": ["spec", "mudancas", "perguntas"],
   "additionalProperties": false
 }

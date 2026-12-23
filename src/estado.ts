@@ -6,19 +6,19 @@
  * Sem framework: dá para ler tudo em um minuto.
  */
 
-import type { Papel, ResumoProjeto, SituacaoOutroPc, VisaoEntrada, VisaoFuncionario, VisaoTask } from "./tipos.js";
+import type { Papel, ResumoProjeto, SituacaoOutroPc, VisaoEntrada, VisaoAgente, VisaoTask } from "./tipos.js";
 import { t } from "./i18n.js";
 
-export type Tela = "inicio" | "projeto" | "equipe" | "funcionario" | "biblioteca" | "constituicao" | "ambiente" | "integracoes" | "analises" | "task";
+export type Tela = "inicio" | "projeto" | "equipe" | "agente" | "biblioteca" | "constituicao" | "ambiente" | "integracoes" | "analises" | "task";
 
 export interface Estado {
   tela: Tela;
   projeto: ResumoProjeto | null;
-  equipe: VisaoFuncionario[];
+  equipe: VisaoAgente[];
   /** A Entrada do projeto aberto (Jira e GitHub, ao vivo). */
   entrada: VisaoEntrada | null;
-  /** O funcionário aberto (só na tela "funcionario"). */
-  funcionario: Papel | null;
+  /** O agente aberto (só na tela "agente"). */
+  agente: Papel | null;
   /** A task aberta (só na tela "task"). */
   visao: VisaoTask | null;
   /**
@@ -37,7 +37,7 @@ export const estado: Estado = {
   projeto: null,
   equipe: [],
   entrada: null,
-  funcionario: null,
+  agente: null,
   visao: null,
   etapaVista: null,
   executando: null,
@@ -61,6 +61,16 @@ export function definir(mudanca: Partial<Estado>, renderizar = true): void {
 
 export function aoMudar(ouvinte: Ouvinte): void {
   ouvintes.add(ouvinte);
+}
+
+/** O que está aberto é um workspace (vários projetos), e não um projeto só? */
+export function noWorkspace(): boolean {
+  return Boolean(estado.projeto?.workspace);
+}
+
+/** "Projeto" ou "Workspace", para o rótulo no topo das telas. */
+export function rotuloDoEscopo(): string {
+  return noWorkspace() ? t("Workspace") : t("Projeto");
 }
 
 /** A pasta do projeto aberto. Só chame em telas que exigem projeto. */

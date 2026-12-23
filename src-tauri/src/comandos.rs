@@ -26,15 +26,16 @@ use tauri_plugin_opener::OpenerExt;
 use crate::aparencia::{self, Aparencia};
 use crate::armazem;
 use crate::biblioteca::Conceito;
-use crate::equipe::VisaoFuncionario;
+use crate::equipe::VisaoAgente;
 use crate::erro::{Erro, Resultado};
 use crate::fluxo::{self, VisaoTask};
-use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ItemMemoria, Papel, TipoPendencia};
+use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ItemMemoria, Papel, ProjetoDaTask, RespostaPergunta, TipoPendencia};
 use crate::processo::ProcessoAtual;
 use crate::projeto::{self, ResumoProjeto};
 use crate::prompts::Acao;
 use crate::regra;
 use crate::remoto::{self, Diario, Remoto, SituacaoRemoto};
+use crate::workspace::{self, ItemWorkspace};
 
 /// Evento emitido a cada passo de uma execução (o front escuta em `execucao.ts`).
 const EVENTO_PROGRESSO: &str = "progresso";
@@ -70,13 +71,57 @@ pub fn projetos_recentes(app: AppHandle) -> Resultado<Vec<String>> {
 pub fn abrir_projeto(app: AppHandle, pasta: String) -> Resultado<ResumoProjeto> {
     let p = armazem::validar_projeto(&pasta)?;
     let dir = dir_app(&app)?;
-    armazem::lembrar_recente(&dir, &pasta)?;
+    // Os workspaces têm a lista deles (e ela não esquece os antigos).
+    if !workspace::eh_workspace(&p) {
+        armazem::lembrar_recente(&dir, &pasta)?;
+    }
     let mut resumo = projeto::abrir(&p);
     // Tasks de outros projetos (recentes) que também mexem neste.
     resumo.tasks_de_outros = crate::multiprojeto::tasks_relacionadas(&dir, &p);
     // A Entrada passa a acompanhar este projeto (Jira e GitHub, ao vivo).
     app.state::<crate::entrada::Entrada>().acompanhar(p.clone());
     Ok(resumo)
+}
+
+// --- Workspaces ------------------------------------------------------------
+
+#[tauri::command(async)]
+pub fn listar_workspaces() -> Vec<ItemWorkspace> {
+    workspace::listar()
+}
+
+/// Cria um workspace e devolve a pasta dele (para abrir em seguida).
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn criar_workspace(nome: String, projetos: Vec<ProjetoDaTask>) -> Resultado<String> {
+    Ok(workspace::criar(&nome, &projetos)?.display().to_string())
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn salvar_workspace(pasta: String, nome: String, projetos: Vec<ProjetoDaTask>) -> Resultado<()> {
+    workspace::salvar(&armazem::validar_projeto(&pasta)?, &nome, &projetos)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn apagar_workspace(pasta: String) -> Resultado<()> {
+    workspace::apagar(&armazem::validar_projeto(&pasta)?)
+}
+
+/// Escolhe um `.code-workspace` do VS Code e lê as pastas dele. `None` se cancelar.
+/// Nada é criado: a tela mostra o que veio e você confirma.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn importar_workspace(app: AppHandle) -> Resultado<Option<workspace::Importado>> {
+    let escolha = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog().file().set_title("Importar workspace do VS Code").add_filter("VS Code", &["code-workspace"]).blocking_pick_file()
+    })
+    .await
+    .map_err(|e| regra!("O diálogo falhou: {e}"))?;
+    escolha.and_then(|a| a.as_path().map(|c| workspace::importar_vscode(c))).transpose()
+}
+
+/// Abre o projeto (ou o workspace, com todos os projetos dele) no VS Code.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn abrir_no_vscode(pasta: String) -> Resultado<()> {
+    crate::copilot::abrir_pasta_no_vscode(&armazem::validar_projeto(&pasta)?)
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
@@ -95,7 +140,7 @@ pub fn salvar_config(app: AppHandle, pasta: String, config: ConfigProjeto) -> Re
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
-pub fn listar_equipe(pasta: String) -> Resultado<Vec<VisaoFuncionario>> {
+pub fn listar_equipe(pasta: String) -> Resultado<Vec<VisaoAgente>> {
     Ok(fluxo::listar_equipe(&armazem::validar_projeto(&pasta)?))
 }
 
@@ -157,7 +202,7 @@ pub fn avancar(pasta: String, task_id: String, justificativa: String) -> Resulta
 
 /// Define os outros projetos da task (task com mais de um projeto).
 #[tauri::command(async, rename_all = "snake_case")]
-pub fn definir_projetos_da_task(pasta: String, task_id: String, projetos: Vec<crate::modelo::ProjetoDaTask>) -> Resultado<VisaoTask> {
+pub fn definir_projetos_da_task(pasta: String, task_id: String, projetos: Vec<ProjetoDaTask>) -> Resultado<VisaoTask> {
     fluxo::definir_projetos_da_task(&armazem::validar_projeto(&pasta)?, &task_id, projetos)
 }
 
@@ -206,7 +251,7 @@ pub fn ver_etapa(pasta: String, task_id: String, etapa: Etapa) -> Resultado<Visa
 
 // --- Execuções demoradas ---------------------------------------------------
 
-/// Roda um funcionário de IA. Pode levar minutos: vai para `spawn_blocking`.
+/// Roda um agente de IA. Pode levar minutos: vai para `spawn_blocking`.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn executar(app: AppHandle, pasta: String, task_id: String, acao: Acao, instrucao: String) -> Resultado<VisaoTask> {
     let projeto = armazem::validar_projeto(&pasta)?;
@@ -329,6 +374,12 @@ pub fn intervir(pasta: String, task_id: String, texto: String, na_spec: bool) ->
     fluxo::intervir(&armazem::validar_projeto(&pasta)?, &task_id, &texto, na_spec)
 }
 
+/// Suas respostas às perguntas dos agentes sobre o escopo.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn responder_perguntas(pasta: String, task_id: String, respostas: Vec<RespostaPergunta>) -> Resultado<VisaoTask> {
+    fluxo::responder_perguntas(&armazem::validar_projeto(&pasta)?, &task_id, &respostas)
+}
+
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn desativar_nota(pasta: String, task_id: String, nota_id: String) -> Resultado<VisaoTask> {
     fluxo::desativar_nota(&armazem::validar_projeto(&pasta)?, &task_id, &nota_id)
@@ -390,7 +441,7 @@ pub fn abrir_pasta_dados(app: AppHandle, pasta: String, task_id: Option<String>)
     app.opener().open_path(dir.display().to_string(), None::<&str>).map_err(|e| Erro::Tauri(e.to_string()))
 }
 
-// --- Biblioteca de conceitos e prompt de cada funcionário -------------------
+// --- Biblioteca de conceitos e prompt de cada agente -------------------
 
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn listar_biblioteca(app: AppHandle) -> Resultado<fluxo::VisaoBiblioteca> {
@@ -413,7 +464,7 @@ pub fn adicionar_exemplo(app: AppHandle, id: String) -> Resultado<fluxo::VisaoBi
     fluxo::adicionar_exemplo(&dir_app(&app)?, &id)
 }
 
-/// O prompt de sistema que o funcionário vai receber, com o tamanho de cada parte.
+/// O prompt de sistema que o agente vai receber, com o tamanho de cada parte.
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn previa_prompt(app: AppHandle, pasta: String, papel: Papel) -> Resultado<fluxo::PromptMontado> {
     Ok(fluxo::previa_prompt(&armazem::validar_projeto(&pasta)?, &dir_app(&app)?, papel))

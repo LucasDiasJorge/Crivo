@@ -77,14 +77,16 @@ impl Etapa {
 }
 
 // ---------------------------------------------------------------------------
-// A equipe (funcionários de IA)
+// A equipe (agentes de IA)
 // ---------------------------------------------------------------------------
 
-/// O papel de cada funcionário de IA. O perfil completo (skill, ferramentas,
+/// O papel de cada agente de IA. O perfil completo (skill, ferramentas,
 /// schema da resposta) fica em `equipe.rs`.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum Papel {
+    /// Antes da spec: pergunta o que falta decidir no escopo.
+    Entrevistador,
     Especificador,
     Planejador,
     Desenvolvedor,
@@ -97,7 +99,7 @@ pub enum Papel {
     Analista,
 }
 
-/// A ferramenta de IA que um funcionário usa (veja `ferramentas.rs`).
+/// A ferramenta de IA que um agente usa (veja `ferramentas.rs`).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Ferramenta {
@@ -121,10 +123,10 @@ impl Ferramenta {
     }
 }
 
-/// O que o dev pode ajustar em cada funcionário, por projeto.
+/// O que o dev pode ajustar em cada agente, por projeto.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
-pub struct ConfigFuncionario {
+pub struct ConfigAgente {
     /// Com que ferramenta ele trabalha.
     pub ferramenta: Ferramenta,
     /// Modelo: `haiku`, `sonnet`, `opus` ou um id completo (depende da ferramenta;
@@ -132,14 +134,14 @@ pub struct ConfigFuncionario {
     pub modelo: String,
     /// Esforço de raciocínio (`low`, `medium`, `high`). Vazio = padrão do CLI.
     pub esforco: String,
-    /// A "constituição do funcionário": artigos que só ele cumpre (DEV1, QA1…).
+    /// A "constituição do agente": artigos que só ele cumpre (DEV1, QA1…).
     /// Valem depois da Constituição do projeto e antes da skill.
     pub artigos: Vec<String>,
     /// Ids dos conceitos da biblioteca pessoal que ele aplica (TDD, AAA…).
     pub conceitos: Vec<String>,
 }
 
-impl Default for ConfigFuncionario {
+impl Default for ConfigAgente {
     fn default() -> Self {
         Self {
             ferramenta: Ferramenta::ClaudeCode,
@@ -177,8 +179,8 @@ pub struct ConfigProjeto {
     pub fontes: FontesDoProjeto,
     /// Como o QA testa com o projeto rodando (opcional; veja `rodando.rs`).
     pub qa_rodando: QaRodando,
-    /// Ajustes por funcionário. O que faltar usa o padrão de `equipe.rs`.
-    pub equipe: BTreeMap<Papel, ConfigFuncionario>,
+    /// Ajustes por agente. O que faltar usa o padrão de `equipe.rs`.
+    pub equipe: BTreeMap<Papel, ConfigAgente>,
 }
 
 impl Default for ConfigProjeto {
@@ -269,7 +271,7 @@ pub struct Task {
     pub etapa: Etapa,
     /// O dev aprovou o plano (gate humano da etapa Planejar).
     pub plano_aprovado: bool,
-    /// Quando o código foi alterado por último por um funcionário.
+    /// Quando o código foi alterado por último por um agente.
     /// Serve para saber se o QA e a revisão ficaram velhos.
     pub codigo_alterado_em: Option<String>,
     /// Último resultado do comando de teste do projeto.
@@ -280,7 +282,7 @@ pub struct Task {
     pub revisoes: Vec<Revisao>,
     /// Rodadas de QA, da primeira à última.
     pub qa: Vec<RodadaQa>,
-    /// Sugestão de um funcionário esperando o dev aplicar ou descartar.
+    /// Sugestão de um agente esperando o dev aplicar ou descartar.
     pub proposta: Option<Proposta>,
     /// Resumo de cada execução de IA: custo, tokens, duração.
     pub execucoes: Vec<Execucao>,
@@ -294,6 +296,73 @@ pub struct Task {
     pub pendencias: Vec<Pendencia>,
     /// Suas intervenções no meio da task (N1, N2…): vão no prompt de todos.
     pub notas: Vec<Nota>,
+    /// O que os agentes perguntaram a você sobre o escopo (Q1, Q2…).
+    pub perguntas: Vec<Pergunta>,
+    /// O que o Entrevistador entendeu da task, para você conferir.
+    pub entendimento: String,
+}
+
+/// Em que pé está uma pergunta de um agente.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SituacaoPergunta {
+    /// Esperando você: trava o gate da etapa.
+    #[default]
+    Aberta,
+    Respondida,
+    /// Você deixou a escolha com o agente (ele decide e diz o que escolheu).
+    Delegada,
+}
+
+/// Uma dúvida de escopo que um agente mandou para você em vez de supor. A
+/// resposta vai para a spec (`## Perguntas em aberto`, como `[x]`) e para o
+/// prompt de todos, acima do plano.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Pergunta {
+    /// `Q1`, `Q2`…
+    pub id: String,
+    /// Quem perguntou.
+    pub papel: Papel,
+    /// Em que etapa.
+    pub etapa: Etapa,
+    pub texto: String,
+    /// O que muda na entrega conforme a resposta.
+    #[serde(default)]
+    pub motivo: String,
+    /// Respostas prontas para escolher (a recomendada primeiro). Pode ser vazia.
+    #[serde(default)]
+    pub opcoes: Vec<String>,
+    #[serde(default)]
+    pub situacao: SituacaoPergunta,
+    #[serde(default)]
+    pub resposta: String,
+    pub criada_em: String,
+    #[serde(default)]
+    pub respondida_em: Option<String>,
+}
+
+impl Pergunta {
+    pub fn aberta(&self) -> bool {
+        self.situacao == SituacaoPergunta::Aberta
+    }
+
+    /// A resposta como aparece na spec e no prompt.
+    pub fn resposta_escrita(&self) -> &str {
+        match self.situacao {
+            SituacaoPergunta::Delegada => "a critério do agente",
+            _ => self.resposta.trim(),
+        }
+    }
+}
+
+/// A sua resposta a uma pergunta (o que a tela manda).
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct RespostaPergunta {
+    pub id: String,
+    pub resposta: String,
+    /// Deixar o agente decidir (aí `resposta` é ignorada).
+    pub delegar: bool,
 }
 
 /// De onde vem uma pendência.
@@ -335,7 +404,7 @@ impl Pendencia {
 }
 
 /// Uma intervenção sua no meio da task: mudança de rumo ou de negócio. As
-/// ativas vão no prompt de todo funcionário, acima do plano.
+/// ativas vão no prompt de todo agente, acima do plano.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Nota {
@@ -513,7 +582,7 @@ pub struct RodadaQa {
 
 // --- Propostas e memória ---------------------------------------------------
 
-/// Uma sugestão de funcionário que só vale depois que o dev aplica.
+/// Uma sugestão de agente que só vale depois que o dev aplica.
 ///
 /// `#[serde(tag = "tipo")]` grava o enum como `{"tipo": "spec", "texto": ...}`:
 /// o campo `tipo` diz qual variante é. No TypeScript isso vira uma "union
@@ -545,6 +614,10 @@ pub struct ItemMemoria {
     pub texto: String,
     #[serde(default)]
     pub motivo: String,
+    /// Em que memória gravar: a pasta de um workspace ou de um projeto ligado a
+    /// esta task. Vazio = onde a task mora.
+    #[serde(default)]
+    pub destino: String,
 }
 
 // --- Registro ----------------------------------------------------------------
@@ -602,6 +675,35 @@ impl Task {
         id
     }
 
+    /// Quantas perguntas dos agentes esperam a sua resposta.
+    pub fn perguntas_abertas(&self) -> usize {
+        self.perguntas.iter().filter(|p| p.aberta()).count()
+    }
+
+    /// Guarda uma pergunta de um agente. Repetida (mesmo texto, já respondida ou
+    /// não) ou vazia não entra. Devolve se entrou.
+    pub fn nova_pergunta(&mut self, papel: Papel, texto: &str, motivo: &str, opcoes: Vec<String>) -> bool {
+        // Uma linha só: a pergunta também vai para uma linha da spec.
+        let texto = texto.split_whitespace().collect::<Vec<_>>().join(" ");
+        let chave = crate::spec::normalizar(&texto);
+        if texto.is_empty() || self.perguntas.iter().any(|p| crate::spec::normalizar(&p.texto) == chave) {
+            return false;
+        }
+        self.perguntas.push(Pergunta {
+            id: format!("Q{}", self.perguntas.len() + 1),
+            papel,
+            etapa: self.etapa,
+            texto,
+            motivo: motivo.trim().to_string(),
+            opcoes: opcoes.into_iter().map(|o| o.trim().to_string()).filter(|o| !o.is_empty()).collect(),
+            situacao: SituacaoPergunta::Aberta,
+            resposta: String::new(),
+            criada_em: agora(),
+            respondida_em: None,
+        });
+        true
+    }
+
     /// Soma do custo de todas as execuções, em dólares.
     pub fn custo_total(&self) -> f64 {
         self.execucoes.iter().map(|e| e.custo_usd).sum()
@@ -639,5 +741,19 @@ mod testes {
         let t: Task = serde_json::from_str(r#"{"id":"001-a","titulo":"A"}"#).unwrap();
         assert_eq!(t.etapa, Etapa::Especificar);
         assert!(t.revisoes.is_empty());
+        assert!(t.perguntas.is_empty());
+    }
+
+    #[test]
+    fn pergunta_repetida_ou_vazia_nao_entra() {
+        let mut t = Task::default();
+        assert!(t.nova_pergunta(Papel::Entrevistador, "Quem pode\n  aprovar?", "muda a permissão", vec!["Só o admin".into(), "  ".into()]));
+        assert_eq!((t.perguntas[0].id.as_str(), t.perguntas[0].texto.as_str()), ("Q1", "Quem pode aprovar?"));
+        assert_eq!(t.perguntas[0].opcoes, vec!["Só o admin"]);
+        assert!(!t.nova_pergunta(Papel::Planejador, "quem pode aprovar?", "", vec![]), "a mesma pergunta, de outro agente");
+        assert!(!t.nova_pergunta(Papel::Planejador, "  ", "", vec![]));
+        assert!(t.nova_pergunta(Papel::Planejador, "E se falhar?", "", vec![]));
+        assert_eq!(t.perguntas[1].id, "Q2");
+        assert_eq!(t.perguntas_abertas(), 2);
     }
 }

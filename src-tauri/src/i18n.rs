@@ -2,7 +2,7 @@
 //!
 //! A tela traduz sozinha (src/i18n.ts). O Rust precisa do idioma para duas
 //! coisas só:
-//! - pedir aos funcionários de IA que escrevam as respostas nele (`linha_do_prompt`);
+//! - pedir aos agentes de IA que escrevam as respostas nele (`linha_do_prompt`);
 //! - traduzir o resumo que os widgets do Android pedem (`traduzir`), porque lá
 //!   não há JavaScript. Usa os mesmos dicionários da tela (ui/i18n/<idioma>.json)
 //!   e a mesma regra: a frase inteira, ou um modelo com marcadores como

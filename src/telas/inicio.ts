@@ -1,10 +1,12 @@
 /**
- * Tela de início: abrir um projeto (pasta) ou voltar a um recente.
+ * Tela de início: abrir um projeto (pasta) ou um workspace, ou voltar a um recente.
  */
 
 import { abrirProjeto, escolherProjeto } from "../acoes.js";
 import { api } from "../api.js";
 import { avisarErro } from "../componentes/avisos.js";
+import { nomeDaPasta } from "../componentes/lista-projetos.js";
+import { cartaoWorkspaces } from "../componentes/workspaces.js";
 import { h } from "../dom.js";
 import { estado } from "../estado.js";
 import { t } from "../i18n.js";
@@ -56,6 +58,7 @@ export function desenharInicio(): HTMLElement {
         h("div", null, h("strong", null, t("Evidência, não promessa")), t("O QA testa cada critério e devolve uma tabela pronta para o PR.")),
         h("div", null, h("strong", null, t("Memória sob controle")), t("Decisões vão para .memoria/ só no fim da task, se você pedir.")),
       ),
+      cartaoWorkspaces(),
       h("section", { class: "cartao" }, h("span", { class: "rotulo" }, estado.outroPc ? t("Projetos abertos no outro PC") : t("Recentes")), recentes),
       cartaoOutroPc(),
     ),
@@ -98,8 +101,4 @@ function cartaoOutroPc(): HTMLElement {
     h("div", { class: "campos" }, h("label", { class: "campo" }, h("span", null, t("Endereço (ou link do QR code)")), endereco), h("label", { class: "campo" }, h("span", null, t("Código de pareamento")), codigo)),
     h("div", { class: "botoes" }, h("button", { class: "botao secundario", onclick: conectar }, t("Conectar"))),
   );
-}
-
-function nomeDaPasta(caminho: string): string {
-  return caminho.split(/[\\/]/).filter(Boolean).pop() ?? caminho;
 }

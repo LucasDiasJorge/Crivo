@@ -20,8 +20,22 @@
         "required": ["severidade", "arquivo", "linha", "problema", "cenario", "sugestao", "regra"],
         "additionalProperties": false
       }
+    },
+    "perguntas": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "properties": {
+          "texto": { "type": "string", "description": "Uma dúvida só, em uma frase" },
+          "motivo": { "type": "string", "description": "O que muda na entrega conforme a resposta" },
+          "opcoes": { "type": "array", "items": { "type": "string" }, "maxItems": 4, "description": "Respostas prontas, a recomendada primeiro" }
+        },
+        "required": ["texto", "motivo", "opcoes"],
+        "additionalProperties": false
+      }
     }
   },
-  "required": ["nota", "resumo", "achados"],
+  "required": ["nota", "resumo", "achados", "perguntas"],
   "additionalProperties": false
 }

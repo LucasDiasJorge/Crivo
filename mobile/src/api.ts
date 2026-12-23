@@ -17,12 +17,14 @@ import type {
   DecisaoAchado,
   ItemExterno,
   ItemMemoria,
+  ItemWorkspace,
+  RespostaPergunta,
   ResumoProjeto,
   TipoPendencia,
   VisaoAnalises,
   VisaoConstituicao,
   VisaoEntrada,
-  VisaoFuncionario,
+  VisaoAgente,
   VisaoTask,
 } from "../../src/tipos.js";
 import { t } from "../../src/i18n.js";
@@ -191,9 +193,10 @@ export async function progresso(desde: number): Promise<EstadoDiario> {
 
 /** Os comandos do PC, tipados (mesmos nomes do app de mesa). */
 export const pc = {
+  listarWorkspaces: () => chamar<ItemWorkspace[]>("listar_workspaces"),
   projetosRecentes: () => chamar<string[]>("projetos_recentes"),
   abrirProjeto: (pasta: string) => chamar<ResumoProjeto>("abrir_projeto", { pasta }),
-  listarEquipe: (pasta: string) => chamar<VisaoFuncionario[]>("listar_equipe", { pasta }),
+  listarEquipe: (pasta: string) => chamar<VisaoAgente[]>("listar_equipe", { pasta }),
   lerConstituicao: (pasta: string) => chamar<VisaoConstituicao>("ler_constituicao", { pasta }),
   criarTask: (pasta: string, titulo: string) => chamar<VisaoTask>("criar_task", { pasta, titulo }),
   abrirTask: (pasta: string, task_id: string) => chamar<VisaoTask>("abrir_task", { pasta, task_id }),
@@ -218,6 +221,7 @@ export const pc = {
   resolverPendencia: (pasta: string, task_id: string, pendencia_id: string, resolucao: string) =>
     chamar<VisaoTask>("resolver_pendencia", { pasta, task_id, pendencia_id, resolucao }),
   intervir: (pasta: string, task_id: string, texto: string, na_spec: boolean) => chamar<VisaoTask>("intervir", { pasta, task_id, texto, na_spec }),
+  responderPerguntas: (pasta: string, task_id: string, respostas: RespostaPergunta[]) => chamar<VisaoTask>("responder_perguntas", { pasta, task_id, respostas }),
   desativarNota: (pasta: string, task_id: string, nota_id: string) => chamar<VisaoTask>("desativar_nota", { pasta, task_id, nota_id }),
   // O projeto: Entrada (Jira/GitHub), análises e a aparência do PC
   /** A Entrada (Jira/GitHub) deste projeto; o PC busca na hora se a janela dele estiver em outro. */

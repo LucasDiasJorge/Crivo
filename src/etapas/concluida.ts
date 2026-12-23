@@ -6,8 +6,8 @@
 import { executarAcao, gravarMemoria } from "../acoes.js";
 import { custo, duracao, h, tokens } from "../dom.js";
 import { cartaoHistoricoCompleto, nomeDaAcao } from "../componentes/historico.js";
-import { estado } from "../estado.js";
-import type { ItemMemoria, TipoMemoria, VisaoTask } from "../tipos.js";
+import { estado, noWorkspace } from "../estado.js";
+import type { DestinoMemoria, ItemMemoria, TipoMemoria, VisaoTask } from "../tipos.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { tabelaEvidencias } from "./qa.js";
 import { numero as formatarNumero, t } from "../i18n.js";
@@ -113,18 +113,21 @@ function cartaoMemoria(v: VisaoTask): HTMLElement {
   cartao = h(
     "section",
     { class: "cartao" },
-    h("div", { class: "cartao-topo" }, h("h2", null, t("Memória do projeto")), h("span", { class: "selo" }, t("opcional"))),
+    h("div", { class: "cartao-topo" }, h("h2", null, noWorkspace() ? t("Memória do workspace") : t("Memória do projeto")), h("span", { class: "selo" }, t("opcional"))),
     h(
       "p",
       { class: "suave-texto" },
       t("Só agora, e só se você quiser. Decisões vão para .memoria/decisoes.md; aprendizados para a seção Aprendizados do CLAUDE.md (que a IA lê em toda execução, então seja breve)."),
     ),
+    v.destinos_da_memoria?.length
+      ? h("p", { class: "pequeno-texto" }, t("Em cada item, escolha onde gravar: o que fica no workspace vale para todos os projetos dele."))
+      : null,
     itens.length
       ? h(
           "div",
           { class: "coluna" },
           itens.map((item, i) =>
-            editorItem(item, () => {
+            editorItem(item, v.destinos_da_memoria ?? [], () => {
               itens.splice(i, 1);
               redesenhar();
             }),
@@ -143,7 +146,7 @@ function cartaoMemoria(v: VisaoTask): HTMLElement {
 }
 
 /** Um item editável. Muda o objeto direto (é o rascunho). */
-function editorItem(item: ItemMemoria, remover: () => void): HTMLElement {
+function editorItem(item: ItemMemoria, destinos: DestinoMemoria[], remover: () => void): HTMLElement {
   const texto = (valor: string, dica: string, aoMudar: (v: string) => void, multilinha = false) =>
     multilinha
       ? h("textarea", { rows: 2, value: valor, placeholder: dica, oninput: (e: Event) => aoMudar((e.target as HTMLTextAreaElement).value) })
@@ -161,6 +164,14 @@ function editorItem(item: ItemMemoria, remover: () => void): HTMLElement {
         h("option", { value: "decisao", selected: item.tipo === "decisao" }, t("Decisão → decisoes.md")),
         h("option", { value: "aprendizado", selected: item.tipo === "aprendizado" }, t("Aprendizado → CLAUDE.md")),
       ),
+      destinos.length
+        ? h(
+            "select",
+            { "aria-label": t("Onde gravar"), title: t("Onde gravar"), onchange: (e: Event) => (item.destino = (e.target as HTMLSelectElement).value) },
+            h("option", { value: "", selected: !item.destino }, noWorkspace() ? t("Workspace {nome}", { nome: estado.projeto?.nome ?? "" }) : estado.projeto?.nome ?? ""),
+            destinos.map((d) => h("option", { value: d.pasta, selected: item.destino === d.pasta }, d.workspace ? t("Workspace {nome}", { nome: d.nome }) : d.nome)),
+          )
+        : null,
       h("button", { class: "botao fantasma pequeno", onclick: remover }, t("Remover")),
     ),
     texto(item.titulo, t("Título (até 8 palavras)"), (v) => (item.titulo = v)),

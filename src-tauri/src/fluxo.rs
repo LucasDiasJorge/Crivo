@@ -17,15 +17,15 @@ use crate::biblioteca::{self, Conceito};
 use crate::claude;
 use crate::ferramentas;
 use crate::constituicao::{self, Constituicao};
-use crate::equipe::{self, VisaoFuncionario};
+use crate::equipe::{self, VisaoAgente};
 use crate::erro::{Erro, Resultado};
 use crate::gates::{self, Fatos, Gate, Nivel};
 use crate::git;
 use crate::memoria;
 use crate::multiprojeto::{self, Membro};
 use crate::modelo::{
-    agora, AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, Execucao, ItemMemoria, Nota, Papel, ProjetoDaTask, Proposta, RodadaQa, StatusCriterio, Task,
-    TipoPendencia,
+    agora, AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, Execucao, ItemMemoria, Nota, Papel, ProjetoDaTask, Proposta, RespostaPergunta, RodadaQa,
+    SituacaoPergunta, StatusCriterio, Task, TipoPendencia,
 };
 use crate::prompts::{self, Acao, Contexto, PartesDoSistema};
 use crate::regra;
@@ -33,6 +33,7 @@ use crate::rodando;
 use crate::saidas;
 use crate::spec::{self, Criterio};
 use crate::projeto::MODELO_CONSTITUICAO;
+use crate::workspace;
 
 const MODELO_SPEC: &str = include_str!("../modelos/spec.md");
 
@@ -55,6 +56,8 @@ pub struct VisaoTask {
     pub dados: Vec<ArquivoDado>,
     /// Os outros projetos da task, com a branch e o que mudou em cada um.
     pub projetos: Vec<VisaoProjetoDaTask>,
+    /// Onde mais a memória desta task pode ser gravada, no fim.
+    pub destinos_da_memoria: Vec<DestinoMemoria>,
 }
 
 /// Um outro projeto da task, para a tela.
@@ -80,7 +83,8 @@ pub struct NomeVariavel {
 
 /// Monta a visão a partir da task (lê a spec e avalia o gate).
 fn visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
-    let config = armazem::ler_config(projeto);
+    let membros = multiprojeto::membros(projeto, &task);
+    let config = multiprojeto::config_da_task(&membros);
     let spec_md = armazem::ler_spec(projeto, &task.id)?;
     let spec = spec::analisar(&spec_md);
     let gate = avaliar_gate(projeto, &task, &spec, &config)?;
@@ -90,15 +94,14 @@ fn visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
         .map(|v| NomeVariavel { da_task: da_task.iter().any(|t| t.nome == v.nome), nome: v.nome, segredo: v.segredo })
         .collect();
     let dados = ambiente::listar_dados(projeto, Some(&task.id))?;
-    let membros = multiprojeto::membros(projeto, &task);
-    let projetos = task
+    let projetos: Vec<VisaoProjetoDaTask> = task
         .projetos
         .iter()
         .map(|p| {
             let m = membros.iter().find(|m| !m.principal && m.pasta == std::path::Path::new(&p.pasta));
             VisaoProjetoDaTask {
                 pasta: p.pasta.clone(),
-                nome: std::path::Path::new(&p.pasta).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                nome: workspace::nome(std::path::Path::new(&p.pasta)),
                 papel: p.papel.clone(),
                 existe: m.is_some(),
                 branch: m.and_then(|m| git::branch_atual(&m.pasta)),
@@ -110,12 +113,20 @@ fn visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
             }
         })
         .collect();
-    // O diff só interessa depois que há código.
-    let diff_estatistica = if task.etapa >= Etapa::Implementar { git::estatistica(projeto, &config.branch_base) } else { String::new() };
+    // O diff só interessa depois que há código. O de um workspace é o dos projetos dele.
+    let so_memoria = membros[0].so_memoria;
+    let diff_estatistica = if so_memoria {
+        projetos.iter().filter(|p| !p.diff_estatistica.trim().is_empty()).map(|p| format!("{}\n{}", p.nome, p.diff_estatistica.trim_end())).collect::<Vec<_>>().join("\n\n")
+    } else if task.etapa >= Etapa::Implementar {
+        git::estatistica(projeto, &config.branch_base)
+    } else {
+        String::new()
+    };
     Ok(VisaoTask {
+        destinos_da_memoria: destinos_da_memoria(projeto, &task),
         custo_usd: task.custo_total(),
         tokens: task.tokens_total(),
-        branch: git::branch_atual(projeto),
+        branch: if so_memoria { None } else { git::branch_atual(projeto) },
         criterios: spec.criterios,
         comando_teste: config.comando_teste,
         task,
@@ -133,12 +144,15 @@ fn visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
 /// os projetos que o plano não cita (no Planejar).
 pub(crate) fn avaliar_gate(projeto: &Path, task: &Task, spec: &spec::Spec, config: &ConfigProjeto) -> Resultado<Gate> {
     let membros = multiprojeto::membros(projeto, task);
+    // Num workspace, o comando de teste é o dos projetos.
+    let config = if membros[0].so_memoria { &multiprojeto::config_da_task(&membros) } else { config };
     let mut fatos = if (Etapa::Implementar..=Etapa::Qa).contains(&task.etapa) {
         multiprojeto::fatos(&membros, &ambiente::carregar(projeto, &task.id)?)
     } else {
         Fatos::default()
     };
-    if task.etapa == Etapa::Planejar {
+    // Numa task de workspace todos os projetos entram: não citar um é normal.
+    if task.etapa == Etapa::Planejar && !membros[0].so_memoria {
         let plano = spec::normalizar(spec.texto_da_secao(spec::PLANO));
         fatos.projetos_fora_do_plano = membros.iter().filter(|m| !m.principal && !plano.contains(&spec::normalizar(&m.nome))).map(|m| m.nome.clone()).collect();
     }
@@ -165,6 +179,10 @@ pub fn criar_task(projeto: &Path, titulo: &str) -> Resultado<VisaoTask> {
     let id = format!("{:03}-{}", armazem::proximo_numero(projeto), armazem::slug(titulo));
     let mut task = Task { id: id.clone(), titulo: titulo.to_string(), criada_em: agora(), ..Default::default() };
     task.registrar("Task criada.");
+    // Task de workspace: começa com todos os projetos dele (dá para tirar na task).
+    if let Some(w) = workspace::ler(projeto) {
+        task.projetos = w.projetos.into_iter().filter(|p| Path::new(&p.pasta).is_dir()).collect();
+    }
     armazem::gravar_spec(projeto, &id, &MODELO_SPEC.replace("{{titulo}}", titulo))?;
     armazem::gravar_task(projeto, &task)?;
     visao(projeto, task)
@@ -267,10 +285,10 @@ pub fn ver_etapa(projeto: &Path, id: &str, etapa: Etapa) -> Resultado<VisaoTask>
 }
 
 // ---------------------------------------------------------------------------
-// Funcionários de IA
+// Agentes de IA
 // ---------------------------------------------------------------------------
 
-/// Roda um funcionário para a ação pedida e aplica a resposta na task.
+/// Roda um agente para a ação pedida e aplica a resposta na task.
 ///
 /// Os dois parâmetros genéricos são closures do `comandos.rs`: uma anota o PID
 /// (para o botão Parar), a outra manda cada linha de progresso para a tela.
@@ -291,12 +309,15 @@ pub fn executar(
     if task.etapa != acao.etapa() {
         return Err(regra!("Esta ação é da etapa {}; a task está em {}.", acao.etapa().nome(), task.etapa.nome()));
     }
-    let config = armazem::ler_config(projeto);
+    let membros = multiprojeto::membros(projeto, &task);
+    let config = multiprojeto::config_da_task(&membros);
     let spec_md = armazem::ler_spec(projeto, id)?;
     let spec = spec::analisar(&spec_md);
     conferir_pre_condicoes(acao, &task, &spec)?;
+    if membros.iter().all(|m| m.so_memoria) {
+        return Err(regra!("Nenhuma pasta dos projetos desta task existe neste PC: confira em Projetos › Gerenciar."));
+    }
 
-    let membros = multiprojeto::membros(projeto, &task);
     let diff = if acao.precisa_diff() { Some(multiprojeto::diff_combinado(&membros, config.limite_diff)?) } else { None };
     if acao == Acao::Revisar && diff.as_ref().map(|d| d.texto.trim().is_empty() && d.novos.is_empty()).unwrap_or(true) {
         return Err(regra!("Não há mudanças para revisar (diff vazio contra `{}`).", config.branch_base));
@@ -306,8 +327,7 @@ pub fn executar(
     let perfil = equipe::perfil(papel);
     let ajustes = equipe::config_de(papel, &config);
     let sistema = montar_sistema(projeto, dir_app, papel, &config);
-    let decisoes = armazem::ler_ou_vazio(&armazem::arquivo_decisoes(projeto));
-    let constituicao = ler_constituicao_do_projeto(projeto);
+    let decisoes = workspace::decisoes_em_vigor(projeto);
     // Ambiente: os nomes vão para o prompt; os valores, só para o processo de quem testa.
     let vars = ambiente::carregar(projeto, id)?;
     // O chat do VS Code já está aberto: as variáveis não chegam até ele (nem os nomes vão).
@@ -329,7 +349,7 @@ pub fn executar(
     let navegador = no_ar.is_some() && qa.navegador && ajustes.ferramenta == crate::modelo::Ferramenta::ClaudeCode;
     let bloco_no_ar = no_ar.as_ref().map(|n| rodando::bloco_para_prompt(n, navegador)).unwrap_or_default();
     // As regras de negócio mapeadas (no máximo 40 linhas: vão em toda execução).
-    let regras = crate::analises::ler_relatorio(projeto).map(|r| r.regras_para_prompt(40)).unwrap_or_default();
+    let regras = regras_de_negocio(&membros, 40);
     let ctx = Contexto {
         task: &task,
         spec_md: &spec_md,
@@ -345,7 +365,12 @@ pub fn executar(
         qa_rodando: &bloco_no_ar,
     };
     // Bloqueios do CLI: os comandos de Git proibidos + o que a Constituição protege.
-    let negar = equipe::PROIBIDOS.iter().map(|s| s.to_string()).chain(constituicao::regras_de_bloqueio(&constituicao)).collect();
+    let negar = equipe::PROIBIDOS
+        .iter()
+        .map(|s| s.to_string())
+        .chain(constituicao::regras_de_bloqueio(&multiprojeto::constituicao_do_principal(&membros)))
+        .chain(multiprojeto::bloqueios_fora_do_principal(&membros))
+        .collect();
 
     let pedido = claude::Pedido {
         pasta: projeto.to_path_buf(),
@@ -359,7 +384,8 @@ pub fn executar(
         edita: perfil.edita_codigo,
         schema: minificar(perfil.schema)?,
         ambiente: if perfil.recebe_ambiente && !vscode { pares(&vars) } else { Vec::new() },
-        diretorios_extras: multiprojeto::pastas_extras(&membros),
+        // Os workspaces entram para o agente ler o CLAUDE.md e os anexos deles.
+        diretorios_extras: multiprojeto::pastas_extras(&membros).into_iter().chain(workspace::do_projeto(projeto)).collect(),
         mcp: if navegador { Some(rodando::mcp_navegador(qa, &armazem::pasta_task(projeto, id)?.join("evidencias"))) } else { None },
         permitir_extra: if navegador { vec!["mcp__playwright".into()] } else { Vec::new() },
     };
@@ -445,8 +471,19 @@ pub fn executar(
     }
 }
 
+/// As regras de negócio mapeadas. Num workspace, as de cada projeto, dividindo o
+/// limite entre eles.
+fn regras_de_negocio(membros: &[Membro], maximo: usize) -> String {
+    if !membros[0].so_memoria {
+        return crate::analises::ler_relatorio(&membros[0].pasta).map(|r| r.regras_para_prompt(maximo)).unwrap_or_default();
+    }
+    let com_regras: Vec<(&Membro, _)> = membros.iter().filter_map(|m| Some((m, crate::analises::ler_relatorio(&m.pasta)?))).collect();
+    let parte = (maximo / com_regras.len().max(1)).max(1);
+    com_regras.iter().map(|(m, r)| format!("### {}\n{}", m.nome, r.regras_para_prompt(parte))).collect::<Vec<_>>().join("\n")
+}
+
 // ---------------------------------------------------------------------------
-// O prompt de sistema de cada funcionário
+// O prompt de sistema de cada agente
 // ---------------------------------------------------------------------------
 
 /// Uma parte do prompt de sistema e o tamanho dela (para a tela mostrar o custo).
@@ -466,21 +503,27 @@ pub struct PromptMontado {
     pub conceitos_faltando: Vec<String>,
 }
 
-/// Monta o prompt de sistema de um funcionário: Constituição do projeto, a dele,
+/// Monta o prompt de sistema de um agente: Constituição do projeto, a dele,
 /// regras comuns, skill e conceitos. Usado na execução e na prévia da tela.
 pub fn montar_sistema(projeto: &Path, dir_app: &Path, papel: Papel, config: &ConfigProjeto) -> PromptMontado {
     let perfil = equipe::perfil(papel);
     let ajustes = equipe::config_de(papel, config);
-    let constituicao = constituicao::texto_para_prompt(&ler_constituicao_do_projeto(projeto), &anexos::bloco_para_prompt(&anexos::listar(projeto)));
-    let do_funcionario = equipe::texto_do_funcionario(perfil, &ajustes.artigos);
+    // Os anexos do projeto e os dos workspaces dele (estes, com o caminho inteiro:
+    // ficam fora da pasta em que o agente roda).
+    let mut lista = anexos::listar(projeto);
+    for w in workspace::do_projeto(projeto) {
+        lista.extend(anexos::listar(&w).into_iter().map(|a| Anexo { caminho: w.join(&a.caminho).display().to_string(), ..a }));
+    }
+    let constituicao = constituicao::texto_para_prompt(&ler_constituicao_do_projeto(projeto), &workspace::constituicoes_do_projeto(projeto), &anexos::bloco_para_prompt(&lista));
+    let do_agente = equipe::texto_do_agente(perfil, &ajustes.artigos);
     let skill = armazem::ler_skill_personalizada(projeto, perfil.skill).unwrap_or_else(|| perfil.skill_padrao.to_string());
     let (conceitos, conceitos_faltando) = biblioteca::buscar(dir_app, &ajustes.conceitos);
     let conceitos = biblioteca::texto_para_prompt(&conceitos);
 
-    let texto = prompts::sistema(&PartesDoSistema { constituicao: &constituicao, do_funcionario: &do_funcionario, skill: &skill, conceitos: &conceitos });
+    let texto = prompts::sistema(&PartesDoSistema { constituicao: &constituicao, do_agente: &do_agente, skill: &skill, conceitos: &conceitos });
     let partes = [
         ("Constituição do projeto", constituicao.as_str()),
-        ("Constituição do funcionário", do_funcionario.as_str()),
+        ("Constituição do agente", do_agente.as_str()),
         ("Regras comuns", equipe::REGRAS),
         ("Skill", skill.as_str()),
         ("Conceitos", conceitos.as_str()),
@@ -492,7 +535,7 @@ pub fn montar_sistema(projeto: &Path, dir_app: &Path, papel: Papel, config: &Con
     PromptMontado { tokens: biblioteca::estimar_tokens(&texto), texto, partes, conceitos_faltando }
 }
 
-/// A prévia do prompt de sistema de um funcionário (tela Funcionário).
+/// A prévia do prompt de sistema de um agente (tela Agente).
 pub fn previa_prompt(projeto: &Path, dir_app: &Path, papel: Papel) -> PromptMontado {
     montar_sistema(projeto, dir_app, papel, &armazem::ler_config(projeto))
 }
@@ -618,7 +661,10 @@ pub fn definir_projetos_da_task(projeto: &Path, id: &str, projetos: Vec<ProjetoD
         }
         limpos.push(ProjetoDaTask { pasta: pasta.display().to_string(), papel: p.papel.trim().to_string() });
     }
-    let nomes: Vec<String> = limpos.iter().map(|p| Path::new(&p.pasta).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()).collect();
+    if limpos.is_empty() && workspace::eh_workspace(projeto) {
+        return Err(regra!("Uma task de workspace precisa de ao menos um projeto."));
+    }
+    let nomes: Vec<String> = limpos.iter().map(|p| workspace::nome(Path::new(&p.pasta))).collect();
     task.registrar(if nomes.is_empty() { "A task voltou a ter um projeto só.".to_string() } else { format!("Projetos da task: {}.", nomes.join(", ")) });
     task.projetos = limpos;
     armazem::gravar_task(projeto, &task)?;
@@ -634,7 +680,8 @@ pub fn aplicar_proposta(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
     let mut task = armazem::ler_task(projeto, id)?;
     match task.proposta.take() {
         Some(Proposta::Spec { texto, .. }) => {
-            armazem::gravar_spec(projeto, id, &texto)?;
+            // A proposta foi escrita antes de algumas respostas: elas não se perdem.
+            armazem::gravar_spec(projeto, id, &com_respostas(&texto, &task))?;
             task.registrar("Spec proposta aplicada.");
         }
         Some(Proposta::Plano { texto }) => {
@@ -820,6 +867,45 @@ pub fn intervir(projeto: &Path, id: &str, texto: &str, na_spec: bool) -> Resulta
     visao(projeto, task)
 }
 
+/// Suas respostas às perguntas dos agentes (várias de uma vez). Cada uma vai para
+/// a spec (como `[x]` em "Perguntas em aberto") e para o prompt de todos.
+/// Responder de novo troca a resposta.
+pub fn responder_perguntas(projeto: &Path, id: &str, respostas: &[RespostaPergunta]) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    // Confere todas antes de mudar qualquer uma.
+    for r in respostas {
+        if !task.perguntas.iter().any(|p| p.id == r.id) {
+            return Err(regra!("A pergunta {} não existe nesta task.", r.id));
+        }
+        if !r.delegar && r.resposta.trim().is_empty() {
+            return Err(regra!("Escreva a resposta de {} ou deixe o agente decidir.", r.id));
+        }
+    }
+    for r in respostas {
+        if let Some(p) = task.perguntas.iter_mut().find(|p| p.id == r.id) {
+            p.situacao = if r.delegar { SituacaoPergunta::Delegada } else { SituacaoPergunta::Respondida };
+            p.resposta = if r.delegar { String::new() } else { r.resposta.trim().to_string() };
+            p.respondida_em = Some(agora());
+        }
+        task.registrar(if r.delegar { format!("{}: você deixou o agente decidir.", r.id) } else { format!("{} respondida: {}", r.id, r.resposta.trim()) });
+    }
+    let spec_md = armazem::ler_spec(projeto, id)?;
+    let nova = com_respostas(&spec_md, &task);
+    if nova != spec_md {
+        armazem::gravar_spec(projeto, id, &nova)?;
+    }
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// A spec com todas as perguntas já respondidas anotadas em "Perguntas em aberto".
+fn com_respostas(spec_md: &str, task: &Task) -> String {
+    task.perguntas
+        .iter()
+        .filter(|p| !p.aberta())
+        .fold(spec_md.to_string(), |md, p| spec::anotar_resposta(&md, &p.texto, p.resposta_escrita()))
+}
+
 /// Tira uma intervenção dos próximos prompts (ela fica no histórico).
 pub fn desativar_nota(projeto: &Path, id: &str, nota_id: &str) -> Resultado<VisaoTask> {
     let mut task = armazem::ler_task(projeto, id)?;
@@ -837,13 +923,52 @@ pub fn gravar_memoria(projeto: &Path, id: &str, itens: &[ItemMemoria]) -> Result
     if task.etapa != Etapa::Concluida {
         return Err(regra!("A memória só é gravada no fim da task (etapa Concluída)."));
     }
-    let alterados = memoria::gravar(projeto, id, &agora(), itens)?;
+    let alterados = gravar_nos_destinos(projeto, &task, itens)?;
     if matches!(task.proposta, Some(Proposta::Memoria { .. })) {
         task.proposta = None;
     }
     task.registrar(format!("Memória: {} item(ns) gravado(s) em {}.", itens.len(), alterados.join(" e ")));
     armazem::gravar_task(projeto, &task)?;
     visao(projeto, task)
+}
+
+/// Um lugar onde a memória desta task pode ser gravada.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct DestinoMemoria {
+    pub pasta: String,
+    pub nome: String,
+    /// É um workspace (vale para todos os projetos dele)?
+    pub workspace: bool,
+}
+
+/// Além de onde a task mora: os workspaces do projeto ou, numa task de workspace,
+/// os projetos dela que já têm `.memoria`.
+fn destinos_da_memoria(projeto: &Path, task: &Task) -> Vec<DestinoMemoria> {
+    let destino = |p: &Path, workspace| DestinoMemoria { pasta: p.display().to_string(), nome: workspace::nome(p), workspace };
+    if workspace::eh_workspace(projeto) {
+        return task.projetos.iter().map(|p| PathBuf::from(&p.pasta)).filter(|p| armazem::pasta_memoria(p).is_dir()).map(|p| destino(&p, false)).collect();
+    }
+    workspace::do_projeto(projeto).iter().map(|w| destino(w, true)).collect()
+}
+
+/// Grava cada item no destino dele. Confere todos antes de gravar o primeiro.
+fn gravar_nos_destinos(projeto: &Path, task: &Task, itens: &[ItemMemoria]) -> Resultado<Vec<String>> {
+    let destinos = destinos_da_memoria(projeto, task);
+    if let Some(i) = itens.iter().find(|i| !i.destino.is_empty() && !destinos.iter().any(|d| d.pasta == i.destino)) {
+        return Err(regra!("Não dá para gravar a memória desta task em {}.", i.destino));
+    }
+    let daqui: Vec<ItemMemoria> = itens.iter().filter(|i| i.destino.is_empty()).cloned().collect();
+    let mut alterados = if daqui.is_empty() && !itens.is_empty() { Vec::new() } else { memoria::gravar(projeto, &task.id, &agora(), &daqui)? };
+    for d in &destinos {
+        let deste: Vec<ItemMemoria> = itens.iter().filter(|i| i.destino == d.pasta).cloned().collect();
+        if deste.is_empty() {
+            continue;
+        }
+        // Lido de fora, "003-db" não diz de onde é.
+        let origem = format!("{} ({})", task.id, workspace::nome(projeto));
+        alterados.extend(memoria::gravar(Path::new(&d.pasta), &origem, &agora(), &deste)?.into_iter().map(|a| format!("{}/{a}", d.nome)));
+    }
+    Ok(alterados)
 }
 
 /// A tabela de evidências do último QA, em Markdown (para colar no PR).
@@ -903,6 +1028,15 @@ pub struct VisaoConstituicao {
     pub artigos: Vec<String>,
     pub protegidos: Vec<String>,
     pub anexos: Vec<Anexo>,
+    /// O que vem dos workspaces do projeto e também vale aqui (só leitura).
+    pub herdados: Vec<ConstituicaoHerdada>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct ConstituicaoHerdada {
+    pub workspace: String,
+    pub artigos: Vec<String>,
+    pub protegidos: Vec<String>,
 }
 
 pub fn ler_constituicao(projeto: &Path) -> VisaoConstituicao {
@@ -911,6 +1045,10 @@ pub fn ler_constituicao(projeto: &Path) -> VisaoConstituicao {
     let texto = if existe { armazem::ler_ou_vazio(&caminho) } else { MODELO_CONSTITUICAO.to_string() };
     let c = constituicao::analisar(&texto);
     VisaoConstituicao {
+        herdados: workspace::constituicoes_do_projeto(projeto)
+            .into_iter()
+            .map(|(workspace, c)| ConstituicaoHerdada { workspace, artigos: c.artigos, protegidos: c.protegidos })
+            .collect(),
         fixos: constituicao::ARTIGOS_FIXOS
             .iter()
             .map(|(id, texto, garantido)| ArtigoFixo { id: id.to_string(), texto: texto.to_string(), garantido: *garantido })
@@ -999,11 +1137,11 @@ pub fn pasta_dados(projeto: &Path, task_id: Option<&str>) -> Resultado<PathBuf> 
 // Equipe e configuração
 // ---------------------------------------------------------------------------
 
-pub fn listar_equipe(projeto: &Path) -> Vec<VisaoFuncionario> {
+pub fn listar_equipe(projeto: &Path) -> Vec<VisaoAgente> {
     let config = armazem::ler_config(projeto);
     equipe::EQUIPE
         .iter()
-        .map(|p| VisaoFuncionario {
+        .map(|p| VisaoAgente {
             papel: p.papel,
             nome: p.nome.into(),
             descricao: p.descricao.into(),
@@ -1026,7 +1164,7 @@ pub fn personalizar_skill(projeto: &Path, papel: Papel) -> Resultado<PathBuf> {
     Ok(caminho)
 }
 
-/// Apaga a skill personalizada: o funcionário volta a usar a padrão.
+/// Apaga a skill personalizada: o agente volta a usar a padrão.
 pub fn restaurar_skill(projeto: &Path, papel: Papel) -> Resultado<()> {
     let caminho = armazem::arquivo_skill(projeto, equipe::perfil(papel).skill);
     if caminho.exists() {
@@ -1127,7 +1265,7 @@ mod testes {
     fn memoria_so_na_etapa_concluida() {
         let p = ProjetoTeste::novo("memoria");
         let id = criar_task(&p.0, "X").unwrap().task.id;
-        let item = ItemMemoria { tipo: crate::modelo::TipoMemoria::Decisao, titulo: "T".into(), texto: "x".into(), motivo: String::new() };
+        let item = ItemMemoria { tipo: crate::modelo::TipoMemoria::Decisao, titulo: "T".into(), texto: "x".into(), motivo: String::new(), destino: String::new() };
         assert!(gravar_memoria(&p.0, &id, std::slice::from_ref(&item)).is_err());
         let mut t = armazem::ler_task(&p.0, &id).unwrap();
         t.etapa = Etapa::Concluida;
@@ -1144,7 +1282,7 @@ mod testes {
     fn especificador_de_verdade() {
         let p = ProjetoTeste::novo("claude");
         let mut config = armazem::ler_config(&p.0);
-        config.equipe.insert(Papel::Especificador, crate::modelo::ConfigFuncionario { modelo: "haiku".into(), ..Default::default() });
+        config.equipe.insert(Papel::Especificador, crate::modelo::ConfigAgente { modelo: "haiku".into(), ..Default::default() });
         armazem::gravar_config(&p.0, &config).unwrap();
         let id = criar_task(&p.0, "Somar dois números").unwrap().task.id;
         salvar_spec(&p.0, &id, "# Somar dois números\n\n## Objetivo\nUma função soma(a, b) que devolve a soma.\n\n## Critérios de aceite\n- CA-01: soma rápida\n").unwrap();
@@ -1190,7 +1328,7 @@ mod testes {
     }
 
     #[test]
-    fn anexo_da_constituicao_chega_ao_prompt_de_todo_funcionario() {
+    fn anexo_da_constituicao_chega_ao_prompt_de_todo_agente() {
         let p = ProjetoTeste::novo("anexos");
         anexar_na_constituicao(&p.0, "api.md", "Q09OVEVVRE8=").unwrap(); // "CONTEUDO"
         let c = descrever_anexo(&p.0, "api.md", "ao mexer em endpoints").unwrap();
@@ -1214,7 +1352,7 @@ mod testes {
         const SEGREDO: &str = "tk-9f8e7d6c5b4a";
         let p = ProjetoTeste::novo("segredo");
         let mut config = armazem::ler_config(&p.0);
-        config.equipe.insert(Papel::Qa, crate::modelo::ConfigFuncionario { modelo: "haiku".into(), ..Default::default() });
+        config.equipe.insert(Papel::Qa, crate::modelo::ConfigAgente { modelo: "haiku".into(), ..Default::default() });
         armazem::gravar_config(&p.0, &config).unwrap();
         salvar_ambiente(&p.0, None, &format!("TFL_TOKEN={SEGREDO}\n")).unwrap();
         let id = criar_task(&p.0, "Token disponível").unwrap().task.id;
@@ -1240,14 +1378,14 @@ mod testes {
     }
 
     #[test]
-    fn previa_do_prompt_junta_artigos_e_conceitos_do_funcionario() {
+    fn previa_do_prompt_junta_artigos_e_conceitos_do_agente() {
         let p = ProjetoTeste::novo("previa");
         let dir_app = p.0.join("app");
         biblioteca::adicionar_exemplo(&dir_app, "tdd").unwrap();
         let mut config = armazem::ler_config(&p.0);
         config.equipe.insert(
             Papel::Desenvolvedor,
-            crate::modelo::ConfigFuncionario { artigos: vec!["Nunca use unwrap fora dos testes.".into()], conceitos: vec!["tdd".into(), "sumiu".into()], ..Default::default() },
+            crate::modelo::ConfigAgente { artigos: vec!["Nunca use unwrap fora dos testes.".into()], conceitos: vec!["tdd".into(), "sumiu".into()], ..Default::default() },
         );
         armazem::gravar_config(&p.0, &config).unwrap();
         let previa = previa_prompt(&p.0, &dir_app, Papel::Desenvolvedor);
@@ -1255,10 +1393,10 @@ mod testes {
         assert!(previa.texto.contains("vermelho, verde, refatorar"));
         assert_eq!(previa.conceitos_faltando, vec!["sumiu"]);
         assert!(previa.partes.iter().any(|p| p.nome == "Conceitos" && p.tokens > 0));
-        // Ordem de autoridade: Constituição do projeto antes da do funcionário, conceitos no fim.
+        // Ordem de autoridade: Constituição do projeto antes da do agente, conceitos no fim.
         let (c, d, k) = (previa.texto.find("**F1.**").unwrap(), previa.texto.find("**DEV1.**").unwrap(), previa.texto.find("# Conceitos").unwrap());
         assert!(c < d && d < k);
-        // Outro funcionário não recebe nada disso.
+        // Outro agente não recebe nada disso.
         assert!(!previa_prompt(&p.0, &dir_app, Papel::Qa).texto.contains("DEV1"));
     }
 
@@ -1281,6 +1419,87 @@ mod testes {
         assert!(!aviso.ok && aviso.detalhe.contains("api"));
         let v = salvar_spec(&p.0, &id, "## Critérios de aceite\n- CA-01: Dado x, então y\n## Plano\nMudar o front e a API (CA-01).\n").unwrap();
         assert!(v.gate.checagens.iter().find(|c| c.descricao.contains("todos os projetos")).unwrap().ok);
+    }
+
+    /// Um workspace de teste, apagado no fim (Drop), com os projetos dados.
+    struct WorkspaceTeste(PathBuf);
+    impl WorkspaceTeste {
+        fn novo(nome: &str, projetos: &[&Path]) -> Self {
+            let lista: Vec<ProjetoDaTask> = projetos.iter().map(|p| ProjetoDaTask { pasta: p.display().to_string(), papel: String::new() }).collect();
+            WorkspaceTeste(workspace::criar(nome, &lista).unwrap())
+        }
+    }
+    impl Drop for WorkspaceTeste {
+        fn drop(&mut self) {
+            let _ = workspace::apagar(&self.0);
+        }
+    }
+
+    #[test]
+    fn task_de_workspace_olha_os_projetos_e_nao_a_pasta_dele() {
+        let (api, app) = (ProjetoTeste::novo("ws-api"), ProjetoTeste::novo("ws-app"));
+        for (p, comando) in [(&api, "exit 0"), (&app, "exit 3")] {
+            armazem::gravar_config(&p.0, &ConfigProjeto { comando_teste: comando.into(), ..Default::default() }).unwrap();
+        }
+        let w = WorkspaceTeste::novo("Fluxo do workspace", &[&api.0, &app.0]);
+        armazem::gravar(&armazem::arquivo_constituicao(&w.0), "## Artigos\n- Toda rota tem versão.\n\n## Arquivos protegidos\n- infra/**\n").unwrap();
+
+        // Nasce com todos os projetos, e não dá para ficar sem nenhum.
+        let v = criar_task(&w.0, "Frete grátis").unwrap();
+        let id = v.task.id.clone();
+        assert_eq!(v.projetos.len(), 2);
+        assert!(v.comando_teste.contains("exit 0 · ") && v.comando_teste.ends_with("exit 3"), "{}", v.comando_teste);
+        assert!(definir_projetos_da_task(&w.0, &id, vec![]).is_err());
+
+        // Cada agente sabe que o código está nos projetos e recebe as regras de cada um.
+        let membros = multiprojeto::membros(&w.0, &armazem::ler_task(&w.0, &id).unwrap());
+        let bloco = multiprojeto::bloco_para_prompt(&membros);
+        assert!(bloco.contains("workspace **Fluxo do workspace**") && !bloco.contains("mais de um projeto"), "{bloco}");
+        // O CLI bloqueia o protegido do workspace dentro de cada projeto, e a pasta do workspace inteira.
+        let bloqueios = multiprojeto::bloqueios_fora_do_principal(&membros);
+        assert!(bloqueios.iter().any(|b| b.starts_with("Edit(//") && b.ends_with("/infra/**)")), "{bloqueios:?}");
+        assert!(bloqueios.contains(&format!("Edit(/{}/**)", w.0.display())), "{bloqueios:?}");
+
+        // Sem Git em nenhum projeto, a revisão avisa em vez de achar que nada mudou.
+        assert!(multiprojeto::diff_combinado(&membros, 1000).is_err_and(|e| e.to_string().contains("Nenhum projeto da task")));
+
+        // A verificação roda o teste de cada projeto.
+        let v = rodar_verificacao(&w.0, &id, |_| {}).unwrap();
+        let r = v.task.verificacao.unwrap();
+        assert!(!r.ok && r.saida.contains("ws-api") && r.saida.contains("ws-app"), "{}", r.saida);
+
+        // E a memória pode ir para um projeto só ou para o workspace.
+        let mut t = armazem::ler_task(&w.0, &id).unwrap();
+        t.etapa = Etapa::Concluida;
+        armazem::gravar_task(&w.0, &t).unwrap();
+        let item = |titulo: &str, destino: String| ItemMemoria { tipo: crate::modelo::TipoMemoria::Decisao, titulo: titulo.into(), texto: "x".into(), motivo: String::new(), destino };
+        assert!(gravar_memoria(&w.0, &id, &[item("Fora", std::env::temp_dir().display().to_string())]).is_err());
+        gravar_memoria(&w.0, &id, &[item("Comum", String::new()), item("Só da API", api.0.display().to_string())]).unwrap();
+        let da_api = armazem::ler_ou_vazio(&armazem::arquivo_decisoes(&api.0));
+        assert!(da_api.contains("Só da API") && da_api.contains("(Fluxo do workspace)") && !da_api.contains("Comum"));
+        assert!(workspace::decisoes_em_vigor(&app.0).contains("Comum (workspace Fluxo do workspace)"), "o que é do workspace vale no app");
+        assert!(!workspace::decisoes_em_vigor(&app.0).contains("Só da API"));
+    }
+
+    #[test]
+    fn projeto_cumpre_a_constituicao_do_workspace() {
+        let p = ProjetoTeste::novo("ws-membro");
+        let git_teste = |args: &[&str]| std::process::Command::new("git").args(args).current_dir(&p.0).output().expect("git instalado");
+        git_teste(&["init", "-q"]);
+        std::fs::create_dir_all(p.0.join("infra")).unwrap();
+        std::fs::write(p.0.join("infra/main.tf"), "x").unwrap();
+        let w = WorkspaceTeste::novo("Regras", &[&p.0]);
+        armazem::gravar(&armazem::arquivo_constituicao(&w.0), "## Artigos\n- Toda rota tem versão.\n\n## Arquivos protegidos\n- infra/**\n").unwrap();
+
+        let id = criar_task(&p.0, "X").unwrap().task.id;
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        assert!(t.projetos.is_empty(), "a task continua só do projeto");
+        t.etapa = Etapa::Implementar;
+        armazem::gravar_task(&p.0, &t).unwrap();
+        let gate = abrir_task(&p.0, &id).unwrap().gate;
+        assert!(gate.checagens.iter().any(|c| !c.ok && c.detalhe.contains("infra/main.tf")), "{:?}", gate.checagens);
+        let prompt = previa_prompt(&p.0, &p.0, Papel::Planejador).texto;
+        assert!(prompt.contains("Toda rota tem versão. (workspace Regras)") && prompt.contains("`infra/**`"));
     }
 
     #[test]
@@ -1341,6 +1560,36 @@ mod testes {
     }
 
     #[test]
+    fn responder_perguntas_libera_o_gate_e_fica_na_spec_mesmo_com_proposta_antiga() {
+        let p = ProjetoTeste::novo("perguntas");
+        let id = criar_task(&p.0, "Exportar pedidos").unwrap().task.id;
+        salvar_spec(&p.0, &id, "# Exportar\n\n## Objetivo\nExportar.\n\n## Critérios de aceite\n- CA-01: Dado um pedido, quando exporto, então baixa o arquivo\n").unwrap();
+        // O Especificador respondeu: uma proposta e duas perguntas.
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.nova_pergunta(Papel::Especificador, "Em que formato?", "muda a biblioteca", vec!["CSV".into(), "Excel".into()]);
+        t.nova_pergunta(Papel::Especificador, "Quem pode exportar?", "", vec![]);
+        t.proposta = Some(Proposta::Spec { texto: "# Exportar pedidos\n\n## Objetivo\nBaixar os pedidos.\n\n## Critérios de aceite\n- CA-01: Dado um pedido, quando exporto, então baixa o arquivo\n".into(), mudancas: vec![] });
+        armazem::gravar_task(&p.0, &t).unwrap();
+        assert!(!abrir_task(&p.0, &id).unwrap().gate.passou, "espera as respostas");
+
+        let r = |id: &str, resposta: &str, delegar| RespostaPergunta { id: id.into(), resposta: resposta.into(), delegar };
+        assert!(responder_perguntas(&p.0, &id, &[r("Q1", "CSV", false), r("Q2", "  ", false)]).is_err(), "resposta vazia");
+        assert_eq!(armazem::ler_task(&p.0, &id).unwrap().perguntas_abertas(), 2, "uma inválida: nenhuma muda");
+        assert!(responder_perguntas(&p.0, &id, &[r("Q9", "x", false)]).is_err());
+
+        let v = responder_perguntas(&p.0, &id, &[r("Q1", "CSV", false), r("Q2", "", true)]).unwrap();
+        assert!(v.gate.passou, "{:?}", v.gate.checagens);
+        assert!(v.spec_md.contains("- [x] Em que formato? → CSV\n- [x] Quem pode exportar? → a critério do agente"));
+
+        // Aplicar a proposta (escrita antes das respostas) não as perde.
+        let v = aplicar_proposta(&p.0, &id).unwrap();
+        assert!(v.spec_md.contains("Baixar os pedidos.") && v.spec_md.contains("Em que formato? → CSV"));
+        // Mudar de ideia troca a resposta, na mesma linha.
+        let v = responder_perguntas(&p.0, &id, &[r("Q1", "Excel", false)]).unwrap();
+        assert!(v.spec_md.contains("Em que formato? → Excel") && !v.spec_md.contains("→ CSV"));
+    }
+
+    #[test]
     fn intervencao_vai_para_a_spec_e_para_o_prompt() {
         let p = ProjetoTeste::novo("intervir");
         let id = criar_task(&p.0, "X").unwrap().task.id;
@@ -1375,7 +1624,7 @@ mod testes {
         std::fs::write(p.0.join("index.html"), "<!doctype html><html><head><title>Loja</title></head><body><h1>Loja Exemplo</h1><p>3 produtos</p></body></html>").unwrap();
         let porta = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let mut config = armazem::ler_config(&p.0);
-        config.equipe.insert(Papel::Qa, crate::modelo::ConfigFuncionario { modelo: "haiku".into(), ..Default::default() });
+        config.equipe.insert(Papel::Qa, crate::modelo::ConfigAgente { modelo: "haiku".into(), ..Default::default() });
         config.qa_rodando = crate::modelo::QaRodando {
             comando: format!("python -m http.server {porta} --bind 127.0.0.1"),
             url: format!("http://127.0.0.1:{porta}/"),

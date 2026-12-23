@@ -48,7 +48,7 @@ function frasesDoTypeScript() {
 
 // --- Rust: as mensagens que chegam à tela ------------------------------------------
 
-/** Arquivos cujo texto vai para os funcionários de IA (não para a tela): ficam de fora. */
+/** Arquivos cujo texto vai para os agentes de IA (não para a tela): ficam de fora. */
 const RUST_DE_FORA = new Set(["prompts.rs", "relatorio.rs", "i18n.rs"]);
 
 /** Modelos sem letras que a tela precisa (só traduzem as partes: "QA → Concluída."). */

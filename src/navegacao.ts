@@ -2,12 +2,12 @@
  * Voltar e avançar entre as telas, como num navegador: ‹ › na barra de título,
  * Alt+← / Alt+→ e os botões laterais do mouse.
  *
- * Cada mudança de lugar (tela, projeto, task, funcionário ou etapa aberta para
+ * Cada mudança de lugar (tela, projeto, task, agente ou etapa aberta para
  * ver) entra numa pilha. Voltar e avançar reabrem o lugar lendo do disco de
  * novo (a task pode ter mudado desde então), sem empilhar outra vez.
  */
 
-import { abrirFuncionario, abrirProjeto, abrirTask, irPara, verEtapa } from "./acoes.js";
+import { abrirAgente, abrirProjeto, abrirTask, irPara, verEtapa } from "./acoes.js";
 import { definir, estado, type Tela } from "./estado.js";
 import type { Etapa, Papel } from "./tipos.js";
 
@@ -16,7 +16,7 @@ interface Lugar {
   tela: Tela;
   pasta: string | null;
   taskId: string | null;
-  funcionario: Papel | null;
+  agente: Papel | null;
   /** Etapa aberta para ver (só na tela da task). */
   etapa: Etapa | null;
 }
@@ -33,12 +33,12 @@ function lugarAtual(): Lugar {
     tela: estado.tela,
     pasta: estado.projeto?.pasta ?? null,
     taskId: naTask ? estado.visao?.task.id ?? null : null,
-    funcionario: estado.tela === "funcionario" ? estado.funcionario : null,
+    agente: estado.tela === "agente" ? estado.agente : null,
     etapa: naTask ? estado.etapaVista?.task.etapa ?? null : null,
   };
 }
 
-const chave = (l: Lugar): string => [l.tela, l.pasta, l.taskId, l.funcionario, l.etapa].join("|");
+const chave = (l: Lugar): string => [l.tela, l.pasta, l.taskId, l.agente, l.etapa].join("|");
 
 /** Anota o lugar atual. O main.ts chama a cada mudança de estado. */
 export function anotarLugar(): void {
@@ -73,11 +73,11 @@ async function irParaIndice(i: number): Promise<void> {
     if (l.tela === "task" && l.taskId) {
       await abrirTask(l.taskId);
       if (l.etapa) await verEtapa(l.etapa);
-    } else if (l.tela === "funcionario" && l.funcionario) {
-      abrirFuncionario(l.funcionario);
+    } else if (l.tela === "agente" && l.agente) {
+      abrirAgente(l.agente);
     } else if (l.tela === "inicio") {
       definir({ tela: "inicio", visao: null, etapaVista: null });
-    } else if (l.tela !== "task" && l.tela !== "funcionario") {
+    } else if (l.tela !== "task" && l.tela !== "agente") {
       irPara(l.tela);
     }
   } finally {

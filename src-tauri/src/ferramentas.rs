@@ -1,4 +1,4 @@
-//! As ferramentas de IA que um funcionário pode usar, e o que cada uma garante.
+//! As ferramentas de IA que um agente pode usar, e o que cada uma garante.
 //!
 //! | Ferramenta | Resposta | Custo | Bloqueios da Constituição | Ambiente |
 //! |---|---|---|---|---|

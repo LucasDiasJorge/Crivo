@@ -7,9 +7,10 @@
  * `case` aqui (e a etapa no enum `Etapa` do Rust).
  */
 
-import { avancar, clicarEtapa, desativarNota, intervir, novaPendencia, resolverPendencia, rotuloAvancar, rotuloVoltar, voltar, voltarPara } from "../acoes.js";
+import { avancar, clicarEtapa, desativarNota, intervir, novaPendencia, resolverPendencia, responderPerguntas, rotuloAvancar, rotuloVoltar, voltar, voltarPara } from "../acoes.js";
 import { barraEtapas } from "../componentes/etapas.js";
 import { faixaPendencias } from "../componentes/pendencias.js";
+import { cartaoPerguntas } from "../componentes/perguntas.js";
 import { barraProjetos } from "../componentes/projetos-task.js";
 import { custo, h, tokens } from "../dom.js";
 import { definir, estado } from "../estado.js";
@@ -63,6 +64,7 @@ export function desenharTask(): HTMLElement {
     }),
     barraProjetos(v),
     faixaPendencias(v, { intervir, novaPendencia, resolver: resolverPendencia, tirarNota: desativarNota }, estado.executando !== null),
+    cartaoPerguntas(v, { responder: (r, continuar) => void responderPerguntas(r, continuar), nomeDoAgente: (papel) => estado.equipe.find((f) => f.papel === papel)?.nome ?? papel }, estado.executando !== null),
     vista
       ? // Só leitura: o <fieldset disabled> desliga todos os botões e campos de dentro.
         h("fieldset", { class: "somente-leitura", disabled: true }, painelDaEtapa(vista))

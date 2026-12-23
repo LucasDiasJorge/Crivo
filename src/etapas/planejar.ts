@@ -5,7 +5,7 @@
 
 import { adiarChecagem, aprovarPlano } from "../acoes.js";
 import { editorSpec } from "../componentes/editor.js";
-import { cartaoFuncionario } from "../componentes/funcionario.js";
+import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";
 import { cartaoProposta } from "../componentes/proposta.js";
 import { h } from "../dom.js";
@@ -37,7 +37,7 @@ export function desenharPlanejar(v: VisaoTask): HTMLElement {
         h("label", { class: "marcar" }, aprovar, t("Li o plano e aprovo")),
         h("p", { class: "pequeno-texto" }, t("Se o plano mudar depois, a aprovação cai sozinha.")),
       ),
-      cartaoFuncionario({
+      cartaoAgente({
         papel: "planejador",
         acao: "planejar",
         rotulo: t("Pedir plano ao Planejador"),

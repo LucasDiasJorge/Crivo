@@ -71,7 +71,7 @@ pub struct Aparencia {
     pub tema: Tema,
     pub modo: Modo,
     pub efeito: Efeito,
-    /// O idioma da tela e das respostas dos funcionários (i18n.rs).
+    /// O idioma da tela e das respostas dos agentes (i18n.rs).
     pub idioma: crate::i18n::Idioma,
 }
 

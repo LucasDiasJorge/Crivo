@@ -1,4 +1,4 @@
-//! GitHub Copilot como ferramenta de um funcionário: a CLI e o chat do VS Code.
+//! GitHub Copilot como ferramenta de um agente: a CLI e o chat do VS Code.
 //!
 //! O Copilot não tem resposta por JSON Schema nem relatório de custo. O app pede
 //! a resposta no formato do schema e a lê de um jeito que cada um permite:
@@ -28,6 +28,7 @@ use crate::claude::{Pedido, Saida};
 use crate::erro::Resultado;
 use crate::processo::sem_janela;
 use crate::regra;
+use crate::workspace;
 
 /// Quanto tempo esperar o chat do VS Code responder.
 const ESPERA_MAXIMA_VSCODE: Duration = Duration::from_secs(2 * 60 * 60);
@@ -273,13 +274,30 @@ pub fn espera_atual() -> Option<EsperaVsCode> {
     espera().clone()
 }
 
+/// O que o VS Code abre: a pasta do projeto ou o `.code-workspace` (com todos os projetos).
+fn alvo_no_vscode(pasta: &Path) -> PathBuf {
+    if workspace::eh_workspace(pasta) {
+        workspace::arquivo_vscode(pasta)
+    } else {
+        pasta.to_path_buf()
+    }
+}
+
+/// Abre um projeto ou um workspace no VS Code.
+pub fn abrir_pasta_no_vscode(pasta: &Path) -> Resultado<()> {
+    let mut c = localizar_vscode()?.comando();
+    c.arg(alvo_no_vscode(pasta));
+    sem_janela(&mut c).status().map_err(|e| regra!("Não consegui abrir o VS Code: {e}"))?;
+    Ok(())
+}
+
 /// Abre (ou traz para a frente) a janela do VS Code com o projeto e manda o
 /// pedido ao chat, em modo agente. O texto vai pela entrada padrão (o `-` no
 /// fim): é longo e tem quebras de linha, não cabe na linha de comando.
 fn mandar_ao_chat(pasta: &Path, prompt: &str) -> Resultado<()> {
     let code = localizar_vscode()?;
     let mut abrir = code.comando();
-    abrir.arg(pasta);
+    abrir.arg(alvo_no_vscode(pasta));
     let _ = sem_janela(&mut abrir).status();
     std::thread::sleep(Duration::from_millis(1500));
 
@@ -311,7 +329,7 @@ pub fn abrir_no_vscode(pedido: bool) -> Resultado<()> {
     if pedido {
         c.args(["-r", &Path::new(&e.pasta).join(&e.arquivo_pedido).display().to_string()]);
     } else {
-        c.arg(&e.pasta);
+        c.arg(alvo_no_vscode(Path::new(&e.pasta)));
     }
     sem_janela(&mut c).status().map_err(|e| regra!("Não consegui abrir o VS Code: {e}"))?;
     Ok(())
@@ -331,11 +349,13 @@ pub fn executar_vscode(p: Pedido, arquivo: &Path, deve_parar: impl Fn() -> bool,
     localizar_vscode()?;
     let _ = std::fs::remove_file(arquivo); // uma resposta velha não pode valer
     let relativo = |caminho: &Path| caminho.strip_prefix(&p.pasta).unwrap_or(caminho).display().to_string().replace('\\', "/");
+    // Com várias pastas abertas, um caminho relativo não diz em qual: vai o inteiro.
+    let para_o_chat = |caminho: &Path| if workspace::eh_workspace(&p.pasta) { caminho.display().to_string() } else { relativo(caminho) };
     let prompt = prompt_completo(
         &p,
         &format!(
             "Ao terminar, grave a resposta JSON no arquivo `{}` (exceção ao artigo F5: é o único arquivo da .memoria que você pode criar). O Crivo está esperando esse arquivo. Não escreva mais nada nele.",
-            relativo(arquivo)
+            para_o_chat(arquivo)
         ),
     );
     // O pedido também vai para um arquivo ao lado: dá para abrir no VS Code e

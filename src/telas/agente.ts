@@ -1,5 +1,5 @@
 /**
- * Tela de um funcionário: a "constituição" dele (artigos que só ele cumpre), os
+ * Tela de um agente: a "constituição" dele (artigos que só ele cumpre), os
  * conceitos da biblioteca que ele aplica e a prévia do prompt de sistema que ele
  * vai receber, com o tamanho de cada parte (o custo em tokens de cada escolha).
  *
@@ -12,12 +12,13 @@ import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { h, trocar } from "../dom.js";
 import { estado, pastaAtual } from "../estado.js";
-import type { Conceito, ConfigProjeto, Papel, PromptMontado, VisaoFuncionario } from "../tipos.js";
+import type { Conceito, ConfigProjeto, Papel, PromptMontado, VisaoAgente } from "../tipos.js";
 import { personalizar, restaurar } from "./equipe.js";
 import { localDoIdioma, t, traduzir } from "../i18n.js";
 
 /** Exemplos de artigo por papel, para o campo vazio dar uma ideia. */
 const EXEMPLOS_DE_ARTIGO: Record<Papel, string> = {
+  entrevistador: t("Sempre pergunte o que acontece com os dados que já existem."),
   especificador: t("Todo critério traz um exemplo com valores concretos."),
   planejador: t("Todo plano diz qual teste será escrito primeiro."),
   desenvolvedor: t("Escreva o teste antes do código e mostre-o falhando.\nSem unwrap() ou expect() fora dos testes."),
@@ -28,9 +29,9 @@ const EXEMPLOS_DE_ARTIGO: Record<Papel, string> = {
   analista: t("Todo fluxo que mexe com dinheiro tem um passo de risco."),
 };
 
-export function desenharFuncionario(): HTMLElement {
-  const f = estado.equipe.find((x) => x.papel === estado.funcionario);
-  if (!f || !estado.projeto) return h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Funcionário não encontrado.")));
+export function desenharAgente(): HTMLElement {
+  const f = estado.equipe.find((x) => x.papel === estado.agente);
+  if (!f || !estado.projeto) return h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Agente não encontrado.")));
   const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Carregando…")));
   // A biblioteca e a prévia vêm do Rust; a tela aparece quando as duas chegam.
   Promise.all([api.listarBiblioteca(), api.previaPrompt(pastaAtual(), f.papel)])
@@ -39,7 +40,7 @@ export function desenharFuncionario(): HTMLElement {
   return pagina;
 }
 
-function conteudo(f: VisaoFuncionario, biblioteca: Conceito[], previaInicial: PromptMontado): HTMLElement[] {
+function conteudo(f: VisaoAgente, biblioteca: Conceito[], previaInicial: PromptMontado): HTMLElement[] {
   // O rascunho desta tela: só vai para o projeto.json no "Salvar".
   let conceitos = [...f.config.conceitos];
   const artigos = h("textarea", {
@@ -145,7 +146,7 @@ function conteudo(f: VisaoFuncionario, biblioteca: Conceito[], previaInicial: Pr
     h(
       "header",
       { class: "cabecalho" },
-      h("span", { class: "rotulo" }, t("Funcionário")),
+      h("span", { class: "rotulo" }, t("Agente")),
       h("h1", null, traduzir(f.nome)),
       h("p", { class: "suave-texto" }, traduzir(f.descricao)),
       h(

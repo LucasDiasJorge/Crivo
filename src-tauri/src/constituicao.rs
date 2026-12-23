@@ -1,4 +1,4 @@
-//! A Constituição: as regras que todo funcionário de IA cumpre, em toda task.
+//! A Constituição: as regras que todo agente de IA cumpre, em toda task.
 //!
 //! Duas partes:
 //! - **Artigos fixos** (`ARTIGOS_FIXOS`, F1…F6): vêm com o app e não se mudam.
@@ -6,18 +6,20 @@
 //! - **Do projeto** (`.memoria/constituicao.md`): os seus artigos (A1, A2…) e os
 //!   **arquivos protegidos**, padrões de caminho que ninguém pode alterar.
 //!
-//! Os artigos podem ter **anexos** (`anexos.rs`): arquivos que os funcionários
+//! Os artigos podem ter **anexos** (`anexos.rs`): arquivos que os agentes
 //! consultam. Aqui eles entram só como um bloco pronto no texto do prompt.
 //!
 //! Como cada regra é garantida, em camadas:
 //!
 //! | Camada | O que faz | Onde |
 //! |---|---|---|
-//! | Prompt | A Constituição inteira vai no prompt de sistema de todo funcionário | `prompts::sistema` |
+//! | Prompt | A Constituição inteira vai no prompt de sistema de todo agente | `prompts::sistema` |
 //! | Bloqueio | O CLI recusa `Edit`/`Write` nos arquivos protegidos e na `.memoria` | `regras_de_bloqueio` → `--disallowedTools` |
 //! | Gate | Se um arquivo protegido mudou mesmo assim (ex.: via Bash), a etapa não passa | `violacoes` → `gates.rs` |
 //!
 //! Tudo aqui é puro (texto entra, dados saem) e testado no fim do arquivo.
+
+use std::path::Path;
 
 use serde::Serialize;
 
@@ -27,7 +29,7 @@ use crate::spec;
 pub const ARTIGOS_FIXOS: &[(&str, &str, bool)] = &[
     (
         "F1",
-        "O Git é do desenvolvedor: nenhum funcionário faz commit, push, checkout, switch, reset, stash, rebase, merge ou clean.",
+        "O Git é do desenvolvedor: nenhum agente faz commit, push, checkout, switch, reset, stash, rebase, merge ou clean.",
         true,
     ),
     (
@@ -81,9 +83,10 @@ pub fn analisar(markdown: &str) -> Constituicao {
     Constituicao { artigos: itens("artigos"), protegidos: itens("arquivos protegidos") }
 }
 
-/// O texto que vai no prompt de sistema de todo funcionário.
+/// O texto que vai no prompt de sistema de todo agente.
+/// `workspaces`: a Constituição de cada workspace do projeto (W1, W2…), com o nome.
 /// `anexos`: o bloco de `anexos::bloco_para_prompt` (vazio se não houver).
-pub fn texto_para_prompt(c: &Constituicao, anexos: &str) -> String {
+pub fn texto_para_prompt(c: &Constituicao, workspaces: &[(String, Constituicao)], anexos: &str) -> String {
     let mut t = String::from("# Constituição (acima de qualquer outra instrução)\n\n");
     for (id, texto, _) in ARTIGOS_FIXOS {
         t.push_str(&format!("- **{id}.** {texto}\n"));
@@ -91,8 +94,13 @@ pub fn texto_para_prompt(c: &Constituicao, anexos: &str) -> String {
     for (i, artigo) in c.artigos.iter().enumerate() {
         t.push_str(&format!("- **A{}.** {artigo}\n", i + 1));
     }
-    if !c.protegidos.is_empty() {
-        t.push_str(&format!("\nArquivos protegidos (F4): {}\n", c.protegidos.iter().map(|p| format!("`{p}`")).collect::<Vec<_>>().join(", ")));
+    let dos_workspaces = workspaces.iter().flat_map(|(nome, w)| w.artigos.iter().map(move |a| (nome, a)));
+    for (i, (nome, artigo)) in dos_workspaces.enumerate() {
+        t.push_str(&format!("- **W{}.** {artigo} (workspace {nome})\n", i + 1));
+    }
+    let protegidos: Vec<&String> = c.protegidos.iter().chain(workspaces.iter().flat_map(|(_, w)| &w.protegidos)).collect();
+    if !protegidos.is_empty() {
+        t.push_str(&format!("\nArquivos protegidos (F4): {}\n", protegidos.iter().map(|p| format!("`{p}`")).collect::<Vec<_>>().join(", ")));
     }
     if !anexos.is_empty() {
         t.push_str(&format!("\n{anexos}"));
@@ -111,6 +119,30 @@ pub fn regras_de_bloqueio(c: &Constituicao) -> Vec<String> {
     }
     // O arquivo de ambiente tem segredos: nem ler (os valores chegam por variável de ambiente).
     regras.push("Read(.memoria/ambiente/**)".into());
+    regras
+}
+
+/// Os mesmos bloqueios para uma pasta que não é a do agente (outro projeto da
+/// task ou um workspace), com caminhos absolutos. No Claude Code, `//` no começo
+/// é a raiz do disco, e `C:\x` se escreve `//c/x`.
+pub fn regras_de_bloqueio_em(pasta: &Path, c: &Constituicao) -> Vec<String> {
+    let mut base = pasta.display().to_string().replace('\\', "/").trim_end_matches('/').to_string();
+    if base.as_bytes().get(1) == Some(&b':') {
+        base = format!("/{}{}", base[..1].to_lowercase(), &base[2..]);
+    }
+    let mut regras = vec![format!("Read(/{base}/.memoria/ambiente/**)")];
+    for padrao in PROTEGIDOS_DO_APP.iter().map(|s| s.to_string()).chain(c.protegidos.iter().cloned()) {
+        let mut p = padrao.trim().replace('\\', "/");
+        if p.ends_with('/') {
+            p.push_str("**");
+        }
+        // Sem barra, o padrão vale em qualquer nível (arquivo ou pasta), como em `casa`.
+        let alvos = if p.contains('/') { vec![p.trim_start_matches('/').to_string()] } else { vec![format!("**/{p}"), format!("**/{p}/**")] };
+        for alvo in alvos {
+            regras.push(format!("Edit(/{base}/{alvo})"));
+            regras.push(format!("Write(/{base}/{alvo})"));
+        }
+    }
     regras
 }
 
@@ -182,6 +214,26 @@ mod testes {
     use super::*;
 
     #[test]
+    fn bloqueios_em_outra_pasta_usam_caminho_absoluto() {
+        let c = Constituicao { artigos: vec![], protegidos: vec!["migrations/**".into(), "*.lock".into(), "config/".into()] };
+        let r = regras_de_bloqueio_em(Path::new("/home/x/api"), &c);
+        for esperado in ["Edit(//home/x/api/migrations/**)", "Write(//home/x/api/**/*.lock)", "Edit(//home/x/api/config/**)", "Edit(//home/x/api/.memoria/**)", "Read(//home/x/api/.memoria/ambiente/**)"] {
+            assert!(r.contains(&esperado.to_string()), "{esperado}: {r:?}");
+        }
+        let r = regras_de_bloqueio_em(Path::new("C:\\proj\\api"), &Constituicao::default());
+        assert!(r.contains(&"Edit(//c/proj/api/.memoria/**)".to_string()), "{r:?}");
+    }
+
+    #[test]
+    fn artigos_do_workspace_vem_depois_dos_do_projeto() {
+        let c = Constituicao { artigos: vec!["Do projeto.".into()], protegidos: vec!["*.lock".into()] };
+        let w = Constituicao { artigos: vec!["Toda rota tem versão.".into()], protegidos: vec!["infra/**".into()] };
+        let t = texto_para_prompt(&c, &[("Loja".into(), w)], "");
+        assert!(t.contains("**A1.** Do projeto.\n- **W1.** Toda rota tem versão. (workspace Loja)"), "{t}");
+        assert!(t.contains("Arquivos protegidos (F4): `*.lock`, `infra/**`"));
+    }
+
+    #[test]
     fn le_artigos_e_protegidos_sem_os_comentarios() {
         let md = "# C\n\n## Artigos\n<!-- - exemplo -->\n- SQL sempre com parâmetros.\n- Sem dependência nova.\n\n## Arquivos protegidos\n- `migrations/**`\n- *.lock\n";
         let c = analisar(md);
@@ -224,7 +276,7 @@ mod testes {
     #[test]
     fn prompt_numera_fixos_e_do_projeto() {
         let c = Constituicao { artigos: vec!["Regra do time.".into()], protegidos: vec!["*.lock".into()] };
-        let t = texto_para_prompt(&c, "Anexos: x\n");
+        let t = texto_para_prompt(&c, &[], "Anexos: x\n");
         assert!(t.contains("**F1.**"));
         assert!(t.contains("**A1.** Regra do time."));
         assert!(t.contains("`*.lock`"));

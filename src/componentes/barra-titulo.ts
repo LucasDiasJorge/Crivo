@@ -63,14 +63,14 @@ export function desenharBarraTitulo(): void {
   const barra = porId("barra-titulo");
   const noApp = Boolean(window.__TAURI__);
 
-  // Onde você está: projeto › tela (› task ou funcionário).
+  // Onde você está: projeto › tela (› task ou agente).
   const trilha: (HTMLElement | string)[] = [];
   if (estado.projeto) trilha.push(h("span", null, estado.projeto.nome));
-  const funcionario = estado.equipe.find((f) => f.papel === estado.funcionario);
+  const agente = estado.equipe.find((f) => f.papel === estado.agente);
   const pedacos: Partial<Record<typeof estado.tela, string[]>> = {
     task: estado.visao ? [estado.visao.task.titulo] : [],
     equipe: [t("Equipe e configuração")],
-    funcionario: [t("Equipe"), traduzir(funcionario?.nome ?? "")],
+    agente: [t("Equipe"), traduzir(agente?.nome ?? "")],
     constituicao: [t("Constituição")],
     ambiente: [t("Ambiente e dados de teste")],
     biblioteca: [t("Biblioteca de conceitos")],
