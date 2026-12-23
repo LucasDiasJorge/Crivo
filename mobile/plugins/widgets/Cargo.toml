@@ -4,7 +4,7 @@
 # plugin que declara `links` e `android_path` (veja build.rs).
 [package]
 name = "tauri-plugin-crivo-widgets"
-version = "1.0.3"
+version = "1.1.0"
 edition = "2021"
 links = "tauri-plugin-crivo-widgets"
 publish = false
