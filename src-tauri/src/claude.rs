@@ -11,7 +11,7 @@
 //! para mostrar o progresso ao vivo, e a última (`"type": "result"`) traz a
 //! resposta estruturada, o custo e os tokens.
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -19,7 +19,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 
 use crate::erro::Resultado;
-use crate::processo::sem_janela;
+use crate::processo::{ler_linhas, ler_tudo, sem_janela};
 use crate::regra;
 
 /// O pedido de uma execução. Montado em `fluxo.rs` a partir do perfil do agente.
@@ -182,26 +182,19 @@ pub fn executar(p: Pedido, ao_iniciar: impl FnOnce(u32), mut ao_progresso: impl 
 
     // O stderr é lido em outra thread: se o buffer dele enchesse enquanto lemos o
     // stdout, os dois processos travariam esperando um pelo outro.
-    let mut erro_padrao = filho.stderr.take();
-    let leitor_erro = std::thread::spawn(move || {
-        let mut s = String::new();
-        if let Some(e) = erro_padrao.as_mut() {
-            let _ = e.read_to_string(&mut s);
-        }
-        s
-    });
+    let erro_padrao = filho.stderr.take();
+    let leitor_erro = std::thread::spawn(move || erro_padrao.map(ler_tudo).unwrap_or_default());
 
     let mut saida: Option<Saida> = None;
     if let Some(stdout) = filho.stdout.take() {
-        for linha in BufReader::new(stdout).lines() {
-            let linha = linha?;
-            let Ok(evento) = serde_json::from_str::<Value>(&linha) else { continue };
+        ler_linhas(stdout, |linha| {
+            let Ok(evento) = serde_json::from_str::<Value>(&linha) else { return };
             if let Some(s) = ler_resultado(&evento) {
                 saida = Some(s);
             } else if let Some(frase) = descrever_evento(&evento) {
                 ao_progresso(frase);
             }
-        }
+        })?;
     }
 
     let status = filho.wait()?;

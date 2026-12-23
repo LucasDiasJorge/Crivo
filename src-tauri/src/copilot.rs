@@ -15,7 +15,7 @@
 //! Os comandos de Git proibidos viram `--deny-tool=shell(git …)` na CLI.
 //! Quem só lê também recebe `--deny-tool=write`.
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
@@ -26,7 +26,7 @@ use serde_json::Value;
 
 use crate::claude::{Pedido, Saida};
 use crate::erro::Resultado;
-use crate::processo::sem_janela;
+use crate::processo::{ler_linhas, ler_tudo, sem_janela};
 use crate::regra;
 use crate::workspace;
 
@@ -204,24 +204,19 @@ pub fn executar_cli(p: Pedido, ao_iniciar: impl FnOnce(u32), mut ao_progresso: i
     let mut filho = sem_janela(&mut cmd).spawn().map_err(|e| regra!("Não consegui iniciar o Copilot CLI: {e}"))?;
     ao_iniciar(filho.id());
 
-    let mut erro_padrao = filho.stderr.take();
-    let leitor_erro = std::thread::spawn(move || {
-        let mut s = String::new();
-        if let Some(e) = erro_padrao.as_mut() {
-            let _ = e.read_to_string(&mut s);
-        }
-        s
-    });
+    let erro_padrao = filho.stderr.take();
+    let leitor_erro = std::thread::spawn(move || erro_padrao.map(ler_tudo).unwrap_or_default());
     let mut saida_completa = String::new();
     if let Some(stdout) = filho.stdout.take() {
-        for linha in BufReader::new(stdout).lines().map_while(Result::ok) {
+        // Se a leitura falhar, fica o que já veio.
+        let _ = ler_linhas(stdout, |linha| {
             let t = linha.trim();
             if !t.is_empty() && !t.starts_with('{') && !t.starts_with('"') && !t.starts_with('}') {
                 ao_progresso(t.chars().take(140).collect());
             }
             saida_completa.push_str(&linha);
             saida_completa.push('\n');
-        }
+        });
     }
     let status = filho.wait()?;
     let stderr = leitor_erro.join().unwrap_or_default();

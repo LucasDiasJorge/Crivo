@@ -9,7 +9,6 @@
 //! ao Claude Code só na execução do QA, com perfil isolado (nunca o seu).
 
 use std::collections::VecDeque;
-use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::{mpsc, Arc, Mutex};
@@ -19,7 +18,7 @@ use serde_json::json;
 
 use crate::erro::Resultado;
 use crate::modelo::QaRodando;
-use crate::processo::{matar_arvore, sem_janela};
+use crate::processo::{ler_linhas, matar_arvore, sem_janela};
 use crate::regra;
 
 /// Quantas linhas da saída do projeto guardar (para explicar se ele cair).
@@ -81,13 +80,14 @@ pub fn subir(
         let lendo = lendo.clone();
         std::thread::spawn(move || {
             let _lendo = lendo;
-            for linha in BufReader::new(leitor).lines().map_while(Result::ok) {
+            // Se a leitura falhar, ficam as linhas que já vieram.
+            let _ = ler_linhas(leitor, |linha| {
                 let mut s = saida.lock().unwrap_or_else(|e| e.into_inner());
                 if s.len() == LINHAS_GUARDADAS {
                     s.pop_front();
                 }
                 s.push_back(linha);
-            }
+            });
         });
     }
     drop(lendo);
@@ -199,6 +199,18 @@ mod testes {
         let erro = subir(&std::env::temp_dir(), &cfg, &[], &|| false, &mut |_| {}).err().expect("deveria falhar");
         assert!(inicio.elapsed() < Duration::from_secs(15), "esperou o processo que ficou para trás: {:?}", inicio.elapsed());
         assert!(erro.to_string().contains("porta ocupada"), "{erro}");
+    }
+
+    /// O `printf` do `sh` escreve o byte solto (0xE3 é o "ã" do Latin-1). A leitura
+    /// em si é testada em todos os sistemas em `processo.rs`.
+    #[cfg(not(windows))]
+    #[test]
+    fn saida_que_nao_e_utf8_nao_esconde_o_resto() {
+        let comando = r"printf 'n\343o achei\nporta ocupada\n'; exit 3";
+        let cfg = QaRodando { comando: comando.into(), url: "http://127.0.0.1:9".into(), espera_segundos: 20, ..Default::default() };
+        let erro = subir(&std::env::temp_dir(), &cfg, &[], &|| false, &mut |_| {}).err().expect("deveria falhar");
+        let texto = erro.to_string();
+        assert!(texto.contains("n\u{FFFD}o achei\nporta ocupada"), "{texto}");
     }
 
     #[test]
