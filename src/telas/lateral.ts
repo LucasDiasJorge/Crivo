@@ -12,7 +12,7 @@
 
 import { abrirProjeto, abrirTask, escolherProjeto, irPara, novaTask } from "../acoes.js";
 import { abrirAparencia } from "../componentes/aparencia.js";
-import { avisoDeVersao } from "../componentes/atualizacao.js";
+import { avisoDeVersao, versaoDoApp } from "../componentes/atualizacao.js";
 import { abrirCelular } from "../componentes/celular.js";
 import { abrirOnboard } from "../componentes/onboard.js";
 import { abrirWidgets } from "../componentes/widgets.js";
@@ -59,7 +59,7 @@ export function desenharLateral(): Filho[] {
   );
 
   if (!projeto) {
-    return [h("div", { class: "lateral-grupo" }, item(t("Abrir projeto…"), false, escolherProjeto)), avisoDeVersao, rodape];
+    return [h("div", { class: "lateral-grupo" }, item(t("Abrir projeto…"), false, escolherProjeto)), avisoDeVersao, rodape, versaoDoApp];
   }
 
   const ativas = projeto.tasks.filter((item) => item.etapa !== "concluida");
@@ -140,6 +140,7 @@ export function desenharLateral(): Filho[] {
       : null,
     avisoDeVersao,
     rodape,
+    versaoDoApp,
   ];
 }
 

@@ -98,6 +98,7 @@ const LOCAIS = new Set([
   "verificar_atualizacao",
   "instalar_atualizacao",
   "abrir_pagina_da_versao",
+  "versao_app",
 ]);
 
 let outroPc: Promise<SituacaoOutroPc | null> | null = null;
@@ -151,6 +152,7 @@ export const api = {
   // Versão nova do app (atualizacao.rs)
   verificarAtualizacao: () => chamar<NovaVersao | null>("verificar_atualizacao"),
   instalarAtualizacao: () => chamar<void>("instalar_atualizacao"),
+  versaoApp: () => chamar<string>("versao_app"),
   abrirPaginaDaVersao: () => chamar<void>("abrir_pagina_da_versao"),
 
   // Projeto
