@@ -265,9 +265,19 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
 
 Na etapa **Concluída**, o histórico da task ocupa a largura toda: etapas, execuções de IA (custo, tokens, duração), rodadas de revisão e QA, pendências e intervenções, agrupados por dia. Filtros por tipo (com a contagem), ordem dos mais novos ou dos mais antigos e **Tela cheia**. O widget **Histórico geral** mostra o mesmo, de todas as tasks do projeto.
 
-## A spec formatada
+## Editar a spec (sem ver a sintaxe)
 
-O cartão da spec tem **Editar | Ver**: Ver mostra o Markdown formatado (títulos, listas, perguntas como ☐/☑, tabelas, código). Da Implementação em diante, a spec aparece num cartão recolhível "Spec da task", só para ler. As propostas do Especificador e do Planejador também aparecem formatadas. O leitor é `src/markdown.ts`: monta os elementos com `h()`, sem `innerHTML`, então um `.md` não consegue injetar nada na tela.
+O cartão da spec é **um documento só**: você lê e escreve no mesmo lugar, já formatado, com o gate ao lado. Salva sozinho enquanto você digita.
+
+- **+ Critério** e **+ Pergunta** acrescentam o item na seção certa, no formato que o gate reconhece (o critério já vem com o próximo número: `CA-04:`). **Enter** no fim de um critério cria o seguinte; Enter num item vazio sai da lista.
+- A barra tem texto, seção, subtítulo, negrito, itálico, código, listas, caixa de marcar, tabela (com + e − linha/coluna) e bloco de código. Clicar na caixa ☐ marca a pergunta como respondida.
+- `Ctrl+B`, `Ctrl+I`, `Ctrl+Z`/`Ctrl+Y`, `Ctrl+S`, `Tab`/`Shift+Tab` (nível da lista ou próxima célula), `Ctrl+Enter` (marca a caixa).
+- As orientações do modelo (os comentários `<!-- -->`) aparecem em cinza, só como ajuda.
+- Quem gosta de Markdown digita `- `, `## `, `[ ] `, `` `código` `` ou `**negrito**` e vê formatado na hora, ou troca para **Markdown** no topo do cartão e edita o arquivo como texto.
+
+**O arquivo continua sendo o mesmo `.md`**, e o que você não tocou não muda: cada bloco lembra o trecho de onde veio, e só o que foi editado é escrito de novo. A **Constituição** e a spec no celular (**Ver | Editar**) usam o mesmo editor.
+
+Da Implementação em diante, a spec aparece num cartão recolhível "Spec da task", só para ler. As propostas do Especificador e do Planejador também aparecem formatadas. Nada usa `innerHTML`: `src/markdown.ts` monta os elementos com `h()`, então um `.md` (ou um texto colado) não consegue injetar nada na tela.
 
 ## App do celular (Android)
 
@@ -419,6 +429,7 @@ src/            TypeScript da tela (compilado para ui/js/ pelo tsc)
   etapas/         um painel por etapa da task
   componentes/    peças reutilizáveis (gate, editor, painel de execução…) e o guia (onboard.ts)
   markdown.ts     o leitor de Markdown (spec formatada), usado também pelo celular
+  markdown-escrever.ts  o caminho de volta: do documento editado na tela para o .md
 ui/             o que a janela carrega: index.html, widget.html, styles/ (tokens, temas…),
                 i18n/ (en, es, de: os dicionários) e js/ (gerado)
 mobile/         o app Android (Tauri mobile): controle remoto do PC pelo Wi-Fi

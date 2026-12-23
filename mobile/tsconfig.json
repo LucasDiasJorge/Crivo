@@ -23,10 +23,13 @@
     "../src/tipos.ts",
     "../src/i18n.ts",
     "../src/markdown.ts",
+    "../src/markdown-escrever.ts",
     "../src/tema-inicial.ts",
     "../src/tauri.d.ts",
     "../src/componentes/avisos.ts",
     "../src/componentes/dialogo.ts",
+    "../src/componentes/editor-markdown.ts",
+    "../src/componentes/editor-visual.ts",
     "../src/componentes/gate.ts",
     "../src/componentes/etapas.ts",
     "../src/componentes/pendencias.ts"

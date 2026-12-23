@@ -317,3 +317,24 @@ dialog {
 .achado dl {
   grid-template-columns: 1fr;
 }
+
+/* O editor visual: a barra rola para o lado, numa linha só. */
+.barra-editor {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.barra-editor button {
+  height: 38px;
+  min-width: 38px;
+}
+
+.documento {
+  min-height: 50vh;
+  padding: var(--e3);
+  font-size: 16px;
+}
+
+.editor-markdown {
+  margin-top: var(--e3);
+}
