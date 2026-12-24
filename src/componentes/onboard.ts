@@ -49,6 +49,7 @@ const PASSOS: ReadonlyArray<Passo> = [
       { nome: t("Correção em um botão"), texto: t("Teste falhou, achado aceito ou critério reprovado: o Desenvolvedor recebe só o que precisa corrigir.") },
       { nome: t("Tabela de evidências"), texto: t("O QA testa cada critério de aceite e devolve a prova, em uma tabela pronta para o PR.") },
       { nome: t("Scripts do QA"), texto: t("O QA escreve um script para cada critério, e o app roda cada um duas vezes. Depois de uma correção, Rodar os scripts de novo, na etapa QA, confere tudo sem gastar tokens.") },
+      { nome: t("Scripts sob medida"), texto: t("Na etapa Concluída, peça um script ao Roteirista: um insert de configuração, um ajuste no banco. Você preenche os argumentos, simula para ver o que ele faria e só então roda.") },
       { nome: t("Excluir uma task"), texto: t("Na Visão geral, a lixeira ao lado da task apaga tudo o que é dela, depois de confirmar. O código do projeto fica como está.") },
       { nome: t("Voltar sem se perder"), texto: t("Clique em uma etapa que já passou para rever ou trazer a task de volta. As setas ‹ › da barra de título funcionam como em um navegador. Clicar em Crivo, no topo, leva ao Início.") },
     ],

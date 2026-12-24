@@ -16,6 +16,7 @@
 //!   `await` espera sem ocupar o runtime;
 //! - `parar_execucao`: comum e síncrono, porque usa o estado global (`State`).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -339,6 +340,33 @@ pub fn scripts_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, origem
     });
     terminar(app, task_id, origem, &resultado);
     resultado
+}
+
+/// Roda (ou simula) um script que você pediu no fim da task.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn rodar_script(app: AppHandle, pasta: String, task_id: String, nome: String, valores: BTreeMap<String, String>, simular: bool) -> Resultado<VisaoTask> {
+    let projeto = armazem::validar_projeto(&pasta)?;
+    tauri::async_runtime::spawn_blocking(move || script_bloqueando(&app, &projeto, &task_id, &nome, &valores, simular, "pc"))
+        .await
+        .map_err(|e| regra!("O script falhou: {e}"))?
+}
+
+/// Igual a `executar_bloqueando`, para um script da task.
+pub fn script_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, nome: &str, valores: &BTreeMap<String, String>, simular: bool, origem: &str) -> Resultado<VisaoTask> {
+    let processos = app.state::<ProcessoAtual>();
+    let reserva = processos.reservar("script da task")?;
+    comecar(app, "Script da task", task_id, origem);
+    let resultado = fluxo::rodar_script(projeto, task_id, nome, valores, simular, |pid| reserva.definir_pid(pid), || reserva.cancelado(), |linha| {
+        app.state::<Diario>().linha(&linha);
+        let _ = app.emit(EVENTO_PROGRESSO, Progresso { linha });
+    });
+    terminar(app, task_id, origem, &resultado);
+    resultado
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn apagar_script(pasta: String, task_id: String, nome: String) -> Resultado<VisaoTask> {
+    fluxo::apagar_script(&armazem::validar_projeto(&pasta)?, &task_id, &nome)
 }
 
 fn comecar(app: &AppHandle, titulo: &str, task_id: &str, origem: &str) {

@@ -29,6 +29,7 @@ const NOME_DA_ACAO: Record<string, string> = {
   retestar_qa: t("Testar de novo"),
   corrigir_qa: t("Corrigir os critérios"),
   memoria: t("Memória"),
+  scripts: t("Scripts da task"),
 };
 
 /** "corrigir_revisao" → "Corrigir os achados" (no idioma da tela). Ação nova sem nome: o id, com espaços. */

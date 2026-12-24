@@ -1,0 +1,43 @@
+{
+  "type": "object",
+  "properties": {
+    "scripts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "properties": {
+          "nome": { "type": "string", "description": "Minúsculas e hífens. O mesmo nome de um script que já existe troca aquele" },
+          "titulo": { "type": "string" },
+          "descricao": { "type": "string", "description": "O que ele muda e onde" },
+          "tipo": { "type": "string", "enum": ["mjs", "py", "sh", "ps1", "php", "rb"], "description": "A linguagem, entre as que este PC roda (no prompt)" },
+          "conteudo": { "type": "string", "description": "O arquivo inteiro" },
+          "argumentos": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "properties": {
+                "nome": { "type": "string", "description": "Minúsculas, números e _. Chega ao script como --nome=valor. Nunca simular" },
+                "descricao": { "type": "string" },
+                "tipo": { "type": "string", "enum": ["texto", "numero", "sim_nao", "escolha"] },
+                "opcoes": { "type": "array", "items": { "type": "string" }, "description": "Só quando o tipo é escolha" },
+                "padrao": { "type": "string", "description": "Vazio se não houver. Em sim_nao, true ou false" },
+                "obrigatorio": { "type": "boolean" }
+              },
+              "required": ["nome", "descricao", "tipo", "opcoes", "padrao", "obrigatorio"],
+              "additionalProperties": false
+            }
+          },
+          "variaveis": { "type": "array", "items": { "type": "string" }, "description": "Variáveis de ambiente que o script lê (só os nomes)" },
+          "observacao": { "type": "string" }
+        },
+        "required": ["nome", "titulo", "descricao", "tipo", "conteudo", "argumentos", "variaveis", "observacao"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["scripts"],
+  "additionalProperties": false
+}

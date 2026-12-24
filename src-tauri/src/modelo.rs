@@ -93,6 +93,8 @@ pub enum Papel {
     Revisor,
     Qa,
     Arquivista,
+    /// No fim da task: escreve os scripts que você pedir (scripts_da_task.rs).
+    Roteirista,
     /// Fora das tasks: prepara o projeto para a IA (analises.rs).
     Harness,
     /// Fora das tasks: mapeia fluxos e regras de negócio (analises.rs).
@@ -300,6 +302,72 @@ pub struct Task {
     pub perguntas: Vec<Pergunta>,
     /// O que o Entrevistador entendeu da task, para você conferir.
     pub entendimento: String,
+    /// Os scripts que você pediu no fim da task (veja `scripts_da_task.rs`).
+    pub scripts: Vec<ScriptDaTask>,
+}
+
+/// Um script que o Roteirista escreveu a seu pedido, e que só você roda.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct ScriptDaTask {
+    /// `inserir-config-da-tela`: é também o nome do arquivo.
+    pub nome: String,
+    pub titulo: String,
+    /// O que ele muda e onde.
+    pub descricao: String,
+    /// `inserir-config-da-tela.mjs`, em `.memoria/tasks/<id>/scripts/`.
+    pub arquivo: String,
+    pub argumentos: Vec<ArgumentoScript>,
+    /// Os nomes das variáveis de ambiente que ele lê.
+    pub variaveis: Vec<String>,
+    /// O que saber antes de rodar.
+    pub observacao: String,
+    /// Sabe mostrar o que faria, sem mudar nada?
+    pub simula: bool,
+    /// Por que ele não roda (erro de sintaxe, argumento inválido). Vazio = está certo.
+    pub problema: String,
+    pub criado_em: String,
+    pub ultima: Option<ExecucaoScript>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TipoArgumento {
+    #[default]
+    Texto,
+    Numero,
+    /// `true` ou `false`.
+    SimNao,
+    Escolha,
+}
+
+/// Um campo do formulário de um script.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct ArgumentoScript {
+    pub nome: String,
+    pub descricao: String,
+    pub tipo: TipoArgumento,
+    pub opcoes: Vec<String>,
+    pub padrao: String,
+    pub obrigatorio: bool,
+}
+
+/// O que aconteceu na última vez que você rodou (ou simulou) um script.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct ExecucaoScript {
+    pub em: String,
+    pub simulacao: bool,
+    /// Os argumentos que você passou.
+    pub valores: BTreeMap<String, String>,
+    pub ok: bool,
+    /// Você parou no meio.
+    pub parada: bool,
+    pub codigo_saida: Option<i32>,
+    /// Final da saída, com os segredos mascarados.
+    pub saida: String,
+    pub duracao_ms: u64,
 }
 
 /// Em que pé está uma pergunta de um agente.

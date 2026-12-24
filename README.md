@@ -95,7 +95,7 @@ Pular um gate é possível, com **justificativa escrita**, que fica no históric
 - uma etapa **passada** abre só para ler (o gate e o painel dela, com os campos travados) e oferece **Trazer a task de volta para…**, que pula direto para ela (fica uma linha no histórico);
 - a etapa **seguinte** avança (com o gate, como o botão do rodapé).
 
-**Excluir uma task.** Na Visão geral, a lixeira ao lado dela apaga, depois de confirmar e sem volta, a pasta da task (spec, histórico, evidências, scripts do QA, dados) e as variáveis de ambiente só dela. O código, as decisões e os aprendizados já gravados ficam. Se ela nasceu de um item do Jira ou do GitHub, ele volta a ficar livre na Entrada. Com uma execução em andamento, é preciso esperar.
+**Excluir uma task.** Na Visão geral, a lixeira ao lado dela apaga, depois de confirmar e sem volta, a pasta da task (spec, histórico, evidências, scripts, dados) e as variáveis de ambiente só dela. O código, as decisões e os aprendizados já gravados ficam. Se ela nasceu de um item do Jira ou do GitHub, ele volta a ficar livre na Entrada. Com uma execução em andamento, é preciso esperar.
 
 **Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores); no QA, [os scripts](#os-scripts-do-qa) bastam.
 
@@ -155,6 +155,20 @@ O QA escreve **um script de teste por critério de aceite**, e quem roda e decid
 
 O código está em `src-tauri/src/scripts_qa.rs`; as regras que o QA segue, em `src-tauri/skills/qa.md`.
 
+## Scripts sob medida (no fim da task)
+
+Na etapa **Concluída**, o cartão **Scripts da task** recebe pedidos como "um insert da configuração desta tela" ou "um script que corrige os pedidos sem data". O **Roteirista** lê o código, escreve o script e declara os argumentos dele; o app monta o formulário, e **só você roda**.
+
+- **Argumentos**: texto, número, sim ou não, ou escolha em uma lista, com padrão e obrigatórios. O app confere os valores antes de rodar e os passa na linha de comando (`--tela=clientes`; em PowerShell, `-tela:clientes`), sem passar por um shell. Os últimos valores ficam no formulário.
+- **Simular** mostra o que o script faria (em banco, o SQL já com os valores, pronto para copiar), sem mudar nada. **Rodar** pede confirmação e avisa se você ainda não simulou com aqueles valores. O respeito à simulação é uma regra da skill, não uma garantia do app: em banco importante, leia o script antes (o nome dele abre o arquivo).
+- **O Roteirista não roda nada**: não tem terminal nem recebe os valores das variáveis. No Claude Code, isso é bloqueado na linha de comando; no Copilot, é uma regra do prompt.
+- **Conexão e senha** vêm de Ambiente e dados. O script declara de quais variáveis precisa, o cartão mostra as que faltam, e o que ele imprime volta mascarado.
+- **O mesmo motor do QA**: as mesmas linguagens, o mesmo ambiente fixo (fuso UTC) e o botão Parar. A diferença: aqui cada clique roda **uma vez**, sem limite de tempo. A skill pede uma transação e que rodar duas vezes dê o mesmo resultado.
+- **Pedir mudança** leva ao Roteirista o script como está (com o que você mexeu à mão) e, se a última vez falhou, a saída dela. A sintaxe é conferida ao gravar; um script quebrado não roda.
+- Ficam em `.memoria/tasks/<id>/scripts/`, fora do Git. Quer versionar um? Copie para o projeto.
+
+O código está em `src-tauri/src/scripts_da_task.rs` (e a parte comum com o QA, em `scripts.rs`); as regras, em `src-tauri/skills/scripts.md`.
+
 ## QA com o projeto rodando
 
 Em **Ajustes do projeto** › **Equipe**, o cartão **QA com o projeto rodando**:
@@ -174,6 +188,7 @@ Testado de ponta a ponta (haiku, US$ 0,0044): o app subiu um servidor de exemplo
 | Revisor | Code review do diff | Read, Glob, Grep | não | opus |
 | QA | Escreve um script de teste por critério; o app roda | Read, Glob, Grep, Bash | não | sonnet |
 | Arquivista | Propõe decisões e aprendizados (fim da task) | Read, Glob, Grep | não | haiku |
+| Roteirista | Escreve os scripts que você pedir (fim da task); só você roda | Read, Glob, Grep | não | sonnet |
 | Engenheiro de harness | Fora das tasks: prepara o projeto para a IA | Read, Glob, Grep, Bash | não (só propõe) | sonnet |
 | Analista de negócio | Fora das tasks: fluxos e regras de negócio em HTML | Read, Glob, Grep | não | sonnet |
 
@@ -330,6 +345,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
       spec.md                a spec da task: sua, editável
       estado.json            etapa, QA, revisões, custo, histórico (do app)
       testes/                os scripts do QA, um por critério
+      scripts/               os scripts que você pediu no fim da task
 ```
 
 - **A `.memoria/` nunca vai para o Git.** O app grava um `.memoria/.gitignore` com `*` ao preparar o projeto, ao abri-lo e em toda gravação lá dentro, sem mexer no `.gitignore` do projeto. Se a pasta já tinha arquivos commitados (de antes dessa regra), a Visão geral avisa e mostra o comando que os tira do Git sem apagar do disco (`git rm -r --cached .memoria`); o app não roda nada no Git, só lê. O `CLAUDE.md` fica na raiz e é versionado normalmente.
@@ -481,10 +497,10 @@ npm run build        # gera o instalador em src-tauri/target/release/bundle/
 Testes:
 
 ```powershell
-npm run check                                                     # tsc + os 146 testes do Rust
+npm run check                                                     # tsc + os testes do Rust
 npm run i18n                                                      # frases sem tradução em ui/i18n/
 cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
-cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 6 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, scripts do QA, máscara de segredo no QA, harness, regras de negócio e QA com navegador; e 1 que baixa a última release
+cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 7 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, scripts do QA, script sob medida, máscara de segredo no QA, harness, regras de negócio e QA com navegador; e 1 que baixa a última release
 ```
 
 ## Estrutura do repositório
@@ -519,7 +535,8 @@ src-tauri/      backend em Rust
                   multiprojeto.rs + workspace.rs (vários projetos),
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
                   constituicao.rs + anexos.rs,
-                  rodando.rs (o projeto no ar para o QA), scripts_qa.rs (os scripts de teste do QA), aparelhos.rs (manter conectado),
+                  rodando.rs (o projeto no ar para o QA), scripts.rs (o motor dos scripts) + scripts_qa.rs (os testes do QA) + scripts_da_task.rs (os que você pede),
+                  aparelhos.rs (manter conectado),
                   widgets.rs + painel.rs (widgets), outro_pc.rs, i18n.rs,
                   rede.rs (HTTPS com os certificados do sistema), usuario.rs (o nome na saudação), atualizacao.rs (avisa e instala a versão nova)
   icons/          icone.svg (a fonte de todos os ícones: `npx tauri icon`)
@@ -540,6 +557,7 @@ docs/analise.html  o mapa do projeto
 - **Mudar o comportamento de um agente:** edite `src-tauri/skills/<nome>.md` (para todos) ou personalize pelo app (só no projeto).
 - **Mudar o que um agente devolve:** `src-tauri/schemas/<nome>.json` + o struct `Saida*` em `saidas.rs` + o tipo em `src/tipos.ts`.
 - **Novo comando do backend:** função em `fluxo.rs` → `#[tauri::command]` em `comandos.rs` → registrar em `main.rs` → função em `src/api.ts`.
+- **Nova linguagem de script:** um item em `TIPOS` (`src-tauri/src/scripts.rs`) e no `enum` de `schemas/qa.json` e `schemas/scripts.json` (um teste confere).
 - **Novo artigo fixo da Constituição:** um item em `ARTIGOS_FIXOS` (`src-tauri/src/constituicao.rs`). Se o app puder garantir, a garantia vai em `regras_de_bloqueio` ou em `gates::gate_constituicao`.
 - **Novo conceito ou artigo de agente:** pela tela (Biblioteca de conceitos; Equipe › Abrir). Para um exemplo novo que venha com o app: um `.md` em `src-tauri/modelos/conceitos/` e um item em `EXEMPLOS` (`src-tauri/src/biblioteca.rs`).
 - **Novo tema:** um bloco por modo em `ui/styles/temas.css`, a variante em `Tema` (`aparencia.rs`) e em `TemaApp` (`src/tema-inicial.ts`), e um item em `TEMAS` (`src/componentes/aparencia.ts`).

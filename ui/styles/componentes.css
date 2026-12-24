@@ -1421,6 +1421,17 @@ details.cartao[open] > summary {
   font-size: var(--tamanho-p);
 }
 
+/* O que saber antes de rodar um script da task. */
+.aviso-script {
+  color: var(--aviso);
+  font-size: var(--tamanho-p);
+  overflow-wrap: anywhere;
+}
+
+.aviso-script.erro {
+  color: var(--erro);
+}
+
 /* Pesquisa da Entrada: o campo e, ao lado, quantos itens sobraram. */
 .pesquisa-entrada {
   display: flex;

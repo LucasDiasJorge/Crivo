@@ -1,5 +1,5 @@
 //! Os scripts de teste do QA: um arquivo por critério de aceite, que o próprio
-//! app roda. É o que torna o resultado determinístico:
+//! app roda (o que é comum a todo script está em `scripts.rs`). É o que torna o resultado determinístico:
 //!
 //! - o QA **escreve** o script (vem no JSON da resposta; ele continua sem editar
 //!   arquivos) e o app o grava em `.memoria/tasks/<id>/testes/ca-01.mjs`;
@@ -9,78 +9,25 @@
 //! - rodar **de novo** não gasta token: depois de uma correção, o mesmo script que
 //!   falhou tem que passar (`repetir_rodada`).
 
-use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use crate::ambiente::{self, Variavel};
-use crate::armazem;
-use crate::copilot::no_path;
-use crate::erro::Resultado;
-use crate::modelo::{AjusteCriterio, ResultadoCriterio, RodadaQa, StatusCriterio, Verificacao};
+use crate::ambiente;
+use crate::modelo::{AjusteCriterio, ResultadoCriterio, RodadaQa, StatusCriterio};
 use crate::saidas;
+use crate::scripts::{self, Rodador, Tipo};
 use crate::spec::Spec;
 use crate::verificacao;
+
+/// A pasta dos scripts do QA, dentro da pasta da task.
+pub const PASTA: &str = "testes";
 
 /// Quanto um script pode demorar (o primeiro pode compilar o projeto).
 const LIMITE: Duration = Duration::from_secs(300);
 
 /// Quanto da saída do script vai para a tabela (o final, onde está a conclusão).
 const MAX_EVIDENCIA: usize = 600;
-
-/// O ambiente igual em toda execução: sem ele, o fuso do PC ou a ordem de um
-/// `dict` do Python mudariam o resultado. As variáveis da task valem por cima.
-pub const AMBIENTE_FIXO: &[(&str, &str)] = &[("TZ", "UTC"), ("CI", "1"), ("NO_COLOR", "1"), ("PYTHONHASHSEED", "0"), ("PYTHONIOENCODING", "utf-8"), ("PYTHONDONTWRITEBYTECODE", "1")];
-
-/// Uma linguagem de script: a extensão, quem a roda e os argumentos antes do arquivo.
-/// Mudou aqui? Mude o `enum` de `schemas/qa.json`.
-struct Tipo {
-    extensao: &'static str,
-    programas: &'static [&'static str],
-    argumentos: &'static [&'static str],
-}
-
-const TIPOS: &[Tipo] = &[
-    Tipo { extensao: "mjs", programas: &["node"], argumentos: &[] },
-    // No Windows, `python` pode ser só o atalho que abre a loja: o `py` vem antes.
-    Tipo { extensao: "py", programas: if cfg!(windows) { &["py", "python"] } else { &["python3", "python"] }, argumentos: &[] },
-    // No Windows, o `bash` do PATH costuma ser o do WSL, que enxerga outro disco.
-    Tipo { extensao: "sh", programas: if cfg!(windows) { &[] } else { &["bash"] }, argumentos: &[] },
-    Tipo { extensao: "ps1", programas: &["pwsh", "powershell"], argumentos: &["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"] },
-    Tipo { extensao: "php", programas: &["php"], argumentos: &[] },
-    Tipo { extensao: "rb", programas: &["ruby"], argumentos: &[] },
-];
-
-impl Tipo {
-    fn de(extensao: &str) -> Option<&'static Tipo> {
-        TIPOS.iter().find(|t| t.extensao == extensao)
-    }
-
-    /// O programa que roda este tipo, se este PC tiver.
-    fn programa(&self) -> Option<PathBuf> {
-        self.programas.iter().find_map(|p| no_path(p))
-    }
-}
-
-/// O caminho de um script, relativo à pasta em que os agentes rodam.
-pub fn caminho_relativo(task_id: &str, arquivo: &str) -> String {
-    format!(".memoria/tasks/{task_id}/testes/{arquivo}")
-}
-
-/// O comando de um script, para os prompts (`node .memoria/tasks/…/ca-01.mjs`).
-pub fn comando(task_id: &str, arquivo: &str) -> String {
-    let tipo = arquivo.rsplit_once('.').and_then(|(_, e)| Tipo::de(e));
-    let programa = tipo.and_then(|t| t.programa()).and_then(|p| p.file_stem().map(|n| n.to_string_lossy().into_owned())).unwrap_or_default();
-    let argumentos = tipo.map(|t| t.argumentos.join(" ")).unwrap_or_default();
-    [programa, argumentos, caminho_relativo(task_id, arquivo)].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ")
-}
-
-/// As linguagens de script que este PC roda, com o programa: `mjs` (node).
-pub fn tipos_disponiveis() -> Vec<(&'static str, String)> {
-    TIPOS.iter().filter_map(|t| Some((t.extensao, t.programa()?.file_stem()?.to_string_lossy().into_owned()))).collect()
-}
 
 /// O que o app concluiu ao rodar um script.
 struct Veredito {
@@ -90,52 +37,27 @@ struct Veredito {
     aviso: String,
 }
 
-/// Quem roda os scripts de uma task: a pasta, o ambiente e os ganchos da execução
-/// (o PID para o "Parar", se pediram para parar e cada linha de progresso).
-pub struct Rodador<'a> {
-    pub projeto: &'a Path,
-    pub task_id: &'a str,
-    pub vars: &'a [Variavel],
-    pub ao_iniciar: &'a dyn Fn(u32),
-    pub deve_parar: &'a dyn Fn() -> bool,
-}
-
 impl Rodador<'_> {
-    fn pasta(&self) -> Resultado<PathBuf> {
-        Ok(armazem::pasta_task(self.projeto, self.task_id)?.join("testes"))
-    }
-
-    /// Uma execução do script, na pasta do projeto.
-    fn uma_vez(&self, tipo: &Tipo, programa: &Path, caminho: &Path) -> Resultado<Verificacao> {
-        let mut cmd = Command::new(programa);
-        cmd.args(tipo.argumentos)
-            .arg(caminho)
-            .current_dir(self.projeto)
-            .envs(AMBIENTE_FIXO.iter().copied())
-            .envs(self.vars.iter().map(|v| (v.nome.as_str(), v.valor.as_str())));
-        verificacao::rodar_processo(cmd, &comando(self.task_id, &caminho.file_name().unwrap_or_default().to_string_lossy()), Some(LIMITE), self.ao_iniciar)
-    }
-
     /// Roda o script duas vezes e decide pelo código de saída. Nunca falha: um
     /// problema para rodar vira "não testado", com o motivo.
     fn julgar(&self, arquivo: &str) -> Veredito {
         let nao_testado = |evidencia: String, aviso: String| Veredito { status: StatusCriterio::NaoTestado, evidencia, aviso };
-        let Some(tipo) = arquivo.rsplit_once('.').and_then(|(_, e)| Tipo::de(e)) else {
+        let Some(tipo) = Tipo::do_arquivo(arquivo) else {
             return nao_testado(String::new(), format!("O app não sabe rodar {arquivo}."));
         };
         let Some(programa) = tipo.programa() else {
             return nao_testado(String::new(), format!("Este PC não tem como rodar {arquivo}: falta {}.", tipo.programas.join(" ou ")));
         };
-        let caminho = match self.pasta() {
-            Ok(p) if p.join(arquivo).is_file() => p.join(arquivo),
+        match self.pasta(PASTA) {
+            Ok(p) if p.join(arquivo).is_file() => {}
             _ => return nao_testado(String::new(), format!("O script {arquivo} não está mais na pasta da task: peça ao QA para testar de novo.")),
-        };
+        }
         let mut codigos = Vec::new();
         let mut evidencia = String::new();
         for _ in 0..2 {
             // Parar mata o script, e no Windows ele sai com código 1: sem conferir,
             // pareceria um critério reprovado.
-            let v = if (self.deve_parar)() { None } else { Some(self.uma_vez(tipo, &programa, &caminho)) };
+            let v = if (self.deve_parar)() { None } else { Some(self.uma_vez(PASTA, arquivo, tipo, &programa, &[], Some(LIMITE))) };
             if (self.deve_parar)() {
                 return nao_testado(evidencia, "Você parou antes de o script terminar.".into());
             }
@@ -175,21 +97,6 @@ impl Rodador<'_> {
         v
     }
 
-    /// Grava o script de um critério. O nome é do app (`ca-01.mjs`): o agente só
-    /// escolhe a linguagem. O de antes, em outra linguagem, sai.
-    fn gravar(&self, criterio: &str, tipo: &Tipo, conteudo: &str) -> Resultado<String> {
-        let (pasta, base) = (self.pasta()?, armazem::slug(criterio));
-        for outro in TIPOS.iter().filter(|t| t.extensao != tipo.extensao) {
-            let velho = pasta.join(format!("{base}.{}", outro.extensao));
-            if velho.is_file() {
-                std::fs::remove_file(velho)?;
-            }
-        }
-        let arquivo = format!("{base}.{}", tipo.extensao);
-        armazem::gravar(&pasta.join(&arquivo), conteudo)?;
-        Ok(arquivo)
-    }
-
     /// Confere a resposta do QA antes de ela virar uma rodada: grava e roda o
     /// script de cada critério e troca, no JSON, o que o QA disse pelo que o
     /// script mostrou. No reteste (`retestando`), os critérios que ficaram de fora
@@ -203,13 +110,13 @@ impl Rodador<'_> {
             testados.push(id.clone());
             // O script dele na rodada anterior, se ainda existir.
             let antes = anterior.and_then(|a| a.resultados.iter().find(|x| x.id == id && !x.script.is_empty()));
-            let conteudo_antes = antes.and_then(|x| std::fs::read_to_string(self.pasta().ok()?.join(&x.script)).ok());
+            let conteudo_antes = antes.and_then(|x| scripts::ler(&self.pasta(PASTA).ok()?.join(&x.script)));
             let conteudo = r["script"]["conteudo"].as_str().unwrap_or_default().to_string();
             let Some(tipo) = Tipo::de(&texto(&r["script"], "tipo")) else { continue };
             let gravado = match (conteudo.trim().is_empty(), antes, &conteudo_antes) {
                 (true, Some(x), Some(_)) => Ok(x.script.clone()),
                 (true, ..) => continue, // sem script: vale a evidência que ele mandou
-                _ => self.gravar(&id, tipo, &conteudo),
+                _ => self.gravar(PASTA, &id, tipo, &conteudo),
             };
             let arquivo = match gravado {
                 Ok(a) => a,
@@ -296,21 +203,12 @@ fn juntar(a: &str, b: &str) -> String {
 
 #[cfg(test)]
 mod testes {
-    use super::*;
-
-    #[test]
-    fn o_schema_aceita_os_tipos_que_o_app_roda() {
-        let v: Value = serde_json::from_str(crate::equipe::perfil(crate::modelo::Papel::Qa).schema).unwrap();
-        let no_schema: Vec<String> = serde_json::from_value(v["properties"]["resultados"]["items"]["properties"]["script"]["properties"]["tipo"]["enum"].clone()).unwrap();
-        let mut esperado = vec!["nenhum".to_string()];
-        esperado.extend(TIPOS.iter().map(|t| t.extensao.to_string()));
-        assert_eq!(no_schema, esperado);
-    }
-
     // Os scripts dos testes são `.sh`, que o app não roda no Windows.
     #[cfg(not(windows))]
     mod rodando {
         use super::super::*;
+        use std::path::PathBuf;
+        use crate::ambiente::Variavel;
         use crate::modelo::Task;
 
         /// Um projeto preparado, com uma pasta de task, apagado no fim.

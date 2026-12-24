@@ -25,6 +25,7 @@ const EXEMPLOS_DE_ARTIGO: Record<Papel, string> = {
   revisor: t("Função com mais de 40 linhas é achado importante."),
   qa: t("Teste sempre os valores-limite de toda entrada numérica."),
   arquivista: t("Só proponha decisões que afetam mais de um módulo."),
+  roteirista: t("Todo insert preenche as colunas de auditoria (criado_por, criado_em)."),
   harness: t("O CLAUDE.md nunca passa de 60 linhas."),
   analista: t("Todo fluxo que mexe com dinheiro tem um passo de risco."),
 };

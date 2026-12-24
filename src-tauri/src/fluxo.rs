@@ -6,6 +6,7 @@
 //!
 //! Padrão de quase toda função: **ler → validar → mudar → gravar → devolver a visão**.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -31,7 +32,8 @@ use crate::prompts::{self, Acao, Contexto, PartesDoSistema};
 use crate::regra;
 use crate::rodando;
 use crate::saidas;
-use crate::scripts_qa::{self, Rodador};
+use crate::scripts::{self, Rodador};
+use crate::scripts_da_task;
 use crate::spec::{self, Criterio};
 use crate::projeto::MODELO_CONSTITUICAO;
 use crate::workspace;
@@ -315,6 +317,9 @@ pub fn executar(
     let spec_md = armazem::ler_spec(projeto, id)?;
     let spec = spec::analisar(&spec_md);
     conferir_pre_condicoes(acao, &task, &spec)?;
+    if acao == Acao::Scripts && instrucao.trim().is_empty() {
+        return Err(regra!("Diga o que o script tem que fazer."));
+    }
     if membros.iter().all(|m| m.so_memoria) {
         return Err(regra!("Nenhuma pasta dos projetos desta task existe neste PC: confira em Projetos › Gerenciar."));
     }
@@ -341,7 +346,12 @@ pub fn executar(
     let qa = &config.qa_rodando;
     let testando = matches!(acao, Acao::Qa | Acao::RetestarQa);
     let no_ar = if testando { subir_para_o_qa(projeto, &config, &vars, &deve_parar, &mut ao_progresso)? } else { None };
-    let scripts = if testando { prompts::bloco_scripts(&task) } else { String::new() };
+    let scripts = match acao {
+        _ if testando => prompts::bloco_scripts(&task),
+        // Aqui os nomes vão sempre: quem recebe os valores é o script, rodado pelo app.
+        Acao::Scripts => prompts::bloco_scripts_da_task(&task, &vars.iter().map(|v| v.nome.clone()).collect::<Vec<_>>()),
+        _ => String::new(),
+    };
     // O navegador só com o Claude Code (é ele quem recebe o `--mcp-config`).
     let navegador = no_ar.is_some() && qa.navegador && ajustes.ferramenta == crate::modelo::Ferramenta::ClaudeCode;
     let bloco_no_ar = no_ar.as_ref().map(|n| rodando::bloco_para_prompt(n, navegador)).unwrap_or_default();
@@ -373,7 +383,7 @@ pub fn executar(
     // O QA experimenta os scripts no mesmo ambiente em que o app vai rodá-los.
     let mut ambiente_do_agente = if perfil.recebe_ambiente && !vscode { pares(&vars) } else { Vec::new() };
     if testando && !vscode {
-        ambiente_do_agente.splice(0..0, scripts_qa::AMBIENTE_FIXO.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+        ambiente_do_agente.splice(0..0, scripts::AMBIENTE_FIXO.iter().map(|(k, v)| (k.to_string(), v.to_string())));
     }
 
     let pedido = claude::Pedido {
@@ -412,6 +422,12 @@ pub fn executar(
         let rodador = Rodador { projeto, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
         rodador.conferir_resposta(valor, &spec, task.qa.last(), acao == Acao::RetestarQa, &mut ao_progresso);
     }
+    // Os scripts pedidos viram arquivo. Se um não servir, nada entra na task.
+    let mut problema_ao_gravar = None;
+    if let (Acao::Scripts, Ok(claude::Saida { ok: true, estruturado: Some(valor), .. })) = (acao, &mut resultado) {
+        let rodador = Rodador { projeto, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
+        problema_ao_gravar = scripts_da_task::gravar_resposta(&rodador, valor, &mut ao_progresso).err();
+    }
     // O QA terminou: o projeto sai do ar agora.
     drop(no_ar);
 
@@ -449,7 +465,7 @@ pub fn executar(
 
     let mut falha: Option<Erro> = None;
     match (&saida.estruturado, saida.ok) {
-        (Some(valor), true) => match saidas::aplicar(acao, valor, &mut task, &spec) {
+        (Some(valor), true) => match problema_ao_gravar.map_or_else(|| saidas::aplicar(acao, valor, &mut task, &spec), Err) {
             Ok(frase) => task.registrar(frase),
             Err(e) => {
                 execucao.ok = false;
@@ -515,6 +531,62 @@ pub fn rodar_scripts_qa(projeto: &Path, id: &str, ao_iniciar: impl Fn(u32), deve
     let passaram = resultados.iter().filter(|r| r.status == StatusCriterio::Passou).count();
     task.registrar(format!("Scripts do QA de novo, rodada {rodada}: {passaram} de {} critério(s) passaram.", resultados.len()));
     task.qa.push(RodadaQa { rodada, em: agora(), resultados });
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// O script pedido, com a task na etapa em que ele existe.
+fn script_da_task<'a>(task: &'a mut Task, nome: &str) -> Resultado<&'a mut crate::modelo::ScriptDaTask> {
+    if task.etapa != Etapa::Concluida {
+        return Err(regra!("Os scripts da task ficam na etapa Concluída; a task está em {}.", task.etapa.nome()));
+    }
+    task.scripts.iter_mut().find(|s| s.nome == nome).ok_or_else(|| regra!("A task não tem o script {nome}."))
+}
+
+/// Roda um script pedido por você, com os argumentos do formulário. `simular`: só
+/// mostra o que faria. Falhar não é erro daqui: o resultado fica no script.
+// Oito parâmetros, como `executar`: os três últimos são os ganchos.
+#[allow(clippy::too_many_arguments)]
+pub fn rodar_script(
+    projeto: &Path,
+    id: &str,
+    nome: &str,
+    valores: &BTreeMap<String, String>,
+    simular: bool,
+    ao_iniciar: impl Fn(u32),
+    deve_parar: impl Fn() -> bool,
+    mut ao_progresso: impl FnMut(String),
+) -> Resultado<VisaoTask> {
+    let script = script_da_task(&mut armazem::ler_task(projeto, id)?, nome)?.clone();
+    let vars = ambiente::carregar(projeto, id)?;
+    ao_progresso(if simular { format!("Simulando o script {}", script.arquivo) } else { format!("Rodando o script {}", script.arquivo) });
+    let rodador = Rodador { projeto, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
+    let execucao = scripts_da_task::rodar(&rodador, &script, valores, simular)?;
+
+    let mut task = armazem::ler_task(projeto, id)?;
+    let arquivo = &script.arquivo;
+    task.registrar(match (execucao.parada, execucao.ok, simular) {
+        (true, ..) => format!("Você parou o script {arquivo} no meio."),
+        (_, true, true) => format!("Script {arquivo} simulado."),
+        (_, false, true) => format!("A simulação do script {arquivo} falhou."),
+        (_, true, false) => format!("Script {arquivo} rodou e deu certo."),
+        (_, false, false) => format!("Script {arquivo} rodou e falhou."),
+    });
+    script_da_task(&mut task, nome)?.ultima = Some(execucao);
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Tira um script da task (e o arquivo dele). O que ele já fez continua feito.
+pub fn apagar_script(projeto: &Path, id: &str, nome: &str) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    let arquivo = script_da_task(&mut task, nome)?.arquivo.clone();
+    let caminho = armazem::pasta_task(projeto, id)?.join(scripts_da_task::PASTA).join(&arquivo);
+    if caminho.is_file() {
+        std::fs::remove_file(caminho)?;
+    }
+    task.scripts.retain(|s| s.nome != nome);
+    task.registrar(format!("Script {arquivo} apagado."));
     armazem::gravar_task(projeto, &task)?;
     visao(projeto, task)
 }
@@ -1755,6 +1827,109 @@ mod testes {
         // Parar não deixa uma rodada pela metade.
         assert!(rodar_scripts_qa(&p.0, &id, |_| {}, || true, |_| {}).is_err());
         assert_eq!(armazem::ler_task(&p.0, &id).unwrap().qa.len(), 3);
+    }
+
+    /// Uma task já concluída, para os testes dos scripts pedidos.
+    fn task_concluida(p: &ProjetoTeste, titulo: &str) -> Task {
+        let id = criar_task(&p.0, titulo).unwrap().task.id;
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.etapa = Etapa::Concluida;
+        armazem::gravar_task(&p.0, &t).unwrap();
+        t
+    }
+
+    /// Do JSON do Roteirista ao script rodado com argumentos: simular não muda nada,
+    /// rodar muda, o segredo não aparece e a falha volta no próximo pedido.
+    #[cfg(not(windows))]
+    #[test]
+    fn script_pedido_simula_roda_e_apaga() {
+        let p = ProjetoTeste::novo("pedido");
+        let mut t = task_concluida(&p, "Tela nova");
+        let id = t.id.clone();
+        ambiente::gravar(&p.0, None, "DB_SENHA=s3nh4-secreta\n").unwrap();
+        let vars = ambiente::carregar(&p.0, &id).unwrap();
+        let conteudo = "for a in \"$@\"; do case $a in --tela=*) tela=${a#*=};; --simular=true) s=1;; esac; done\necho \"INSERT '$tela' com $DB_SENHA\"\n[ \"$s\" ] || echo \"$tela\" >> banco.txt\n[ \"$tela\" != ruim ]\n";
+        let escrever = |t: &mut Task, conteudo: &str, variavel: &str| {
+            let mut v = serde_json::json!({"scripts": [{"nome": "Inserir Configuração", "titulo": "T", "descricao": "D", "tipo": "sh", "conteudo": conteudo, "variaveis": [variavel], "observacao": "",
+                "argumentos": [{"nome": "tela", "descricao": "", "tipo": "texto", "opcoes": [], "padrao": "clientes", "obrigatorio": true}]}]});
+            let r = Rodador { projeto: &p.0, task_id: &id, vars: &vars, ao_iniciar: &|_| {}, deve_parar: &|| false };
+            scripts_da_task::gravar_resposta(&r, &mut v, &mut |_| {}).unwrap();
+            saidas::aplicar(Acao::Scripts, &v, t, &spec::analisar("")).unwrap();
+            armazem::gravar_task(&p.0, t).unwrap();
+        };
+        escrever(&mut t, conteudo, "DB_SENHA");
+        let s = &t.scripts[0];
+        assert_eq!((s.nome.as_str(), s.arquivo.as_str(), s.simula, s.problema.as_str()), ("inserir-configuracao", "inserir-configuracao.sh", true, ""));
+
+        let rodar = |tela: &str, simular| rodar_script(&p.0, &id, "inserir-configuracao", &BTreeMap::from([("tela".to_string(), tela.to_string())]), simular, |_| {}, || false, |_| {});
+        let u = rodar("Relação de clientes", true).unwrap().task.scripts[0].ultima.clone().unwrap();
+        assert_eq!((u.ok, u.simulacao, u.saida.as_str()), (true, true, "INSERT 'Relação de clientes' com ‹DB_SENHA›"));
+        assert!(!p.0.join("banco.txt").exists(), "simular não muda nada");
+        assert!(rodar("Relação de clientes", false).unwrap().task.scripts[0].ultima.as_ref().unwrap().ok);
+        assert_eq!(std::fs::read_to_string(p.0.join("banco.txt")).unwrap(), "Relação de clientes\n", "roda uma vez só");
+        assert!(rodar("", false).is_err(), "argumento obrigatório");
+
+        // Falhou: o próximo pedido leva a saída. Mudou o script: o mesmo nome troca o de antes.
+        let v = rodar("ruim", false).unwrap();
+        assert!(!v.task.scripts[0].ultima.as_ref().unwrap().ok);
+        let bloco = prompts::bloco_scripts_da_task(&v.task, &["DB_SENHA".into()]);
+        assert!(bloco.contains(&format!("[inserir-configuracao] T: `.memoria/tasks/{id}/scripts/inserir-configuracao.sh`")) && bloco.contains("com tela=ruim") && !bloco.contains("s3nh4"), "{bloco}");
+        t = v.task;
+        escrever(&mut t, "if then", "OUTRA_VARIAVEL");
+        assert_eq!(t.scripts.len(), 1);
+        assert!(!t.scripts[0].problema.is_empty() && !t.scripts[0].simula && t.scripts[0].ultima.is_none());
+        assert!(rodar("x", false).unwrap_err().to_string().contains("OUTRA_VARIAVEL"));
+        assert!(rodar("x", true).unwrap_err().to_string().contains("não sabe simular"));
+
+        // Fora da Concluída não roda; apagar leva o arquivo.
+        assert!(apagar_script(&p.0, &id, "inserir-configuracao").unwrap().task.scripts.is_empty());
+        assert!(!armazem::pasta_task(&p.0, &id).unwrap().join("scripts/inserir-configuracao.sh").exists());
+        t.etapa = Etapa::Qa;
+        armazem::gravar_task(&p.0, &t).unwrap();
+        assert!(rodar("x", false).unwrap_err().to_string().contains("Concluída"));
+    }
+
+    /// O Roteirista escreve um insert de verdade, e o app simula e roda num SQLite.
+    /// `cargo test -- --ignored --nocapture roteirista_escreve_script_de_verdade`
+    #[test]
+    #[ignore]
+    fn roteirista_escreve_script_de_verdade() {
+        let p = ProjetoTeste::novo("roteirista");
+        std::fs::write(p.0.join("esquema.sql"), "CREATE TABLE tela_config (\n  id INTEGER PRIMARY KEY,\n  tela TEXT NOT NULL UNIQUE,\n  titulo TEXT NOT NULL,\n  itens_por_pagina INTEGER NOT NULL DEFAULT 20\n);\n").unwrap();
+        std::fs::write(p.0.join("banco.py"), "import os, sqlite3\n\ndef conectar():\n    return sqlite3.connect(os.environ['DB_ARQUIVO'])\n").unwrap();
+        let python = if cfg!(windows) { "py" } else { "python3" };
+        let sql = |codigo: &str| {
+            let s = std::process::Command::new(python).args(["-c", &format!("import sqlite3;c=sqlite3.connect('loja.db');{codigo}")]).env("PYTHONIOENCODING", "utf-8").current_dir(&p.0).output().unwrap();
+            assert!(s.status.success(), "{}", String::from_utf8_lossy(&s.stderr));
+            String::from_utf8_lossy(&s.stdout).trim().to_string()
+        };
+        sql("c.executescript(open('esquema.sql').read())");
+        ambiente::gravar(&p.0, None, "DB_ARQUIVO=loja.db\n").unwrap();
+        let mut config = armazem::ler_config(&p.0);
+        config.equipe.insert(Papel::Roteirista, crate::modelo::ConfigAgente { modelo: "haiku".into(), ..Default::default() });
+        armazem::gravar_config(&p.0, &config).unwrap();
+        let id = task_concluida(&p, "Tela de clientes").id;
+
+        let pedido = "Script em Python que insere a configuração de uma tela em tela_config. Quero escolher a tela, o título e os itens por página.";
+        let v = executar(&p.0, &p.0, &id, Acao::Scripts, pedido, |_| {}, || false, |l| println!("  {l}")).expect("o Roteirista deveria responder");
+        let s = v.task.scripts[0].clone();
+        println!("{s:#?}\n{}\ncusto: US$ {:.4}", std::fs::read_to_string(armazem::pasta_task(&p.0, &id).unwrap().join("scripts").join(&s.arquivo)).unwrap(), v.custo_usd);
+        assert!(s.problema.is_empty() && s.simula && s.argumentos.len() == 3 && s.variaveis == ["DB_ARQUIVO"]);
+
+        // Preenche pelo que o argumento parece ser: o nome é escolha do agente.
+        let valores: BTreeMap<String, String> = s.argumentos.iter().map(|a| (a.nome.clone(), if a.tipo == crate::modelo::TipoArgumento::Numero { "50" } else if a.nome.contains("tit") { "Relação d'água" } else { "clientes" }.to_string())).collect();
+        let rodar = |simular| rodar_script(&p.0, &id, &s.nome, &valores, simular, |_| {}, || false, |_| {}).unwrap().task.scripts[0].ultima.clone().unwrap();
+        let contar = "print(c.execute('select tela, titulo, itens_por_pagina from tela_config').fetchall())";
+        let u = rodar(true);
+        println!("simulação: {}", u.saida);
+        assert!(u.ok && u.saida.to_uppercase().contains("INSERT"));
+        assert_eq!(sql(contar), "[]", "simular não insere");
+        for _ in 0..2 {
+            let u = rodar(false);
+            println!("de verdade: {}", u.saida);
+            assert!(u.ok);
+            assert_eq!(sql(contar), "[('clientes', \"Relação d'água\", 50)]", "uma linha, mesmo rodando de novo");
+        }
     }
 
     /// O QA escreve os scripts de verdade: um critério que vale e um com defeito.

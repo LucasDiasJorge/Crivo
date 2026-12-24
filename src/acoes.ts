@@ -11,7 +11,7 @@ import { confirmar, perguntar, perguntarMais } from "./componentes/dialogo.js";
 import { salvarSpecPendente } from "./componentes/editor.js";
 import { abrirPainel, fecharPainel } from "./componentes/execucao.js";
 import { definir, estado, pastaAtual, type Tela, visaoAtual } from "./estado.js";
-import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, RespostaPergunta, TipoPendencia, VisaoTask } from "./tipos.js";
+import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, RespostaPergunta, ScriptDaTask, TipoPendencia, VisaoTask } from "./tipos.js";
 import type { Etapa } from "./tipos.js";
 import { ETAPAS, indiceEtapa, nomeEtapa } from "./tipos.js";
 import { esquecerTask } from "./navegacao.js";
@@ -110,7 +110,7 @@ export async function abrirTask(id: string): Promise<void> {
 export async function apagarTask(item: { id: string; titulo: string }): Promise<void> {
   const sim = await confirmar(
     t("Excluir a task {titulo}?", { titulo: item.titulo }),
-    t("Apaga a spec, o histórico, as evidências, os scripts do QA e as variáveis e os dados só dela, sem volta. O código do projeto e o que já foi para a memória ficam como estão."),
+    t("Apaga a spec, o histórico, as evidências, os scripts e as variáveis e os dados só dela, sem volta. O código do projeto e o que já foi para a memória ficam como estão."),
     t("Excluir"),
   );
   if (!sim) return;
@@ -231,14 +231,16 @@ const TITULOS: Record<Acao, string> = {
   retestar_qa: t("QA testando de novo o que faltava"),
   corrigir_qa: t("Desenvolvedor corrigindo os critérios"),
   memoria: t("Arquivista lendo a task"),
+  scripts: t("Roteirista escrevendo o script"),
 };
 
 /**
  * Roda algo demorado com o painel de progresso aberto e os botões travados.
  * Se falhar, recarrega a task: o Rust grava o que aconteceu (custo, histórico)
- * mesmo quando a execução não entrega.
+ * mesmo quando a execução não entrega. Devolve se deu certo. `aoTerminar` troca o
+ * aviso de "Pronto".
  */
-async function comPainel(titulo: string, fn: () => Promise<VisaoTask>): Promise<void> {
+async function comPainel(titulo: string, fn: () => Promise<VisaoTask>, aoTerminar?: (v: VisaoTask) => void): Promise<boolean> {
   const id = visaoAtual().task.id;
   definir({ executando: titulo });
   abrirPainel(titulo);
@@ -247,17 +249,21 @@ async function comPainel(titulo: string, fn: () => Promise<VisaoTask>): Promise<
     definir({ executando: null }, false);
     mostrarTask(visao);
     const perguntas = perguntasAbertas(visao);
-    avisar(perguntas ? t("Pronto. {perguntas} pergunta(s) esperando você.", { perguntas }) : t("Pronto."));
+    if (aoTerminar) aoTerminar(visao);
+    else avisar(perguntas ? t("Pronto. {perguntas} pergunta(s) esperando você.", { perguntas }) : t("Pronto."));
+    return true;
   } catch (erro) {
     definir({ executando: null }, false);
     avisarErro(erro);
     await tentar(async () => mostrarTask(await api.abrirTask(pastaAtual(), id)));
+    return false;
   } finally {
     fecharPainel();
   }
 }
 
-export async function executarAcao(acao: Acao, instrucao = ""): Promise<void> {
+/** Pede o trabalho a um agente. Devolve se ele entregou. */
+export async function executarAcao(acao: Acao, instrucao = ""): Promise<boolean> {
   const visao = visaoAtual();
   // A primeira implementação mexe no código: vale um "tem certeza?".
   if (acao === "implementar" && !visao.task.implementacao) {
@@ -266,10 +272,10 @@ export async function executarAcao(acao: Acao, instrucao = ""): Promise<void> {
       t("Ele vai editar arquivos do projeto (nunca commita). Confira que o Git está limpo para ver o diff depois."),
       t("Implementar"),
     );
-    if (!ok) return;
+    if (!ok) return false;
   }
   ultimaExecucao = { acao, instrucao };
-  await comPainel(TITULOS[acao], () => api.executar(pastaAtual(), visao.task.id, acao, instrucao));
+  return comPainel(TITULOS[acao], () => api.executar(pastaAtual(), visao.task.id, acao, instrucao));
 }
 
 /** A última execução de IA pedida (para "Intervir" rodar de novo a mesma coisa). */
@@ -284,6 +290,38 @@ export async function rodarVerificacao(): Promise<void> {
 export async function rodarScriptsQa(): Promise<void> {
   const visao = visaoAtual();
   await comPainel(t("Rodando os scripts do QA"), () => api.rodarScriptsQa(pastaAtual(), visao.task.id));
+}
+
+/** Simula ou roda um script pedido na Concluída. Rodar de verdade pede confirmação. */
+export async function rodarScript(s: ScriptDaTask, valores: Record<string, string>, simular: boolean): Promise<void> {
+  const id = visaoAtual().task.id;
+  if (!simular) {
+    const u = s.ultima;
+    const simulou = u?.simulacao && u.ok && s.argumentos.every((a) => (u.valores[a.nome] ?? "") === (valores[a.nome] ?? ""));
+    const argumentos = s.argumentos.filter((a) => valores[a.nome]).map((a) => `${a.nome} = ${valores[a.nome]}`).join(", ");
+    const sim = await confirmar(
+      t("Rodar {titulo} de verdade?", { titulo: s.titulo }),
+      [
+        t("Ele muda dados de verdade, e o Crivo não tem como desfazer."),
+        argumentos ? t("Argumentos: {argumentos}.", { argumentos }) : "",
+        s.simula && !simulou ? t("Você ainda não simulou com estes valores.") : "",
+      ].filter(Boolean).join(" "),
+      t("Rodar"),
+    );
+    if (!sim) return;
+  }
+  await comPainel(simular ? t("Simulando {arquivo}", { arquivo: s.arquivo }) : t("Rodando {arquivo}", { arquivo: s.arquivo }), () => api.rodarScript(pastaAtual(), id, s.nome, valores, simular), (v) => {
+    const u = v.task.scripts.find((x) => x.nome === s.nome)?.ultima;
+    if (u?.parada) avisar(t("Script parado no meio."), "erro");
+    else if (u?.ok) avisar(simular ? t("Simulado: nada mudou.") : t("O script rodou."));
+    else avisar(t("O script falhou: veja a saída."), "erro");
+  });
+}
+
+export async function apagarScript(s: ScriptDaTask): Promise<void> {
+  const sim = await confirmar(t("Apagar {titulo}?", { titulo: s.titulo }), t("O arquivo {arquivo} sai da task. O que ele já fez continua feito.", { arquivo: s.arquivo }), t("Apagar"));
+  if (!sim) return;
+  await tentar(async () => mostrarTask(await api.apagarScript(pastaAtual(), visaoAtual().task.id, s.nome)));
 }
 
 // --- Propostas, revisão, memória -------------------------------------------

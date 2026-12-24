@@ -15,7 +15,7 @@ use crate::equipe;
 use crate::erro::Resultado;
 use crate::modelo::{
     agora, Achado, DecisaoAchado, ItemMemoria, Proposta, RelatoImplementacao, ResultadoCriterio, Revisao,
-    RodadaQa, Severidade, StatusCriterio, Task,
+    RodadaQa, ScriptDaTask, Severidade, StatusCriterio, Task,
 };
 use crate::prompts::Acao;
 use crate::regra;
@@ -106,6 +106,13 @@ struct SaidaQa {
 struct SaidaArquivista {
     #[serde(default)]
     itens: Vec<ItemMemoria>,
+}
+
+/// O `arquivo`, o `simula` e o `problema` de cada um não vêm do agente:
+/// `scripts_da_task.rs` preenche ao gravar.
+#[derive(Deserialize)]
+struct SaidaRoteirista {
+    scripts: Vec<ScriptDaTask>,
 }
 
 /// Lê `valor` como `T`, com uma mensagem que diz quem respondeu errado.
@@ -251,6 +258,19 @@ fn aplicar_resposta(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> 
             let n = s.itens.len();
             task.proposta = Some(Proposta::Memoria { itens: s.itens });
             Ok(format!("Arquivista propôs {n} item(ns) para a memória."))
+        }
+        Acao::Scripts => {
+            let s: SaidaRoteirista = ler(valor, "Roteirista")?;
+            let nomes: Vec<String> = s.scripts.iter().map(|x| x.nome.clone()).collect();
+            for mut novo in s.scripts {
+                novo.criado_em = agora();
+                novo.ultima = None; // o que rodou antes era outro texto
+                match task.scripts.iter_mut().find(|x| x.nome == novo.nome) {
+                    Some(antigo) => *antigo = novo,
+                    None => task.scripts.push(novo),
+                }
+            }
+            Ok(format!("Roteirista escreveu: {}.", nomes.join(", ")))
         }
     }
 }
