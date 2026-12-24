@@ -1,5 +1,5 @@
 /**
- * A barra de título embutida na tela: a marca, onde você está (projeto › task)
+ * A barra de título embutida na tela: a marca (leva ao Início), onde você está (projeto › task)
  * e os botões de minimizar, maximizar/restaurar e fechar.
  *
  * A janela não tem a moldura do Windows (`decorations(false)` em main.rs).
@@ -10,6 +10,7 @@
  *   o evento "tauri://resize" avisa quando isso muda por fora (Win+↑, duplo clique).
  */
 
+import { irPara } from "../acoes.js";
 import { aoEvento, api } from "../api.js";
 import { h, porId, trocar } from "../dom.js";
 import { estado } from "../estado.js";
@@ -99,7 +100,8 @@ export function desenharBarraTitulo(): void {
 
   trocar(
     barra,
-    h("div", { class: "marca" }, h("span", { class: "ponto" }), t("Crivo")),
+    // Só o botão é clicável: o resto do espaço da marca continua arrastando a janela.
+    h("div", { class: "marca" }, h("button", { class: "marca-botao", title: t("Ir para o Início"), onclick: () => irPara("inicio") }, h("span", { class: "ponto" }), t("Crivo"))),
     h(
       "div",
       { class: "trilha" },

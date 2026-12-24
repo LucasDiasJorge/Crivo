@@ -204,7 +204,6 @@
  "Claude Opus 5.5": "Claude Opus 5.5",
  "Claude Sonnet 5.5": "Claude Sonnet 5.5",
  "Clique em \"Rodar verificação\".": "Click \"Run verification\".",
- "Clique em uma etapa que já passou para rever ou trazer a task de volta. As setas ‹ › da barra de título funcionam como em um navegador.": "Click a past stage to look at it again or bring the task back. The ‹ › arrows in the title bar work like in a browser.",
  "Code review do diff contra a spec, o CLAUDE.md e as decisões da .memoria. Só achados com cenário de falha.": "Code review of the diff against the spec, CLAUDE.md and the .memoria decisions. Only findings with a failure scenario.",
  "Code review feito": "Code review done",
  "Cofre de senhas indisponível: {0}": "Password vault unavailable: {0}",
@@ -1342,5 +1341,7 @@
  "O código ainda vai estar aqui amanhã.": "The code will still be here tomorrow.",
  "Hora extra ou projeto pessoal?": "Overtime or side project?",
  "Código no fim de semana?": "Code on the weekend?",
- "Projeto pessoal ou prazo apertado?": "Side project or tight deadline?"
+ "Projeto pessoal ou prazo apertado?": "Side project or tight deadline?",
+ "Clique em uma etapa que já passou para rever ou trazer a task de volta. As setas ‹ › da barra de título funcionam como em um navegador. Clicar em Crivo, no topo, leva ao Início.": "Click a past stage to look at it again or bring the task back. The ‹ › arrows in the title bar work like in a browser. Clicking Crivo, at the top, takes you Home.",
+ "Ir para o Início": "Go to Home"
 }

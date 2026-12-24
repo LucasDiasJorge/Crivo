@@ -204,7 +204,6 @@
  "Claude Opus 5.5": "Claude Opus 5.5",
  "Claude Sonnet 5.5": "Claude Sonnet 5.5",
  "Clique em \"Rodar verificação\".": "Klicke auf „Verifikation ausführen“.",
- "Clique em uma etapa que já passou para rever ou trazer a task de volta. As setas ‹ › da barra de título funcionam como em um navegador.": "Klicke auf eine frühere Stufe, um sie anzusehen oder die Task zurückzuholen. Die Pfeile ‹ › in der Titelleiste funktionieren wie im Browser.",
  "Code review do diff contra a spec, o CLAUDE.md e as decisões da .memoria. Só achados com cenário de falha.": "Code-Review des Diffs gegen die Spec, CLAUDE.md und die Entscheidungen in .memoria. Nur Befunde mit Fehlerszenario.",
  "Code review feito": "Code-Review erledigt",
  "Cofre de senhas indisponível: {0}": "Passwort-Tresor nicht verfügbar: {0}",
@@ -1342,5 +1341,7 @@
  "O código ainda vai estar aqui amanhã.": "Der Code ist morgen auch noch da.",
  "Hora extra ou projeto pessoal?": "Überstunden oder eigenes Projekt?",
  "Código no fim de semana?": "Code am Wochenende?",
- "Projeto pessoal ou prazo apertado?": "Eigenes Projekt oder knappe Frist?"
+ "Projeto pessoal ou prazo apertado?": "Eigenes Projekt oder knappe Frist?",
+ "Clique em uma etapa que já passou para rever ou trazer a task de volta. As setas ‹ › da barra de título funcionam como em um navegador. Clicar em Crivo, no topo, leva ao Início.": "Klicke auf eine frühere Stufe, um sie anzusehen oder die Task zurückzuholen. Die Pfeile ‹ › in der Titelleiste funktionieren wie im Browser. Ein Klick auf Crivo oben führt zum Start.",
+ "Ir para o Início": "Zum Start"
 }

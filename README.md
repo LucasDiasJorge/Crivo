@@ -91,7 +91,7 @@ Em qualquer etapa, uma [pergunta de agente](#perguntas-sobre-o-escopo) sem respo
 
 Pular um gate é possível, com **justificativa escrita**, que fica no histórico da task.
 
-**Navegar sem perder o lugar.** A barra de título tem **‹ ›** (voltar e avançar, como num navegador; também `Alt+←`/`Alt+→` e os botões laterais do mouse). E as etapas da barra são clicáveis:
+**Navegar sem perder o lugar.** A barra de título tem **‹ ›** (voltar e avançar, como num navegador; também `Alt+←`/`Alt+→` e os botões laterais do mouse), e clicar em **Crivo**, no canto, leva ao Início. E as etapas da barra são clicáveis:
 - uma etapa **passada** abre só para ler (o gate e o painel dela, com os campos travados) e oferece **Trazer a task de volta para…**, que pula direto para ela (fica uma linha no histórico);
 - a etapa **seguinte** avança (com o gate, como o botão do rodapé).
 
