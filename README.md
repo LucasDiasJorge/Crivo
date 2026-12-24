@@ -95,7 +95,7 @@ Pular um gate é possível, com **justificativa escrita**, que fica no históric
 - uma etapa **passada** abre só para ler (o gate e o painel dela, com os campos travados) e oferece **Trazer a task de volta para…**, que pula direto para ela (fica uma linha no histórico);
 - a etapa **seguinte** avança (com o gate, como o botão do rodapé).
 
-**Excluir uma task.** Na Visão geral, a lixeira ao lado dela apaga, depois de confirmar e sem volta, a pasta da task (spec, histórico, evidências, scripts, dados) e as variáveis de ambiente só dela. O código, as decisões e os aprendizados já gravados ficam. Se ela nasceu de um item do Jira ou do GitHub, ele volta a ficar livre na Entrada. Com uma execução em andamento, é preciso esperar.
+**Excluir uma task.** Na Visão geral, passe o mouse na task: a lixeira ao lado dela apaga, depois de confirmar e sem volta, a pasta da task (spec, histórico, evidências, scripts, dados) e as variáveis de ambiente só dela. O código, as decisões e os aprendizados já gravados ficam. Se ela nasceu de um item do Jira ou do GitHub, ele volta a ficar livre na Entrada. Com uma execução em andamento, é preciso esperar.
 
 **Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores); no QA, [os scripts](#os-scripts-do-qa) bastam.
 
@@ -229,7 +229,7 @@ Traga as tasks de um quadro do Jira e as issues de um repositório do GitHub par
 
 1. **Ajustes do projeto** › **Jira e GitHub**. Na sua conta: o endereço do Jira, a autenticação (token pessoal no Jira Server/Data Center, ou e-mail + API token no Jira Cloud) e o intervalo de atualização (padrão 60 s, mínimo 15). O **token fica no Gerenciador de Credenciais do Windows**, nunca num arquivo. O GitHub usa o `gh` já logado (`gh auth login`).
 2. No mesmo lugar, as **fontes do projeto** (gravadas no `projeto.json`): o id do quadro e/ou uma JQL, e o `dono/repositorio` com um filtro (`is:open assignee:@me`).
-3. A **Entrada** aparece na Visão do projeto: cada item com a chave, o status, o responsável e as etiquetas, e um selo **novo / mudou** quando alguma coisa mudou desde a última busca. **Criar task** cria a task com o título `CHAVE · título` e a descrição (Jira wiki e ADF viram Markdown) no Contexto da spec. Depois, o botão vira **Abrir task**, e o cabeçalho da task mostra o status atual no Jira/GitHub.
+3. A **Entrada** aparece na Visão geral, com os primeiros itens (**Mostrar todos** abre o resto) e um campo de pesquisa que procura em todos: cada item com a chave, o status, o responsável e as etiquetas, e um selo **novo / mudou** quando alguma coisa mudou desde a última busca. **Criar task** cria a task com o título `CHAVE · título` e a descrição (Jira wiki e ADF viram Markdown) no Contexto da spec. Depois, o botão vira **Abrir task**, e o cabeçalho da task mostra o status atual no Jira/GitHub.
 4. **Pesquisar na Entrada**: o campo no topo dela filtra enquanto você digita, por chave, título, status, tipo, responsável, etiqueta ou origem, em qualquer ordem e sem ligar para acentos (`Esc` limpa). A pesquisa é nos itens que já chegaram, até 50 de cada fonte; para trazer outros, mude a JQL ou o filtro.
 
 Por que "de tempos em tempos" e não webhook: webhook exigiria expor este PC na internet. Com 60 s, na prática é ao vivo, e o evento `entrada` só troca o cartão da Entrada (o editor da spec não perde o cursor).
@@ -285,13 +285,13 @@ O workspace se abre como um projeto e tem tudo o que um projeto tem: tasks, deci
 
 - **No fim da task, você escolhe onde gravar cada item da memória**: numa task de workspace, nele ou em um dos projetos (só os que já têm `.memoria`); numa task de projeto, nele ou no workspace.
 - **Nada muda nas pastas dos projetos.** O workspace mora na pasta de dados do app (`%APPDATA%\dev.crivo\workspaces\<nome>\`), com a sua própria `.memoria/`. Um projeto pode estar em vários, e apagar o workspace apaga só a memória dele.
-- **Abrir no VS Code** abre todos juntos, pelo `<nome>.code-workspace` que o Crivo mantém em dia. As configurações que você puser nesse arquivo ficam; só a lista de pastas é do Crivo.
+- **Abrir no VS Code**, no menu **⋯** da Visão geral, abre todos juntos, pelo `<nome>.code-workspace` que o Crivo mantém em dia. As configurações que você puser nesse arquivo ficam; só a lista de pastas é do Crivo.
 - **Harness e regras de negócio** são de cada projeto: o workspace não tem código. As regras já mapeadas dos projetos entram nas tasks dele.
 - **No celular e em outro PC**, dá para abrir e trabalhar nos workspaces. Criar, mudar e apagar é só no próprio PC, porque isso libera o acesso a pastas novas.
 
 ## Atualizar com a branch principal
 
-O botão fica na **Visão geral**: ao lado da branch, em um projeto, e no cartão **Projetos**, em um workspace (atualiza todos, um por vez). Em cada projeto, o app:
+Fica no topo da **Visão geral**: um botão, em um projeto, e um item do menu **⋯**, em um workspace (atualiza todos, um por vez). Em cada projeto, o app:
 
 1. busca o remoto (`git fetch`) e acha a principal: a **branch base** dos ajustes do projeto ou, se ela não existe no remoto, a padrão dele;
 2. se a branch atual não tem commits próprios (é o caso de quem está na `main`), só avança (`--ff-only`);

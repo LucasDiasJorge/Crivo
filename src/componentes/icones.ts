@@ -26,6 +26,7 @@ const DESENHOS = {
   lixeira: ["M5 7h14", "M9.5 7V4.5h5V7", "M6.5 7l.8 12.5h9.4L17.5 7", "M10.2 10.5v5.5", "M13.8 10.5v5.5"],
   mais: ["M12 5v14", "M5 12h14"],
   seta: ["M9 6l6 6-6 6"],
+  opcoes: ["M5.5 11.2a.8.8 0 1 0 0 1.6a.8.8 0 1 0 0-1.6z", "M12 11.2a.8.8 0 1 0 0 1.6a.8.8 0 1 0 0-1.6z", "M18.5 11.2a.8.8 0 1 0 0 1.6a.8.8 0 1 0 0-1.6z"],
 } as const;
 
 export type NomeIcone = keyof typeof DESENHOS;

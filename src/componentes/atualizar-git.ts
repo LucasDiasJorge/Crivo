@@ -11,21 +11,24 @@ import { h, porId, trocar } from "../dom.js";
 import { estado } from "../estado.js";
 import type { ProjetoAtualizado, SituacaoAtualizacao } from "../tipos.js";
 import { t, traduzir } from "../i18n.js";
+import type { ItemMenu } from "./menu.js";
 
-/** O botão da Visão geral. `null` se não há o que atualizar (projeto fora do Git). */
-export function botaoAtualizar(): HTMLElement | null {
+/** A ação, para o menu da Visão geral de um workspace. `null` se não há o que atualizar (projeto fora do Git). */
+export function itemAtualizar(): ItemMenu | null {
   const p = estado.projeto;
   if (!p || (!p.workspace && !p.repositorio_git)) return null;
-  return h(
-    "button",
-    {
-      class: "botao secundario pequeno",
-      disabled: estado.executando !== null,
-      title: estado.executando ? t("Espere a execução terminar para atualizar") : t("Busca a branch principal no remoto e junta na branch atual"),
-      onclick: () => void atualizarComAPrincipal(),
-    },
-    p.workspace ? t("Atualizar todos com a branch principal") : t("Atualizar com a branch principal"),
-  );
+  return {
+    rotulo: p.workspace ? t("Atualizar todos com a branch principal") : t("Atualizar com a branch principal"),
+    dica: estado.executando ? t("Espere a execução terminar para atualizar") : t("Busca a branch principal no remoto e junta na branch atual"),
+    desativado: estado.executando !== null,
+    aoClicar: () => void atualizarComAPrincipal(),
+  };
+}
+
+/** A mesma ação como botão, na Visão geral de um projeto. */
+export function botaoAtualizar(): HTMLElement | null {
+  const i = itemAtualizar();
+  return i && h("button", { class: "botao secundario", disabled: i.desativado, title: i.dica, onclick: i.aoClicar }, i.rotulo);
 }
 
 /** Verde: deu certo. Cinza: nada a fazer. Amarelo: falta algo seu. Vermelho: não deu. */
