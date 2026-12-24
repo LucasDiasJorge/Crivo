@@ -1,5 +1,5 @@
 /**
- * Workspaces na tela: a lista do Início, o diálogo de criar e editar, e os
+ * Workspaces na tela: o diálogo "Abrir workspace", o de criar e editar, e os
  * cartões da Visão geral (os projetos e as tasks de cada um).
  *
  * O que é um workspace e o que ele muda está em src-tauri/src/workspace.rs. Aqui
@@ -11,68 +11,65 @@ import { abrirProjeto, abrirTask } from "../acoes.js";
 import { api } from "../api.js";
 import { h, porId, trocar } from "../dom.js";
 import { definir, estado } from "../estado.js";
-import type { ProjetoDaTask, ProjetoDoWorkspace, ResumoProjeto, ResumoWorkspace } from "../tipos.js";
+import type { ItemWorkspace, ProjetoDaTask, ProjetoDoWorkspace, ResumoProjeto, ResumoWorkspace } from "../tipos.js";
 import { nomeEtapa } from "../tipos.js";
 import { avisar, avisarErro } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
-import { editorDeProjetos } from "./lista-projetos.js";
+import { editorDeProjetos, linhaAbrir } from "./lista-projetos.js";
 import { t } from "../i18n.js";
 
-// --- Início -----------------------------------------------------------------------
+// --- Abrir ------------------------------------------------------------------------
 
-/** O cartão "Workspaces" do Início. */
-export function cartaoWorkspaces(): HTMLElement {
-  const corpo = h("div", null);
-  const cartao = h(
-    "section",
-    { class: "cartao" },
+/** "Abrir workspace…": escolher um dos que existem, criar outro ou importar do VS Code. */
+export async function abrirListaDeWorkspaces(): Promise<void> {
+  const dialogo = porId<HTMLDialogElement>("dialogo");
+  let lista: ItemWorkspace[];
+  try {
+    lista = await api.listarWorkspaces();
+  } catch (erro) {
+    // Ex.: um outro PC com o Crivo de antes dos workspaces.
+    avisarErro(erro);
+    return;
+  }
+  const abrir = (pasta: string) => {
+    dialogo.close();
+    void abrirProjeto(pasta);
+  };
+  trocar(
+    dialogo,
     h(
-      "div",
-      { class: "cartao-topo" },
-      h("span", { class: "rotulo" }, t("Workspaces")),
-      // Criar mexe nas pastas do PC: no outro PC, só lá.
-      estado.outroPc
-        ? null
-        : h(
-            "div",
-            { class: "botoes" },
-            h("button", { class: "botao fantasma pequeno", onclick: () => void importar() }, t("Importar do VS Code…")),
-            h("button", { class: "botao secundario pequeno", onclick: () => void abrirDialogo({ pasta: null, nome: "", projetos: [] }) }, t("Novo workspace…")),
-          ),
-    ),
-    corpo,
-  );
-  api
-    .listarWorkspaces()
-    .then((lista) => {
-      if (!lista.length) {
-        trocar(corpo, h("p", { class: "vazio" }, t("Reúna projetos que andam juntos, como a API e o app: as tasks, as decisões e as regras do workspace valem para todos.")));
-        return;
-      }
-      trocar(
-        corpo,
-        h(
-          "ul",
-          { class: "lista" },
-          lista.map((w) =>
-            h(
-              "li",
-              null,
-              h(
-                "div",
-                null,
-                h("strong", null, w.nome),
-                h("div", { class: "pequeno-texto" }, w.projetos.join(" · "), w.tasks_em_andamento ? ` · ${t("{n} task(s) em andamento", { n: w.tasks_em_andamento })}` : ""),
-              ),
-              h("button", { class: "botao secundario pequeno", onclick: () => void abrirProjeto(w.pasta) }, t("Abrir")),
+      "form",
+      { method: "dialog" },
+      h("h2", null, t("Abrir workspace")),
+      lista.length
+        ? h(
+            "ul",
+            { class: "lista-abrir" },
+            lista.map((w) =>
+              linhaAbrir({
+                icone: "camadas",
+                nome: w.nome,
+                detalhe: [...w.projetos, w.tasks_em_andamento ? t("{n} task(s) em andamento", { n: w.tasks_em_andamento }) : ""].filter(Boolean).join(" · "),
+                abrir: () => abrir(w.pasta),
+              }),
             ),
-          ),
-        ),
-      );
-    })
-    // Fora do app, ou um outro PC com o Crivo de antes dos workspaces.
-    .catch(() => cartao.remove());
-  return cartao;
+          )
+        : h("p", { class: "suave-texto" }, t("Reúna projetos que andam juntos, como a API e o app: as tasks, as decisões e as regras do workspace valem para todos.")),
+      h(
+        "div",
+        { class: "botoes" },
+        // Criar mexe nas pastas do PC: no outro PC, só lá.
+        estado.outroPc
+          ? null
+          : [
+              h("button", { type: "button", class: "botao secundario", onclick: () => void abrirDialogo({ pasta: null, nome: "", projetos: [] }) }, t("Novo workspace…")),
+              h("button", { type: "button", class: "botao fantasma", onclick: () => void importar() }, t("Importar do VS Code…")),
+            ],
+        h("button", { type: "submit", class: "botao fantasma", style: "margin-left:auto" }, t("Fechar")),
+      ),
+    ),
+  );
+  dialogo.showModal();
 }
 
 async function importar(): Promise<void> {
@@ -140,7 +137,8 @@ async function abrirDialogo(r: Rascunho): Promise<void> {
       ),
     ),
   );
-  dialogo.showModal();
+  // Vindo de "Abrir workspace", o diálogo já está aberto: só o conteúdo muda.
+  if (!dialogo.open) dialogo.showModal();
   if (!r.nome) nome.focus();
 }
 

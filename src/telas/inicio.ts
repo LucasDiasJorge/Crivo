@@ -1,86 +1,82 @@
 /**
- * Tela de início: abrir um projeto (pasta) ou um workspace, ou voltar a um recente.
+ * Tela de início, enxuta de propósito: abrir um projeto (pasta) ou um workspace,
+ * ou voltar a um projeto recente. O que é raro (controlar outro PC) abre em um
+ * diálogo; a apresentação do app fica no guia (componentes/onboard.ts).
  */
 
 import { abrirProjeto, escolherProjeto } from "../acoes.js";
 import { api } from "../api.js";
 import { avisarErro } from "../componentes/avisos.js";
-import { nomeDaPasta } from "../componentes/lista-projetos.js";
-import { cartaoWorkspaces } from "../componentes/workspaces.js";
-import { h } from "../dom.js";
+import { linhaAbrir, nomeDaPasta } from "../componentes/lista-projetos.js";
+import { abrirListaDeWorkspaces } from "../componentes/workspaces.js";
+import { h, porId, trocar } from "../dom.js";
 import { estado } from "../estado.js";
 import { t } from "../i18n.js";
 
+/** Quantos recentes aparecem antes do "Mostrar todos". */
+const RECENTES_A_VISTA = 5;
+
 export function desenharInicio(): HTMLElement {
-  const recentes = h("ul", { class: "lista" });
-
-  // Busca os recentes depois de desenhar (a tela aparece na hora).
-  api
-    .projetosRecentes()
-    .then((pastas) => {
-      if (!pastas.length) {
-        recentes.replaceWith(h("p", { class: "vazio" }, t("Nenhum projeto aberto ainda.")));
-        return;
-      }
-      recentes.replaceChildren(
-        ...pastas.map((pasta) =>
-          h(
-            "li",
-            null,
-            h("div", null, h("strong", null, nomeDaPasta(pasta)), h("div", { class: "pequeno-texto mono" }, pasta)),
-            h("button", { class: "botao secundario pequeno", onclick: () => abrirProjeto(pasta) }, t("Abrir")),
-          ),
-        ),
-      );
-    })
-    .catch(() => recentes.replaceWith(h("p", { class: "vazio" }, t("Abra pelo app para ver os projetos recentes."))));
-
+  const outroPc = estado.outroPc;
   return h(
     "div",
     { class: "inicio" },
     h(
       "div",
       { class: "inicio-caixa" },
-      h("span", { class: "rotulo" }, t("Crivo")),
       h("h1", null, t("Entregas padronizadas, sem ruído.")),
-      h(
-        "p",
-        { class: "suave-texto" },
-        t("Spec primeiro, gates em cada etapa, QA com evidência e code review contra as regras do seu projeto. A IA trabalha em papéis fechados; quem decide é você."),
-      ),
-      estado.outroPc
-        ? h("p", { class: "aviso-outro-pc" }, t("Controlando o Crivo de {endereco}: os projetos e o trabalho são de lá.", { endereco: estado.outroPc.endereco }))
-        : h("div", { class: "botoes" }, h("button", { class: "botao primario", onclick: escolherProjeto }, t("Abrir projeto…"))),
+      outroPc
+        ? h("p", { class: "aviso-outro-pc" }, t("Controlando o Crivo de {endereco}: os projetos e o trabalho são de lá.", { endereco: outroPc.endereco }))
+        : null,
       h(
         "div",
-        { class: "principios" },
-        h("div", null, h("strong", null, t("SDD com gates")), t("Cada etapa só termina quando o gate passa. Checagens locais: não gastam token.")),
-        h("div", null, h("strong", null, t("Evidência, não promessa")), t("O QA testa cada critério e devolve uma tabela pronta para o PR.")),
-        h("div", null, h("strong", null, t("Memória sob controle")), t("Decisões vão para .memoria/ só no fim da task, se você pedir.")),
+        { class: "botoes" },
+        // O diálogo de pastas é o deste PC: controlando outro, só os recentes de lá.
+        outroPc ? null : h("button", { class: "botao primario", onclick: escolherProjeto }, t("Abrir projeto…")),
+        h("button", { class: "botao secundario", onclick: abrirListaDeWorkspaces }, t("Abrir workspace…")),
       ),
-      cartaoWorkspaces(),
-      h("section", { class: "cartao" }, h("span", { class: "rotulo" }, estado.outroPc ? t("Projetos abertos no outro PC") : t("Recentes")), recentes),
-      cartaoOutroPc(),
+      h("section", { class: "inicio-recentes" }, h("span", { class: "rotulo" }, outroPc ? t("Projetos abertos no outro PC") : t("Recentes")), listaDeRecentes()),
+      h(
+        "div",
+        { class: "inicio-pe" },
+        outroPc
+          ? h("button", { class: "botao fantasma pequeno", onclick: () => void api.outroPcDesconectar().catch(avisarErro) }, t("Desconectar do outro PC"))
+          : h("button", { class: "botao fantasma pequeno", onclick: abrirDialogoOutroPc }, t("Controlar outro PC…")),
+      ),
     ),
   );
+}
+
+/** Os projetos recentes. Chegam depois de desenhar (a tela aparece na hora). */
+function listaDeRecentes(): HTMLElement {
+  const corpo = h("div", null);
+  const mostrar = (pastas: string[], quantos: number) =>
+    trocar(
+      corpo,
+      h(
+        "ul",
+        { class: "lista-abrir" },
+        pastas.slice(0, quantos).map((pasta) => linhaAbrir({ icone: "pasta", nome: nomeDaPasta(pasta), detalhe: pasta, caminho: true, abrir: () => void abrirProjeto(pasta) })),
+      ),
+      pastas.length > quantos
+        ? h("button", { class: "botao fantasma pequeno", onclick: () => mostrar(pastas, pastas.length) }, t("Mostrar todos ({n})", { n: pastas.length }))
+        : null,
+    );
+  api
+    .projetosRecentes()
+    .then((pastas) => (pastas.length ? mostrar(pastas, RECENTES_A_VISTA) : trocar(corpo, h("p", { class: "vazio" }, t("Nenhum projeto aberto ainda.")))))
+    .catch(() => trocar(corpo, h("p", { class: "vazio" }, t("Abra pelo app para ver os projetos recentes."))));
+  return corpo;
 }
 
 /**
  * Controlar o Crivo de outro PC (como o celular faz): lá, Celular › Ligar mostra
  * o endereço, o código e o QR code; aqui, digite os dois ou cole o link do QR.
  */
-function cartaoOutroPc(): HTMLElement {
-  if (estado.outroPc) {
-    return h(
-      "section",
-      { class: "cartao suave" },
-      h("span", { class: "rotulo" }, t("Outro PC")),
-      h("p", { class: "suave-texto" }, t("Conectado a {endereco}. Desconecte para voltar aos projetos deste PC.", { endereco: estado.outroPc.endereco })),
-      h("div", { class: "botoes" }, h("button", { class: "botao secundario", onclick: () => void api.outroPcDesconectar().catch(avisarErro) }, t("Desconectar"))),
-    );
-  }
-  const endereco = h("input", { type: "text", placeholder: t("192.168.0.12 ou o link crivo://conectar?…") }) as HTMLInputElement;
-  const codigo = h("input", { type: "text", placeholder: t("XXXX-XXXX") }) as HTMLInputElement;
+function abrirDialogoOutroPc(): void {
+  const dialogo = porId<HTMLDialogElement>("dialogo");
+  const endereco = h("input", { type: "text", placeholder: t("192.168.0.12 ou o link crivo://conectar?…") });
+  const codigo = h("input", { type: "text", placeholder: t("XXXX-XXXX") });
   const conectar = async () => {
     try {
       await api.outroPcConectar(endereco.value, codigo.value);
@@ -89,16 +85,27 @@ function cartaoOutroPc(): HTMLElement {
       avisarErro(erro);
     }
   };
-  return h(
-    "section",
-    { class: "cartao suave" },
-    h("span", { class: "rotulo" }, t("Controlar outro PC")),
+  trocar(
+    dialogo,
     h(
-      "p",
-      { class: "suave-texto" },
-      t("Use este Crivo como controle remoto de outro, na mesma rede: no outro PC, Celular › Ligar. O Claude e os projetos ficam lá; daqui você conduz as tasks. Variáveis de ambiente e o token do Jira não passam pela rede."),
+      "form",
+      { method: "dialog", onsubmit: (e: Event) => (e.preventDefault(), void conectar()) },
+      h("h2", null, t("Controlar outro PC")),
+      h(
+        "p",
+        { class: "suave-texto" },
+        t("Use este Crivo como controle remoto de outro, na mesma rede: no outro PC, Celular › Ligar. O Claude e os projetos ficam lá; daqui você conduz as tasks. Variáveis de ambiente e o token do Jira não passam pela rede."),
+      ),
+      h("label", { class: "campo" }, h("span", null, t("Endereço (ou link do QR code)")), endereco),
+      h("label", { class: "campo" }, h("span", null, t("Código de pareamento")), codigo),
+      h(
+        "div",
+        { class: "botoes", style: "justify-content:flex-end" },
+        h("button", { type: "button", class: "botao secundario", onclick: () => dialogo.close() }, t("Cancelar")),
+        h("button", { type: "submit", class: "botao primario" }, t("Conectar")),
+      ),
     ),
-    h("div", { class: "campos" }, h("label", { class: "campo" }, h("span", null, t("Endereço (ou link do QR code)")), endereco), h("label", { class: "campo" }, h("span", null, t("Código de pareamento")), codigo)),
-    h("div", { class: "botoes" }, h("button", { class: "botao secundario", onclick: conectar }, t("Conectar"))),
   );
+  dialogo.showModal();
+  endereco.focus();
 }

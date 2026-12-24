@@ -87,7 +87,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     titulo: t("Workspaces"),
     texto: t("Projetos que andam juntos, sob um escopo só, como nos workspaces do VS Code."),
     itens: [
-      { nome: t("Crie ou importe"), texto: t("No Início, em Workspaces, escolha os projetos ou importe um .code-workspace do VS Code. As pastas dos projetos não mudam.") },
+      { nome: t("Abra, crie ou importe"), texto: t("Em Abrir workspace, no Início, escolha um que já existe, crie outro com os projetos que quiser ou importe um .code-workspace do VS Code. As pastas dos projetos não mudam.") },
       { nome: t("Tasks do workspace"), texto: t("Nascem com todos os projetos dele, e você desmarca os que a task não toca. O plano, os testes, a revisão e o QA olham cada um.") },
       { nome: t("Memória em comum"), texto: t("As decisões, os aprendizados e a Constituição do workspace valem também nas tasks de cada projeto. No fim da task, você escolhe onde gravar.") },
       { nome: t("Ir de um para o outro"), texto: t("Na barra lateral, o workspace lista os projetos dele, e cada projeto tem um atalho de volta. Na Visão geral, Abrir no VS Code abre todos juntos.") },

@@ -230,7 +230,7 @@ Se os projetos andam sempre juntos, em vez de montar isso em cada task, crie um 
 
 ## Workspaces
 
-Um workspace reúne vários projetos sob um escopo só, como no VS Code. No **Início › Workspaces**, crie um (nome, projetos e o papel de cada um) ou **importe um `.code-workspace`** do VS Code: o Crivo lê as pastas, mostra o que veio e você confirma.
+Um workspace reúne vários projetos sob um escopo só, como no VS Code. No **Início › Abrir workspace…** (ou na barra lateral, sem projeto aberto), escolha um que já existe, crie outro (nome, projetos e o papel de cada um) ou **importe um `.code-workspace`** do VS Code: o Crivo lê as pastas, mostra o que veio e você confirma.
 
 O workspace se abre como um projeto e tem tudo o que um projeto tem: tasks, decisões, Constituição, ambiente, equipe e Entrada. O que muda:
 

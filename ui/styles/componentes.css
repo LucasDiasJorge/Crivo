@@ -687,34 +687,70 @@ dialog form {
 }
 
 .inicio-caixa {
-  width: min(620px, 100%);
+  width: min(480px, 100%);
   display: flex;
   flex-direction: column;
   gap: var(--e5);
 }
 
 .inicio h1 {
-  font-size: 40px;
+  font-size: 32px;
 }
 
-.principios {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+.inicio-recentes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+  margin-top: var(--e3);
+}
+
+/* O texto dos botões discretos alinha com o resto da coluna. */
+.inicio-recentes .botao,
+.inicio-pe .botao {
+  margin-left: -10px;
+}
+
+/* Lista de abrir (componentes/lista-projetos.ts): a linha inteira é o botão. */
+.lista-abrir {
+  list-style: none;
+  margin: 0 calc(-1 * var(--e2));
+  padding: 0;
+}
+
+.linha-abrir {
+  display: flex;
+  align-items: center;
   gap: var(--e3);
-}
-
-.principios div {
-  border-top: 1px solid var(--borda-forte);
-  padding-top: var(--e3);
-  font-size: var(--tamanho-p);
-  color: var(--texto-2);
-}
-
-.principios strong {
-  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: var(--raio-m);
+  padding: 7px var(--e2);
+  line-height: 1.4;
+  cursor: pointer;
   color: var(--texto);
-  font-weight: 600;
-  margin-bottom: 2px;
+  transition: background var(--transicao);
+}
+
+.linha-abrir:hover {
+  background: var(--superficie-3);
+}
+
+.linha-abrir svg {
+  flex-shrink: 0;
+  color: var(--texto-3);
+}
+
+.linha-abrir strong,
+.linha-abrir .pequeno-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linha-abrir strong {
+  font-weight: 500;
 }
 
 /* --- Ajustes finos --------------------------------------------------------- */
