@@ -18,8 +18,8 @@ const INTERVALO = 60 * 60 * 1000;
 
 export const avisoDeVersao = h("div", { class: "lateral-atualizacao", role: "status", hidden: true });
 
-/** A versão instalada e o "Procurar atualização", abaixo dos ícones. Como o aviso, é um elemento só. */
-export const versaoDoApp = h("div", { class: "lateral-versao", hidden: true });
+/** A versão instalada, na linha dos ícones; o clique procura atualização. Como o aviso, é um elemento só. */
+export const versaoDoApp = h("button", { class: "lateral-versao", hidden: true, onclick: () => void procurarAgora() });
 
 /** A versão que foi dispensada em "Depois" (só até fechar o app). */
 let dispensada = "";
@@ -36,8 +36,10 @@ export function iniciarAtualizacao(): void {
   void api
     .versaoApp()
     .then((versao) => {
-      const procurar = h("button", { class: "link", onclick: () => void procurarAgora(procurar) }, t("Procurar atualização"));
-      trocar(versaoDoApp, h("span", null, t("Versão {versao}", { versao })), procurar);
+      const dica = t("Versão {versao} · Procurar atualização", { versao });
+      versaoDoApp.textContent = `v${versao}`;
+      versaoDoApp.title = dica;
+      versaoDoApp.setAttribute("aria-label", dica);
       versaoDoApp.hidden = false;
     })
     .catch(() => {}); // Fora do app (navegador comum) não há versão para mostrar.
@@ -46,9 +48,10 @@ export function iniciarAtualizacao(): void {
 }
 
 /** O dev pediu: ao contrário da conferência automática, diz o resultado e o erro. */
-async function procurarAgora(botao: HTMLButtonElement): Promise<void> {
-  botao.disabled = true;
-  botao.textContent = t("Procurando…");
+async function procurarAgora(): Promise<void> {
+  const versao = versaoDoApp.textContent;
+  versaoDoApp.disabled = true;
+  versaoDoApp.textContent = "…"; // Não há largura para uma palavra ao lado dos ícones.
   try {
     const nova = await api.verificarAtualizacao();
     if (nova) mostrar(nova);
@@ -56,8 +59,8 @@ async function procurarAgora(botao: HTMLButtonElement): Promise<void> {
   } catch (erro) {
     avisarErro(erro);
   } finally {
-    botao.disabled = false;
-    botao.textContent = t("Procurar atualização");
+    versaoDoApp.disabled = false;
+    versaoDoApp.textContent = versao;
   }
 }
 

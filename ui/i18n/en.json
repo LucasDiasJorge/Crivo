@@ -1321,10 +1321,8 @@
  "Artigos do workspace ({length})": "Workspace articles ({length})",
  "Nenhum projeto da task é um repositório Git: não há diff para revisar.": "None of the task's projects is a Git repository: there is no diff to review.",
  "Nenhuma pasta dos projetos desta task existe neste PC: confira em Projetos › Gerenciar.": "None of this task's project folders exists on this PC: check Projects › Manage.",
- "Versão {versao}": "Version {versao}",
  "Versão instalada": "Installed version",
- "Procurar atualização": "Check for updates",
- "Procurando…": "Checking…",
  "O Crivo já está na última versão.": "Crivo is already up to date.",
- "O número da versão do Crivo fica no pé da barra lateral. Ao lado, Procurar atualização confere na hora se saiu outra e diz se algo impediu.": "Crivo's version number is at the foot of the sidebar. Next to it, Check for updates looks right away for a newer one and tells you if something got in the way."
+ "Versão {versao} · Procurar atualização": "Version {versao} · Check for updates",
+ "O número da versão do Crivo fica no pé da barra lateral, ao lado dos ícones. Clique nele para procurar atualização na hora.": "Crivo's version number is at the foot of the sidebar, next to the icons. Click it to check for updates right away."
 }
