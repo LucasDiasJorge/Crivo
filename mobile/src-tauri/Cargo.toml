@@ -3,6 +3,7 @@ name = "crivo-mobile"
 version = "1.1.4"
 description = "Crivo para celular: controle remoto do Crivo do PC, pelo Wi-Fi"
 edition = "2021"
+license = "MIT"
 rust-version = "1.80"
 
 # No Android o app é uma biblioteca nativa (cdylib) carregada pela parte Java

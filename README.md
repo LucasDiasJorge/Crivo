@@ -557,3 +557,7 @@ Detalhes, com o caminho de cada clique pelo código: [`docs/analise.html`](docs/
 - O app nunca commita nem abre PR: isso é seu.
 - Jira e GitHub: só leitura, até 50 itens por fonte, atualização por intervalo (não webhook). O Jira foi testado só com testes de unidade (sem um Jira real aqui); o GitHub, com o `gh` de verdade.
 - O relatório de regras de negócio é tão bom quanto o modelo escolhido e o que o código mostra: confira os `arquivo:linha` antes de tomar decisão por ele.
+
+## Licença
+
+[MIT](LICENSE).
