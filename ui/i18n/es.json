@@ -1519,5 +1519,20 @@
  "Resultados": "Resultados",
  "Ir para uma task, um projeto ou uma ação": "Ir a una tarea, un proyecto o una acción",
  "Nada encontrado.": "No se encontró nada.",
- "Ir para… (Ctrl+K)": "Ir a… (Ctrl+K)"
+ "Ir para… (Ctrl+K)": "Ir a… (Ctrl+K)",
+ "Para um ajuste de poucas linhas, escolha Pequena ao criar a task, ou marque Task pequena em Especificar: um critério basta e ela pula o Planejar. A revisão e o QA continuam.": "Para un ajuste de pocas líneas, elige Pequeña al crear la tarea, o marca Tarea pequeña en Especificar: basta un criterio y se salta Planificar. La revisión y el QA siguen.",
+ "Tamanho": "Tamaño",
+ "Completa": "Completa",
+ "Pequena, sem plano": "Pequeña, sin plan",
+ "Para um ajuste de poucas linhas. O código passa pela revisão e pelo QA do mesmo jeito.": "Para un ajuste de pocas líneas. El código pasa igual por la revisión y el QA.",
+ "Task pequena": "Tarea pequeña",
+ "spec curta, sem a etapa Planejar": "spec corta, sin la etapa Planificar",
+ "Escreve o objetivo e o critério de aceite a partir do seu rascunho. Você revisa antes de aplicar.": "Escribe el objetivo y el criterio de aceptación a partir de tu borrador. Tú lo revisas antes de aplicar.",
+ "Segue a spec, com a menor mudança possível, e roda o comando de teste. Nunca commita.": "Sigue la spec, con el menor cambio posible, y ejecuta el comando de prueba. Nunca hace commit.",
+ "O tamanho da task só muda em Especificar: volte para lá.": "El tamaño de la tarea solo cambia en Especificar: vuelve allí.",
+ "Task pequena: sem a etapa Planejar.": "Tarea pequeña: sin la etapa Planificar.",
+ "Voltou a ser uma task completa, com a etapa Planejar.": "Volvió a ser una tarea completa, con la etapa Planificar.",
+ "Uma task pequena não tem a etapa Planejar. Volte para Especificar e desmarque \"Task pequena\".": "Una tarea pequeña no tiene la etapa Planificar. Vuelve a Especificar y desmarca \"Tarea pequeña\".",
+ "Cabe numa task pequena": "Cabe en una tarea pequeña",
+ "{0} critérios: talvez ela precise de um plano. Desmarque \"Task pequena\" para ter a etapa Planejar.": "{0} criterios: quizá necesite un plan. Desmarca \"Tarea pequeña\" para tener la etapa Planificar."
 }

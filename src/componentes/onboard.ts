@@ -45,6 +45,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     itens: [
       { nome: t("Visão geral"), texto: t("O resumo do projeto: as tasks em andamento, as perguntas esperando você e o custo. Cada linha mostra em que etapa a task está, e um clique nela abre a task.") },
       { nome: t("Perguntas sobre o escopo"), texto: t("Em Especificar, o Entrevistador pergunta o que falta decidir antes da spec. Os outros agentes também perguntam em vez de supor: escolha uma resposta, escreva a sua ou deixe com o agente, no cartão logo abaixo das etapas.") },
+      { nome: t("Task pequena"), texto: t("Para um ajuste de poucas linhas, escolha Pequena ao criar a task, ou marque Task pequena em Especificar: um critério basta e ela pula o Planejar. A revisão e o QA continuam.") },
       { nome: t("Gates"), texto: t("Checagens locais, que não gastam token. Dá para pular um gate, mas com uma justificativa, que fica no histórico.") },
       { nome: t("Spec sem sintaxe"), texto: t("Escreva direto no documento formatado, sem lidar com a sintaxe do Markdown. + Critério e + Pergunta põem o item no lugar certo, e tudo salva sozinho.") },
       { nome: t("Correção em um botão"), texto: t("Teste falhou, achado aceito ou critério reprovado: o Desenvolvedor recebe só o que precisa corrigir.") },

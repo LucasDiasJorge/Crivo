@@ -56,6 +56,8 @@ pub struct ItemTask {
     pub custo_usd: f64,
     /// Perguntas dos agentes esperando a sua resposta.
     pub perguntas: usize,
+    /// Sem a etapa Planejar.
+    pub pequena: bool,
 }
 
 /// O que a tela do projeto mostra.
@@ -163,7 +165,7 @@ pub fn indice(dir_app: &Path) -> Indice {
 fn itens_das_tasks(pasta: &Path) -> Vec<ItemTask> {
     armazem::listar_tasks(pasta)
         .into_iter()
-        .map(|t| ItemTask { custo_usd: t.custo_total(), perguntas: t.perguntas_abertas(), id: t.id, titulo: t.titulo, etapa: t.etapa, criada_em: t.criada_em })
+        .map(|t| ItemTask { custo_usd: t.custo_total(), perguntas: t.perguntas_abertas(), pequena: t.pequena, id: t.id, titulo: t.titulo, etapa: t.etapa, criada_em: t.criada_em })
         .collect()
 }
 

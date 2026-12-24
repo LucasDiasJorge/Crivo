@@ -168,6 +168,9 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
                 bloco_proposta(&mut m, texto);
             }
             m.push_str("## Pedido\n\nReescreva a spec seguindo a sua skill.\n");
+            if ctx.task.pequena {
+                m.push_str("\nEsta é uma task pequena, um ajuste de poucas linhas. Vale acima da lista de seções da sua skill: escreva só `# <título>`, `## Objetivo` (uma ou duas frases) e `## Critérios de aceite` (um critério; no máximo três). Mantenha as outras seções só se já tiverem texto. Se o pedido não couber numa task pequena, diga isso em `mudancas`.\n");
+            }
         }
         Acao::Planejar => {
             bloco_decisoes(&mut m, ctx.decisoes);
@@ -180,7 +183,11 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
         }
         Acao::Implementar => {
             bloco_ambiente(&mut m, ctx, true);
-            m.push_str("## Pedido\n\nImplemente a task conforme a spec e o plano.\n");
+            m.push_str(if ctx.task.pequena {
+                "## Pedido\n\nImplemente a task conforme a spec. É uma task pequena, sem plano: faça a menor mudança que cumpre os critérios. Se o código mostrar que ela é maior do que isso, não amplie: faça a parte segura e diga o que falta em `pendencias`.\n"
+            } else {
+                "## Pedido\n\nImplemente a task conforme a spec e o plano.\n"
+            });
         }
         Acao::CorrigirVerificacao => {
             bloco_ambiente(&mut m, ctx, true);

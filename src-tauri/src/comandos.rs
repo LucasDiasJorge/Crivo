@@ -202,6 +202,11 @@ pub fn criar_task(pasta: String, titulo: String) -> Resultado<VisaoTask> {
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
+pub fn definir_pequena(pasta: String, task_id: String, pequena: bool) -> Resultado<VisaoTask> {
+    fluxo::definir_pequena(&armazem::validar_projeto(&pasta)?, &task_id, pequena)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
 pub fn abrir_task(pasta: String, task_id: String) -> Resultado<VisaoTask> {
     fluxo::abrir_task(&armazem::validar_projeto(&pasta)?, &task_id)
 }

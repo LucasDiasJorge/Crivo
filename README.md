@@ -87,6 +87,8 @@ Especificar ──▶ Planejar ──▶ Implementar ──▶ Revisar ──▶
 | **QA** | QA | Todo critério testado · todos passaram · toda linha com evidência · QA mais novo que o código |
 | **Concluída** | Você | — O commit e o PR são seus. Aqui, e só aqui, a memória do projeto pode crescer |
 
+**Task pequena.** Para um ajuste de poucas linhas (um texto, uma cor, uma validação), escolha **Pequena** ao criar a task, ou marque **Task pequena** em Especificar (vale também para as que vêm da Entrada). A spec fica só com o objetivo e um critério de aceite, sem Entrevistador, e a task vai de Especificar direto para Implementar. O Desenvolvedor recebe a ordem de fazer a menor mudança possível. A revisão e o QA continuam iguais. Com mais de três critérios, o gate avisa que talvez ela precise de um plano; basta desmarcar.
+
 Em qualquer etapa, uma [pergunta de agente](#perguntas-sobre-o-escopo) sem resposta também trava o gate.
 
 Pular um gate é possível, com **justificativa escrita**, que fica no histórico da task.

@@ -27,7 +27,9 @@ export function desenharImplementar(v: VisaoTask): HTMLElement {
         papel: "desenvolvedor",
         acao: "implementar",
         rotulo: item.implementacao ? t("Implementar de novo") : t("Implementar"),
-        descricao: t("Segue a spec e o plano, escreve os testes dos critérios e roda o comando de teste. Nunca commita."),
+        descricao: v.task.pequena
+          ? t("Segue a spec, com a menor mudança possível, e roda o comando de teste. Nunca commita.")
+          : t("Segue a spec e o plano, escreve os testes dos critérios e roda o comando de teste. Nunca commita."),
         principal: !item.implementacao,
       }),
       item.implementacao ? cartaoRelato(v) : null,

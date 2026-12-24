@@ -1519,5 +1519,20 @@
  "Resultados": "Ergebnisse",
  "Ir para uma task, um projeto ou uma ação": "Zu einer Task, einem Projekt oder einer Aktion",
  "Nada encontrado.": "Nichts gefunden.",
- "Ir para… (Ctrl+K)": "Gehe zu… (Strg+K)"
+ "Ir para… (Ctrl+K)": "Gehe zu… (Strg+K)",
+ "Para um ajuste de poucas linhas, escolha Pequena ao criar a task, ou marque Task pequena em Especificar: um critério basta e ela pula o Planejar. A revisão e o QA continuam.": "Für eine Änderung von wenigen Zeilen wähle beim Anlegen der Task Klein oder setze in Spezifizieren das Häkchen bei Kleine Task: Ein Kriterium genügt, und Planen entfällt. Review und QA bleiben.",
+ "Tamanho": "Größe",
+ "Completa": "Vollständig",
+ "Pequena, sem plano": "Klein, ohne Plan",
+ "Para um ajuste de poucas linhas. O código passa pela revisão e pelo QA do mesmo jeito.": "Für eine Änderung von wenigen Zeilen. Der Code geht trotzdem durch Review und QA.",
+ "Task pequena": "Kleine Task",
+ "spec curta, sem a etapa Planejar": "kurze Spec, ohne die Stufe Planen",
+ "Escreve o objetivo e o critério de aceite a partir do seu rascunho. Você revisa antes de aplicar.": "Schreibt Ziel und Akzeptanzkriterium aus deinem Entwurf. Du prüfst vor dem Übernehmen.",
+ "Segue a spec, com a menor mudança possível, e roda o comando de teste. Nunca commita.": "Folgt der Spec mit der kleinstmöglichen Änderung und führt den Testbefehl aus. Committet nie.",
+ "O tamanho da task só muda em Especificar: volte para lá.": "Die Größe der Task lässt sich nur in Spezifizieren ändern: Geh dorthin zurück.",
+ "Task pequena: sem a etapa Planejar.": "Kleine Task: ohne die Stufe Planen.",
+ "Voltou a ser uma task completa, com a etapa Planejar.": "Wieder eine vollständige Task mit der Stufe Planen.",
+ "Uma task pequena não tem a etapa Planejar. Volte para Especificar e desmarque \"Task pequena\".": "Eine kleine Task hat keine Stufe Planen. Geh zurück zu Spezifizieren und entferne das Häkchen bei \"Kleine Task\".",
+ "Cabe numa task pequena": "Passt in eine kleine Task",
+ "{0} critérios: talvez ela precise de um plano. Desmarque \"Task pequena\" para ter a etapa Planejar.": "{0} Kriterien: Vielleicht braucht sie einen Plan. Entferne das Häkchen bei \"Kleine Task\", um die Stufe Planen zu haben."
 }

@@ -11,7 +11,7 @@
 
 import { h } from "../dom.js";
 import type { Etapa } from "../tipos.js";
-import { ETAPAS, indiceEtapa } from "../tipos.js";
+import { etapasDa } from "../tipos.js";
 import { t } from "../i18n.js";
 
 export interface OpcoesBarraEtapas {
@@ -21,12 +21,13 @@ export interface OpcoesBarraEtapas {
   aoClicar?: (etapa: Etapa) => void;
 }
 
-export function barraEtapas(atual: Etapa, opcoes: OpcoesBarraEtapas = {}): HTMLElement {
-  const iAtual = indiceEtapa(atual);
+export function barraEtapas(task: { etapa: Etapa; pequena: boolean }, opcoes: OpcoesBarraEtapas = {}): HTMLElement {
+  const etapas = etapasDa(task);
+  const iAtual = etapas.findIndex((e) => e.id === task.etapa);
   return h(
     "ol",
     { class: "etapas", "aria-label": t("Etapas da task") },
-    ETAPAS.map((e, i) => {
+    etapas.map((e, i) => {
       const situacao = i < iAtual ? "feita" : i === iAtual ? "atual" : "futura";
       const vista = opcoes.vista === e.id && i !== iAtual;
       const conteudo = [

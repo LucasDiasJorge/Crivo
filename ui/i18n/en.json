@@ -1519,5 +1519,20 @@
  "Resultados": "Results",
  "Ir para uma task, um projeto ou uma ação": "Go to a task, a project or an action",
  "Nada encontrado.": "Nothing found.",
- "Ir para… (Ctrl+K)": "Go to… (Ctrl+K)"
+ "Ir para… (Ctrl+K)": "Go to… (Ctrl+K)",
+ "Para um ajuste de poucas linhas, escolha Pequena ao criar a task, ou marque Task pequena em Especificar: um critério basta e ela pula o Planejar. A revisão e o QA continuam.": "For a tweak of a few lines, choose Small when creating the task, or check Small task in Specify: one criterion is enough and it skips Plan. Review and QA stay.",
+ "Tamanho": "Size",
+ "Completa": "Full",
+ "Pequena, sem plano": "Small, no plan",
+ "Para um ajuste de poucas linhas. O código passa pela revisão e pelo QA do mesmo jeito.": "For a tweak of a few lines. The code still goes through review and QA.",
+ "Task pequena": "Small task",
+ "spec curta, sem a etapa Planejar": "short spec, no Plan stage",
+ "Escreve o objetivo e o critério de aceite a partir do seu rascunho. Você revisa antes de aplicar.": "Writes the goal and the acceptance criterion from your draft. You review it before applying.",
+ "Segue a spec, com a menor mudança possível, e roda o comando de teste. Nunca commita.": "Follows the spec with the smallest possible change and runs the test command. Never commits.",
+ "O tamanho da task só muda em Especificar: volte para lá.": "The task size only changes in Specify: go back there.",
+ "Task pequena: sem a etapa Planejar.": "Small task: no Plan stage.",
+ "Voltou a ser uma task completa, com a etapa Planejar.": "Back to a full task, with the Plan stage.",
+ "Uma task pequena não tem a etapa Planejar. Volte para Especificar e desmarque \"Task pequena\".": "A small task has no Plan stage. Go back to Specify and uncheck \"Small task\".",
+ "Cabe numa task pequena": "Fits in a small task",
+ "{0} critérios: talvez ela precise de um plano. Desmarque \"Task pequena\" para ter a etapa Planejar.": "{0} criteria: it may need a plan. Uncheck \"Small task\" to get the Plan stage."
 }

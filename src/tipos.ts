@@ -56,6 +56,7 @@ export interface TaskNoPainel {
   etapa: Etapa;
   nome_etapa: string;
   indice: number;
+  pequena: boolean;
   gate_passou: boolean;
   pendentes: number;
   proxima: string | null;
@@ -287,6 +288,8 @@ export interface Task {
   entendimento: string;
   /** Os scripts que você pediu no fim da task. */
   scripts: ScriptDaTask[];
+  /** Um ajuste de poucas linhas: spec curta e sem a etapa Planejar. */
+  pequena: boolean;
 }
 
 /** Um script que o Roteirista escreveu a seu pedido (scripts_da_task.rs). */
@@ -463,6 +466,7 @@ export interface TaskDeOutroProjeto {
   id: string;
   titulo: string;
   etapa: Etapa;
+  pequena: boolean;
   papel: string;
 }
 
@@ -646,6 +650,8 @@ export interface ItemTask {
   custo_usd: number;
   /** Perguntas dos agentes esperando a sua resposta. */
   perguntas: number;
+  /** Sem a etapa Planejar. */
+  pequena: boolean;
 }
 
 /** Um projeto ou workspace que o app conhece (projeto.rs › indice). */
@@ -740,6 +746,17 @@ export const ETAPAS: ReadonlyArray<{ id: Etapa; nome: string; quem: string }> =
     { id: "qa", nome: t("QA"), quem: t("QA") },
     { id: "concluida", nome: t("Concluída"), quem: t("Você") },
   ];
+
+/** As etapas de uma task: a pequena não tem Planejar. */
+export function etapasDa(task: { pequena: boolean }): typeof ETAPAS {
+  return task.pequena ? ETAPAS.filter((e) => e.id !== "planejar") : ETAPAS;
+}
+
+/** A etapa vizinha de uma task: 1 é a próxima, -1 a anterior. */
+export function etapaVizinha(task: { etapa: Etapa; pequena: boolean }, passo: 1 | -1): (typeof ETAPAS)[number] | undefined {
+  const etapas = etapasDa(task);
+  return etapas[etapas.findIndex((e) => e.id === task.etapa) + passo];
+}
 
 export function indiceEtapa(etapa: Etapa): number {
   return ETAPAS.findIndex((e) => e.id === etapa);

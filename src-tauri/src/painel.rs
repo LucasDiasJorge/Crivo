@@ -41,6 +41,8 @@ pub struct TaskNoPainel {
     pub nome_etapa: String,
     /// 0 a 5 (Especificar a Concluída).
     pub indice: usize,
+    /// Sem a etapa Planejar.
+    pub pequena: bool,
     pub gate_passou: bool,
     /// Checagens que travam e ainda não passaram.
     pub pendentes: usize,
@@ -108,9 +110,10 @@ fn montar(projeto: &Path) -> Resultado<ResumoPainel> {
             etapa: t.etapa,
             nome_etapa: t.etapa.nome().to_string(),
             indice: t.etapa.indice(),
+            pequena: t.pequena,
             gate_passou: gate.passou,
             pendentes: gate.checagens.iter().filter(|c| !c.ok && c.nivel == crate::gates::Nivel::Bloqueia).count(),
-            proxima: t.etapa.proxima().map(|e| e.nome().to_string()),
+            proxima: t.proxima_etapa().map(|e| e.nome().to_string()),
             custo_usd: t.custo_total(),
             mexida_em: ultima_data(t),
         });

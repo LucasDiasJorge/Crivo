@@ -13,7 +13,7 @@ import { avisarErro } from "./componentes/avisos.js";
 import { icone } from "./componentes/icones.js";
 import { custo, h, porId, trocar } from "./dom.js";
 import type { ContextoAtual, ResumoPainel, TaskNoPainel } from "./tipos.js";
-import { ETAPAS } from "./tipos.js";
+import { etapasDa } from "./tipos.js";
 import { t, traduzir } from "./i18n.js";
 
 let contexto: ContextoAtual = { pasta: null, task_id: null };
@@ -106,17 +106,19 @@ function task(r: ResumoPainel): HTMLElement[] {
     r.tasks.length > 1
       ? h("select", { class: "widget-task", "aria-label": t("Task"), onchange: escolher }, r.tasks.map((x) => h("option", { value: x.id, selected: x.id === item.id }, x.titulo)))
       : h("strong", { class: "widget-task", title: item.titulo }, item.titulo),
-    h("div", { class: "widget-etapa-atual" }, miniEtapas(item.indice), h("span", null, traduzir(item.nome_etapa)), linhaGate(item), h("span", { class: "pequeno-texto widget-custo" }, custo(item.custo_usd))),
+    h("div", { class: "widget-etapa-atual" }, miniEtapas(item), h("span", null, traduzir(item.nome_etapa)), linhaGate(item), h("span", { class: "pequeno-texto widget-custo" }, custo(item.custo_usd))),
     avanco(r, item),
   ];
 }
 
 /** As bolinhas das etapas (feitas, atual, futuras). */
-function miniEtapas(indice: number): HTMLElement {
+function miniEtapas(item: TaskNoPainel): HTMLElement {
+  const etapas = etapasDa(item);
+  const indice = etapas.findIndex((e) => e.id === item.etapa);
   return h(
     "span",
-    { class: "mini-etapas", title: ETAPAS[indice]?.nome ?? "" },
-    ETAPAS.map((_, i) => h("span", { class: i < indice ? "feita" : i === indice ? "atual" : "" })),
+    { class: "mini-etapas", title: etapas[indice]?.nome ?? "" },
+    etapas.map((_, i) => h("span", { class: i < indice ? "feita" : i === indice ? "atual" : "" })),
   );
 }
 

@@ -284,6 +284,7 @@ pub struct TaskDeOutroProjeto {
     pub id: String,
     pub titulo: String,
     pub etapa: Etapa,
+    pub pequena: bool,
     /// O papel deste projeto naquela task.
     pub papel: String,
 }
@@ -309,6 +310,7 @@ pub fn tasks_relacionadas(dir_app: &Path, pasta: &Path) -> Vec<TaskDeOutroProjet
                     id: t.id,
                     titulo: t.titulo,
                     etapa: t.etapa,
+                    pequena: t.pequena,
                 })
             })
         })

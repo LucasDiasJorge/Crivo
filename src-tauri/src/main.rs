@@ -227,6 +227,7 @@ fn main() {
             comandos::atualizar_entrada,
             comandos::criar_task_de_item,
             comandos::definir_projetos_da_task,
+            comandos::definir_pequena,
             comandos::listar_biblioteca,
             comandos::salvar_conceito,
             comandos::apagar_conceito,

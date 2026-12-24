@@ -21,7 +21,7 @@ import { menuDoWorkspace, secaoProjetos } from "../componentes/workspaces.js";
 import { custo, dataCurta, h } from "../dom.js";
 import { definir, estado } from "../estado.js";
 import type { Etapa, ItemTask, ResumoProjeto } from "../tipos.js";
-import { ETAPAS, indiceEtapa, nomeEtapa } from "../tipos.js";
+import { ETAPAS, etapasDa, nomeEtapa } from "../tipos.js";
 import { secaoEntrada } from "./integracoes.js";
 import { t, traduzir } from "../i18n.js";
 
@@ -73,6 +73,7 @@ interface TaskNaLista {
   id: string;
   titulo: string;
   etapa: Etapa;
+  pequena: boolean;
   perguntas: number;
   criada_em?: string;
   custo_usd?: number;
@@ -93,6 +94,7 @@ function juntarTasks(p: ResumoProjeto): TaskNaLista[] {
     id: i.id,
     titulo: i.titulo,
     etapa: i.etapa,
+    pequena: i.pequena,
     perguntas: 0,
     de: {
       nome: `${i.projeto_nome}${i.papel ? t(" · aqui: {papel}", { papel: i.papel }) : ""}`,
@@ -172,7 +174,7 @@ function linhaTask(i: TaskNaLista): HTMLElement {
         ),
       ),
       i.perguntas ? h("span", { class: "selo aviso" }, t("{perguntas} pergunta(s)", { perguntas: i.perguntas })) : null,
-      andamento(i.etapa),
+      andamento(i),
       h("span", { class: "valor" }, i.custo_usd === undefined ? "" : custo(i.custo_usd)),
     ),
     // A que mora em outro lugar se exclui lá.
@@ -193,9 +195,10 @@ function linhaTask(i: TaskNaLista): HTMLElement {
 }
 
 /** A etapa em palavras e em traços: um por etapa de trabalho, com a atual em destaque. */
-function andamento(etapa: Etapa): HTMLElement {
-  const atual = indiceEtapa(etapa);
-  const trabalho = ETAPAS.filter((e) => e.id !== "concluida");
+function andamento({ etapa, pequena }: { etapa: Etapa; pequena: boolean }): HTMLElement {
+  const etapas = etapasDa({ pequena });
+  const atual = etapas.findIndex((e) => e.id === etapa);
+  const trabalho = etapas.filter((e) => e.id !== "concluida");
   return h(
     "span",
     { class: `andamento ${etapa === "concluida" ? "concluida" : ""}` },

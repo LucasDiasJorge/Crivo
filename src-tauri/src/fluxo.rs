@@ -39,6 +39,7 @@ use crate::projeto::MODELO_CONSTITUICAO;
 use crate::workspace;
 
 const MODELO_SPEC: &str = include_str!("../modelos/spec.md");
+const MODELO_SPEC_PEQUENA: &str = include_str!("../modelos/spec-pequena.md");
 
 /// Tudo o que a tela de uma task precisa, de uma vez.
 #[derive(Serialize, Clone, Debug)]
@@ -190,8 +191,33 @@ pub fn criar_task(projeto: &Path, titulo: &str) -> Resultado<VisaoTask> {
     if let Some(w) = workspace::ler(projeto) {
         task.projetos = w.projetos.into_iter().filter(|p| Path::new(&p.pasta).is_dir()).collect();
     }
-    armazem::gravar_spec(projeto, &id, &MODELO_SPEC.replace("{{titulo}}", titulo))?;
+    armazem::gravar_spec(projeto, &id, &modelo_da_spec(&task))?;
     armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// A spec em branco do tamanho da task.
+fn modelo_da_spec(task: &Task) -> String {
+    (if task.pequena { MODELO_SPEC_PEQUENA } else { MODELO_SPEC }).replace("{{titulo}}", &task.titulo)
+}
+
+/// Marca (ou desmarca) a task como pequena: spec curta e sem a etapa Planejar.
+/// Só no começo, porque depois a etapa que ela pula já passou (ou já faz falta).
+pub fn definir_pequena(projeto: &Path, id: &str, pequena: bool) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if task.etapa != Etapa::Especificar {
+        return Err(regra!("O tamanho da task só muda em Especificar: volte para lá."));
+    }
+    if task.pequena != pequena {
+        // Com a spec ainda em branco, o modelo acompanha; o que você escreveu fica.
+        let em_branco = armazem::ler_spec(projeto, id)?.trim() == modelo_da_spec(&task).trim();
+        task.pequena = pequena;
+        task.registrar(if pequena { "Task pequena: sem a etapa Planejar." } else { "Voltou a ser uma task completa, com a etapa Planejar." });
+        if em_branco {
+            armazem::gravar_spec(projeto, id, &modelo_da_spec(&task))?;
+        }
+        armazem::gravar_task(projeto, &task)?;
+    }
     visao(projeto, task)
 }
 
@@ -226,7 +252,7 @@ pub fn aprovar_plano(projeto: &Path, id: &str, aprovado: bool) -> Resultado<Visa
 /// no histórico: pular um gate é uma decisão sua, e fica registrada).
 pub fn avancar(projeto: &Path, id: &str, justificativa: &str) -> Resultado<VisaoTask> {
     let mut task = armazem::ler_task(projeto, id)?;
-    let proxima = task.etapa.proxima().ok_or_else(|| regra!("A task já está concluída."))?;
+    let proxima = task.proxima_etapa().ok_or_else(|| regra!("A task já está concluída."))?;
     let spec = spec::analisar(&armazem::ler_spec(projeto, id)?);
     let gate = avaliar_gate(projeto, &task, &spec, &armazem::ler_config(projeto))?;
 
@@ -256,7 +282,7 @@ pub fn avancar(projeto: &Path, id: &str, justificativa: &str) -> Resultado<Visao
 
 pub fn voltar(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
     let mut task = armazem::ler_task(projeto, id)?;
-    let anterior = task.etapa.anterior().ok_or_else(|| regra!("A task já está na primeira etapa."))?;
+    let anterior = task.etapa_anterior().ok_or_else(|| regra!("A task já está na primeira etapa."))?;
     task.registrar(format!("Voltou de {} para {}.", task.etapa.nome(), anterior.nome()));
     task.proposta = None;
     task.etapa = anterior;
@@ -271,6 +297,9 @@ pub fn voltar_para(projeto: &Path, id: &str, etapa: Etapa) -> Resultado<VisaoTas
     let mut task = armazem::ler_task(projeto, id)?;
     if etapa >= task.etapa {
         return Err(regra!("Só dá para voltar para uma etapa anterior à atual ({}).", task.etapa.nome()));
+    }
+    if task.pequena && etapa == Etapa::Planejar {
+        return Err(regra!("Uma task pequena não tem a etapa Planejar. Volte para Especificar e desmarque \"Task pequena\"."));
     }
     task.registrar(format!("Voltou de {} para {}.", task.etapa.nome(), etapa.nome()));
     task.proposta = None;
@@ -1350,6 +1379,27 @@ mod testes {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn task_pequena_vai_de_especificar_direto_para_implementar() {
+        let p = ProjetoTeste::novo("pequena");
+        let id = criar_task(&p.0, "Trocar um texto").unwrap().task.id;
+        // Spec em branco: o modelo acompanha o tamanho, na ida e na volta.
+        assert!(!definir_pequena(&p.0, &id, true).unwrap().spec_md.contains("## Plano"));
+        assert!(definir_pequena(&p.0, &id, false).unwrap().spec_md.contains("## Plano"));
+        // Com texto seu, a spec não muda.
+        let texto = "# Trocar um texto\n\n## Objetivo\nO botão diz Salvar.\n\n## Critérios de aceite\n- CA-01: Dado o formulário, quando abre, então o botão mostra Salvar\n";
+        salvar_spec(&p.0, &id, texto).unwrap();
+        assert_eq!(definir_pequena(&p.0, &id, true).unwrap().spec_md, texto);
+
+        let v = avancar(&p.0, &id, "").unwrap();
+        assert_eq!(v.task.etapa, Etapa::Implementar);
+        assert!(definir_pequena(&p.0, &id, false).is_err(), "o tamanho só muda em Especificar");
+        assert!(voltar_para(&p.0, &id, Etapa::Planejar).is_err());
+        assert_eq!(voltar(&p.0, &id).unwrap().task.etapa, Etapa::Especificar);
+        definir_pequena(&p.0, &id, false).unwrap();
+        assert_eq!(avancar(&p.0, &id, "").unwrap().task.etapa, Etapa::Planejar);
     }
 
     #[test]

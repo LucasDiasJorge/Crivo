@@ -62,7 +62,7 @@ pub struct Fatos {
 /// Avalia o gate da etapa em que a task está.
 pub fn avaliar(task: &Task, spec: &Spec, config: &ConfigProjeto, fatos: &Fatos) -> Gate {
     let mut checagens = match task.etapa {
-        Etapa::Especificar => gate_especificar(spec),
+        Etapa::Especificar => gate_especificar(spec, task.pequena),
         Etapa::Planejar => gate_planejar(task, spec, fatos),
         Etapa::Implementar => gate_implementar(task, config),
         Etapa::Revisar => gate_revisar(task, config),
@@ -131,7 +131,10 @@ fn gate_constituicao(f: &Fatos) -> Vec<Checagem> {
 // Especificar: a spec é clara e testável?
 // ---------------------------------------------------------------------------
 
-fn gate_especificar(spec: &Spec) -> Vec<Checagem> {
+/// Mais critérios que isto, e a task já não é pequena.
+const CRITERIOS_DE_UMA_PEQUENA: usize = 3;
+
+fn gate_especificar(spec: &Spec, pequena: bool) -> Vec<Checagem> {
     let mut c = Vec::new();
 
     let objetivo = spec.texto_da_secao(spec::OBJETIVO);
@@ -183,8 +186,16 @@ fn gate_especificar(spec: &Spec) -> Vec<Checagem> {
         format!("{} pergunta(s) sem resposta em `## Perguntas em aberto`. Marque `[x]` quando responder.", spec.perguntas_abertas.len()),
     ));
 
-    let fora = spec.texto_da_secao(spec::FORA_DO_ESCOPO).trim_matches(|ch: char| ch == '-' || ch.is_whitespace()).to_string();
-    c.push(aviso("Fora do escopo declarado", !fora.is_empty(), "Diga o que esta task NÃO faz: evita que a IA amplie o escopo."));
+    if pequena {
+        c.push(aviso(
+            "Cabe numa task pequena",
+            spec.criterios.len() <= CRITERIOS_DE_UMA_PEQUENA,
+            format!("{} critérios: talvez ela precise de um plano. Desmarque \"Task pequena\" para ter a etapa Planejar.", spec.criterios.len()),
+        ));
+    } else {
+        let fora = spec.texto_da_secao(spec::FORA_DO_ESCOPO).trim_matches(|ch: char| ch == '-' || ch.is_whitespace()).to_string();
+        c.push(aviso("Fora do escopo declarado", !fora.is_empty(), "Diga o que esta task NÃO faz: evita que a IA amplie o escopo."));
+    }
 
     c
 }
@@ -384,6 +395,20 @@ mod testes {
 
     fn task_em(etapa: Etapa) -> Task {
         Task { id: "001-t".into(), etapa, ..Default::default() }
+    }
+
+    #[test]
+    fn task_pequena_nao_cobra_fora_do_escopo_mas_avisa_quando_cresce() {
+        let spec_com = |n: usize| {
+            let criterios: String = (1..=n).map(|i| format!("- CA-{i:02}: Dado A, quando B, então C acontece\n")).collect();
+            spec::analisar(&format!("# T\n## Objetivo\nTrocar o texto.\n## Critérios de aceite\n{criterios}"))
+        };
+        let gate = |spec: &Spec, pequena| avaliar(&Task { pequena, ..task_em(Etapa::Especificar) }, spec, &ConfigProjeto::default(), &Fatos::default());
+        assert!(gate(&spec_com(1), true).checagens.iter().all(|c| c.ok));
+        assert!(gate(&spec_com(1), false).checagens.iter().any(|c| !c.ok), "a completa pede o fora do escopo");
+        let cresceu = gate(&spec_com(4), true);
+        assert!(cresceu.passou, "é só um aviso");
+        assert!(cresceu.checagens.iter().any(|c| !c.ok && c.detalhe.contains("4 critérios")));
     }
 
     #[test]

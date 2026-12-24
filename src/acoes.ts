@@ -14,7 +14,7 @@ import { abrirPainel, fecharPainel } from "./componentes/execucao.js";
 import { definir, estado, pastaAtual, type Tela, visaoAtual } from "./estado.js";
 import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, ProjetoAtualizado, RespostaPergunta, ScriptDaTask, TipoPendencia, VisaoTask } from "./tipos.js";
 import type { Etapa } from "./tipos.js";
-import { ETAPAS, indiceEtapa, nomeEtapa } from "./tipos.js";
+import { etapaVizinha, indiceEtapa, nomeEtapa } from "./tipos.js";
 import { esquecerTask } from "./navegacao.js";
 import { t } from "./i18n.js";
 
@@ -83,6 +83,13 @@ export async function novaTask(): Promise<void> {
     titulo: t("Nova task"),
     texto: t("Um título curto. Em seguida você rascunha a spec, e o Entrevistador pergunta o que falta decidir."),
     campo: t("Título"),
+    escolha: {
+      rotulo: t("Tamanho"),
+      opcoes: [
+        { valor: "completa", texto: t("Completa") },
+        { valor: "pequena", texto: t("Pequena, sem plano") },
+      ],
+    },
     marcar: projetos.map((p) => ({ texto: p.papel ? `${p.nome} · ${p.papel}` : p.nome, inicial: true })),
     rotuloMarcar: t("Projetos desta task"),
     confirmar: t("Criar"),
@@ -98,8 +105,17 @@ export async function novaTask(): Promise<void> {
     if (escolhidos.length && escolhidos.length < projetos.length) {
       visao = await api.definirProjetosDaTask(pastaAtual(), visao.task.id, escolhidos.map(({ pasta, papel }) => ({ pasta, papel })));
     }
+    if (resposta.escolha === "pequena") visao = await api.definirPequena(pastaAtual(), visao.task.id, true);
     mostrarTask(visao);
     await recarregarListaDeTasks();
+  });
+}
+
+/** Troca o tamanho da task em Especificar: a pequena não tem a etapa Planejar. */
+export async function definirPequena(pequena: boolean): Promise<void> {
+  await tentar(async () => {
+    await salvarSpecPendente();
+    mostrarTask(await api.definirPequena(pastaAtual(), visaoAtual().task.id, pequena));
   });
 }
 
@@ -150,6 +166,7 @@ function mostrarTask(visao: VisaoTask): void {
       item.etapa = visao.task.etapa;
       item.custo_usd = visao.custo_usd;
       item.perguntas = perguntasAbertas(visao);
+      item.pequena = visao.task.pequena;
     }
   }
   definir({ visao, tela: "task", etapaVista: null });
@@ -172,7 +189,7 @@ export async function verEtapa(etapa: Etapa): Promise<void> {
 
 /** Clique na barra de etapas: as feitas e a atual abrem; a próxima avança (com o gate). */
 export async function clicarEtapa(etapa: Etapa): Promise<void> {
-  if (indiceEtapa(etapa) === indiceEtapa(visaoAtual().task.etapa) + 1) {
+  if (etapaVizinha(visaoAtual().task, 1)?.id === etapa) {
     definir({ etapaVista: null });
     await avancar();
   } else {
@@ -528,12 +545,12 @@ export async function copiarEvidencias(): Promise<void> {
 
 /** Texto do botão "Avançar para …". */
 export function rotuloAvancar(visao: VisaoTask): string {
-  const proxima = ETAPAS[indiceEtapa(visao.task.etapa) + 1];
+  const proxima = etapaVizinha(visao.task, 1);
   return proxima ? t("Avançar para {nome}", { nome: proxima.nome }) : "";
 }
 
 /** Texto do botão "Voltar para …". */
 export function rotuloVoltar(visao: VisaoTask): string {
-  const anterior = ETAPAS[indiceEtapa(visao.task.etapa) - 1];
+  const anterior = etapaVizinha(visao.task, -1);
   return anterior ? t("Voltar para {nome}", { nome: anterior.nome }) : "";
 }

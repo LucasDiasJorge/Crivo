@@ -53,16 +53,6 @@ impl Etapa {
         Self::TODAS.iter().position(|e| *e == self).unwrap_or(0)
     }
 
-    /// A etapa seguinte, ou `None` se já é a última.
-    pub fn proxima(self) -> Option<Etapa> {
-        Self::TODAS.get(self.indice() + 1).copied()
-    }
-
-    /// A etapa anterior, ou `None` se já é a primeira.
-    pub fn anterior(self) -> Option<Etapa> {
-        self.indice().checked_sub(1).map(|i| Self::TODAS[i])
-    }
-
     /// Nome para mostrar ao dev.
     pub fn nome(self) -> &'static str {
         match self {
@@ -304,6 +294,25 @@ pub struct Task {
     pub entendimento: String,
     /// Os scripts que você pediu no fim da task (veja `scripts_da_task.rs`).
     pub scripts: Vec<ScriptDaTask>,
+    /// Um ajuste de poucas linhas: spec curta e sem a etapa Planejar.
+    pub pequena: bool,
+}
+
+impl Task {
+    /// As etapas desta task, na ordem.
+    fn etapas(&self) -> impl DoubleEndedIterator<Item = Etapa> + '_ {
+        Etapa::TODAS.into_iter().filter(|e| !(self.pequena && *e == Etapa::Planejar))
+    }
+
+    /// A etapa seguinte, ou `None` se já é a última.
+    pub fn proxima_etapa(&self) -> Option<Etapa> {
+        self.etapas().find(|e| *e > self.etapa)
+    }
+
+    /// A etapa anterior, ou `None` se já é a primeira.
+    pub fn etapa_anterior(&self) -> Option<Etapa> {
+        self.etapas().rev().find(|e| *e < self.etapa)
+    }
 }
 
 /// Um script que o Roteirista escreveu a seu pedido, e que só você roda.
@@ -793,11 +802,16 @@ mod testes {
 
     #[test]
     fn etapas_andam_nos_dois_sentidos() {
-        assert_eq!(Etapa::Especificar.proxima(), Some(Etapa::Planejar));
-        assert_eq!(Etapa::Qa.proxima(), Some(Etapa::Concluida));
-        assert_eq!(Etapa::Concluida.proxima(), None);
-        assert_eq!(Etapa::Especificar.anterior(), None);
-        assert_eq!(Etapa::Revisar.anterior(), Some(Etapa::Implementar));
+        let vizinhas = |etapa, pequena| {
+            let t = Task { etapa, pequena, ..Default::default() };
+            (t.etapa_anterior(), t.proxima_etapa())
+        };
+        assert_eq!(vizinhas(Etapa::Especificar, false), (None, Some(Etapa::Planejar)));
+        assert_eq!(vizinhas(Etapa::Implementar, false), (Some(Etapa::Planejar), Some(Etapa::Revisar)));
+        assert_eq!(vizinhas(Etapa::Concluida, false), (Some(Etapa::Qa), None));
+        // A pequena não tem Planejar.
+        assert_eq!(vizinhas(Etapa::Especificar, true), (None, Some(Etapa::Implementar)));
+        assert_eq!(vizinhas(Etapa::Implementar, true), (Some(Etapa::Especificar), Some(Etapa::Revisar)));
     }
 
     #[test]

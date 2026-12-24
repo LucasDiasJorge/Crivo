@@ -4,7 +4,7 @@
  * gate confere objetivo, critérios e perguntas sem resposta.
  */
 
-import { adiarChecagem } from "../acoes.js";
+import { adiarChecagem, definirPequena } from "../acoes.js";
 import { cartaoCriterios, editorSpec } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";
@@ -25,19 +25,30 @@ export function desenharEspecificar(v: VisaoTask): HTMLElement {
       "aside",
       { class: "coluna coluna-lateral" },
       cartaoGate(v.gate, adiarChecagem),
-      cartaoAgente({
-        papel: "entrevistador",
-        acao: "perguntar",
-        rotulo: entrevistou ? t("Perguntar mais") : t("Perguntar sobre o escopo"),
-        descricao: t("Lê o rascunho e o código e pergunta o que falta decidir: limites, casos de borda, erros, dados e integrações. Um rascunho de poucas linhas já basta."),
-        principal: !v.gate.passou && !entrevistou,
-      }),
+      h(
+        "label",
+        { class: "opcao", title: t("Para um ajuste de poucas linhas. O código passa pela revisão e pelo QA do mesmo jeito.") },
+        h("input", { type: "checkbox", checked: v.task.pequena, onchange: (e: Event) => void definirPequena((e.target as HTMLInputElement).checked) }),
+        h("span", null, t("Task pequena"), h("span", { class: "pequeno-texto" }, ` · ${t("spec curta, sem a etapa Planejar")}`)),
+      ),
+      // Numa task pequena não há escopo para entrevistar.
+      v.task.pequena
+        ? null
+        : cartaoAgente({
+            papel: "entrevistador",
+            acao: "perguntar",
+            rotulo: entrevistou ? t("Perguntar mais") : t("Perguntar sobre o escopo"),
+            descricao: t("Lê o rascunho e o código e pergunta o que falta decidir: limites, casos de borda, erros, dados e integrações. Um rascunho de poucas linhas já basta."),
+            principal: !v.gate.passou && !entrevistou,
+          }),
       cartaoAgente({
         papel: "especificador",
         acao: "especificar",
         rotulo: t("Pedir ao Especificador"),
-        descricao: t("Reescreve o rascunho no formato SDD: critérios testáveis, fora do escopo e só as perguntas que importam. Você revisa antes de aplicar."),
-        principal: !v.gate.passou && entrevistou,
+        descricao: v.task.pequena
+          ? t("Escreve o objetivo e o critério de aceite a partir do seu rascunho. Você revisa antes de aplicar.")
+          : t("Reescreve o rascunho no formato SDD: critérios testáveis, fora do escopo e só as perguntas que importam. Você revisa antes de aplicar."),
+        principal: !v.gate.passou && (entrevistou || v.task.pequena),
       }),
       cartaoCriterios(v),
     ),
