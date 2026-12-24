@@ -13,7 +13,6 @@ import { h, porId, trocar } from "../dom.js";
 import { definir, estado } from "../estado.js";
 import type { ItemWorkspace, ProjetoDaTask, ProjetoDoWorkspace, ResumoProjeto, ResumoWorkspace } from "../tipos.js";
 import { nomeEtapa } from "../tipos.js";
-import { botaoAtualizar } from "./atualizar-git.js";
 import { avisar, avisarErro } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
 import { editorDeProjetos, linhaAbrir } from "./lista-projetos.js";
@@ -182,7 +181,6 @@ export function cartaoProjetosDoWorkspace(p: ResumoProjeto, w: ResumoWorkspace):
               h("button", { class: "botao fantasma pequeno", disabled: ocupado, onclick: () => void apagar(p) }, t("Apagar…")),
               h("button", { class: "botao secundario pequeno", disabled: ocupado, onclick: editar }, t("Editar…")),
             ],
-        botaoAtualizar(),
       ),
     ),
     h("ul", { class: "lista" }, w.projetos.map(linhaProjeto)),

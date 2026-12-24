@@ -1,9 +1,14 @@
-//! "Atualizar com a principal": traz a branch principal do remoto para a branch
-//! em que cada projeto está. É o **único** lugar em que o app escreve no Git, e só
-//! quando você clica no botão (o resto é `git.rs`, só leitura; os agentes de IA
-//! continuam proibidos).
+//! As branches principais: como está cada repositório em relação à principal do
+//! remoto (`situacao`) e "Atualizar", que a traz para a branch em que ele está.
+//! É o **único** lugar em que o app escreve no Git (o resto é `git.rs`, só leitura;
+//! os agentes de IA continuam proibidos). Conferir só faz `git fetch`, que não toca
+//! em branch nem em arquivo seu; juntar, só quando você clica.
 //!
-//! O que faz em cada repositório:
+//! Os repositórios (`repositorios`) são a pasta aberta e os que estão **dentro**
+//! dela: há quem abra como projeto uma pasta com vários clones. Num workspace,
+//! isso vale para cada projeto dele.
+//!
+//! O que "Atualizar" faz em cada repositório:
 //! 1. `git fetch` do remoto;
 //! 2. nada novo na principal: fica como está;
 //! 3. a branch não tem commits próprios (é o caso de quem está na principal): avança;
@@ -13,16 +18,18 @@
 //! Nunca faz push, rebase, stash, reset nem troca de branch. Na dúvida (mudanças
 //! não commitadas, merge pela metade, fora de uma branch), não mexe e diz por quê.
 
-use std::path::Path;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
 use crate::armazem;
 use crate::erro::Resultado;
 use crate::git;
-use crate::processo::sem_janela;
+use crate::processo::{matar_arvore, sem_janela};
 use crate::regra;
 use crate::workspace;
 
@@ -57,6 +64,207 @@ pub struct ProjetoAtualizado {
     pub arquivos: Vec<String>,
 }
 
+/// A cor da etiqueta na Visão geral.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Cor {
+    /// Tem tudo o que há na principal.
+    Verde,
+    /// Há commits da principal para trazer, e dá para trazer por aqui.
+    Amarelo,
+    /// Falta você resolver algo (`detalhe`).
+    Vermelho,
+    /// Nada a comparar: fora do Git ou sem remoto.
+    Cinza,
+}
+
+/// Um repositório em relação à principal do remoto.
+#[derive(Serialize, Clone, Debug)]
+pub struct SituacaoDoRepositorio {
+    pub nome: String,
+    pub pasta: String,
+    /// O caminho a partir da pasta aberta, se ele está dentro dela (`""` se é ela).
+    pub dentro: String,
+    pub branch: String,
+    pub principal: String,
+    pub cor: Cor,
+    /// Quantos commits da principal faltam aqui.
+    pub atras: usize,
+    pub detalhe: String,
+}
+
+/// Até que profundidade procurar repositórios dentro da pasta.
+const NIVEIS: usize = 4;
+/// Um limite para uma pasta enorme aberta por engano (a do usuário, por exemplo).
+const MAXIMO_DE_PASTAS: usize = 5000;
+/// Pastas de dependências e de build: podem ter clones que não são seus.
+const PULADAS: &[&str] = &["node_modules", "target", "bin", "obj", "dist", "build", "vendor", "venv"];
+
+/// Um repositório achado: a pasta e o caminho dela dentro da que está aberta.
+struct Achado {
+    pasta: PathBuf,
+    dentro: String,
+}
+
+/// Os repositórios da pasta aberta: ela, se for um, e os que estão dentro. Num
+/// workspace, os de cada projeto. Um projeto sem nenhum entra assim mesmo, para a
+/// tela dizer por quê.
+fn repositorios(aberta: &Path) -> Vec<Achado> {
+    let raizes: Vec<PathBuf> = match workspace::ler(aberta) {
+        Some(w) => w.projetos.into_iter().map(|p| p.pasta.into()).collect(),
+        None => vec![aberta.to_path_buf()],
+    };
+    let mut vistos = HashSet::new();
+    let mut lista = Vec::new();
+    for raiz in raizes {
+        let mut dela: Vec<Achado> = repositorios_dentro(&raiz)
+            .into_iter()
+            .map(|pasta| Achado { dentro: pasta.strip_prefix(&raiz).map(|d| d.display().to_string().replace('\\', "/")).unwrap_or_default(), pasta })
+            .collect();
+        if git::eh_repositorio(&raiz) || dela.is_empty() {
+            dela.insert(0, Achado { pasta: raiz, dentro: String::new() });
+        }
+        // O mesmo repositório pode vir por dois projetos do workspace.
+        lista.extend(dela.into_iter().filter(|a| vistos.insert(a.pasta.canonicalize().unwrap_or_else(|_| a.pasta.clone()))));
+    }
+    lista
+}
+
+/// Procura `.git` nas subpastas, nível por nível, sem seguir atalhos.
+fn repositorios_dentro(raiz: &Path) -> Vec<PathBuf> {
+    let mut achados = Vec::new();
+    let mut nivel = vec![raiz.to_path_buf()];
+    let mut vistas = 0;
+    for _ in 0..NIVEIS {
+        let mut proximo = Vec::new();
+        for pasta in &nivel {
+            let Ok(entradas) = std::fs::read_dir(pasta) else { continue };
+            for e in entradas.flatten() {
+                let nome = e.file_name().to_string_lossy().to_lowercase();
+                if !e.file_type().is_ok_and(|t| t.is_dir()) || nome.starts_with('.') || PULADAS.contains(&nome.as_str()) {
+                    continue;
+                }
+                vistas += 1;
+                if vistas > MAXIMO_DE_PASTAS {
+                    achados.sort();
+                    return achados;
+                }
+                if tem_git_proprio(&e.path()) {
+                    achados.push(e.path());
+                }
+                proximo.push(e.path());
+            }
+        }
+        nivel = proximo;
+    }
+    achados.sort();
+    achados
+}
+
+/// Tem um `.git` seu? Um submódulo não conta: quem decide o commit dele é o
+/// repositório de fora.
+fn tem_git_proprio(pasta: &Path) -> bool {
+    let git = pasta.join(".git");
+    git.is_dir() || std::fs::read_to_string(&git).is_ok_and(|t| t.starts_with("gitdir:") && !t.replace('\\', "/").contains("/modules/"))
+}
+
+/// Como está cada repositório da pasta. `buscar`: antes, pergunta ao remoto (senão,
+/// vale o que veio na última busca).
+pub fn situacao(aberta: &Path, buscar: bool) -> Vec<SituacaoDoRepositorio> {
+    let achados = repositorios(aberta);
+    let mut lista = Vec::with_capacity(achados.len());
+    // De poucos em poucos: vários ao mesmo tempo, sem abrir dezenas de conexões.
+    for grupo in achados.chunks(6) {
+        std::thread::scope(|s| {
+            let linhas: Vec<_> = grupo.iter().map(|a| s.spawn(move || conferir(a, buscar))).collect();
+            lista.extend(linhas.into_iter().filter_map(|l| l.join().ok()));
+        });
+    }
+    lista
+}
+
+fn conferir(a: &Achado, buscar: bool) -> SituacaoDoRepositorio {
+    let mut s = SituacaoDoRepositorio {
+        nome: workspace::nome(&a.pasta),
+        pasta: a.pasta.display().to_string(),
+        dentro: a.dentro.clone(),
+        branch: String::new(),
+        principal: String::new(),
+        cor: Cor::Cinza,
+        atras: 0,
+        detalhe: String::new(),
+    };
+    match comparar(&a.pasta, &mut s, buscar) {
+        Ok(cor) => s.cor = cor,
+        Err((cor, detalhe)) => (s.cor, s.detalhe) = (cor, detalhe),
+    }
+    s
+}
+
+fn comparar(pasta: &Path, s: &mut SituacaoDoRepositorio, buscar: bool) -> Result<Cor, (Cor, String)> {
+    let vermelho = |m: Motivo| (Cor::Vermelho, m.1);
+    if !pasta.is_dir() {
+        return Err(vermelho(pendente(SEM_PASTA)));
+    }
+    if !git::eh_repositorio(pasta) {
+        return Err((Cor::Cinza, FORA_DO_GIT.into()));
+    }
+    s.branch = branch_para_atualizar(pasta).map_err(vermelho)?;
+    let Some(remoto) = remoto(pasta).map_err(vermelho)? else { return Err((Cor::Cinza, SEM_REMOTO.into())) };
+    let busca = if buscar { buscar_sem_perguntar(pasta, &remoto) } else { Ok(()) };
+    // Sem a principal e sem ter conseguido buscar, o que explica é o erro da busca.
+    s.principal = match (principal(pasta, &remoto), &busca) {
+        (Some(p), _) => p,
+        (None, Err(e)) => return Err((Cor::Vermelho, e.to_string())),
+        (None, _) => return Err((Cor::Vermelho, SEM_PRINCIPAL.into())),
+    };
+    let alvo = format!("refs/remotes/{}", s.principal);
+    s.atras = git::commits_entre(pasta, "HEAD", &alvo);
+    if let Err(e) = busca {
+        return Err((Cor::Vermelho, e.to_string()));
+    }
+    if s.atras == 0 {
+        return Ok(Cor::Verde);
+    }
+    if !git::eh_ancestral(pasta, "HEAD", &alvo) && git::tem_mudancas(pasta) {
+        return Err((Cor::Vermelho, COM_MUDANCAS.into()));
+    }
+    Ok(Cor::Amarelo)
+}
+
+/// Quanto esperar o remoto de um repositório ao conferir.
+const ESPERA_DA_BUSCA: Duration = Duration::from_secs(25);
+
+/// `git fetch` ao conferir: ninguém pediu, então não pode abrir janela de senha nem
+/// ficar esperando. Sem credencial salva, falha.
+fn buscar_sem_perguntar(pasta: &Path, remoto: &str) -> Resultado<()> {
+    let mut cmd = Command::new("git");
+    cmd.args(["fetch", "--quiet", remoto])
+        .current_dir(pasta)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GCM_INTERACTIVE", "never")
+        .env("GIT_ASKPASS", "")
+        .env("SSH_ASKPASS_REQUIRE", "never")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    let mut filho = sem_janela(&mut cmd).spawn().map_err(|e| regra!("Não consegui rodar o git: {e}"))?;
+    let inicio = Instant::now();
+    while filho.try_wait()?.is_none() {
+        if inicio.elapsed() > ESPERA_DA_BUSCA {
+            matar_arvore(filho.id());
+            let _ = filho.wait();
+            return Err(regra!("O remoto demorou demais para responder."));
+        }
+        std::thread::sleep(Duration::from_millis(40));
+    }
+    let saida = filho.wait_with_output()?;
+    if saida.status.success() {
+        return Ok(());
+    }
+    Err(regra!("git {} falhou: {}", "fetch", String::from_utf8_lossy(&saida.stderr).trim()))
+}
+
 /// O resultado da última vez. Quem controla este PC de outro busca aqui, porque
 /// pela rede o comando só começa (veja `remoto.rs`).
 static ULTIMO: Mutex<Vec<ProjetoAtualizado>> = Mutex::new(Vec::new());
@@ -65,13 +273,14 @@ pub fn ultimo() -> Vec<ProjetoAtualizado> {
     ULTIMO.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-/// Atualiza o projeto ou, se a pasta é de um workspace, todos os projetos dele.
+/// Atualiza os repositórios pedidos (`quais`: as pastas; vazio, todos os da pasta
+/// aberta). Só vale o que `repositorios` acha nela: o pedido pode vir de outro PC.
 /// Um que falha não impede os outros.
-pub fn atualizar(pasta: &Path, ao_iniciar: impl Fn(u32), parar: impl Fn() -> bool, mut progresso: impl FnMut(String)) -> Resultado<Vec<ProjetoAtualizado>> {
-    let pastas = match workspace::ler(pasta) {
-        Some(w) => w.projetos.into_iter().map(|p| p.pasta.into()).collect(),
-        None => vec![pasta.to_path_buf()],
-    };
+pub fn atualizar(aberta: &Path, quais: &[String], ao_iniciar: impl Fn(u32), parar: impl Fn() -> bool, mut progresso: impl FnMut(String)) -> Resultado<Vec<ProjetoAtualizado>> {
+    let pastas: Vec<PathBuf> = repositorios(aberta).into_iter().map(|a| a.pasta).filter(|p| quais.is_empty() || quais.contains(&p.display().to_string())).collect();
+    if pastas.is_empty() {
+        return Err(regra!("Não achei esse repositório na pasta aberta. Confira de novo."));
+    }
     ULTIMO.lock().unwrap_or_else(|e| e.into_inner()).clear();
     for p in &pastas {
         if parar() {
@@ -108,28 +317,44 @@ fn pendente(texto: impl Into<String>) -> Motivo {
     (Situacao::Pendente, texto.into())
 }
 
-fn um(pasta: &Path, r: &mut ProjetoAtualizado, ao_iniciar: &impl Fn(u32)) -> Result<Situacao, Motivo> {
-    if !pasta.is_dir() {
-        return Err(pendente("A pasta não existe mais neste PC."));
-    }
-    if !git::eh_repositorio(pasta) {
-        return Err(pendente("A pasta não é um repositório Git."));
-    }
-    r.branch = git::branch_atual(pasta).ok_or_else(|| pendente("O repositório ainda não tem commits."))?;
-    if r.branch == "HEAD" {
+const SEM_PASTA: &str = "A pasta não existe mais neste PC.";
+const FORA_DO_GIT: &str = "A pasta não é um repositório Git.";
+const SEM_REMOTO: &str = "O repositório não tem um remoto de onde buscar.";
+const SEM_PRINCIPAL: &str = "Não achei a branch principal no remoto. Confira a branch base em Ajustes do projeto › Equipe.";
+const COM_MUDANCAS: &str = "Há mudanças suas ainda sem commit. Faça o commit e tente de novo.";
+
+/// A branch atual, se o repositório está em condição de receber a principal.
+fn branch_para_atualizar(pasta: &Path) -> Result<String, Motivo> {
+    let branch = git::branch_atual(pasta).ok_or_else(|| pendente("O repositório ainda não tem commits."))?;
+    if branch == "HEAD" {
         return Err(pendente("O projeto não está em uma branch (HEAD solto). Troque para uma e tente de novo."));
     }
     // Um merge seu pela metade: mexer agora poderia desfazer o que você já resolveu.
     if git::existe(pasta, "MERGE_HEAD") {
         return Err(pendente("Há um merge pela metade neste projeto. Termine ou desfaça antes."));
     }
+    Ok(branch)
+}
 
-    let remotos = escrever(pasta, &["remote"], |_| {}).map_err(falhou)?;
-    let remotos: Vec<&str> = remotos.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    let remoto = *remotos.iter().find(|n| **n == "origin").or(remotos.first()).ok_or_else(|| pendente("O repositório não tem um remoto de onde buscar."))?;
-    escrever(pasta, &["fetch", remoto], ao_iniciar).map_err(falhou)?;
+/// De onde buscar: o `origin` ou, sem ele, o primeiro remoto.
+fn remoto(pasta: &Path) -> Result<Option<String>, Motivo> {
+    let lista = escrever(pasta, &["remote"], |_| {}).map_err(falhou)?;
+    let nomes: Vec<&str> = lista.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    Ok(nomes.iter().find(|n| **n == "origin").or(nomes.first()).map(|n| n.to_string()))
+}
 
-    r.principal = principal(pasta, remoto).ok_or_else(|| pendente("Não achei a branch principal no remoto. Confira a branch base em Ajustes do projeto › Equipe."))?;
+fn um(pasta: &Path, r: &mut ProjetoAtualizado, ao_iniciar: &impl Fn(u32)) -> Result<Situacao, Motivo> {
+    if !pasta.is_dir() {
+        return Err(pendente(SEM_PASTA));
+    }
+    if !git::eh_repositorio(pasta) {
+        return Err(pendente(FORA_DO_GIT));
+    }
+    r.branch = branch_para_atualizar(pasta)?;
+    let remoto = remoto(pasta)?.ok_or_else(|| pendente(SEM_REMOTO))?;
+    escrever(pasta, &["fetch", &remoto], ao_iniciar).map_err(falhou)?;
+
+    r.principal = principal(pasta, &remoto).ok_or_else(|| pendente(SEM_PRINCIPAL))?;
     let alvo = format!("refs/remotes/{}", r.principal);
 
     r.commits = git::commits_entre(pasta, "HEAD", &alvo);
@@ -148,7 +373,7 @@ fn um(pasta: &Path, r: &mut ProjetoAtualizado, ao_iniciar: &impl Fn(u32)) -> Res
     }
     // Com mudanças sem commit, desfazer um merge com conflito poderia perdê-las.
     if git::tem_mudancas(pasta) {
-        return Err(pendente("Há mudanças suas ainda sem commit. Faça o commit e tente de novo."));
+        return Err(pendente(COM_MUDANCAS));
     }
     let Err(erro) = escrever(pasta, &["merge", "--ff", "--commit", "--no-squash", "--no-edit", &alvo], |_| {}) else {
         return Ok(Situacao::Atualizado);
@@ -206,7 +431,6 @@ fn escrever(pasta: &Path, args: &[&str], ao_iniciar: impl Fn(u32)) -> Resultado<
 #[cfg(test)]
 mod testes {
     use super::*;
-    use std::path::PathBuf;
 
     /// Um "servidor", o clone do colega e o seu clone, numa pasta temporária.
     struct Cenario(PathBuf);
@@ -361,10 +585,64 @@ mod testes {
         std::fs::create_dir_all(&solta).unwrap();
         let p = |dir: &Path| crate::modelo::ProjetoDaTask { pasta: dir.display().to_string(), papel: String::new() };
         let w = workspace::criar("sincronizar", &[p(&solta), p(&c.0.join("meu"))]).unwrap();
-        let r = atualizar(&w, |_| {}, || false, |_| {}).unwrap();
+        let r = atualizar(&w, &[], |_| {}, || false, |_| {}).unwrap();
         assert_eq!(r.iter().map(|x| (x.nome.as_str(), x.situacao)).collect::<Vec<_>>(), [("solta", Situacao::Pendente), ("meu", Situacao::Atualizado)]);
         assert_eq!(ultimo().len(), 2);
-        assert!(atualizar(&w, |_| {}, || true, |_| {}).is_err());
+        assert!(atualizar(&w, &[], |_| {}, || true, |_| {}).is_err());
         std::fs::remove_dir_all(&w).unwrap();
+    }
+
+    #[test]
+    fn a_cor_de_cada_situacao() {
+        let c = Cenario::novo("cores");
+        let ver = |buscar| situacao(&c.0.join("meu"), buscar).remove(0);
+        assert_eq!(ver(true).cor, Cor::Verde);
+
+        c.publicar("b.txt", "novo\n");
+        assert_eq!(ver(false).cor, Cor::Verde); // sem buscar, ainda não sabe
+        let antes = c.git("meu", &["rev-parse", "HEAD"]);
+        let s = ver(true);
+        assert_eq!((s.cor, s.atras, s.principal.as_str(), s.branch.as_str()), (Cor::Amarelo, 1, "origin/main", "main"));
+        assert_eq!((c.git("meu", &["rev-parse", "HEAD"]), c.ler("b.txt")), (antes, String::new()), "conferir não mexe em nada");
+
+        // Commits dos dois lados e mudanças sem commit: não dá para juntar por aqui.
+        c.commit("meu", "meu.txt", "1\n");
+        assert_eq!(ver(false).cor, Cor::Amarelo);
+        c.escrever("meu.txt", "2\n");
+        assert_eq!(ver(false).cor, Cor::Vermelho);
+
+        c.git("meu", &["remote", "set-url", "origin", "../nao-existe"]);
+        let s = ver(true);
+        assert!(s.cor == Cor::Vermelho && s.detalhe.contains("fetch"), "{s:?}");
+        c.git("meu", &["remote", "remove", "origin"]);
+        assert_eq!(ver(true).cor, Cor::Cinza);
+    }
+
+    #[test]
+    fn acha_e_atualiza_os_repositorios_de_dentro_da_pasta() {
+        let c = Cenario::novo("dentro");
+        // Uma pasta com Git próprio e três clones dentro, um deles mais fundo.
+        c.git("", &["init", "-q", "-b", "main", "tudo"]);
+        c.commit("tudo", "leia.txt", "1\n");
+        for destino in ["tudo/api", "tudo/grupo/app", "tudo/node_modules/dep"] {
+            c.git("", &["clone", "-q", "servidor", destino]);
+        }
+        // Um submódulo: o `.git` é um arquivo que aponta para o repositório de fora.
+        std::fs::create_dir_all(c.0.join("tudo/sub")).unwrap();
+        std::fs::write(c.0.join("tudo/sub/.git"), "gitdir: ../.git/modules/sub\n").unwrap();
+        c.publicar("b.txt", "novo\n");
+
+        let tudo = c.0.join("tudo");
+        let s = situacao(&tudo, true);
+        assert_eq!(
+            s.iter().map(|x| (x.dentro.as_str(), x.cor, x.atras)).collect::<Vec<_>>(),
+            [("", Cor::Cinza, 0), ("api", Cor::Amarelo, 1), ("grupo/app", Cor::Amarelo, 1)]
+        );
+
+        // Só o pedido, e só o que está na pasta aberta.
+        let r = atualizar(&tudo, &[s[1].pasta.clone()], |_| {}, || false, |_| {}).unwrap();
+        assert_eq!(r.iter().map(|x| (x.nome.as_str(), x.situacao)).collect::<Vec<_>>(), [("api", Situacao::Atualizado)]);
+        assert_eq!(situacao(&tudo, false).iter().map(|x| x.cor).collect::<Vec<_>>(), [Cor::Cinza, Cor::Verde, Cor::Amarelo]);
+        assert!(atualizar(&tudo, &[c.0.join("meu").display().to_string()], |_| {}, || false, |_| {}).is_err());
     }
 }

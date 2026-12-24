@@ -797,6 +797,22 @@ export interface PartesHarness {
 
 export type SituacaoAtualizacao = "atualizado" | "em_dia" | "pendente" | "conflito" | "falhou";
 
+export type CorDoRepositorio = "verde" | "amarelo" | "vermelho" | "cinza";
+
+/** Um repositório em relação à branch principal do remoto (sincronizar.rs). */
+export interface SituacaoDoRepositorio {
+  nome: string;
+  pasta: string;
+  /** O caminho a partir da pasta aberta ("" se é ela mesma). */
+  dentro: string;
+  branch: string;
+  principal: string;
+  cor: CorDoRepositorio;
+  /** Quantos commits da principal faltam aqui. */
+  atras: number;
+  detalhe: string;
+}
+
 /** O que "Atualizar com a principal" fez em um projeto (sincronizar.rs). */
 export interface ProjetoAtualizado {
   nome: string;

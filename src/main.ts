@@ -20,6 +20,7 @@ import { desenharBarraTitulo, iniciarBarraTitulo } from "./componentes/barra-tit
 import { iniciarCelular } from "./componentes/celular.js";
 import { adicionarLinha } from "./componentes/execucao.js";
 import { iniciarOnboard } from "./componentes/onboard.js";
+import { iniciarPrincipais } from "./componentes/principais.js";
 import { h, porId, trocar } from "./dom.js";
 import { aoMudar, definir, estado } from "./estado.js";
 import { anotarLugar, iniciarNavegacao } from "./navegacao.js";
@@ -96,6 +97,7 @@ function comAbas(pagina: HTMLElement): HTMLElement {
 aoMudar(anotarLugar);
 aoMudar(desenhar);
 iniciarNavegacao();
+iniciarPrincipais();
 // Conectado a outro PC? A barra de título e o Início mostram; conectar ou
 // desconectar recarrega a página (tudo passa a vir do outro lado).
 void outroPcAtual().then((s) => definir({ outroPc: s }));

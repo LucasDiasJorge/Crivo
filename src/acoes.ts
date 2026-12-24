@@ -6,7 +6,6 @@
  */
 
 import { api } from "./api.js";
-import { mostrarResultado } from "./componentes/atualizar-git.js";
 import { avisar, avisarErro } from "./componentes/avisos.js";
 import { confirmar, perguntar, perguntarMais } from "./componentes/dialogo.js";
 import { salvarSpecPendente } from "./componentes/editor.js";
@@ -293,22 +292,14 @@ export async function rodarScriptsQa(): Promise<void> {
   await comPainel(t("Rodando os scripts do QA"), () => api.rodarScriptsQa(pastaAtual(), visao.task.id));
 }
 
-/** Traz a branch principal do remoto para o projeto aberto (ou todos os do workspace). */
-export async function atualizarComAPrincipal(): Promise<void> {
-  const p = estado.projeto;
-  if (!p) return;
-  const sim = await confirmar(
-    p.workspace ? t("Atualizar os {n} projetos com a branch principal?", { n: p.workspace.projetos.length }) : t("Atualizar {nome} com a branch principal?", { nome: p.nome }),
-    t("O Crivo busca a branch principal no remoto e junta na branch em que o projeto está, o que pode criar um commit de merge. Se der conflito, desfaz e avisa. Nada é enviado ao remoto."),
-    t("Atualizar com a branch principal"),
-  );
-  if (!sim) return;
+/** Traz a branch principal do remoto para estes repositórios da pasta aberta. */
+export async function atualizarComAPrincipal(repositorios: string[]): Promise<ProjetoAtualizado[]> {
   const titulo = t("Atualizando com a branch principal");
+  let feitos: ProjetoAtualizado[] = [];
   definir({ executando: titulo });
   abrirPainel(titulo);
-  let projetos: ProjetoAtualizado[] = [];
   try {
-    projetos = await api.atualizarComAPrincipal(p.pasta);
+    feitos = await api.atualizarComAPrincipal(pastaAtual(), repositorios);
   } catch (erro) {
     avisarErro(erro);
   } finally {
@@ -316,7 +307,7 @@ export async function atualizarComAPrincipal(): Promise<void> {
     fecharPainel();
   }
   await recarregarProjeto();
-  if (projetos.length) mostrarResultado(projetos);
+  return feitos;
 }
 
 /** Simula ou roda um script pedido na Concluída. Rodar de verdade pede confirmação. */

@@ -283,13 +283,24 @@ O workspace se abre como um projeto e tem tudo o que um projeto tem: tasks, deci
 
 ## Atualizar com a branch principal
 
-O botão fica na **Visão geral**: ao lado da branch, em um projeto, e no cartão **Projetos**, em um workspace (atualiza todos, um por vez). Em cada projeto, o app:
+No alto da **barra lateral**, logo abaixo do projeto, uma etiqueta resume como estão os repositórios em relação à branch principal do remoto. Vale a cor do que mais precisa de você:
+
+- **verde**: todos têm tudo o que há na principal;
+- **amarelo**: há commits da principal para trazer;
+- **vermelho**: algum precisa de você (mudanças sem commit no caminho, merge pela metade, falha ao falar com o remoto…);
+- **cinza**: nada a comparar (sem remoto).
+
+Os repositórios são a pasta aberta **e os que estão dentro dela** (até 4 níveis; ficam de fora submódulos, pastas ocultas e as de dependências e build, como `node_modules`). Num workspace, os de cada projeto dele.
+
+O clique na etiqueta abre a lista: cada repositório com a sua cor, a branch, quantos commits faltam e o botão **Atualizar**, além do **Atualizar todos**. O app confere ao abrir o projeto e a cada 10 minutos, só com `git fetch`, que não toca nas suas branches nem nos seus arquivos.
+
+Em cada repositório que você manda atualizar, o app:
 
 1. busca o remoto (`git fetch`) e acha a principal: a **branch base** dos ajustes do projeto ou, se ela não existe no remoto, a padrão dele;
 2. se a branch atual não tem commits próprios (é o caso de quem está na `main`), só avança (`--ff-only`);
 3. se tem, junta a principal nela com um merge.
 
-No fim, uma lista diz o que aconteceu em cada um: atualizado (e quantos commits entraram), já estava em dia, não mexi (e por quê), conflito (e em quais arquivos) ou falhou.
+No fim, a mesma lista diz o que aconteceu em cada um: atualizado (e quantos commits entraram), já estava em dia, não mexi (e por quê), conflito (e em quais arquivos) ou falhou.
 
 - **Conflito** é desfeito na hora (`git merge --abort`): o projeto fica como estava, e o merge é seu, no editor.
 - **Mudanças sem commit** nunca são tocadas. Se elas atrapalham, ou se seria preciso um merge com elas no meio, o app não mexe no projeto e avisa.

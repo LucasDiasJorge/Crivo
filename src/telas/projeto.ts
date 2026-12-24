@@ -13,7 +13,6 @@ import {
   novaTask,
   prepararProjeto,
 } from "../acoes.js";
-import { botaoAtualizar } from "../componentes/atualizar-git.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { icone } from "../componentes/icones.js";
 import { cartaoProjetosDoWorkspace, cartaoTasksDosProjetos } from "../componentes/workspaces.js";
@@ -47,7 +46,6 @@ export function desenharProjeto(): HTMLElement {
             ? h("span", null, t("branch {branch}", { branch: p.branch }))
             : h("span", null, t("fora do Git")),
         h("span", null, t("{decisoes} decisão(ões) registrada(s)", { decisoes: p.decisoes })),
-        w ? null : botaoAtualizar(),
       ),
     ),
     p.memoria_no_git.length ? cartaoMemoriaNoGit(p) : null,

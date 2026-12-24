@@ -83,7 +83,7 @@ const PASSOS: ReadonlyArray<Passo> = [
       { nome: t("QA com o projeto rodando"), texto: t("Em Equipe, diga o comando e o endereço: o app sobe o projeto antes do QA e pode dar um navegador isolado a ele.") },
       { nome: t("Jira e GitHub"), texto: t("Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique. O campo de pesquisa no topo dela acha um item pela chave, pelo título ou pelo responsável. O Crivo só lê.") },
       { nome: t("Harness e regras"), texto: t("Dois agentes olham o projeto inteiro: um prepara o CLAUDE.md e as permissões; o outro desenha os fluxos e as regras de negócio.") },
-      { nome: t("Atualizar com a branch principal"), texto: t("Na Visão geral, um botão traz a branch principal do remoto para o projeto ou para todos os do workspace. Conflito é desfeito e avisado, e nada é enviado ao remoto.") },
+      { nome: t("Branches principais em dia"), texto: t("No alto da barra lateral, uma etiqueta verde, amarela ou vermelha resume os repositórios do projeto ou do workspace, até os que estão em subpastas. Clique nela para atualizar um ou todos. Conflito é desfeito e avisado, e nada é enviado ao remoto.") },
       { nome: t("Vários projetos na mesma task"), texto: t("Na task, inclua outro projeto (a API e o app, por exemplo). O plano, a revisão e os testes passam a olhar os dois.") },
     ],
   },
