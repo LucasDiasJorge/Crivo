@@ -1247,21 +1247,6 @@ details.cartao[open] > summary {
   margin-bottom: var(--e3);
 }
 
-/* Ponto que pulsa: a Entrada se atualiza sozinha. */
-.ponto-vivo {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ok);
-  animation: pulsar 2s ease-in-out infinite;
-}
-
-@keyframes pulsar {
-  50% {
-    opacity: 0.3;
-  }
-}
-
 /* Harness e regras de negócio (telas/analises.ts) */
 .opcao {
   display: flex;
@@ -1443,18 +1428,6 @@ details.cartao[open] > summary {
 
 .aviso-script.erro {
   color: var(--erro);
-}
-
-/* Pesquisa da Entrada: o campo e, ao lado, quantos itens sobraram. */
-.pesquisa-entrada {
-  display: flex;
-  align-items: center;
-  gap: var(--e3);
-}
-
-.pesquisa-entrada input {
-  flex: 1;
-  min-width: 0;
 }
 
 /* Um anexo da Constituição: o nome e, embaixo, quando consultar. */

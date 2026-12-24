@@ -7,8 +7,8 @@
  *   pelo `gh` e o intervalo de atualização.
  * - Do projeto (`projeto.json` › fontes): o quadro/JQL do Jira e o repositório
  *   do GitHub.
- * - A Entrada aparece na Visão do projeto (`cartaoEntrada`), e o evento
- *   "entrada" troca só esse cartão, sem redesenhar a tela.
+ * - A Entrada aparece na Visão geral (`secaoEntrada`), e o evento "entrada"
+ *   troca só essa seção, sem redesenhar a tela.
  *
  * O lado do Rust: integracoes.rs (buscar) e entrada.rs (ao vivo).
  */
@@ -16,6 +16,7 @@
 import { abrirTask, recarregarProjeto } from "../acoes.js";
 import { aoEventoEntrada, api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
+import { icone } from "../componentes/icones.js";
 import { dataCurta, h, trocar } from "../dom.js";
 import { definir, estado, pastaAtual } from "../estado.js";
 import type {
@@ -29,9 +30,9 @@ import { t, traduzir } from "../i18n.js";
 /** Liga o evento da Entrada (uma vez, em main.ts). */
 export async function iniciarEntrada(): Promise<void> {
   await aoEventoEntrada((v) => {
-    // Sem redesenhar a tela (o editor da spec perderia o cursor): só o cartão.
+    // Sem redesenhar a tela (o editor da spec perderia o cursor): só a seção.
     definir({ entrada: v }, false);
-    document.getElementById("cartao-entrada")?.replaceWith(cartaoEntrada());
+    document.getElementById("secao-entrada")?.replaceWith(secaoEntrada());
   });
   estado.entrada = await api.lerEntrada().catch(() => null);
 }
@@ -278,75 +279,65 @@ function cartaoFontes(config: ConfigProjeto): HTMLElement {
 
 // --- A Entrada, na Visão do projeto ---------------------------------------------------
 
-/** O cartão da Entrada. Trocado no lugar a cada evento "entrada". */
-export function cartaoEntrada(): HTMLElement {
+/** Quantos itens aparecem antes de "Mostrar todos". */
+const PRIMEIROS = 6;
+
+/** A Entrada, na Visão geral. Trocada no lugar a cada evento "entrada". */
+export function secaoEntrada(): HTMLElement {
   const v: VisaoEntrada | null =
     estado.entrada && estado.entrada.pasta === estado.projeto?.pasta
       ? estado.entrada
       : null;
-  const cartao = h("section", { class: "cartao", id: "cartao-entrada" });
-  const topo = h(
-    "div",
-    { class: "cartao-topo" },
-    h(
-      "div",
-      { class: "botoes" },
-      h("h2", null, t("Entrada")),
-      h("span", { class: "ponto-vivo", title: t("atualiza sozinha") }),
-    ),
-    h(
-      "div",
-      { class: "botoes" },
-      v?.atualizado_em
-        ? h(
-            "span",
-            { class: "pequeno-texto" },
-            t("atualizado {v} · a cada {intervalo_segundos}s", { v: dataCurta(v.atualizado_em), intervalo_segundos: v.intervalo_segundos }),
-          )
-        : null,
-      h(
-        "button",
-        {
-          class: "botao fantasma pequeno",
-          onclick: () =>
-            void api.atualizarEntrada().then(() => avisar(t("Buscando…"))),
-        },
-        t("Atualizar"),
-      ),
-    ),
-  );
+  const secao = h("section", { class: "secao", id: "secao-entrada" });
   if (!v || !v.configurada) {
-    cartao.append(
-      topo,
+    secao.append(
       h(
-        "p",
-        { class: "suave-texto" },
-        t("Traga as tasks do Jira e as issues do GitHub para cá."),
+        "div",
+        { class: "secao-topo" },
+        h("h2", null, t("Entrada")),
+        h(
+          "button",
+          { class: "botao secundario pequeno", onclick: () => definir({ tela: "integracoes", visao: null }) },
+          t("Configurar Jira e GitHub"),
+        ),
       ),
-      h(
-        "button",
-        {
-          class: "botao secundario",
-          style: "align-self:flex-start",
-          onclick: () => definir({ tela: "integracoes", visao: null }),
-        },
-        t("Configurar Jira e GitHub"),
-      ),
+      h("p", { class: "secao-vazia" }, t("Traga as tasks do Jira e as issues do GitHub para cá.")),
     );
-    return cartao;
+    return secao;
   }
-  cartao.append(
-    topo,
-    ...v.erros.map((e) =>
-      h("p", { class: "pequeno-texto", style: "color:var(--erro)" }, traduzir(e)),
+  const quando = v.atualizado_em
+    ? t("atualizado {v} · a cada {intervalo_segundos}s", { v: dataCurta(v.atualizado_em), intervalo_segundos: v.intervalo_segundos })
+    : "";
+  const { campo, conta, lista } = comPesquisa(v);
+  secao.append(
+    h(
+      "div",
+      { class: "secao-topo" },
+      h("h2", null, t("Entrada"), conta),
+      h(
+        "div",
+        { class: "botoes" },
+        v.itens.length ? campo : null,
+        h(
+          "button",
+          {
+            class: "icone-botao",
+            title: [t("Atualizar"), quando].filter(Boolean).join("\n"),
+            "aria-label": t("Atualizar"),
+            onclick: () => void api.atualizarEntrada().then(() => avisar(t("Buscando…"))),
+          },
+          icone("atualizar", 16),
+        ),
+      ),
     ),
-    ...(v.itens.length ? comPesquisa(v) : [h("p", { class: "vazio" }, t("Nada na Entrada."))]),
+    ...v.erros.map((e) => h("p", { class: "secao-vazia", style: "color:var(--erro)" }, traduzir(e))),
+    v.itens.length ? lista : h("p", { class: "secao-vazia" }, t("Nada na Entrada.")),
   );
-  return cartao;
+  return secao;
 }
 
-/** O que está escrito na pesquisa da Entrada, e de que projeto. (Só da tela.) */
-let pesquisa = { pasta: "", texto: "" };
+/** O que está escrito na pesquisa da Entrada, se a lista está inteira, e de que projeto. (Só da tela.) */
+let pesquisa = { pasta: "", texto: "", todos: false };
 
 const semAcento = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -356,26 +347,38 @@ function combina(i: ItemDaEntrada, texto: string): boolean {
   return semAcento(texto).split(/\s+/).every((palavra) => alvo.includes(palavra));
 }
 
-/** O campo de pesquisa e a lista. Digitar troca só a lista. */
-function comPesquisa(v: VisaoEntrada): HTMLElement[] {
-  if (pesquisa.pasta !== v.pasta) pesquisa = { pasta: v.pasta, texto: "" };
+/** O campo de pesquisa, a conta ao lado do título e a lista. Digitar troca só a lista e a conta. */
+function comPesquisa(v: VisaoEntrada): { campo: HTMLElement; conta: HTMLElement; lista: HTMLElement } {
+  if (pesquisa.pasta !== v.pasta) pesquisa = { pasta: v.pasta, texto: "", todos: false };
+  // Com uma fonte só, dizer "Jira" em toda linha não ajuda.
+  const variasFontes = new Set(v.itens.map((i) => i.origem)).size > 1;
   const lista = h("div");
-  const conta = h("span", { class: "pequeno-texto", role: "status" });
+  const conta = h("span", { class: "conta", role: "status" });
   const filtrar = () => {
+    const pesquisando = pesquisa.texto.trim() !== "";
     const itens = v.itens.filter((i) => combina(i, pesquisa.texto));
-    conta.textContent = pesquisa.texto.trim() ? t("{v} de {total}", { v: itens.length, total: v.itens.length }) : "";
+    const aVista = pesquisando || pesquisa.todos ? itens : itens.slice(0, PRIMEIROS);
+    conta.textContent = pesquisando ? t("{v} de {total}", { v: itens.length, total: v.itens.length }) : v.itens.length ? String(v.itens.length) : "";
+    const mostrarTodos = () => {
+      pesquisa.todos = true;
+      filtrar();
+      // O botão sai da tela: o foco segue para o primeiro item que apareceu.
+      lista.querySelectorAll<HTMLElement>("li")[PRIMEIROS]?.querySelector("button")?.focus({ preventScroll: true });
+    };
     trocar(
       lista,
       itens.length
-        ? h("ul", { class: "lista" }, itens.map(itemDaEntrada))
-        : h("p", { class: "vazio" }, t("Nada encontrado. A Entrada traz até 50 itens de cada fonte: para trazer outros, mude a JQL ou o filtro em Jira e GitHub.")),
+        ? h("ul", { class: "linhas" }, aVista.map((i) => itemDaEntrada(i, variasFontes)))
+        : h("p", { class: "secao-vazia" }, t("Nada encontrado. A Entrada traz até 50 itens de cada fonte: para trazer outros, mude a JQL ou o filtro em Jira e GitHub.")),
+      aVista.length < itens.length ? h("button", { class: "botao fantasma pequeno mostrar-todos", onclick: mostrarTodos }, t("Mostrar todos ({n})", { n: itens.length })) : null,
     );
   };
   const campo = h("input", {
     type: "search",
     id: "pesquisa-entrada",
     value: pesquisa.texto,
-    placeholder: t("Pesquisar por chave, título, status, responsável…"),
+    placeholder: t("Pesquisar na Entrada"),
+    title: t("Pesquisar por chave, título, status, responsável…"),
     "aria-label": t("Pesquisar na Entrada"),
     spellcheck: "false",
     oninput: () => {
@@ -390,7 +393,7 @@ function comPesquisa(v: VisaoEntrada): HTMLElement[] {
     },
   });
   filtrar();
-  // A Entrada se atualiza sozinha e troca o cartão: quem está digitando não perde o cursor.
+  // A Entrada se atualiza sozinha e troca a seção: quem está digitando não perde o cursor.
   const antigo = document.activeElement;
   if (antigo instanceof HTMLInputElement && antigo.id === campo.id) {
     const { selectionStart, selectionEnd } = antigo;
@@ -399,10 +402,10 @@ function comPesquisa(v: VisaoEntrada): HTMLElement[] {
       campo.setSelectionRange(selectionStart, selectionEnd);
     });
   }
-  return [h("div", { class: "pesquisa-entrada" }, campo, conta), lista];
+  return { campo, conta, lista };
 }
 
-function itemDaEntrada(i: ItemDaEntrada): HTMLElement {
+function itemDaEntrada(i: ItemDaEntrada, comFonte: boolean): HTMLElement {
   const criar = async () => {
     try {
       const visao = await api.criarTaskDeItem(pastaAtual(), i);
@@ -412,50 +415,20 @@ function itemDaEntrada(i: ItemDaEntrada): HTMLElement {
       avisarErro(erro);
     }
   };
+  const fonte = i.origem === "jira" ? t("Jira") : t("GitHub");
   return h(
     "li",
-    null,
+    { class: "linha linha-entrada" },
+    h("span", { class: "mono", title: fonte }, i.chave),
     h(
-      "div",
-      null,
-      h(
-        "div",
-        { class: "botoes" },
-        h(
-          "span",
-          { class: `selo ${i.origem === "jira" ? "destaque" : ""}` },
-          i.origem === "jira" ? t("Jira") : t("GitHub"),
-        ),
-        h("strong", { class: "mono" }, i.chave),
-        i.mudou ? h("span", { class: "selo aviso" }, t("novo / mudou")) : null,
-      ),
-      h("div", null, i.titulo),
-      h(
-        "div",
-        { class: "pequeno-texto" },
-        [
-          i.estado,
-          i.responsavel,
-          i.etiquetas.join(", "),
-          dataCurta(i.atualizado_em),
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      ),
+      "span",
+      { class: "principal" },
+      h("span", { class: "titulo" }, i.titulo, i.mudou ? h("span", { class: "selo aviso" }, t("novo / mudou")) : null),
+      h("span", { class: "detalhe" }, [comFonte ? fonte : "", i.responsavel, dataCurta(i.atualizado_em), i.etiquetas.join(", ")].filter(Boolean).join(" · ")),
     ),
+    h("span", { class: "detalhe" }, i.estado),
     i.task_id
-      ? h(
-          "button",
-          {
-            class: "botao secundario pequeno",
-            onclick: () => abrirTask(i.task_id!),
-          },
-          t("Abrir task"),
-        )
-      : h(
-          "button",
-          { class: "botao primario pequeno", onclick: criar },
-          t("Criar task"),
-        ),
+      ? h("button", { class: "botao fantasma pequeno", onclick: () => abrirTask(i.task_id!) }, t("Abrir task"))
+      : h("button", { class: "botao secundario pequeno", onclick: criar }, t("Criar task")),
   );
 }
