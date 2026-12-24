@@ -389,6 +389,12 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         "ler_constituicao" => json_de(Ok(fluxo::ler_constituicao(&projeto_permitido(app, args)?))),
         "criar_task" => json_de(fluxo::criar_task(&projeto_permitido(app, args)?, &arg::<String>(args, "titulo")?)),
         "abrir_task" => json_de(fluxo::abrir_task(&projeto_permitido(app, args)?, &task_id)),
+        "apagar_task" => {
+            comandos::apagar_task_reservando(app, &projeto_permitido(app, args)?, &task_id)?;
+            // Se ela estiver aberta aqui, a janela sai dela.
+            let _ = app.emit(EVENTO_REMOTO, json!({ "tipo": "apagada", "task_id": task_id }));
+            json_de(Ok(()))
+        }
         "salvar_spec" => json_de(fluxo::salvar_spec(&projeto_permitido(app, args)?, &task_id, &arg::<String>(args, "texto")?)),
         "aprovar_plano" => json_de(fluxo::aprovar_plano(&projeto_permitido(app, args)?, &task_id, arg(args, "aprovado")?)),
         "avancar" => json_de(fluxo::avancar(&projeto_permitido(app, args)?, &task_id, &arg::<String>(args, "justificativa").unwrap_or_default())),
@@ -556,7 +562,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         }
         outro => Err(regra!("\"{outro}\" não está disponível pelo acesso remoto.")),
     };
-    if resposta.is_ok() && !task_id.is_empty() && !matches!(comando, "abrir_task" | "tabela_evidencias" | "executar" | "rodar_verificacao" | "rodar_scripts_qa" | "ver_etapa") {
+    if resposta.is_ok() && !task_id.is_empty() && !matches!(comando, "abrir_task" | "apagar_task" | "tabela_evidencias" | "executar" | "rodar_verificacao" | "rodar_scripts_qa" | "ver_etapa") {
         avisar_mudanca(app, &task_id);
     }
     resposta

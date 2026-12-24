@@ -519,6 +519,26 @@ pub fn rodar_scripts_qa(projeto: &Path, id: &str, ao_iniciar: impl Fn(u32), deve
     visao(projeto, task)
 }
 
+/// Exclui a task, sem volta: a pasta dela (spec, estado, dados, scripts do QA) e as
+/// variáveis de ambiente que só ela tinha. O código e as decisões já gravadas ficam.
+pub fn apagar_task(projeto: &Path, id: &str) -> Resultado<()> {
+    armazem::ler_task(projeto, id)?;
+    let pasta = armazem::pasta_task(projeto, id)?;
+    // Primeiro sai da lista, de uma vez: com um arquivo aberto em outro programa, o
+    // Windows recusa aqui, e a task continua inteira (e não pela metade).
+    let saindo = armazem::pasta_tasks(projeto).join(format!(".apagando-{id}"));
+    if saindo.exists() {
+        std::fs::remove_dir_all(&saindo)?; // sobra de uma exclusão interrompida
+    }
+    std::fs::rename(&pasta, &saindo).map_err(|e| regra!("Não consegui excluir a task: feche os arquivos dela que estiverem abertos e tente de novo ({e})."))?;
+    let ambiente_dela = ambiente::arquivo(projeto, Some(id))?;
+    if ambiente_dela.is_file() {
+        std::fs::remove_file(ambiente_dela)?;
+    }
+    std::fs::remove_dir_all(&saindo)?;
+    Ok(())
+}
+
 /// As regras de negócio mapeadas. Num workspace, as de cada projeto, dividindo o
 /// limite entre eles.
 fn regras_de_negocio(membros: &[Membro], maximo: usize) -> String {
@@ -1663,6 +1683,26 @@ mod testes {
         let task = armazem::ler_task(&p.0, &id).unwrap();
         let ctx = Contexto { task: &task, ..ctx };
         assert!(!prompts::mensagem(Acao::Especificar, &ctx).contains("[N2]"));
+    }
+
+    #[test]
+    fn excluir_leva_tudo_da_task_e_so_dela() {
+        let p = ProjetoTeste::novo("excluir");
+        let id = criar_task(&p.0, "Errada").unwrap().task.id;
+        let outra = criar_task(&p.0, "Certa").unwrap().task.id;
+        for t in [None, Some(id.as_str()), Some(outra.as_str())] {
+            ambiente::gravar(&p.0, t, "SENHA=x\n").unwrap();
+        }
+        apagar_task(&p.0, &id).unwrap();
+        assert!(abrir_task(&p.0, &id).is_err());
+        let tasks: Vec<String> = armazem::listar_tasks(&p.0).into_iter().map(|t| t.id).collect();
+        assert_eq!(tasks, [outra.clone()]);
+        assert_eq!(std::fs::read_dir(armazem::pasta_tasks(&p.0)).unwrap().count(), 1, "nada fica para trás");
+        assert!(!ambiente::arquivo(&p.0, Some(&id)).unwrap().exists());
+        assert!(ambiente::arquivo(&p.0, None).unwrap().exists() && ambiente::arquivo(&p.0, Some(&outra)).unwrap().exists());
+        // Um id que não é de task nunca chega a apagar nada.
+        assert!(apagar_task(&p.0, "../..").is_err() && apagar_task(&p.0, &id).is_err());
+        assert!(armazem::arquivo_config(&p.0).is_file());
     }
 
     /// Depois da correção, os scripts do QA rodam sozinhos e abrem o gate.

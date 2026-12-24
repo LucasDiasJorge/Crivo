@@ -95,6 +95,8 @@ Pular um gate é possível, com **justificativa escrita**, que fica no históric
 - uma etapa **passada** abre só para ler (o gate e o painel dela, com os campos travados) e oferece **Trazer a task de volta para…**, que pula direto para ela (fica uma linha no histórico);
 - a etapa **seguinte** avança (com o gate, como o botão do rodapé).
 
+**Excluir uma task.** Na Visão geral, a lixeira ao lado dela apaga, depois de confirmar e sem volta, a pasta da task (spec, histórico, evidências, scripts do QA, dados) e as variáveis de ambiente só dela. O código, as decisões e os aprendizados já gravados ficam. Se ela nasceu de um item do Jira ou do GitHub, ele volta a ficar livre na Entrada. Com uma execução em andamento, é preciso esperar.
+
 **Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores); no QA, [os scripts](#os-scripts-do-qa) bastam.
 
 ## Perguntas sobre o escopo

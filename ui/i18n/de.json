@@ -1372,5 +1372,15 @@
  "O script {0} passou, então não mostra esta falha: vale o que o QA viu.": "Das Skript {0} hat bestanden, zeigt diesen Fehler also nicht: es gilt, was die QA gesehen hat.",
  "O critério mudou depois do script: peça ao QA para testar de novo.": "Das Kriterium hat sich nach dem Skript geändert: lass die QA erneut testen.",
  "O código mudou e este critério não tem script: peça ao QA para testar de novo.": "Der Code hat sich geändert und dieses Kriterium hat kein Skript: lass die QA erneut testen.",
- "Este mesmo script falhou na rodada {0} e agora passa.": "Dasselbe Skript ist in Runde {0} fehlgeschlagen und besteht jetzt."
+ "Este mesmo script falhou na rodada {0} e agora passa.": "Dasselbe Skript ist in Runde {0} fehlgeschlagen und besteht jetzt.",
+ "Excluir a task {titulo}?": "Task {titulo} löschen?",
+ "Apaga a spec, o histórico, as evidências, os scripts do QA e as variáveis e os dados só dela, sem volta. O código do projeto e o que já foi para a memória ficam como estão.": "Löscht die Spec, den Verlauf, die Nachweise, die QA-Skripte und die eigenen Variablen und Daten der Task, endgültig. Der Code des Projekts und was schon im Gedächtnis steht, bleiben, wie sie sind.",
+ "Excluir": "Löschen",
+ "Task excluída.": "Task gelöscht.",
+ "Espere a execução terminar para excluir": "Zum Löschen warten, bis die Ausführung fertig ist",
+ "Excluir a task": "Task löschen",
+ "Excluir a task {titulo}": "Task {titulo} löschen",
+ "Excluir uma task": "Eine Task löschen",
+ "Na Visão geral, a lixeira ao lado da task apaga tudo o que é dela, depois de confirmar. O código do projeto fica como está.": "Im Überblick löscht der Papierkorb neben der Task nach einer Bestätigung alles, was zu ihr gehört. Der Code des Projekts bleibt, wie er ist.",
+ "Não consegui excluir a task: feche os arquivos dela que estiverem abertos e tente de novo ({0}).": "Die Task konnte nicht gelöscht werden: schließe ihre geöffneten Dateien und versuche es erneut ({0})."
 }

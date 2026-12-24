@@ -67,6 +67,11 @@
   border-color: var(--erro-suave);
 }
 
+/* Excluir numa lista: discreto, e só fica vermelho quando você mira nele. */
+.botao.excluir:not(:disabled):is(:hover, :focus-visible) {
+  color: var(--erro);
+}
+
 .botao.pequeno {
   padding: 4px 10px;
   font-size: var(--tamanho-p);

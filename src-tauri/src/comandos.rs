@@ -185,6 +185,21 @@ pub fn abrir_task(pasta: String, task_id: String) -> Resultado<VisaoTask> {
     fluxo::abrir_task(&armazem::validar_projeto(&pasta)?, &task_id)
 }
 
+/// Exclui uma task. Só com nada rodando: um agente no meio gravaria a task de volta.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn apagar_task(app: AppHandle, pasta: String, task_id: String) -> Resultado<()> {
+    apagar_task_reservando(&app, &armazem::validar_projeto(&pasta)?, &task_id)
+}
+
+pub fn apagar_task_reservando(app: &AppHandle, projeto: &Path, task_id: &str) -> Resultado<()> {
+    let processos = app.state::<ProcessoAtual>();
+    let _reserva = processos.reservar("excluindo uma task")?;
+    fluxo::apagar_task(projeto, task_id)?;
+    // O item do Jira ou do GitHub de onde ela veio volta a ficar livre na Entrada.
+    app.state::<crate::entrada::Entrada>().atualizar_agora();
+    Ok(())
+}
+
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn salvar_spec(pasta: String, task_id: String, texto: String) -> Resultado<VisaoTask> {
     fluxo::salvar_spec(&armazem::validar_projeto(&pasta)?, &task_id, &texto)

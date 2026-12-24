@@ -9,10 +9,12 @@ import {
   abrirArquivo,
   abrirProjeto,
   abrirTask,
+  apagarTask,
   novaTask,
   prepararProjeto,
 } from "../acoes.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
+import { icone } from "../componentes/icones.js";
 import { cartaoProjetosDoWorkspace, cartaoTasksDosProjetos } from "../componentes/workspaces.js";
 import { custo, dataCurta, h } from "../dom.js";
 import { estado, rotuloDoEscopo } from "../estado.js";
@@ -198,6 +200,17 @@ function cartaoTasks(p: ResumoProjeto): HTMLElement {
                     onclick: () => abrirTask(item.id),
                   },
                   t("Abrir"),
+                ),
+                h(
+                  "button",
+                  {
+                    class: "botao fantasma pequeno excluir",
+                    title: estado.executando ? t("Espere a execução terminar para excluir") : t("Excluir a task"),
+                    "aria-label": t("Excluir a task {titulo}", { titulo: item.titulo }),
+                    disabled: estado.executando !== null,
+                    onclick: () => void apagarTask(item),
+                  },
+                  icone("lixeira", 16),
                 ),
               ),
             ),

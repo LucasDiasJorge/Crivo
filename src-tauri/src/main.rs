@@ -148,6 +148,7 @@ fn main() {
             comandos::abrir_arquivo,
             comandos::criar_task,
             comandos::abrir_task,
+            comandos::apagar_task,
             comandos::salvar_spec,
             comandos::aprovar_plano,
             comandos::avancar,

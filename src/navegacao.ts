@@ -52,6 +52,21 @@ export function anotarLugar(): void {
   indice = pilha.length - 1;
 }
 
+/** Uma task excluída sai da pilha: voltar para ela só daria erro. */
+export function esquecerTask(pasta: string | null, taskId: string): void {
+  const ficam: Lugar[] = [];
+  let novoIndice = -1;
+  pilha.forEach((l, i) => {
+    const dela = l.pasta === pasta && l.taskId === taskId;
+    // Sem ela no meio, dois lugares iguais podem ficar vizinhos: vira um só.
+    const repetido = ficam.length > 0 && chave(ficam[ficam.length - 1]) === chave(l);
+    if (!dela && !repetido) ficam.push(l);
+    if (i === indice) novoIndice = ficam.length - 1;
+  });
+  pilha.splice(0, pilha.length, ...ficam);
+  indice = novoIndice;
+}
+
 export const podeVoltar = (): boolean => indice > 0;
 export const podeAvancar = (): boolean => indice < pilha.length - 1;
 

@@ -529,7 +529,7 @@ export interface AparelhoConectado {
 
 export interface EventoRemoto {
   /** "aparelhos": um celular ficou conectado ou foi esquecido. */
-  tipo: "inicio" | "fim" | "mudou" | "desligado" | "aparelhos";
+  tipo: "inicio" | "fim" | "mudou" | "apagada" | "desligado" | "aparelhos";
   titulo?: string;
   task_id?: string;
   erro?: string;

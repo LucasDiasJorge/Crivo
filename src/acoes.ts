@@ -14,6 +14,7 @@ import { definir, estado, pastaAtual, type Tela, visaoAtual } from "./estado.js"
 import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, RespostaPergunta, TipoPendencia, VisaoTask } from "./tipos.js";
 import type { Etapa } from "./tipos.js";
 import { ETAPAS, indiceEtapa, nomeEtapa } from "./tipos.js";
+import { esquecerTask } from "./navegacao.js";
 import { t } from "./i18n.js";
 
 /** Roda `fn` e mostra o erro, se houver. Devolve `undefined` em caso de erro. */
@@ -103,6 +104,31 @@ export async function novaTask(): Promise<void> {
 
 export async function abrirTask(id: string): Promise<void> {
   await tentar(async () => mostrarTask(await api.abrirTask(pastaAtual(), id)));
+}
+
+/** Exclui uma task da lista, depois de confirmar. */
+export async function apagarTask(item: { id: string; titulo: string }): Promise<void> {
+  const sim = await confirmar(
+    t("Excluir a task {titulo}?", { titulo: item.titulo }),
+    t("Apaga a spec, o histórico, as evidências, os scripts do QA e as variáveis e os dados só dela, sem volta. O código do projeto e o que já foi para a memória ficam como estão."),
+    t("Excluir"),
+  );
+  if (!sim) return;
+  await tentar(async () => {
+    await api.apagarTask(pastaAtual(), item.id);
+    await aoSairTask(item.id);
+    avisar(t("Task excluída."));
+  });
+}
+
+/** Uma task deixou de existir (excluída aqui ou de outro aparelho): sai dela e da lista. */
+export async function aoSairTask(id: string): Promise<void> {
+  await recarregarProjeto();
+  // O aviso de outro aparelho pode ser de uma task com o mesmo id em outro projeto.
+  if (!estado.projeto || estado.projeto.tasks.some((task) => task.id === id)) return;
+  if (estado.tela === "task" && estado.visao?.task.id === id) irPara("projeto");
+  esquecerTask(estado.projeto.pasta, id);
+  definir({}); // os botões ‹ › podem ter mudado
 }
 
 /** Quantas perguntas dos agentes esperam você nesta task. */

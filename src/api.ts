@@ -191,6 +191,7 @@ export const api = {
     chamar<VisaoTask>("criar_task", { pasta, titulo }),
   abrirTask: (pasta: string, task_id: string) =>
     chamar<VisaoTask>("abrir_task", { pasta, task_id }),
+  apagarTask: (pasta: string, task_id: string) => chamar<void>("apagar_task", { pasta, task_id }),
   salvarSpec: (pasta: string, task_id: string, texto: string) =>
     chamar<VisaoTask>("salvar_spec", { pasta, task_id, texto }),
   aprovarPlano: (pasta: string, task_id: string, aprovado: boolean) =>

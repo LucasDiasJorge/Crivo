@@ -1372,5 +1372,15 @@
  "O script {0} passou, então não mostra esta falha: vale o que o QA viu.": "El script {0} pasó, así que no muestra esta falla: vale lo que vio el QA.",
  "O critério mudou depois do script: peça ao QA para testar de novo.": "El criterio cambió después del script: pide al QA que pruebe de nuevo.",
  "O código mudou e este critério não tem script: peça ao QA para testar de novo.": "El código cambió y este criterio no tiene script: pide al QA que pruebe de nuevo.",
- "Este mesmo script falhou na rodada {0} e agora passa.": "Este mismo script falló en la ronda {0} y ahora pasa."
+ "Este mesmo script falhou na rodada {0} e agora passa.": "Este mismo script falló en la ronda {0} y ahora pasa.",
+ "Excluir a task {titulo}?": "¿Eliminar la task {titulo}?",
+ "Apaga a spec, o histórico, as evidências, os scripts do QA e as variáveis e os dados só dela, sem volta. O código do projeto e o que já foi para a memória ficam como estão.": "Borra la spec, el historial, las evidencias, los scripts del QA y las variables y los datos propios de la task, sin vuelta atrás. El código del proyecto y lo que ya pasó a la memoria quedan como están.",
+ "Excluir": "Eliminar",
+ "Task excluída.": "Task eliminada.",
+ "Espere a execução terminar para excluir": "Espera a que termine la ejecución para eliminar",
+ "Excluir a task": "Eliminar la task",
+ "Excluir a task {titulo}": "Eliminar la task {titulo}",
+ "Excluir uma task": "Eliminar una task",
+ "Na Visão geral, a lixeira ao lado da task apaga tudo o que é dela, depois de confirmar. O código do projeto fica como está.": "En la Vista general, la papelera junto a la task borra todo lo que es de ella, después de confirmar. El código del proyecto queda como está.",
+ "Não consegui excluir a task: feche os arquivos dela que estiverem abertos e tente de novo ({0}).": "No pude eliminar la task: cierra los archivos de ella que estén abiertos e inténtalo de nuevo ({0})."
 }

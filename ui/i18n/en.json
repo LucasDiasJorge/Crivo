@@ -1372,5 +1372,15 @@
  "O script {0} passou, então não mostra esta falha: vale o que o QA viu.": "The script {0} passed, so it doesn't show this failure: what QA saw stands.",
  "O critério mudou depois do script: peça ao QA para testar de novo.": "The criterion changed after the script: ask QA to test again.",
  "O código mudou e este critério não tem script: peça ao QA para testar de novo.": "The code changed and this criterion has no script: ask QA to test again.",
- "Este mesmo script falhou na rodada {0} e agora passa.": "This same script failed in round {0} and now passes."
+ "Este mesmo script falhou na rodada {0} e agora passa.": "This same script failed in round {0} and now passes.",
+ "Excluir a task {titulo}?": "Delete the task {titulo}?",
+ "Apaga a spec, o histórico, as evidências, os scripts do QA e as variáveis e os dados só dela, sem volta. O código do projeto e o que já foi para a memória ficam como estão.": "Deletes the spec, the history, the evidence, the QA scripts and its own variables and data, for good. The project's code and what already went to memory stay as they are.",
+ "Excluir": "Delete",
+ "Task excluída.": "Task deleted.",
+ "Espere a execução terminar para excluir": "Wait for the run to finish to delete",
+ "Excluir a task": "Delete the task",
+ "Excluir a task {titulo}": "Delete the task {titulo}",
+ "Excluir uma task": "Deleting a task",
+ "Na Visão geral, a lixeira ao lado da task apaga tudo o que é dela, depois de confirmar. O código do projeto fica como está.": "In the Overview, the trash can next to the task deletes everything that belongs to it, after you confirm. The project's code stays as it is.",
+ "Não consegui excluir a task: feche os arquivos dela que estiverem abertos e tente de novo ({0}).": "Couldn't delete the task: close any of its files that are open and try again ({0})."
 }
