@@ -13,6 +13,7 @@ import { h, porId, trocar } from "../dom.js";
 import { definir, estado } from "../estado.js";
 import type { ItemWorkspace, ProjetoDaTask, ProjetoDoWorkspace, ResumoProjeto, ResumoWorkspace } from "../tipos.js";
 import { nomeEtapa } from "../tipos.js";
+import { botaoAtualizar } from "./atualizar-git.js";
 import { avisar, avisarErro } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
 import { editorDeProjetos, linhaAbrir } from "./lista-projetos.js";
@@ -171,15 +172,18 @@ export function cartaoProjetosDoWorkspace(p: ResumoProjeto, w: ResumoWorkspace):
       "div",
       { class: "cartao-topo" },
       h("h2", null, t("Projetos")),
-      estado.outroPc
-        ? null
-        : h(
-            "div",
-            { class: "botoes" },
-            h("button", { class: "botao fantasma pequeno", title: w.arquivo_vscode, onclick: () => void api.abrirNoVsCode(p.pasta).catch(avisarErro) }, t("Abrir no VS Code")),
-            h("button", { class: "botao fantasma pequeno", disabled: ocupado, onclick: () => void apagar(p) }, t("Apagar…")),
-            h("button", { class: "botao secundario pequeno", disabled: ocupado, onclick: editar }, t("Editar…")),
-          ),
+      h(
+        "div",
+        { class: "botoes" },
+        estado.outroPc
+          ? null
+          : [
+              h("button", { class: "botao fantasma pequeno", title: w.arquivo_vscode, onclick: () => void api.abrirNoVsCode(p.pasta).catch(avisarErro) }, t("Abrir no VS Code")),
+              h("button", { class: "botao fantasma pequeno", disabled: ocupado, onclick: () => void apagar(p) }, t("Apagar…")),
+              h("button", { class: "botao secundario pequeno", disabled: ocupado, onclick: editar }, t("Editar…")),
+            ],
+        botaoAtualizar(),
+      ),
     ),
     h("ul", { class: "lista" }, w.projetos.map(linhaProjeto)),
   );

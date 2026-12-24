@@ -194,7 +194,7 @@ Testado de ponta a ponta (haiku, US$ 0,0044): o app subiu um servidor de exemplo
 
 Não há teto de gasto: o app não interrompe uma execução por custo. O custo e os tokens de cada execução continuam visíveis (na task e no histórico).
 
-- Ninguém pode `git commit/push/checkout/reset/stash/...` (bloqueado na linha de comando, não só no prompt). O próprio app só **lê** o Git.
+- Ninguém pode `git commit/push/checkout/reset/stash/...` (bloqueado na linha de comando, não só no prompt). O próprio app só **lê** o Git, com uma exceção que é um clique seu: [Atualizar com a branch principal](#atualizar-com-a-branch-principal).
 - Todos cumprem a [Constituição](#a-constituição) do projeto, e cada um pode ter a [sua própria](#a-constituição-de-cada-agente).
 - **Ferramenta**, modelo e esforço se ajustam por agente, por projeto (**Ajustes do projeto** › **Equipe**). O cartão **A equipe toda** troca a ferramenta (e, se quiser, o modelo e o esforço) de todos de uma vez. Veja [Ferramentas e modelos](#ferramentas-e-modelos).
 - Cada skill (o prompt do papel) pode ser personalizada por projeto: o botão copia a padrão para `.memoria/skills/<nome>.md` e o app passa a usar a sua.
@@ -280,6 +280,24 @@ O workspace se abre como um projeto e tem tudo o que um projeto tem: tasks, deci
 - **Abrir no VS Code** abre todos juntos, pelo `<nome>.code-workspace` que o Crivo mantém em dia. As configurações que você puser nesse arquivo ficam; só a lista de pastas é do Crivo.
 - **Harness e regras de negócio** são de cada projeto: o workspace não tem código. As regras já mapeadas dos projetos entram nas tasks dele.
 - **No celular e em outro PC**, dá para abrir e trabalhar nos workspaces. Criar, mudar e apagar é só no próprio PC, porque isso libera o acesso a pastas novas.
+
+## Atualizar com a branch principal
+
+O botão fica na **Visão geral**: ao lado da branch, em um projeto, e no cartão **Projetos**, em um workspace (atualiza todos, um por vez). Em cada projeto, o app:
+
+1. busca o remoto (`git fetch`) e acha a principal: a **branch base** dos ajustes do projeto ou, se ela não existe no remoto, a padrão dele;
+2. se a branch atual não tem commits próprios (é o caso de quem está na `main`), só avança (`--ff-only`);
+3. se tem, junta a principal nela com um merge.
+
+No fim, uma lista diz o que aconteceu em cada um: atualizado (e quantos commits entraram), já estava em dia, não mexi (e por quê), conflito (e em quais arquivos) ou falhou.
+
+- **Conflito** é desfeito na hora (`git merge --abort`): o projeto fica como estava, e o merge é seu, no editor.
+- **Mudanças sem commit** nunca são tocadas. Se elas atrapalham, ou se seria preciso um merge com elas no meio, o app não mexe no projeto e avisa.
+- **Nunca** faz push, rebase, stash, reset nem troca de branch, e não roda enquanto um agente trabalha.
+- O diff que o Revisor recebe continua só com o que é da task, mesmo com a `main` do PC atrasada.
+- Se há task em andamento, rode a verificação de novo: o app não refaz a revisão nem o QA por causa do que veio da principal.
+
+O código está em `src-tauri/src/sincronizar.rs`, o único lugar que escreve no Git.
 
 ## A Constituição
 
@@ -446,12 +464,13 @@ A **barra lateral** mostra só o essencial:
 - as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
 - no pé, que fica à vista mesmo com muitas tasks: o aviso de versão nova, Biblioteca de conceitos, Celular, Widgets, Aparência, o Guia do Crivo e o número da versão. Sem projeto aberto, cada um aparece com o nome; com projeto, só o ícone.
 
-Seis temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
+Sete temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
 
 | Tema | Como é |
 |---|---|
 | **Quente** (padrão) | Marfim e argila, títulos com serifa |
 | **Preto e branco** | Nenhuma cor: só preto, branco e cinzas. Os estados se diferenciam pela forma (erro invertido, aviso só com contorno) |
+| **Mínimo Plus** | O Preto e branco com três cores, só nos estados: verde (certo), amarelo (atenção, ou nem certo nem errado) e vermelho (errado). Botões, links e destaques continuam sem cor |
 | **Vidro** | Janela translúcida do Windows 11, com **Mica** (o papel de parede desfocado) ou **Acrílico** (mostra o que está atrás). Segoe UI, o azul do Windows e cartões translúcidos, no estilo Fluent. Requer Windows 11 |
 | **Grafite** | Cinzas frios e índigo, títulos sem serifa |
 | **Floresta** | Sálvia e verde, calmo |
@@ -535,7 +554,7 @@ src-tauri/      backend em Rust
                   multiprojeto.rs + workspace.rs (vários projetos),
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
                   constituicao.rs + anexos.rs,
-                  rodando.rs (o projeto no ar para o QA), scripts.rs (o motor dos scripts) + scripts_qa.rs (os testes do QA) + scripts_da_task.rs (os que você pede),
+                  rodando.rs (o projeto no ar para o QA), sincronizar.rs (atualizar com a branch principal), scripts.rs (o motor dos scripts) + scripts_qa.rs (os testes do QA) + scripts_da_task.rs (os que você pede),
                   aparelhos.rs (manter conectado),
                   widgets.rs + painel.rs (widgets), outro_pc.rs, i18n.rs,
                   rede.rs (HTTPS com os certificados do sistema), usuario.rs (o nome na saudação), atualizacao.rs (avisa e instala a versão nova)

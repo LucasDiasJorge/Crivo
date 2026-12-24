@@ -521,7 +521,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         "tabela_evidencias" => json_de(fluxo::tabela_evidencias(&projeto_permitido(app, args)?, &task_id)),
         "parar_execucao" => json_de(Ok(app.state::<ProcessoAtual>().parar())),
         // As que demoram: começam em outra thread e respondem na hora.
-        "executar" | "rodar_verificacao" | "rodar_scripts_qa" | "rodar_script" | "executar_analise" if app.state::<ProcessoAtual>().ocupado().is_some() => {
+        "executar" | "rodar_verificacao" | "rodar_scripts_qa" | "rodar_script" | "executar_analise" | "atualizar_com_a_principal" if app.state::<ProcessoAtual>().ocupado().is_some() => {
             let em_andamento = app.state::<ProcessoAtual>().ocupado().unwrap_or_default();
             Err(regra!("Já há uma execução em andamento no PC ({em_andamento})."))
         }
@@ -561,6 +561,14 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             });
             Ok(json!({ "iniciado": true }))
         }
+        "atualizar_com_a_principal" => {
+            let (projeto, app2) = (projeto_permitido(app, args)?, app.clone());
+            std::thread::spawn(move || {
+                let _ = comandos::sincronizar_bloqueando(&app2, &projeto, "remoto");
+            });
+            Ok(json!({ "iniciado": true }))
+        }
+        "ultima_atualizacao" => json_de(Ok(crate::sincronizar::ultimo())),
         "executar_analise" => {
             let projeto = projeto_permitido(app, args)?;
             let analise: crate::analises::Analise = arg(args, "analise")?;

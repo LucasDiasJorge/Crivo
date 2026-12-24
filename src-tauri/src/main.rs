@@ -58,6 +58,7 @@ mod remoto;
 mod rodando;
 mod saidas;
 mod scripts;
+mod sincronizar;
 mod scripts_da_task;
 mod scripts_qa;
 mod spec;
@@ -179,6 +180,7 @@ fn main() {
             comandos::rodar_verificacao,
             comandos::rodar_scripts_qa,
             comandos::rodar_script,
+            comandos::atualizar_com_a_principal,
             comandos::apagar_script,
             comandos::aplicar_proposta,
             comandos::descartar_proposta,

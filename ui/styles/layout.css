@@ -532,6 +532,7 @@
 .meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--e2) var(--e4);
   color: var(--texto-3);
   font-size: var(--tamanho-p);

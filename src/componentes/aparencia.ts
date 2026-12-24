@@ -15,10 +15,11 @@ import { t } from "../i18n.js";
 /** A escolha atual. Começa pelo que o Rust injetou na página. */
 let atual: Aparencia = window.__APARENCIA__ ?? APARENCIA_PADRAO;
 
-const TEMAS: ReadonlyArray<{ id: TemaApp; nome: string; descricao: string; cores: [string, string, string, string] }> = [
+const TEMAS: ReadonlyArray<{ id: TemaApp; nome: string; descricao: string; cores: [string, string, string, string]; sinais?: string[] }> = [
   // cores da miniatura: [fundo, lateral, cartão, destaque]
   { id: "quente", nome: t("Quente"), descricao: t("Marfim e argila, títulos com serifa."), cores: ["#faf9f5", "#f3f1ea", "#ffffff", "#d97757"] },
   { id: "preto_branco", nome: t("Preto e branco"), descricao: t("Sem cor nenhuma. Estados por forma."), cores: ["#ffffff", "#f5f5f5", "#ffffff", "#000000"] },
+  { id: "minimo_plus", nome: t("Mínimo Plus"), descricao: t("Preto e branco, com verde, amarelo e vermelho só nos estados."), cores: ["#ffffff", "#f5f5f5", "#ffffff", "#000000"], sinais: ["#15803d", "#eab308", "#dc2626"] },
   { id: "vidro", nome: t("Vidro"), descricao: t("Janela translúcida do Windows 11."), cores: ["#dfe7ef", "#d3dde8", "rgba(255,255,255,0.75)", "#005fb8"] },
   { id: "grafite", nome: t("Grafite"), descricao: t("Cinzas frios e índigo. Títulos sem serifa."), cores: ["#f6f7f9", "#eef0f3", "#ffffff", "#4f5bd5"] },
   { id: "floresta", nome: t("Floresta"), descricao: t("Sálvia e verde, calmo."), cores: ["#f5f7f2", "#edf1e8", "#ffffff", "#3f7d57"] },
@@ -97,7 +98,7 @@ export function abrirAparencia(): void {
           "aria-pressed": atual.tema === item.id ? "true" : "false",
           onclick: () => mudar({ tema: item.id }, desenhar),
         },
-        miniatura(item.cores),
+        miniatura(item.cores, item.sinais),
         h("strong", null, item.nome),
         h("span", { class: "pequeno-texto" }, item.descricao),
       ),
@@ -167,8 +168,8 @@ export function abrirAparencia(): void {
   dialogo.showModal();
 }
 
-/** Uma janelinha desenhada com as cores do tema: lateral, cartão e destaque. */
-function miniatura([fundo, lateral, cartao, destaque]: [string, string, string, string]): HTMLElement {
+/** Uma janelinha desenhada com as cores do tema: lateral, cartão, destaque e, se ele tiver, as dos estados. */
+function miniatura([fundo, lateral, cartao, destaque]: [string, string, string, string], sinais: string[] = []): HTMLElement {
   return h(
     "span",
     { class: "miniatura", style: `background:${fundo}`, "aria-hidden": "true" },
@@ -176,7 +177,7 @@ function miniatura([fundo, lateral, cartao, destaque]: [string, string, string, 
     h(
       "span",
       { class: "mini-conteudo" },
-      h("span", { class: "mini-cartao", style: `background:${cartao}` }, h("span", { class: "mini-botao", style: `background:${destaque}` })),
+      h("span", { class: "mini-cartao", style: `background:${cartao}` }, h("span", { class: "mini-botao", style: `background:${destaque}` }), sinais.map((cor) => h("span", { class: "mini-sinal", style: `background:${cor}` }))),
     ),
   );
 }

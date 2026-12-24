@@ -857,6 +857,14 @@ dialog form {
   box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.25);
 }
 
+/* As cores dos estados, no tema que se define por elas (Mínimo Plus). */
+.mini-sinal {
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border-radius: 50%;
+}
+
 .mini-conteudo {
   display: grid;
   padding: 8px;
@@ -1419,6 +1427,11 @@ details.cartao[open] > summary {
 .campo-dica {
   width: 100%;
   font-size: var(--tamanho-p);
+}
+
+/* Texto que pode trazer um caminho ou um erro comprido. */
+.quebra {
+  overflow-wrap: anywhere;
 }
 
 /* O que saber antes de rodar um script da task. */

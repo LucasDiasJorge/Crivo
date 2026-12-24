@@ -6,12 +6,13 @@
  */
 
 import { api } from "./api.js";
+import { mostrarResultado } from "./componentes/atualizar-git.js";
 import { avisar, avisarErro } from "./componentes/avisos.js";
 import { confirmar, perguntar, perguntarMais } from "./componentes/dialogo.js";
 import { salvarSpecPendente } from "./componentes/editor.js";
 import { abrirPainel, fecharPainel } from "./componentes/execucao.js";
 import { definir, estado, pastaAtual, type Tela, visaoAtual } from "./estado.js";
-import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, RespostaPergunta, ScriptDaTask, TipoPendencia, VisaoTask } from "./tipos.js";
+import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, ProjetoAtualizado, RespostaPergunta, ScriptDaTask, TipoPendencia, VisaoTask } from "./tipos.js";
 import type { Etapa } from "./tipos.js";
 import { ETAPAS, indiceEtapa, nomeEtapa } from "./tipos.js";
 import { esquecerTask } from "./navegacao.js";
@@ -290,6 +291,32 @@ export async function rodarVerificacao(): Promise<void> {
 export async function rodarScriptsQa(): Promise<void> {
   const visao = visaoAtual();
   await comPainel(t("Rodando os scripts do QA"), () => api.rodarScriptsQa(pastaAtual(), visao.task.id));
+}
+
+/** Traz a branch principal do remoto para o projeto aberto (ou todos os do workspace). */
+export async function atualizarComAPrincipal(): Promise<void> {
+  const p = estado.projeto;
+  if (!p) return;
+  const sim = await confirmar(
+    p.workspace ? t("Atualizar os {n} projetos com a branch principal?", { n: p.workspace.projetos.length }) : t("Atualizar {nome} com a branch principal?", { nome: p.nome }),
+    t("O Crivo busca a branch principal no remoto e junta na branch em que o projeto está, o que pode criar um commit de merge. Se der conflito, desfaz e avisa. Nada é enviado ao remoto."),
+    t("Atualizar com a branch principal"),
+  );
+  if (!sim) return;
+  const titulo = t("Atualizando com a branch principal");
+  definir({ executando: titulo });
+  abrirPainel(titulo);
+  let projetos: ProjetoAtualizado[] = [];
+  try {
+    projetos = await api.atualizarComAPrincipal(p.pasta);
+  } catch (erro) {
+    avisarErro(erro);
+  } finally {
+    definir({ executando: null });
+    fecharPainel();
+  }
+  await recarregarProjeto();
+  if (projetos.length) mostrarResultado(projetos);
 }
 
 /** Simula ou roda um script pedido na Concluída. Rodar de verdade pede confirmação. */

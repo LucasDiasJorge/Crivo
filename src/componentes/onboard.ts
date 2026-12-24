@@ -83,6 +83,7 @@ const PASSOS: ReadonlyArray<Passo> = [
       { nome: t("QA com o projeto rodando"), texto: t("Em Equipe, diga o comando e o endereço: o app sobe o projeto antes do QA e pode dar um navegador isolado a ele.") },
       { nome: t("Jira e GitHub"), texto: t("Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique. O campo de pesquisa no topo dela acha um item pela chave, pelo título ou pelo responsável. O Crivo só lê.") },
       { nome: t("Harness e regras"), texto: t("Dois agentes olham o projeto inteiro: um prepara o CLAUDE.md e as permissões; o outro desenha os fluxos e as regras de negócio.") },
+      { nome: t("Atualizar com a branch principal"), texto: t("Na Visão geral, um botão traz a branch principal do remoto para o projeto ou para todos os do workspace. Conflito é desfeito e avisado, e nada é enviado ao remoto.") },
       { nome: t("Vários projetos na mesma task"), texto: t("Na task, inclua outro projeto (a API e o app, por exemplo). O plano, a revisão e os testes passam a olhar os dois.") },
     ],
   },
@@ -118,7 +119,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     titulo: t("Do seu jeito"),
     texto: t("Os últimos ajustes ficam no pé da barra lateral."),
     itens: [
-      { nome: t("Aparência"), texto: t("Seis temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua.") },
+      { nome: t("Aparência"), texto: t("Sete temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua. No Mínimo Plus, preto e branco, só os estados têm cor: verde, amarelo e vermelho.") },
       { nome: t("Idioma"), texto: t("Português, inglês, espanhol ou alemão, na tela e nas respostas dos agentes. Também em Aparência.") },
       { nome: t("Saudação do Início"), texto: t("O Início chama você pelo nome do usuário do sistema, e a frase muda com a hora do dia.") },
       { nome: t("Versão instalada"), texto: t("O número da versão do Crivo fica no pé da barra lateral, à direita. Clique nele para procurar atualização na hora.") },

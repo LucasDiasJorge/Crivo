@@ -794,3 +794,19 @@ export interface PartesHarness {
   comando_teste: boolean;
   protegidos: boolean;
 }
+
+export type SituacaoAtualizacao = "atualizado" | "em_dia" | "pendente" | "conflito" | "falhou";
+
+/** O que "Atualizar com a principal" fez em um projeto (sincronizar.rs). */
+export interface ProjetoAtualizado {
+  nome: string;
+  pasta: string;
+  branch: string;
+  /** A principal usada, com o remoto ("origin/main"). */
+  principal: string;
+  situacao: SituacaoAtualizacao;
+  commits: number;
+  detalhe: string;
+  /** Os arquivos em conflito. */
+  arquivos: string[];
+}
