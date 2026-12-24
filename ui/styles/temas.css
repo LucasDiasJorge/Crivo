@@ -156,6 +156,8 @@
 /* Botões, links e destaques continuam pretos ou brancos.                      */
 /* ========================================================================== */
 
+/* As branches principais são um semáforo: têm cor até no Preto e branco. */
+:root[data-tema="preto_branco"][data-modo="claro"] :is(.etiqueta-principais, .principais),
 :root[data-tema="minimo_plus"][data-modo="claro"] {
   --ok: #166534;
   --ok-suave: #dcfce7;
@@ -172,6 +174,7 @@
   --sobre-sinal: #ffffff;
 }
 
+:root[data-tema="preto_branco"][data-modo="escuro"] :is(.etiqueta-principais, .principais),
 :root[data-tema="minimo_plus"][data-modo="escuro"] {
   --ok: #4ade80;
   --ok-suave: #0d2917;

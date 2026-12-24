@@ -1,6 +1,6 @@
 /**
  * A barra lateral, enxuta de propósito: o projeto (que também troca de
- * projeto), dois destinos (Visão geral e Ajustes do projeto), as tasks em
+ * projeto), a etiqueta das branches principais, dois destinos (Visão geral e Ajustes do projeto), as tasks em
  * andamento e, no rodapé, cinco ícones (biblioteca, celular, widgets, aparência e guia).
  *
  * Num workspace, a lista dos projetos dele entra no meio; num projeto que faz
@@ -15,6 +15,7 @@ import { abrirAparencia } from "../componentes/aparencia.js";
 import { avisoDeVersao, versaoDoApp } from "../componentes/atualizacao.js";
 import { abrirCelular } from "../componentes/celular.js";
 import { abrirOnboard } from "../componentes/onboard.js";
+import { etiquetaPrincipais } from "../componentes/principais.js";
 import { abrirWidgets } from "../componentes/widgets.js";
 import { abrirListaDeWorkspaces } from "../componentes/workspaces.js";
 import { icone, type NomeIcone } from "../componentes/icones.js";
@@ -81,6 +82,7 @@ function doProjeto(projeto: ResumoProjeto): Filho[] {
       h("span", { class: "duas-linhas" }, h("strong", null, projeto.nome), projeto.branch ? h("span", { class: "mono" }, projeto.branch) : null),
       icone("trocar", 16),
     ),
+    etiquetaPrincipais,
     h(
       "nav",
       { class: "lateral-grupo" },

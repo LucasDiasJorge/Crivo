@@ -575,11 +575,13 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         }
         "atualizar_com_a_principal" => {
             let (projeto, app2) = (projeto_permitido(app, args)?, app.clone());
+            let repositorios: Vec<String> = arg(args, "repositorios").unwrap_or_default();
             std::thread::spawn(move || {
-                let _ = comandos::sincronizar_bloqueando(&app2, &projeto, "remoto");
+                let _ = comandos::sincronizar_bloqueando(&app2, &projeto, &repositorios, "remoto");
             });
             Ok(json!({ "iniciado": true }))
         }
+        "situacao_das_principais" => json_de(Ok(crate::sincronizar::situacao(&projeto_permitido(app, args)?, arg(args, "buscar").unwrap_or(false)))),
         "ultima_atualizacao" => json_de(Ok(crate::sincronizar::ultimo())),
         "executar_analise" => {
             let projeto = projeto_permitido(app, args)?;

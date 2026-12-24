@@ -12,7 +12,6 @@ import { api } from "../api.js";
 import { h, porId, trocar } from "../dom.js";
 import { definir, estado } from "../estado.js";
 import type { ItemWorkspace, ProjetoDaTask, ProjetoDoWorkspace, ResumoProjeto, ResumoWorkspace } from "../tipos.js";
-import { itemAtualizar } from "./atualizar-git.js";
 import { avisar, avisarErro } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
 import { editorDeProjetos, linhaAbrir } from "./lista-projetos.js";
@@ -162,14 +161,13 @@ async function apagar(p: ResumoProjeto): Promise<void> {
 // --- Visão geral de um workspace --------------------------------------------------
 
 /** O menu "⋯" do topo: o que se faz de vez em quando com o workspace inteiro. */
-export function menuDoWorkspace(p: ResumoProjeto, w: ResumoWorkspace): HTMLElement {
-  const itens: (ItemMenu | null)[] = [
-    // Mexem neste PC: controlando outro, não aparecem.
-    estado.outroPc ? null : { rotulo: t("Abrir no VS Code"), dica: w.arquivo_vscode, aoClicar: () => void api.abrirNoVsCode(p.pasta).catch(avisarErro) },
-    itemAtualizar(),
-    estado.outroPc ? null : { rotulo: t("Apagar o workspace…"), desativado: estado.executando !== null, perigo: true, aoClicar: () => void apagar(p) },
+export function menuDoWorkspace(p: ResumoProjeto, w: ResumoWorkspace): HTMLElement | null {
+  if (estado.outroPc) return null; // as ações mexem no PC de lá
+  const itens: ItemMenu[] = [
+    { rotulo: t("Abrir no VS Code"), dica: w.arquivo_vscode, aoClicar: () => void api.abrirNoVsCode(p.pasta).catch(avisarErro) },
+    { rotulo: t("Apagar o workspace…"), desativado: estado.executando !== null, perigo: true, aoClicar: () => void apagar(p) },
   ];
-  return menu(t("Mais ações do workspace"), itens.filter((i) => i !== null));
+  return menu(t("Mais ações do workspace"), itens);
 }
 
 /** Os projetos do workspace. A linha inteira abre o projeto. */

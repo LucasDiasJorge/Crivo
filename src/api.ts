@@ -32,6 +32,7 @@ import type {
   VisaoEntrada,
   VisaoIntegracoes,
   InfoFerramenta,
+  SituacaoDoRepositorio,
   SituacaoRemoto,
   ItemMemoria,
   ItemWorkspace,
@@ -236,9 +237,11 @@ export const api = {
   pararExecucao: () => chamar<boolean>("parar_execucao"),
   rodarVerificacao: (pasta: string, task_id: string) =>
     executarLongo("rodar_verificacao", { pasta, task_id }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
-  /** Traz a branch principal do remoto para o projeto ou para todos os do workspace. */
-  atualizarComAPrincipal: (pasta: string) =>
-    executarLongo("atualizar_com_a_principal", { pasta }, () => chamar<ProjetoAtualizado[]>("ultima_atualizacao")),
+  /** Como está cada repositório da pasta aberta. `buscar`: antes, pergunta ao remoto. */
+  situacaoDasPrincipais: (pasta: string, buscar: boolean) => chamar<SituacaoDoRepositorio[]>("situacao_das_principais", { pasta, buscar }),
+  /** Traz a branch principal do remoto para estes repositórios (as pastas). */
+  atualizarComAPrincipal: (pasta: string, repositorios: string[]) =>
+    executarLongo("atualizar_com_a_principal", { pasta, repositorios }, () => chamar<ProjetoAtualizado[]>("ultima_atualizacao")),
   /** Simula ou roda um script pedido na Concluída. */
   rodarScript: (pasta: string, task_id: string, nome: string, valores: Record<string, string>, simular: boolean) =>
     executarLongo("rodar_script", { pasta, task_id, nome, valores, simular }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),

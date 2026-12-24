@@ -184,6 +184,7 @@ fn main() {
             comandos::rodar_verificacao,
             comandos::rodar_scripts_qa,
             comandos::rodar_script,
+            comandos::situacao_das_principais,
             comandos::atualizar_com_a_principal,
             comandos::apagar_script,
             comandos::aplicar_proposta,

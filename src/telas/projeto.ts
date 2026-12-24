@@ -15,7 +15,6 @@ import {
   novaTask,
   prepararProjeto,
 } from "../acoes.js";
-import { botaoAtualizar } from "../componentes/atualizar-git.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { icone } from "../componentes/icones.js";
 import { menuDoWorkspace, secaoProjetos } from "../componentes/workspaces.js";
@@ -52,7 +51,7 @@ export function desenharProjeto(): HTMLElement {
       h(
         "div",
         { class: "botoes" },
-        w ? menuDoWorkspace(p, w) : botaoAtualizar(),
+        w ? menuDoWorkspace(p, w) : null,
         p.preparado ? h("button", { class: "botao primario", onclick: novaTask }, t("Nova task")) : null,
       ),
     ),
