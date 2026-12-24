@@ -485,6 +485,8 @@ A **barra lateral** mostra só o essencial:
 - as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
 - no pé, que fica à vista mesmo com muitas tasks: o aviso de versão nova, Biblioteca de conceitos, Celular, Widget, Aparência, o Guia do Crivo e o número da versão. Sem projeto aberto, cada um aparece com o nome; com projeto, só o ícone.
 
+**Ctrl+K** (ou a lupa, no alto à direita) leva a qualquer lugar: escreva um pedaço do nome de uma task, de um projeto, de um workspace ou de uma ação, escolha com as setas e abra com Enter. Acentos, maiúsculas e a ordem das palavras não importam. Vazio, mostra as tasks em andamento de todos os projetos.
+
 A barra lateral também se **minimiza** (o botão ao lado de Crivo, no topo, ou `Ctrl+B`): vira uma coluna de ícones, com o nome de cada um na dica e o número de cada task. A escolha fica guardada.
 
 **Diff do código (em teste).** O ícone de + e −, no alto à direita (ou **Ver o diff**, nas etapas Implementar e Revisar), abre um painel com o que mudou desde que a branch saiu da principal, commitado ou não. Numa task, mostra os projetos dela; fora de uma, o projeto ou o workspace aberto. Quem desenha é o [Monaco](https://microsoft.github.io/monaco-editor/), o editor do VS Code, que vem junto com o app (~6 MB) e só carrega quando o painel abre. É só leitura e não aparece ao controlar outro PC. É uma prova de conceito: tudo dela está em um commit, para poder ser revertida.
@@ -620,6 +622,7 @@ docs/analise.html  o mapa do projeto
 - **Nova frase na tela:** em português, dentro de `t("…")`; depois `npm run i18n` e a tradução em `ui/i18n/en.json`, `es.json` e `de.json`.
 - **Novo idioma:** uma variante em `Idioma` (`src-tauri/src/i18n.rs`, com o dicionário no `include_str!`), em `IdiomaApp` (`src/tema-inicial.ts`) e em `IDIOMAS` (`src/componentes/aparencia.ts`), e o arquivo `ui/i18n/<código>.json`.
 - **Mais uma informação no widget do PC:** o dado em `painel.rs` (`ResumoPainel`) e o desenho em `src/widget.ts`.
+- **Mais uma ação no Ctrl+K:** uma linha em `acoes()` (`src/componentes/paleta.ts`).
 - **Trocar o ícone:** edite `src-tauri/icons/icone.svg` e rode `npx tauri icon src-tauri/icons/icone.svg -o src-tauri/icons`; no celular, `mobile/src-tauri/icons/icones.json` (o Android recorta o ícone: a frente vai menor, sobre fundo preto).
 - **Nova fonte de tasks (ex.: GitLab, Azure Boards):** uma função `buscar_<fonte>` em `integracoes.rs` que devolve `Vec<ItemExterno>`, uma variante em `OrigemExterna` (`modelo.rs`), os campos em `FontesDoProjeto` e a chamada em `entrada::buscar`.
 - **Nova análise do projeto:** variante em `Analise` (`analises.rs`), um `Perfil` em `EQUIPE` com skill e schema, e o que fazer com a resposta em `analises::executar`.

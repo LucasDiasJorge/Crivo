@@ -27,7 +27,8 @@ import { h, porId, trocar } from "./dom.js";
 import { aoMudar, definir, estado } from "./estado.js";
 import { anotarLugar, iniciarNavegacao } from "./navegacao.js";
 import { iniciarContextoDoWidget } from "./componentes/widget-do-pc.js";
-import { abrirProjeto, abrirTask } from "./acoes.js";
+import { iniciarPaleta } from "./componentes/paleta.js";
+import { abrirTaskDe } from "./acoes.js";
 import { desenharAmbiente } from "./telas/ambiente.js";
 import { desenharBiblioteca } from "./telas/biblioteca.js";
 import { desenharConstituicao } from "./telas/constituicao.js";
@@ -107,10 +108,8 @@ iniciarDiff();
 void outroPcAtual().then((s) => definir({ outroPc: s }));
 void aoEventoCom("outro-pc", () => location.reload());
 // O widget mostra o projeto e a task daqui; o "Abrir no Crivo" dele abre a task aqui.
-void iniciarContextoDoWidget(async (pasta, taskId) => {
-  if (estado.projeto?.pasta !== pasta) await abrirProjeto(pasta);
-  await abrirTask(taskId);
-});
+void iniciarContextoDoWidget(abrirTaskDe);
+iniciarPaleta();
 void aoProgresso(adicionarLinha);
 void iniciarAparencia();
 void iniciarCelular();

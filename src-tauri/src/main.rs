@@ -142,6 +142,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             comandos::escolher_pasta,
             comandos::projetos_recentes,
+            comandos::indice_da_busca,
             comandos::abrir_projeto,
             comandos::preparar_projeto,
             comandos::listar_workspaces,

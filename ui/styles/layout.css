@@ -81,6 +81,8 @@
 
 .barra-titulo .trilha-acoes {
   justify-content: flex-end;
+  gap: 2px;
+  margin-right: calc(-1 * var(--e3));
 }
 
 /* As branches principais (principais.ts): quase invisível até você olhar para ele. */

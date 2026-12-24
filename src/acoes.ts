@@ -107,6 +107,12 @@ export async function abrirTask(id: string): Promise<void> {
   await tentar(async () => mostrarTask(await api.abrirTask(pastaAtual(), id)));
 }
 
+/** Abre uma task de qualquer projeto (o widget e o Ctrl+K). */
+export async function abrirTaskDe(pasta: string, id: string): Promise<void> {
+  if (estado.projeto?.pasta !== pasta) await abrirProjeto(pasta);
+  if (estado.projeto?.pasta === pasta) await abrirTask(id);
+}
+
 /** Exclui uma task da lista, depois de confirmar. */
 export async function apagarTask(item: { id: string; titulo: string }): Promise<void> {
   const sim = await confirmar(

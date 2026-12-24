@@ -4,9 +4,9 @@
 //! é criado sem você clicar: o app mostra a lista antes. E nada que já existe é
 //! sobrescrito.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::armazem::{self, PASTA_MEMORIA};
 use crate::erro::Resultado;
@@ -111,6 +111,53 @@ pub struct ProjetoDoWorkspace {
 pub struct RefWorkspace {
     pub nome: String,
     pub pasta: String,
+}
+
+/// Um projeto ou workspace que o app conhece.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct ProjetoConhecido {
+    pub nome: String,
+    pub pasta: String,
+    pub workspace: bool,
+}
+
+/// Uma task de qualquer projeto que o app conhece.
+#[derive(Serialize, Clone, Debug)]
+pub struct TaskConhecida {
+    /// De que projeto ela é (a pasta, como em `ProjetoConhecido`).
+    pub pasta: String,
+    pub id: String,
+    pub titulo: String,
+    pub etapa: Etapa,
+}
+
+/// Tudo aonde o Ctrl+K leva (componentes/paleta.ts).
+#[derive(Serialize, Clone, Debug)]
+pub struct Indice {
+    pub projetos: Vec<ProjetoConhecido>,
+    pub tasks: Vec<TaskConhecida>,
+}
+
+/// Os projetos recentes, os workspaces e os projetos deles (cada pasta uma vez), com as tasks.
+pub fn indice(dir_app: &Path) -> Indice {
+    #[derive(Deserialize)]
+    struct Linha {
+        id: String,
+        titulo: String,
+        etapa: Etapa,
+    }
+    let recentes = armazem::ler_recentes(dir_app).into_iter().map(PathBuf::from);
+    let workspaces: Vec<PathBuf> = workspace::listar().into_iter().map(|w| PathBuf::from(w.pasta)).collect();
+    let dos_workspaces: Vec<PathBuf> = workspaces.iter().filter_map(|w| workspace::ler(w)).flat_map(|w| w.projetos).map(|p| PathBuf::from(p.pasta)).collect();
+    let mut vistas = std::collections::HashSet::new();
+    let pastas: Vec<PathBuf> =
+        recentes.chain(workspaces.iter().cloned()).chain(dos_workspaces).filter(|p| p.is_dir() && vistas.insert(crate::multiprojeto::normalizar(p))).collect();
+    let tasks = pastas
+        .iter()
+        .flat_map(|p| armazem::listar_so::<Linha>(p).into_iter().map(|l| TaskConhecida { pasta: p.display().to_string(), id: l.id, titulo: l.titulo, etapa: l.etapa }))
+        .collect();
+    let projetos = pastas.iter().map(|p| ProjetoConhecido { nome: workspace::nome(p), pasta: p.display().to_string(), workspace: workspaces.contains(p) }).collect();
+    Indice { projetos, tasks }
 }
 
 fn itens_das_tasks(pasta: &Path) -> Vec<ItemTask> {
@@ -311,6 +358,34 @@ mod testes {
 
         assert!(preparar(&dir, true).unwrap().is_empty(), "segunda vez não cria nada");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn o_indice_junta_as_tasks_de_todos_os_projetos_sem_repetir_pasta() {
+        let base = std::env::temp_dir().join(format!("tfl-indice-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (dir_app, loja, api) = (base.join("app"), base.join("loja"), base.join("api"));
+        for d in [&dir_app, &loja, &api] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        preparar(&loja, false).unwrap();
+        preparar(&api, false).unwrap();
+        crate::fluxo::criar_task(&loja, "Frete grátis").unwrap();
+        crate::fluxo::criar_task(&loja, "Cupom").unwrap();
+        crate::fluxo::criar_task(&api, "Preço único").unwrap();
+        // `api` só é conhecida pelo workspace; `loja` está nos recentes e nele.
+        armazem::lembrar_recente(&dir_app, &loja.display().to_string()).unwrap();
+        let membro = |p: &Path| crate::modelo::ProjetoDaTask { pasta: p.display().to_string(), ..Default::default() };
+        let w = workspace::criar("indice", &[membro(&loja), membro(&api)]).unwrap();
+
+        // Outros testes criam workspaces na mesma raiz: só interessam as pastas daqui.
+        let i = indice(&dir_app);
+        let nossas: Vec<&ProjetoConhecido> = i.projetos.iter().filter(|p| Path::new(&p.pasta).starts_with(&base) || Path::new(&p.pasta) == w).collect();
+        assert_eq!(nossas.iter().map(|p| (p.nome.as_str(), p.workspace)).collect::<Vec<_>>(), [("loja", false), ("indice", true), ("api", false)]);
+        let tasks: Vec<(&str, Etapa)> = i.tasks.iter().filter(|t| Path::new(&t.pasta).starts_with(&base)).map(|t| (t.titulo.as_str(), t.etapa)).collect();
+        assert_eq!(tasks, [("Cupom", Etapa::Especificar), ("Frete grátis", Etapa::Especificar), ("Preço único", Etapa::Especificar)]);
+        workspace::apagar(&w).unwrap();
+        std::fs::remove_dir_all(&base).unwrap();
     }
 
     /// Roda `git` no teste (o app só lê o Git; aqui o teste monta o cenário).

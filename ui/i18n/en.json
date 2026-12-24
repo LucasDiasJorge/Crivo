@@ -1512,5 +1512,12 @@
  "{titulo}: falhou. {erro}": "{titulo}: failed. {erro}",
  "Avisos do Windows": "Windows notifications",
  "O Windows não mostrou o aviso: {0}": "Windows did not show the notification: {0}",
- "Quando um agente termina, falha ou faz uma pergunta e você está em outra janela, o Windows avisa. Clique no aviso para voltar ao Crivo.": "When an agent finishes, fails or asks something and you are in another window, Windows lets you know. Click the notification to go back to Crivo."
+ "Quando um agente termina, falha ou faz uma pergunta e você está em outra janela, o Windows avisa. Clique no aviso para voltar ao Crivo.": "When an agent finishes, fails or asks something and you are in another window, Windows lets you know. Click the notification to go back to Crivo.",
+ "Aperte Ctrl+K, ou clique na lupa no alto à direita, e escreva um pedaço do nome: a lista leva a qualquer task, projeto, workspace ou ação. Setas escolhem e Enter abre.": "Press Ctrl+K, or click the magnifier at the top right, and type part of a name: the list takes you to any task, project, workspace or action. Arrows choose and Enter opens.",
+ "Ir para qualquer lugar": "Go anywhere",
+ "Minimizar ou expandir a barra lateral": "Minimize or expand the sidebar",
+ "Resultados": "Results",
+ "Ir para uma task, um projeto ou uma ação": "Go to a task, a project or an action",
+ "Nada encontrado.": "Nothing found.",
+ "Ir para… (Ctrl+K)": "Go to… (Ctrl+K)"
 }

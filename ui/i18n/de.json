@@ -1512,5 +1512,12 @@
  "{titulo}: falhou. {erro}": "{titulo}: fehlgeschlagen. {erro}",
  "Avisos do Windows": "Windows-Benachrichtigungen",
  "O Windows não mostrou o aviso: {0}": "Windows hat die Benachrichtigung nicht angezeigt: {0}",
- "Quando um agente termina, falha ou faz uma pergunta e você está em outra janela, o Windows avisa. Clique no aviso para voltar ao Crivo.": "Wenn ein Agent fertig ist, scheitert oder etwas fragt und du in einem anderen Fenster bist, meldet sich Windows. Klicke auf die Meldung, um zu Crivo zurückzukehren."
+ "Quando um agente termina, falha ou faz uma pergunta e você está em outra janela, o Windows avisa. Clique no aviso para voltar ao Crivo.": "Wenn ein Agent fertig ist, scheitert oder etwas fragt und du in einem anderen Fenster bist, meldet sich Windows. Klicke auf die Meldung, um zu Crivo zurückzukehren.",
+ "Aperte Ctrl+K, ou clique na lupa no alto à direita, e escreva um pedaço do nome: a lista leva a qualquer task, projeto, workspace ou ação. Setas escolhem e Enter abre.": "Drücke Strg+K oder klicke oben rechts auf die Lupe und tippe einen Teil des Namens: Die Liste führt zu jeder Task, jedem Projekt, Workspace und jeder Aktion. Pfeiltasten wählen, Enter öffnet.",
+ "Ir para qualquer lugar": "Überallhin springen",
+ "Minimizar ou expandir a barra lateral": "Seitenleiste ein- oder ausklappen",
+ "Resultados": "Ergebnisse",
+ "Ir para uma task, um projeto ou uma ação": "Zu einer Task, einem Projekt oder einer Aktion",
+ "Nada encontrado.": "Nichts gefunden.",
+ "Ir para… (Ctrl+K)": "Gehe zu… (Strg+K)"
 }

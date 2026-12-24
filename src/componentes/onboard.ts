@@ -53,6 +53,7 @@ const PASSOS: ReadonlyArray<Passo> = [
       { nome: t("Scripts sob medida"), texto: t("Na etapa Concluída, peça um script ao Roteirista: um insert de configuração, um ajuste no banco. Você preenche os argumentos, simula para ver o que ele faria e só então roda.") },
       { nome: t("Excluir uma task"), texto: t("Na Visão geral, passe o mouse na task e clique na lixeira ao lado dela. Apaga tudo o que é dela, depois de confirmar. O código do projeto fica como está.") },
       { nome: t("Diff do código"), texto: t("Em teste: o ícone de + e −, no alto à direita, abre um painel com tudo o que mudou, no editor do VS Code. Arraste a borda para mudar a largura.") },
+      { nome: t("Ir para qualquer lugar"), texto: t("Aperte Ctrl+K, ou clique na lupa no alto à direita, e escreva um pedaço do nome: a lista leva a qualquer task, projeto, workspace ou ação. Setas escolhem e Enter abre.") },
       { nome: t("Voltar sem se perder"), texto: t("Clique em uma etapa que já passou para rever ou trazer a task de volta. As setas ‹ › da barra de título funcionam como em um navegador. Clicar em Crivo, no topo, leva ao Início.") },
     ],
   },

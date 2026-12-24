@@ -36,7 +36,7 @@ export const ABAS_AJUSTES: { tela: Tela; rotulo: string }[] = [
 ];
 
 /** Num workspace não há código: as análises (Harness e regras) são de cada projeto. */
-function abasDaqui(): typeof ABAS_AJUSTES {
+export function abasDaqui(): typeof ABAS_AJUSTES {
   return noWorkspace() ? ABAS_AJUSTES.filter((a) => a.tela !== "analises") : ABAS_AJUSTES;
 }
 
@@ -168,7 +168,7 @@ function ferramentas(): HTMLElement {
   const lista: [NomeIcone, string, () => void, boolean][] = [
     ["biblioteca", t("Biblioteca de conceitos"), () => irPara("biblioteca"), estado.tela === "biblioteca"],
     ["celular", t("Celular"), abrirCelular, false],
-    ["widget", t("Widget (mostrar ou esconder)"), alternarWidget, false],
+    ["widget", t("Widget"), alternarWidget, false],
     ["aparencia", t("Aparência"), abrirAparencia, false],
     ["guia", t("Guia do Crivo"), abrirOnboard, false],
   ];

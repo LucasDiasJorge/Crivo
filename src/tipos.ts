@@ -648,6 +648,19 @@ export interface ItemTask {
   perguntas: number;
 }
 
+/** Um projeto ou workspace que o app conhece (projeto.rs › indice). */
+export interface ProjetoConhecido {
+  nome: string;
+  pasta: string;
+  workspace: boolean;
+}
+
+/** Tudo aonde o Ctrl+K leva. */
+export interface IndiceDaBusca {
+  projetos: ProjetoConhecido[];
+  tasks: { pasta: string; id: string; titulo: string; etapa: Etapa }[];
+}
+
 export interface ResumoProjeto {
   nome: string;
   pasta: string;

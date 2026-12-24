@@ -392,6 +392,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
     let resposta = match comando {
         "projetos_recentes" => json_de(Ok(armazem::ler_recentes(&app.path().app_config_dir()?))),
         "listar_workspaces" => json_de(Ok(workspace::listar())),
+        "indice_da_busca" => json_de(Ok(projeto::indice(&app.path().app_config_dir()?))),
         // Criar e mudar workspaces dá acesso a pastas novas: só no próprio PC.
         "criar_workspace" | "salvar_workspace" | "apagar_workspace" | "importar_workspace" => {
             Err(regra!("Workspaces se criam e se mudam no próprio PC. Daqui dá para abrir e trabalhar neles."))

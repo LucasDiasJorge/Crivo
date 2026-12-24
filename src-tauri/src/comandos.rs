@@ -70,6 +70,12 @@ pub fn projetos_recentes(app: AppHandle) -> Resultado<Vec<String>> {
     Ok(armazem::ler_recentes(&dir_app(&app)?))
 }
 
+/// Os projetos, workspaces e tasks que o app conhece (o Ctrl+K procura aqui).
+#[tauri::command(async)]
+pub fn indice_da_busca(app: AppHandle) -> Resultado<projeto::Indice> {
+    Ok(projeto::indice(&dir_app(&app)?))
+}
+
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn abrir_projeto(app: AppHandle, pasta: String) -> Resultado<ResumoProjeto> {
     let p = armazem::validar_projeto(&pasta)?;

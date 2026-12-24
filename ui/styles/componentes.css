@@ -1694,3 +1694,75 @@ dialog:has(> .onboard) {
   width: 20px;
   background: var(--destaque);
 }
+
+/* --- Ctrl+K: ir para uma task, um projeto ou uma ação (paleta.ts) ---------- */
+
+dialog.paleta {
+  width: min(560px, 92vw);
+  margin-top: 14vh;
+  padding: 0;
+  overflow: hidden;
+}
+
+.paleta input {
+  width: 100%;
+  padding: 14px var(--e4);
+  border: none;
+  border-bottom: 1px solid var(--borda);
+  border-radius: 0;
+  background: none;
+  font-size: 15px;
+  outline: none;
+  box-shadow: none;
+}
+
+.paleta ul {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  max-height: min(60vh, 440px);
+  overflow: auto;
+}
+
+.paleta li {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  padding: 8px 10px;
+  border-radius: var(--raio-p);
+  color: var(--texto-2);
+  cursor: pointer;
+}
+
+.paleta li[aria-selected="true"] {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+
+.paleta li svg {
+  flex-shrink: 0;
+  color: var(--texto-3);
+}
+
+.paleta .nome {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paleta .detalhe {
+  flex-shrink: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto-3);
+  font-size: var(--tamanho-p);
+}
+
+.paleta li.vazio {
+  cursor: default;
+  color: var(--texto-3);
+}

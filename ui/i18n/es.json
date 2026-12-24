@@ -1512,5 +1512,12 @@
  "{titulo}: falhou. {erro}": "{titulo}: falló. {erro}",
  "Avisos do Windows": "Avisos de Windows",
  "O Windows não mostrou o aviso: {0}": "Windows no mostró el aviso: {0}",
- "Quando um agente termina, falha ou faz uma pergunta e você está em outra janela, o Windows avisa. Clique no aviso para voltar ao Crivo.": "Cuando un agente termina, falla o hace una pregunta y estás en otra ventana, Windows te avisa. Haz clic en el aviso para volver a Crivo."
+ "Quando um agente termina, falha ou faz uma pergunta e você está em outra janela, o Windows avisa. Clique no aviso para voltar ao Crivo.": "Cuando un agente termina, falla o hace una pregunta y estás en otra ventana, Windows te avisa. Haz clic en el aviso para volver a Crivo.",
+ "Aperte Ctrl+K, ou clique na lupa no alto à direita, e escreva um pedaço do nome: a lista leva a qualquer task, projeto, workspace ou ação. Setas escolhem e Enter abre.": "Pulsa Ctrl+K, o haz clic en la lupa de arriba a la derecha, y escribe parte del nombre: la lista lleva a cualquier tarea, proyecto, workspace o acción. Las flechas eligen y Enter abre.",
+ "Ir para qualquer lugar": "Ir a cualquier parte",
+ "Minimizar ou expandir a barra lateral": "Minimizar o expandir la barra lateral",
+ "Resultados": "Resultados",
+ "Ir para uma task, um projeto ou uma ação": "Ir a una tarea, un proyecto o una acción",
+ "Nada encontrado.": "No se encontró nada.",
+ "Ir para… (Ctrl+K)": "Ir a… (Ctrl+K)"
 }

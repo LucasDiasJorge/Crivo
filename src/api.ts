@@ -13,6 +13,7 @@ import type {
   ListaDiff,
   Etapa,
   EstadoDiario,
+  IndiceDaBusca,
   SituacaoOutroPc,
   ContextoAtual,
   ResumoPainel,
@@ -166,6 +167,7 @@ export const api = {
   // Projeto
   escolherPasta: () => chamar<string | null>("escolher_pasta"),
   projetosRecentes: () => chamar<string[]>("projetos_recentes"),
+  indiceDaBusca: () => chamar<IndiceDaBusca>("indice_da_busca"),
   abrirProjeto: (pasta: string) =>
     chamar<ResumoProjeto>("abrir_projeto", { pasta }),
   prepararProjeto: (pasta: string, criar_claude_md: boolean) =>
