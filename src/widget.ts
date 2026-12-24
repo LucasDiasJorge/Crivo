@@ -1,30 +1,27 @@
 /**
- * A página de um widget do desktop (ui/widget.html).
+ * A página do widget do desktop (ui/widget.html): a task aberta no Crivo, a etapa
+ * e o gate dela, com o botão de avançar, e o que está rodando agora.
  *
- * O tipo vem do Rust (`window.__WIDGET__`, widgets.rs). O widget mostra o
- * projeto aberto na janela principal (o "contexto") e se atualiza sozinho:
- * a cada evento (contexto, progresso, task que mudou, aparência) e a cada 30 s,
- * para o que muda por fora do Crivo (o código que você edita). Escondido, não
- * pergunta nada; ao aparecer, se atualiza. Os dados vêm de um comando só: `painel_do_projeto`.
+ * Segue a janela principal (o "contexto") e se atualiza sozinho: a cada evento
+ * (contexto, progresso, task que mudou, aparência) e a cada 30 s, para o que muda
+ * por fora do Crivo (o código que você edita). Escondido, não pergunta nada; ao
+ * aparecer, se atualiza. Os dados vêm de um comando só: `painel_do_projeto`.
  */
 
 import { aoEventoCom, api } from "./api.js";
 import { avisarErro } from "./componentes/avisos.js";
 import { icone } from "./componentes/icones.js";
-import { custo, dataCurta, h, porId, trocar } from "./dom.js";
-import type { ContextoAtual, LinhaHistorico, ResumoPainel, TaskNoPainel, TipoWidget } from "./tipos.js";
+import { custo, h, porId, trocar } from "./dom.js";
+import type { ContextoAtual, ResumoPainel, TaskNoPainel } from "./tipos.js";
 import { ETAPAS } from "./tipos.js";
 import { t, traduzir } from "./i18n.js";
-
-const tipo = (window.__WIDGET__ ?? "progresso") as TipoWidget;
-const TITULOS: Record<TipoWidget, string> = { progresso: t("Progresso"), etapas: t("Avançar etapa"), historico: t("Histórico geral") };
 
 let contexto: ContextoAtual = { pasta: null, task_id: null };
 let resumo: ResumoPainel | null = null;
 let erro = "";
-/** No widget de etapas: a task escolhida na lista (null = a aberta no Crivo). */
+/** A task escolhida aqui (null = a aberta no Crivo). Abrir outra lá volta a segui-la. */
 let escolhida: string | null = null;
-/** No widget de etapas: o motivo para avançar sem passar no gate. */
+/** Pedindo o motivo para avançar sem passar no gate. */
 let pedindoMotivo = false;
 let naFrente = true;
 let carregando = false;
@@ -41,7 +38,9 @@ async function carregar(): Promise<void> {
   carregando = true;
   deNovo = false;
   try {
-    contexto = await api.contextoAtual();
+    const novo = await api.contextoAtual();
+    if (novo.pasta !== contexto.pasta || (novo.task_id && novo.task_id !== contexto.task_id)) [escolhida, pedindoMotivo] = [null, false];
+    contexto = novo;
     resumo = contexto.pasta ? await api.painelDoProjeto(contexto.pasta) : null;
     erro = "";
   } catch (e) {
@@ -66,37 +65,53 @@ function desenhar(): void {
 function topo(): HTMLElement[] {
   const fixar = async () => {
     try {
+      await api.widgetFixar(!naFrente);
       naFrente = !naFrente;
-      await api.widgetFixar(tipo, naFrente);
       desenhar();
     } catch (e) {
       avisarErro(e);
     }
   };
   return [
-    h("div", { class: "widget-titulo" }, h("span", { class: "ponto" }), h("strong", null, TITULOS[tipo]), resumo ? h("span", { class: "pequeno-texto" }, resumo.projeto) : null),
+    h("div", { class: "widget-titulo" }, h("span", { class: "ponto" }), h("strong", null, resumo?.projeto ?? "Crivo")),
     h(
       "div",
       { class: "widget-botoes" },
       h("button", { title: naFrente ? t("Soltar (deixar de ficar na frente)") : t("Fixar na frente das outras janelas"), class: naFrente ? "ligado" : "", onclick: fixar }, icone("fixar", 14)),
-      h("button", { title: t("Atualizar"), onclick: () => void carregar() }, icone("atualizar", 14)),
-      h("button", { title: t("Fechar"), class: "fechar", onclick: () => void api.widgetAlternar(tipo).catch(avisarErro) }, icone("fechar", 14)),
+      h("button", { title: t("Fechar"), class: "fechar", onclick: () => void api.widgetAlternar().catch(avisarErro) }, icone("fechar", 14)),
     ),
   ];
 }
 
 function conteudo(r: ResumoPainel): HTMLElement {
-  switch (tipo) {
-    case "progresso":
-      return widgetProgresso(r);
-    case "etapas":
-      return widgetEtapas(r);
-    case "historico":
-      return widgetHistorico(r);
-  }
+  return h("div", { class: "widget-lista" }, rodando(r), task(r));
 }
 
-/** As seis bolinhas da task (feitas, atual, futuras). */
+/** O que está rodando agora, com a última linha do progresso. */
+function rodando(r: ResumoPainel): HTMLElement | null {
+  if (!r.executando) return null;
+  return h("div", { class: "widget-rodando" }, h("span", { class: "giro" }), h("div", null, h("strong", null, traduzir(r.executando)), h("div", { class: "pequeno-texto", id: "ultima-linha" }, traduzir(r.ultima_linha))));
+}
+
+/** A task: a escolhida aqui, a aberta no Crivo ou a mais recente. */
+function task(r: ResumoPainel): HTMLElement[] {
+  const item = [escolhida, contexto.task_id].map((id) => r.tasks.find((x) => x.id === id)).find(Boolean) ?? r.tasks[0];
+  if (!item) return [h("p", { class: "vazio" }, t("Nenhuma task em andamento."))];
+
+  const escolher = (e: Event) => {
+    [escolhida, pedindoMotivo] = [(e.target as HTMLSelectElement).value, false];
+    desenhar();
+  };
+  return [
+    r.tasks.length > 1
+      ? h("select", { class: "widget-task", "aria-label": t("Task"), onchange: escolher }, r.tasks.map((x) => h("option", { value: x.id, selected: x.id === item.id }, x.titulo)))
+      : h("strong", { class: "widget-task", title: item.titulo }, item.titulo),
+    h("div", { class: "widget-etapa-atual" }, miniEtapas(item.indice), h("span", null, traduzir(item.nome_etapa)), linhaGate(item), h("span", { class: "pequeno-texto widget-custo" }, custo(item.custo_usd))),
+    avanco(r, item),
+  ];
+}
+
+/** As bolinhas das etapas (feitas, atual, futuras). */
 function miniEtapas(indice: number): HTMLElement {
   return h(
     "span",
@@ -113,89 +128,45 @@ function linhaGate(item: TaskNoPainel): HTMLElement {
   );
 }
 
-const abrirNoCrivo = (item: TaskNoPainel) => () => void api.widgetAbrirTask(resumo?.pasta ?? "", item.id).catch(avisarErro);
-
-function widgetProgresso(r: ResumoPainel): HTMLElement {
-  return h(
-    "div",
-    { class: "widget-lista" },
-    r.executando
-      ? h("div", { class: "widget-rodando" }, h("span", { class: "giro" }), h("div", null, h("strong", null, traduzir(r.executando)), h("div", { class: "pequeno-texto", id: "ultima-linha" }, traduzir(r.ultima_linha))))
-      : null,
-    r.tasks.length
-      ? r.tasks.map((item) =>
-          h(
-            "button",
-            { class: `widget-task ${item.id === contexto.task_id ? "aberta" : ""}`, title: t("Abrir no Crivo"), onclick: abrirNoCrivo(item) },
-            h("span", { class: "nome" }, item.titulo),
-            miniEtapas(item.indice),
-            h("span", { class: "pequeno-texto" }, `${traduzir(item.nome_etapa)} · `, linhaGate(item)),
-          ),
-        )
-      : h("p", { class: "vazio" }, t("Nenhuma task em andamento.")),
-    h("p", { class: "pequeno-texto widget-pe" }, t("{concluidas} concluída(s) · {length} em andamento", { concluidas: r.concluidas, length: r.tasks.length })),
-  );
-}
-
-function widgetEtapas(r: ResumoPainel): HTMLElement {
-  const id = escolhida ?? (r.tasks.some((item) => item.id === contexto.task_id) ? contexto.task_id : r.tasks[0]?.id ?? null);
-  const item = r.tasks.find((x) => x.id === id);
-  if (!item) return h("p", { class: "vazio" }, t("Nenhuma task em andamento."));
-
+/** Avançar (com o motivo, se o gate não passou) e abrir a task no Crivo. */
+function avanco(r: ResumoPainel, item: TaskNoPainel): HTMLElement {
   const avancar = async (justificativa: string) => {
     try {
       await api.widgetAvancar(r.pasta, item.id, justificativa);
       pedindoMotivo = false;
+      desenhado = ""; // some com o campo do motivo, mesmo se a leitura vier igual
       await carregar();
     } catch (e) {
       avisarErro(e);
     }
   };
-  const motivo = h("textarea", { rows: 2, placeholder: t("Por que avançar mesmo assim? (vai para o histórico)") }) as HTMLTextAreaElement;
-
+  const motivo = h("textarea", { rows: 2, placeholder: t("Por que avançar mesmo assim? (vai para o histórico)") });
+  const proxima = traduzir(item.proxima ?? "");
+  const pedir = () => {
+    pedindoMotivo = true;
+    desenhar();
+    document.querySelector("textarea")?.focus();
+  };
   return h(
     "div",
     { class: "widget-lista" },
-    h(
-      "select",
-      { class: "widget-select", onchange: (e: Event) => ((escolhida = (e.target as HTMLSelectElement).value), (pedindoMotivo = false), desenhar()) },
-      r.tasks.map((x) => h("option", { value: x.id, selected: x.id === item.id }, `${x.titulo}${x.id === contexto.task_id ? " (aberta)" : ""}`)),
-    ),
-    h("div", { class: "widget-etapa-atual" }, miniEtapas(item.indice), h("strong", null, traduzir(item.nome_etapa)), item.proxima ? h("span", { class: "pequeno-texto" }, `→ ${traduzir(item.proxima)}`) : null),
-    linhaGate(item),
     pedindoMotivo ? motivo : null,
     h(
       "div",
       { class: "botoes" },
-      item.proxima
-        ? pedindoMotivo
+      !item.proxima
+        ? null
+        : pedindoMotivo
           ? h("button", { class: "botao secundario pequeno", onclick: () => (motivo.value.trim() ? void avancar(motivo.value.trim()) : motivo.focus()) }, t("Avançar mesmo assim"))
-          : h(
-              "button",
-              { class: `botao ${item.gate_passou ? "primario" : "secundario"} pequeno`, onclick: () => (item.gate_passou ? void avancar("") : ((pedindoMotivo = true), desenhar())) },
-              item.gate_passou ? t("Avançar para {proxima} →", { proxima: traduzir(item.proxima ?? "") }) : t("Avançar para {proxima}…", { proxima: traduzir(item.proxima ?? "") }),
-            )
-        : null,
-      h("button", { class: "botao fantasma pequeno", onclick: abrirNoCrivo(item) }, t("Abrir no Crivo")),
+          : item.gate_passou
+            ? h("button", { class: "botao primario pequeno", onclick: () => void avancar("") }, t("Avançar para {proxima} →", { proxima }))
+            : h("button", { class: "botao secundario pequeno", onclick: pedir }, t("Avançar para {proxima}…", { proxima })),
+      h("button", { class: "botao fantasma pequeno", onclick: () => void api.widgetAbrirTask(r.pasta, item.id).catch(avisarErro) }, t("Abrir no Crivo")),
     ),
-    h("p", { class: "pequeno-texto widget-pe" }, custo(item.custo_usd)),
   );
 }
 
-function widgetHistorico(r: ResumoPainel): HTMLElement {
-  if (!r.historico.length) return h("p", { class: "vazio" }, t("Nada aconteceu ainda."));
-  const linha = (l: LinhaHistorico) =>
-    h(
-      "li",
-      { class: `historico-item tipo-${l.tipo === "erro" ? "ia" : l.tipo === "qa" || l.tipo === "revisao" ? "revisao_qa" : l.tipo}${l.tipo === "erro" ? " erro" : ""}` },
-      h("span", { class: "hora mono" }, dataCurta(l.em)),
-      h("span", { class: "marcador", "aria-hidden": "true" }),
-      h("div", null, h("div", { class: "titulo-item" }, traduzir(l.texto)), h("div", { class: "pequeno-texto" }, l.task)),
-    );
-  return h("ul", { class: "historico-dia widget-historico" }, r.historico.map(linha));
-}
-
-/** Na mesma batida do relógio em todos os widgets: um lê, os outros aproveitam (painel.rs). */
+/** Na mesma batida do relógio que o celular: um lê, o outro aproveita (painel.rs). */
 function agendar(): void {
   window.setTimeout(() => {
     if (!document.hidden) void carregar();
@@ -207,7 +178,7 @@ function agendar(): void {
 
 async function iniciar(): Promise<void> {
   try {
-    naFrente = (await api.widgetsSituacao()).find((w) => w.tipo === tipo)?.sempre_na_frente ?? true;
+    naFrente = (await api.widgetSituacao()).sempre_na_frente;
   } catch {
     // Fora do app: fica o padrão.
   }
@@ -223,7 +194,6 @@ async function iniciar(): Promise<void> {
   });
   // Cada linha de progresso só troca a última linha (sem ler tudo de novo).
   await aoEventoCom<{ linha: string }>("progresso", (p) => {
-    if (tipo !== "progresso") return; // os outros não mostram o que está rodando
     const alvo = document.getElementById("ultima-linha");
     if (alvo) alvo.textContent = traduzir(p.linha);
     else void carregar();

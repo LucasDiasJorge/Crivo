@@ -113,7 +113,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     texto: t("Acompanhe e conduza as tasks sem estar na frente do Crivo. O trabalho continua no PC."),
     itens: [
       { nome: t("Celular"), texto: t("No Android e no mesmo Wi-Fi, leia o QR code e faça quase tudo o que faz aqui. O app também tem widgets para a tela inicial.") },
-      { nome: t("Widgets"), texto: t("Janelinhas na área de trabalho com o progresso, a etapa da task aberta e o histórico geral. Ligue cada uma em Widgets, no pé da barra lateral.") },
+      { nome: t("Widget"), texto: t("Uma janelinha na área de trabalho com a task atual, a etapa, o botão de avançar e o que está rodando. O ícone no pé da barra lateral mostra e esconde.") },
       { nome: t("Controlar outro PC"), texto: t("Na tela inicial, use este Crivo como controle remoto de outro, na mesma rede.") },
     ],
   },

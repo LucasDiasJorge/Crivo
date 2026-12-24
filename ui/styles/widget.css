@@ -1,5 +1,5 @@
 /*
- * widgets.css: os widgets do desktop (ui/widget.html). A janela é transparente;
+ * widget.css: o widget do desktop (ui/widget.html). A janela é transparente;
  * o cartão arredondado é desenhado aqui, com as cores do tema.
  */
 
@@ -105,44 +105,9 @@ body.corpo-widget {
   gap: var(--e2);
 }
 
-.widget-pe {
-  margin: 0;
-  color: var(--texto-3);
-}
-
-/* Uma task no widget de progresso. */
-.widget-task {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px var(--e2);
-  align-items: center;
-  padding: var(--e2) var(--e3);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-m);
-  background: var(--superficie);
-  color: var(--texto);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.widget-task:hover {
-  border-color: var(--borda-forte);
-}
-
-.widget-task.aberta {
-  border-color: var(--destaque);
-}
-
-.widget-task .nome {
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.widget-task > .pequeno-texto {
-  grid-column: 1 / -1;
+/* O custo, no canto da linha da etapa. */
+.widget-custo {
+  margin-left: auto;
   color: var(--texto-3);
 }
 
@@ -190,16 +155,16 @@ body.corpo-widget {
   -webkit-box-orient: vertical;
 }
 
-.widget-select {
+/* A task: o nome (ou a escolha, se há mais de uma) ocupa a largura toda. */
+.widget-task {
   width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .widget-etapa-atual {
   display: flex;
   align-items: center;
   gap: var(--e2);
-}
-
-.widget-historico .historico-item {
-  grid-template-columns: 74px 14px minmax(0, 1fr);
 }

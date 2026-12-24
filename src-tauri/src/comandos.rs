@@ -699,7 +699,7 @@ pub fn definir_aparencia(app: AppHandle, aparencia: Aparencia) -> Resultado<Apar
     if let Some(janela) = app.get_webview_window("main") {
         aparencia::aplicar(&janela, &aparencia)?;
     }
-    // Os widgets (outras janelas) trocam de tema junto.
+    // O widget (outra janela) troca de tema junto.
     let _ = app.emit(EVENTO_APARENCIA, &aparencia);
     Ok(aparencia)
 }
@@ -742,42 +742,42 @@ pub fn outro_pc_progresso(outro: State<'_, crate::outro_pc::OutroPc>, desde: usi
 /// Evento para todas as janelas quando este Crivo conecta ou desconecta de outro PC.
 pub const EVENTO_OUTRO_PC: &str = "outro-pc";
 
-/// Evento para as outras janelas (widgets) quando a aparência muda.
+/// Evento para a outra janela (o widget) quando a aparência muda.
 pub const EVENTO_APARENCIA: &str = "aparencia";
 
-// --- Widgets do desktop (widgets.rs) e o resumo que eles mostram (painel.rs) --
+// --- O widget do desktop (widget.rs) e o resumo que ele mostra (painel.rs) -----
 
 #[tauri::command(async)]
-pub fn widgets_situacao(app: AppHandle) -> Resultado<Vec<crate::widgets::SituacaoWidget>> {
-    crate::widgets::situacao(&app)
+pub fn widget_situacao(app: AppHandle) -> Resultado<crate::widget::EstadoWidget> {
+    crate::widget::situacao(&app)
 }
 
-/// Abre ou fecha um widget. Devolve se ficou aberto.
+/// Abre ou fecha o widget. Devolve se ficou aberto.
 #[tauri::command(async)]
-pub fn widget_alternar(app: AppHandle, tipo: crate::widgets::TipoWidget) -> Resultado<bool> {
-    crate::widgets::alternar(&app, tipo)
+pub fn widget_alternar(app: AppHandle) -> Resultado<bool> {
+    crate::widget::alternar(&app)
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
-pub fn widget_fixar(app: AppHandle, tipo: crate::widgets::TipoWidget, sempre_na_frente: bool) -> Resultado<()> {
-    crate::widgets::fixar(&app, tipo, sempre_na_frente)
+pub fn widget_fixar(app: AppHandle, sempre_na_frente: bool) -> Resultado<()> {
+    crate::widget::fixar(&app, sempre_na_frente)
 }
 
 /// O projeto e a task abertos na janela principal.
 #[tauri::command]
-pub fn contexto_atual(contexto: State<'_, crate::widgets::Contexto>) -> crate::widgets::ContextoAtual {
+pub fn contexto_atual(contexto: State<'_, crate::widget::Contexto>) -> crate::widget::ContextoAtual {
     contexto.ler()
 }
 
-/// A janela principal avisa o que está aberto; os widgets recebem o evento "contexto".
+/// A janela principal avisa o que está aberto; o widget recebe o evento "contexto".
 #[tauri::command(rename_all = "snake_case")]
-pub fn definir_contexto(app: AppHandle, contexto: State<'_, crate::widgets::Contexto>, pasta: Option<String>, task_id: Option<String>) {
-    let novo = crate::widgets::ContextoAtual { pasta, task_id };
+pub fn definir_contexto(app: AppHandle, contexto: State<'_, crate::widget::Contexto>, pasta: Option<String>, task_id: Option<String>) {
+    let novo = crate::widget::ContextoAtual { pasta, task_id };
     contexto.definir(novo.clone());
-    let _ = app.emit(crate::widgets::EVENTO_CONTEXTO, &novo);
+    let _ = app.emit(crate::widget::EVENTO_CONTEXTO, &novo);
 }
 
-/// O resumo do projeto para os widgets, com o que está rodando agora.
+/// O resumo do projeto para o widget (e os do Android), com o que está rodando agora.
 #[tauri::command(async)]
 pub fn painel_do_projeto(app: AppHandle, pasta: String) -> Resultado<crate::painel::ResumoPainel> {
     let mut resumo = crate::painel::resumo_dividido(&armazem::validar_projeto(&pasta)?)?;

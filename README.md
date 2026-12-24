@@ -392,7 +392,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
 
 ## O histórico completo
 
-Na etapa **Concluída**, o histórico da task é um cartão que começa fechado: etapas, execuções de IA, uma a uma (custo, tokens, duração), rodadas de revisão e QA, pendências e intervenções, agrupados por dia. Filtros por tipo (com a contagem), ordem dos mais novos ou dos mais antigos e **Tela cheia**. O widget **Histórico geral** mostra o mesmo, de todas as tasks do projeto.
+Na etapa **Concluída**, o histórico da task é um cartão que começa fechado: etapas, execuções de IA, uma a uma (custo, tokens, duração), rodadas de revisão e QA, pendências e intervenções, agrupados por dia. Filtros por tipo (com a contagem), ordem dos mais novos ou dos mais antigos e **Tela cheia**.
 
 ## Editar a spec (sem ver a sintaxe)
 
@@ -450,17 +450,15 @@ npm run mobile:android
 
 O APK sai em `mobile/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk` (de depuração: instale permitindo "fontes desconhecidas"). Para testar a tela do celular no PC, sem Android: `npm run build:mobile`, sirva `mobile/ui/` num servidor local e abra no navegador (ele conversa com o PC por `fetch`).
 
-## Widgets no PC
+## Widget no PC
 
-No pé da barra lateral, **Widgets** abre três janelinhas que ficam na área de trabalho, com o projeto aberto no Crivo:
+O ícone de **Widget**, no pé da barra lateral, mostra ou esconde uma janelinha na área de trabalho com o projeto aberto no Crivo:
 
-| Widget | Mostra |
-|---|---|
-| **Progresso** | As tasks em andamento: etapa, gate e o que está rodando agora (com a última linha do progresso) |
-| **Etapas** | A barra de etapas da task aberta, com **Avançar** (quando o gate passou) e **Abrir no Crivo** |
-| **Histórico geral** | O que aconteceu em todas as tasks do projeto, dos mais novos |
+- a **task atual**: a aberta no Crivo, ou outra que você escolher ali;
+- a **etapa** e o gate dela, com **Avançar** (se o gate não passou, ele pede o motivo) e **Abrir no Crivo**;
+- o que está **rodando agora**, com a última linha do progresso.
 
-Cada um tem uma chave de ligar. Arraste pelo topo; os ligados podem ficar **na frente** das outras janelas. O app lembra quais estavam abertos e onde, e os reabre na próxima vez. Fechar o Crivo fecha os widgets.
+Arraste pelo topo; o alfinete deixa a janelinha **na frente** das outras. O app lembra onde ela estava e a reabre na próxima vez. Fechar o Crivo fecha o widget.
 
 ## Controlar outro PC
 
@@ -468,7 +466,7 @@ Um Crivo pode ser o controle remoto de outro, na mesma rede, do mesmo jeito que 
 
 ## Guia do Crivo (onboard)
 
-Na primeira vez que o app abre, um guia em passos apresenta o Crivo e tudo o que ele faz: o fluxo da task, as intervenções, a equipe, os ajustes do projeto, os workspaces, a memória, o celular e os widgets, e a aparência. O primeiro passo já deixa trocar o idioma. **Pular o guia** (ou `Esc`) fecha; depois, ele fica no **ícone de interrogação**, no pé da barra lateral.
+Na primeira vez que o app abre, um guia em passos apresenta o Crivo e tudo o que ele faz: o fluxo da task, as intervenções, a equipe, os ajustes do projeto, os workspaces, a memória, o celular e o widget, e a aparência. O primeiro passo já deixa trocar o idioma. **Pular o guia** (ou `Esc`) fecha; depois, ele fica no **ícone de interrogação**, no pé da barra lateral.
 
 **Toda funcionalidade nova entra no guia, na mesma entrega**: um item em `PASSOS` (`src/componentes/onboard.ts`). A regra também está no [`CLAUDE.md`](CLAUDE.md), para os agentes de IA.
 
@@ -481,7 +479,7 @@ A **barra lateral** mostra só o essencial:
 - **Visão geral**;
 - **Ajustes do projeto**, com as abas Equipe, Constituição, Ambiente e dados, Jira e GitHub, e Harness e regras;
 - as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
-- no pé, que fica à vista mesmo com muitas tasks: o aviso de versão nova, Biblioteca de conceitos, Celular, Widgets, Aparência, o Guia do Crivo e o número da versão. Sem projeto aberto, cada um aparece com o nome; com projeto, só o ícone.
+- no pé, que fica à vista mesmo com muitas tasks: o aviso de versão nova, Biblioteca de conceitos, Celular, Widget, Aparência, o Guia do Crivo e o número da versão. Sem projeto aberto, cada um aparece com o nome; com projeto, só o ícone.
 
 A barra lateral também se **minimiza** (o botão ao lado de Crivo, no topo, ou `Ctrl+B`): vira uma coluna de ícones, com o nome de cada um na dica e o número de cada task. A escolha fica guardada.
 
@@ -500,7 +498,7 @@ Como funciona: o Rust guarda a escolha em `aparencia.json` (pasta de dados do ap
 
 ### Idioma
 
-Português, **English**, **Español** e **Deutsch**, no mesmo diálogo de Aparência. O idioma vale para a tela, os widgets e o celular, e também para as **respostas dos agentes** (uma linha no prompt pede que respondam nele). Datas, números e custos seguem o formato do idioma.
+Português, **English**, **Español** e **Deutsch**, no mesmo diálogo de Aparência. O idioma vale para a tela, o widget e o celular, e também para as **respostas dos agentes** (uma linha no prompt pede que respondam nele). Datas, números e custos seguem o formato do idioma.
 
 Como funciona:
 - O texto do código continua em português. Na tela, cada frase passa por `t("…")` (`src/i18n.ts`), que procura a tradução em `ui/i18n/<idioma>.json`. A chave é a própria frase em português, e `{nome}` marca o que muda.
@@ -525,12 +523,12 @@ Medido no teste de ponta a ponta: o Especificador (haiku) reescreveu uma spec po
 O Crivo fica aberto o dia todo: parado, não pode custar nada.
 
 - **O Git, uma vez por operação.** Abrir uma task faz a mesma pergunta ao Git para o gate, o diff e a tela; `git::sem_repetir` roda um processo só por pergunta. A memória vale só naquela operação, então nada aparece velho.
-- **Os widgets dividem a leitura.** Mudou algo no Crivo, eles se atualizam na hora; por fora (você editando o código), a cada 30 s. Um lê e os outros aproveitam (`painel::resumo_dividido`), e um widget escondido não lê nada.
+- **O widget só lê quando precisa.** Mudou algo no Crivo, ele se atualiza na hora; por fora (você editando o código), a cada 30 s; escondido, não lê nada. Se os do celular perguntam junto, a leitura é uma só (`painel::resumo_dividido`).
 - **Ninguém acorda à toa.** A thread da Entrada dorme até a hora da próxima busca.
 - **Animação só quando diz algo.** Uma animação sem fim redesenha a janela o tempo todo, e com `backdrop-filter` por perto isso pesa: o desfoque fica só onde o fundo é translúcido (tema Vidro) e não há nada girando.
 - **Minimizado, devolve memória.** O app pede ao WebView2 o nível baixo de memória (`descanso.rs`) e volta ao normal ao restaurar. As execuções continuam.
 
-Medido no Chromium, sem placa de vídeo, em % de um núcleo: com um agente rodando, de 57% para 6%; com a Entrada na tela, de 5,5% para 0%. Processos do Git: ao abrir uma task, de 23 para 9; a cada atualização dos widgets com 6 tasks, de 90 para 8.
+Medido no Chromium, sem placa de vídeo, em % de um núcleo: com um agente rodando, de 57% para 6%; com a Entrada na tela, de 5,5% para 0%. Processos do Git: ao abrir uma task, de 23 para 9; a cada atualização do widget com 6 tasks, de 90 para 8.
 
 ## Rodar
 
@@ -566,7 +564,7 @@ src/            TypeScript da tela (compilado para ui/js/ pelo tsc)
   dom.ts          h() para montar HTML e formatadores (datas e números no formato do idioma)
   i18n.ts         t() e traduzir(): a tela em inglês, espanhol e alemão
   navegacao.ts    o histórico de navegação (‹ › da barra de título)
-  widget.ts       a página dos widgets do PC (ui/widget.html)
+  widget.ts       a página do widget do PC (ui/widget.html)
   tema-inicial.ts aplica o tema e carrega o idioma antes da primeira pintura (script comum, não módulo)
   telas/          início, projeto, equipe, task, barra lateral
   etapas/         um painel por etapa da task
@@ -588,7 +586,7 @@ src-tauri/      backend em Rust
                   constituicao.rs + anexos.rs,
                   rodando.rs (o projeto no ar para o QA), sincronizar.rs (atualizar com a branch principal), scripts.rs (o motor dos scripts) + scripts_qa.rs (os testes do QA) + scripts_da_task.rs (os que você pede),
                   aparelhos.rs (manter conectado),
-                  widgets.rs + painel.rs (widgets), outro_pc.rs, i18n.rs,
+                  widget.rs + painel.rs (o widget), outro_pc.rs, i18n.rs,
                   rede.rs (HTTPS com os certificados do sistema), usuario.rs (o nome na saudação), atualizacao.rs (avisa e instala a versão nova)
   icons/          icone.svg (a fonte de todos os ícones: `npx tauri icon`)
   skills/         o prompt de cada agente (+ regras comuns)
@@ -617,7 +615,7 @@ docs/analise.html  o mapa do projeto
 - **Novo comando pelo celular:** um braço em `remoto::despachar` (lista fechada) e a função em `mobile/src/api.ts`.
 - **Nova frase na tela:** em português, dentro de `t("…")`; depois `npm run i18n` e a tradução em `ui/i18n/en.json`, `es.json` e `de.json`.
 - **Novo idioma:** uma variante em `Idioma` (`src-tauri/src/i18n.rs`, com o dicionário no `include_str!`), em `IdiomaApp` (`src/tema-inicial.ts`) e em `IDIOMAS` (`src/componentes/aparencia.ts`), e o arquivo `ui/i18n/<código>.json`.
-- **Novo widget do PC:** variante em `TipoWidget` (`widgets.rs`), o desenho em `src/widget.ts` e o item em `src/componentes/widgets.ts`.
+- **Mais uma informação no widget do PC:** o dado em `painel.rs` (`ResumoPainel`) e o desenho em `src/widget.ts`.
 - **Trocar o ícone:** edite `src-tauri/icons/icone.svg` e rode `npx tauri icon src-tauri/icons/icone.svg -o src-tauri/icons`; no celular, `mobile/src-tauri/icons/icones.json` (o Android recorta o ícone: a frente vai menor, sobre fundo preto).
 - **Nova fonte de tasks (ex.: GitLab, Azure Boards):** uma função `buscar_<fonte>` em `integracoes.rs` que devolve `Vec<ItemExterno>`, uma variante em `OrigemExterna` (`modelo.rs`), os campos em `FontesDoProjeto` e a chamada em `entrada::buscar`.
 - **Nova análise do projeto:** variante em `Analise` (`analises.rs`), um `Perfil` em `EQUIPE` com skill e schema, e o que fazer com a resposta em `analises::executar`.

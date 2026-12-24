@@ -1,7 +1,6 @@
 <!doctype html>
 <!--
-  A página de um widget do desktop (janelinha solta: veja src-tauri/src/widgets.rs).
-  O mesmo arquivo serve aos três: o Rust injeta `window.__WIDGET__` com o tipo.
+  A página do widget do desktop (janelinha solta: veja src-tauri/src/widget.rs).
   O conteúdo é desenhado por src/widget.ts (compilado para js/widget.js).
 -->
 <html lang="pt-BR">
@@ -14,7 +13,7 @@
     <link rel="stylesheet" href="styles/temas.css" />
     <link rel="stylesheet" href="styles/base.css" />
     <link rel="stylesheet" href="styles/componentes.css" />
-    <link rel="stylesheet" href="styles/widgets.css" />
+    <link rel="stylesheet" href="styles/widget.css" />
     <script type="module" src="js/widget.js"></script>
   </head>
   <body class="corpo-widget">

@@ -17,7 +17,6 @@ import type {
   ContextoAtual,
   ResumoPainel,
   SituacaoWidget,
-  TipoWidget,
   EsperaVsCode,
   Acao,
   Conceito,
@@ -74,7 +73,7 @@ async function invocar<T>(comando: string, argumentos: Record<string, unknown> =
 //
 // Conectado a outro PC, os comandos vão para lá (o Rust daqui faz o HTTP) e o
 // trabalho acontece lá. Ficam aqui só os que são desta máquina: a janela, a
-// aparência, os widgets, o acesso pelo celular deste PC e a própria conexão.
+// aparência, o widget, o acesso pelo celular deste PC e a própria conexão.
 
 const LOCAIS = new Set([
   "janela_minimizar",
@@ -88,7 +87,7 @@ const LOCAIS = new Set([
   "remoto_desligar",
   "aparelhos_listar",
   "aparelhos_esquecer",
-  "widgets_situacao",
+  "widget_situacao",
   "widget_alternar",
   "widget_fixar",
   "widget_abrir_task",
@@ -209,10 +208,10 @@ export const api = {
     chamar<VisaoTask>("avancar", { pasta, task_id, justificativa }),
   voltar: (pasta: string, task_id: string) =>
     chamar<VisaoTask>("voltar", { pasta, task_id }),
-  // Widgets do desktop
-  widgetsSituacao: () => chamar<SituacaoWidget[]>("widgets_situacao"),
-  widgetAlternar: (tipo: TipoWidget) => chamar<boolean>("widget_alternar", { tipo }),
-  widgetFixar: (tipo: TipoWidget, sempre_na_frente: boolean) => chamar<void>("widget_fixar", { tipo, sempre_na_frente }),
+  // O widget do desktop
+  widgetSituacao: () => chamar<SituacaoWidget>("widget_situacao"),
+  widgetAlternar: () => chamar<boolean>("widget_alternar"),
+  widgetFixar: (sempre_na_frente: boolean) => chamar<void>("widget_fixar", { sempre_na_frente }),
   contextoAtual: () => chamar<ContextoAtual>("contexto_atual"),
   definirContexto: (pasta: string | null, task_id: string | null) => chamar<void>("definir_contexto", { pasta, task_id }),
   painelDoProjeto: (pasta: string) => chamar<ResumoPainel>("painel_do_projeto", { pasta }),

@@ -66,7 +66,7 @@ mod scripts_qa;
 mod spec;
 mod usuario;
 mod verificacao;
-mod widgets;
+mod widget;
 mod workspace;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -84,8 +84,8 @@ fn main() {
         .manage(remoto::Diario::default())
         // A Entrada: tasks do Jira e issues do GitHub do projeto aberto, ao vivo.
         .manage(entrada::Entrada::default())
-        // O projeto e a task da janela principal (os widgets mostram estes).
-        .manage(widgets::Contexto::default())
+        // O projeto e a task da janela principal (o widget mostra estes).
+        .manage(widget::Contexto::default())
         // A conexão com outro PC, quando este Crivo é o controle remoto.
         .manage(outro_pc::OutroPc::default())
         // A janela é criada aqui, e não no tauri.conf.json, por três motivos:
@@ -112,18 +112,18 @@ fn main() {
             let janela = construtor.build()?;
             aparencia::aplicar(&janela, &salva)?;
             entrada::iniciar(app.handle().clone());
-            // Os widgets que estavam abertos voltam onde estavam.
-            widgets::reabrir(app.handle());
+            // O widget, se estava aberto, volta onde estava.
+            widget::reabrir(app.handle());
             Ok(())
         })
         // Fechar a janela (pelo botão, Alt+F4 ou barra de tarefas) para o Claude
         // ou o teste em andamento: sem isso, o processo seguiria sozinho.
-        // Os widgets só lembram onde ficaram (e saem da lista se fechados à mão).
+        // O widget só lembra onde ficou (e não volta se foi fechado à mão).
         .on_window_event(|janela, evento| {
             if janela.label() != "main" {
                 match evento {
-                    WindowEvent::Moved(_) | WindowEvent::Resized(_) => widgets::mexeu(janela),
-                    WindowEvent::CloseRequested { .. } => widgets::esquecer(janela),
+                    WindowEvent::Moved(_) | WindowEvent::Resized(_) => widget::mexeu(janela),
+                    WindowEvent::CloseRequested { .. } => widget::fechado(janela),
                     _ => {}
                 }
                 return;
@@ -134,7 +134,7 @@ fn main() {
             if let WindowEvent::CloseRequested { .. } = evento {
                 janela.state::<processo::ProcessoAtual>().parar();
                 janela.state::<remoto::Remoto>().desligar();
-                widgets::fechar_todos(janela.app_handle());
+                widget::encerrar(janela.app_handle());
             }
         })
         // Todo comando chamável pelo front precisa estar nesta lista.
@@ -169,7 +169,7 @@ fn main() {
             comandos::outro_pc_desconectar,
             comandos::outro_pc_chamar,
             comandos::outro_pc_progresso,
-            comandos::widgets_situacao,
+            comandos::widget_situacao,
             comandos::widget_alternar,
             comandos::widget_fixar,
             comandos::contexto_atual,

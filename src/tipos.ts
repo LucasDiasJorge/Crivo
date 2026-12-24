@@ -37,12 +37,9 @@ export type Acao =
   | "scripts";
 export type Severidade = "bloqueia" | "importante" | "sugestao";
 
-// --- Widgets (widgets.rs) e o resumo que eles mostram (painel.rs) -----------
-
-export type TipoWidget = "progresso" | "etapas" | "historico";
+// --- O widget (widget.rs) e o resumo que ele mostra (painel.rs) --------------
 
 export interface SituacaoWidget {
-  tipo: TipoWidget;
   aberto: boolean;
   sempre_na_frente: boolean;
 }
