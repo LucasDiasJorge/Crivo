@@ -1321,10 +1321,8 @@
  "Artigos do workspace ({length})": "Artikel des Workspace ({length})",
  "Nenhum projeto da task é um repositório Git: não há diff para revisar.": "Kein Projekt der Task ist ein Git-Repository: Es gibt kein Diff zum Prüfen.",
  "Nenhuma pasta dos projetos desta task existe neste PC: confira em Projetos › Gerenciar.": "Keiner der Projektordner dieser Task existiert auf diesem PC: Sieh unter Projekte › Verwalten nach.",
- "Versão {versao}": "Version {versao}",
  "Versão instalada": "Installierte Version",
- "Procurar atualização": "Nach Updates suchen",
- "Procurando…": "Wird gesucht…",
  "O Crivo já está na última versão.": "Crivo ist bereits auf dem neuesten Stand.",
- "O número da versão do Crivo fica no pé da barra lateral. Ao lado, Procurar atualização confere na hora se saiu outra e diz se algo impediu.": "Die Versionsnummer von Crivo steht unten in der Seitenleiste. Daneben prüft Nach Updates suchen sofort, ob es eine neuere gibt, und sagt, falls etwas im Weg war."
+ "Versão {versao} · Procurar atualização": "Version {versao} · Nach Updates suchen",
+ "O número da versão do Crivo fica no pé da barra lateral, ao lado dos ícones. Clique nele para procurar atualização na hora.": "Die Versionsnummer von Crivo steht unten in der Seitenleiste, neben den Symbolen. Klicke darauf, um sofort nach Updates zu suchen."
 }

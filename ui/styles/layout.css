@@ -331,33 +331,33 @@
 .lateral-icones {
   margin-top: auto;
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 1px;
   padding: 0 4px;
 }
 
-/* A versão instalada (componentes/atualizacao.ts). */
+/* A versão instalada (componentes/atualizacao.ts), no fim da linha dos ícones. */
 .lateral-versao {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px var(--e2);
-  padding: 0 var(--e2);
-  font-size: var(--tamanho-pp);
-  color: var(--texto-3);
-}
-
-.lateral-versao .link {
-  padding: 0;
+  margin-left: auto;
+  padding: 4px 0;
   border: none;
+  border-radius: var(--raio-p);
   background: none;
   font: inherit;
-  color: var(--texto-2);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  font-size: var(--tamanho-pp);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--texto-3);
   cursor: pointer;
+}
+
+.lateral-versao:hover {
+  color: var(--texto);
 }
 
 .icone-botao {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   width: 32px;

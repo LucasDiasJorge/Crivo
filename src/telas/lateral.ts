@@ -56,10 +56,11 @@ export function desenharLateral(): Filho[] {
     botaoIcone("widgets", t("Widgets"), abrirWidgets),
     botaoIcone("aparencia", t("Aparência"), abrirAparencia),
     botaoIcone("guia", t("Guia do Crivo"), abrirOnboard),
+    versaoDoApp,
   );
 
   if (!projeto) {
-    return [h("div", { class: "lateral-grupo" }, item(t("Abrir projeto…"), false, escolherProjeto)), avisoDeVersao, rodape, versaoDoApp];
+    return [h("div", { class: "lateral-grupo" }, item(t("Abrir projeto…"), false, escolherProjeto)), avisoDeVersao, rodape];
   }
 
   const ativas = projeto.tasks.filter((item) => item.etapa !== "concluida");
@@ -140,7 +141,6 @@ export function desenharLateral(): Filho[] {
       : null,
     avisoDeVersao,
     rodape,
-    versaoDoApp,
   ];
 }
 
