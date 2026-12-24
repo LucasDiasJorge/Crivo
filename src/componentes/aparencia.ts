@@ -17,12 +17,9 @@ let atual: Aparencia = window.__APARENCIA__ ?? APARENCIA_PADRAO;
 
 const TEMAS: ReadonlyArray<{ id: TemaApp; nome: string; descricao: string; cores: [string, string, string, string]; sinais?: string[] }> = [
   // cores da miniatura: [fundo, lateral, cartão, destaque]
-  { id: "quente", nome: t("Quente"), descricao: t("Marfim e argila, títulos com serifa."), cores: ["#faf9f5", "#f3f1ea", "#ffffff", "#d97757"] },
   { id: "preto_branco", nome: t("Preto e branco"), descricao: t("Sem cor nenhuma. Estados por forma."), cores: ["#ffffff", "#f5f5f5", "#ffffff", "#000000"] },
   { id: "minimo_plus", nome: t("Mínimo Plus"), descricao: t("Preto e branco, com verde, amarelo e vermelho só nos estados."), cores: ["#ffffff", "#f5f5f5", "#ffffff", "#000000"], sinais: ["#15803d", "#eab308", "#dc2626"] },
   { id: "vidro", nome: t("Vidro"), descricao: t("Janela translúcida do Windows 11."), cores: ["#dfe7ef", "#d3dde8", "rgba(255,255,255,0.75)", "#005fb8"] },
-  { id: "grafite", nome: t("Grafite"), descricao: t("Cinzas frios e índigo. Títulos sem serifa."), cores: ["#f6f7f9", "#eef0f3", "#ffffff", "#4f5bd5"] },
-  { id: "floresta", nome: t("Floresta"), descricao: t("Sálvia e verde, calmo."), cores: ["#f5f7f2", "#edf1e8", "#ffffff", "#3f7d57"] },
   { id: "aurora", nome: t("Aurora"), descricao: t("Violeta no claro, turquesa no escuro."), cores: ["#f4f6fb", "#eceff8", "#ffffff", "#6a4fd8"] },
 ];
 

@@ -99,7 +99,7 @@
 <div class="numeros">
   <div><b>40</b><span>arquivos Rust no PC (com testes) + 3 no celular + o plugin dos widgets (Kotlin)</span></div>
   <div><b>62</b><span>arquivos TypeScript (54 do PC, 8 do celular)</span></div>
-  <div><b>6</b><span>arquivos CSS · 6 temas × claro/escuro · 4 idiomas</span></div>
+  <div><b>6</b><span>arquivos CSS · 4 temas × claro/escuro · 4 idiomas</span></div>
   <div><b>10</b><span>skills (prompts) + 9 schemas + 5 conceitos de exemplo</span></div>
   <div><b>154</b><span>testes Rust (146 + 5 de ponta a ponta + 1 com rede + 2 do celular)</span></div>
   <div><b>0</b><span>frameworks no front</span></div>
@@ -374,8 +374,8 @@
   <tr><td><code>componentes/dialogo.ts</code> · <code>avisos.ts</code></td><td>Diálogo modal com Promise (texto, uma escolha entre opções e caixas de marcar); avisos rápidos</td><td><code>perguntarMais</code>, <code>perguntar</code>, <code>confirmar</code>, <code>avisar</code></td><td>—</td></tr>
   <tr><td><code>componentes/atualizacao.ts</code></td><td>O aviso de versão nova no pé da barra lateral; um elemento só, para não redesenhar a tela quando a resposta chega</td><td><code>iniciarAtualizacao</code>, <code>avisoDeVersao</code></td><td>mudar de quanto em quanto tempo confere</td></tr>
   <tr><td><code>ui/index.html</code></td><td>A moldura da página; carrega CSS e <code>js/main.js</code></td><td><code>#lateral</code>, <code>#conteudo</code>, <code>#execucao</code></td><td>novo elemento flutuante</td></tr>
-  <tr><td><code>ui/styles/tokens.css</code></td><td>O tema padrão (Quente claro) e os tokens comuns: fontes, espaços, raios</td><td>variáveis <code>--*</code></td><td>mudar a cara do app</td></tr>
-  <tr><td><code>ui/styles/temas.css</code></td><td>As variações: Quente escuro, Preto e branco (claro/escuro, estados por forma) e Vidro (claro/escuro, Fluent)</td><td><code>:root[data-tema=…][data-modo=…]</code></td><td>ajustar ou criar um tema</td></tr>
+  <tr><td><code>ui/styles/tokens.css</code></td><td>O tema padrão (Mínimo Plus claro) e os tokens comuns: fontes, espaços, raios</td><td>variáveis <code>--*</code></td><td>mudar a cara do app</td></tr>
+  <tr><td><code>ui/styles/temas.css</code></td><td>As variações: Mínimo Plus escuro, Preto e branco (estados por forma), Vidro (Fluent) e Aurora</td><td><code>:root[data-tema=…][data-modo=…]</code></td><td>ajustar ou criar um tema</td></tr>
   <tr><td><code>ui/styles/base.css</code> · <code>layout.css</code> · <code>componentes.css</code></td><td>Elementos HTML · grades e moldura · peças (botão, cartão, selo, tabela…)</td><td><code>.cartao</code>, <code>.botao</code>, <code>.grade-task</code></td><td>novo componente visual</td></tr>
 </table>
 
@@ -394,7 +394,7 @@
   <tr><td><code>src/componentes/celular.ts</code></td><td>Diálogo "Celular" (ligar, QR code, endereço, código) e a reação da janela ao que o celular faz</td><td><code>abrirCelular</code>, <code>iniciarCelular</code></td><td>—</td></tr>
   <tr><td><code>mobile/src/api.ts</code></td><td>Ponte do celular: <code>invoke</code> no app Android (o Rust faz o HTTP) ou <code>fetch</code> no navegador. Se o PC recusar o código (religou o acesso), volta sozinho para Conectar</td><td><code>pc</code>, <code>conectar</code>, <code>progresso</code>, <code>comCodigoValido</code>, <code>quandoRecusarCodigo</code></td><td>comando novo no celular</td></tr>
   <tr><td><code>mobile/src/qr.ts</code></td><td>Ler o QR code do PC com a câmera (plugin <code>barcode-scanner</code>, só no Android) e entender o convite</td><td><code>temCamera</code>, <code>lerConviteQr</code></td><td>—</td></tr>
-  <tr><td><code>mobile/src/aparencia.ts</code></td><td>Pega o tema escolhido no PC e aplica no celular (Vidro vira Quente); guarda no <code>localStorage</code> para abrir já no tema</td><td><code>sincronizarAparencia</code>, <code>aplicarAparencia</code></td><td>—</td></tr>
+  <tr><td><code>mobile/src/aparencia.ts</code></td><td>Pega o tema escolhido no PC e aplica no celular (Vidro vira Mínimo Plus); guarda no <code>localStorage</code> para abrir já no tema</td><td><code>sincronizarAparencia</code>, <code>aplicarAparencia</code></td><td>—</td></tr>
   <tr><td><code>mobile/src/telas/*.ts</code>, <code>progresso.ts</code></td><td>Telas do celular (conectar com QR, projetos, projeto com tasks + Entrada + análises, task com todas as etapas, pendências e ajustes) e a folha de progresso (pergunta ao PC a cada 1,5 s, com Intervir)</td><td><code>telaConectar</code>, <code>telaTasks</code>, <code>telaTask</code>, <code>acompanhar</code></td><td>—</td></tr>
   <tr><td><code>mobile/src-tauri/src/cliente.rs</code></td><td>HTTP até o PC (<code>ureq</code>, sem TLS) e a conexão guardada no celular (<code>codigo</code> é o código de pareamento ou, com <code>manter</code>, o token do aparelho)</td><td><code>Conexao</code>, <code>tratar</code></td><td>—</td></tr>
   <tr><td><code>src/i18n.ts</code></td><td>Tradução da tela: <code>t("frase em português", valores)</code> procura em <code>window.__I18N__</code> (o dicionário que <code>tema-inicial.ts</code> carrega de <code>ui/i18n/&lt;idioma&gt;.json</code>); <code>traduzir()</code> para os textos que vêm do Rust, com modelos <code>{0}</code>; o "locale" para datas e números</td><td><code>t</code>, <code>traduzir</code>, <code>idiomaAtual</code>, <code>localDoIdioma</code>, <code>numero</code></td><td>frase nova (e <code>npm run i18n</code>)</td></tr>

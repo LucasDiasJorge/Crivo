@@ -119,7 +119,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     titulo: t("Do seu jeito"),
     texto: t("Os últimos ajustes ficam no pé da barra lateral."),
     itens: [
-      { nome: t("Aparência"), texto: t("Sete temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua. No Mínimo Plus, preto e branco, só os estados têm cor: verde, amarelo e vermelho.") },
+      { nome: t("Aparência"), texto: t("Quatro temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua. No Mínimo Plus, preto e branco, só os estados têm cor: verde, amarelo e vermelho.") },
       { nome: t("Idioma"), texto: t("Português, inglês, espanhol ou alemão, na tela e nas respostas dos agentes. Também em Aparência.") },
       { nome: t("Saudação do Início"), texto: t("O Início chama você pelo nome do usuário do sistema, e a frase muda com a hora do dia.") },
       { nome: t("Versão instalada"), texto: t("O número da versão do Crivo fica no pé da barra lateral, à direita. Clique nele para procurar atualização na hora.") },

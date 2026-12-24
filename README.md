@@ -56,7 +56,7 @@ Os prints usam um projeto de exemplo (uma lojinha em Python) com três tasks em 
 | ![Code review](docs/prints/desktop-revisao.png) | ![Ajustes do projeto](docs/prints/desktop-ajustes.png) |
 | **Code review.** Cada achado com o cenário de falha e a sua decisão: aceito (com dica para a correção), corrigido à mão, não procede | **Ajustes do projeto.** Comando de teste, nota mínima e o QA com o projeto rodando (e um navegador isolado) |
 | ![Acesso pelo celular](docs/prints/desktop-celular.png) | ![Tema Preto e branco](docs/prints/desktop-preto-e-branco.png) |
-| **Celular.** Ligar o acesso mostra o QR code (os valores do print são de exemplo) | **Preto e branco, escuro.** Um dos três temas, cada um no claro e no escuro |
+| **Celular.** Ligar o acesso mostra o QR code (os valores do print são de exemplo) | **Preto e branco, escuro.** Um dos quatro temas, cada um no claro e no escuro |
 
 ### Celular (Android)
 
@@ -409,7 +409,7 @@ Controle o Crivo do PC pelo celular, **no mesmo Wi-Fi**. O PC continua fazendo o
    - criar e resolver pendências;
    - avançar ou voltar de etapa e gravar a memória.
 
-A tela é a mesma do PC: os mesmos componentes (barra de etapas, gate, faixa de pendências, leitor de Markdown) e o mesmo CSS, com o tema que estiver escolhido no PC (o Vidro vira Quente, porque o celular não tem o efeito de janela).
+A tela é a mesma do PC: os mesmos componentes (barra de etapas, gate, faixa de pendências, leitor de Markdown) e o mesmo CSS, com o tema que estiver escolhido no PC (o Vidro vira Mínimo Plus, porque o celular não tem o efeito de janela).
 
 Segurança: desligado por padrão; código novo a cada vez que liga (o QR code leva só o endereço e o código, nada mais); o token de "Manter conectado" só é criado com o código do momento, e o PC guarda só o hash dele (`aparelhos.json`, na pasta de dados do app); 10 códigos ou tokens errados seguidos desligam; só projetos já abertos no PC; **as variáveis de ambiente nunca saem pela rede** (a conexão no Wi-Fi é HTTP, sem criptografia: use em redes que você confia). Fechar o app do PC desliga.
 
@@ -464,16 +464,13 @@ A **barra lateral** mostra só o essencial:
 - as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
 - no pé, que fica à vista mesmo com muitas tasks: o aviso de versão nova, Biblioteca de conceitos, Celular, Widgets, Aparência, o Guia do Crivo e o número da versão. Sem projeto aberto, cada um aparece com o nome; com projeto, só o ícone.
 
-Sete temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
+Quatro temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
 
 | Tema | Como é |
 |---|---|
-| **Quente** (padrão) | Marfim e argila, títulos com serifa |
 | **Preto e branco** | Nenhuma cor: só preto, branco e cinzas. Os estados se diferenciam pela forma (erro invertido, aviso só com contorno) |
-| **Mínimo Plus** | O Preto e branco com três cores, só nos estados: verde (certo), amarelo (atenção, ou nem certo nem errado) e vermelho (errado). Botões, links e destaques continuam sem cor |
+| **Mínimo Plus** (padrão) | O Preto e branco com três cores, só nos estados: verde (certo), amarelo (atenção, ou nem certo nem errado) e vermelho (errado). Botões, links e destaques continuam sem cor |
 | **Vidro** | Janela translúcida do Windows 11, com **Mica** (o papel de parede desfocado) ou **Acrílico** (mostra o que está atrás). Segoe UI, o azul do Windows e cartões translúcidos, no estilo Fluent. Requer Windows 11 |
-| **Grafite** | Cinzas frios e índigo, títulos sem serifa |
-| **Floresta** | Sálvia e verde, calmo |
 | **Aurora** | Violeta no claro, turquesa no escuro |
 
 Como funciona: o Rust guarda a escolha em `aparencia.json` (pasta de dados do app), cria a janela já transparente e injeta a escolha na página antes de ela carregar, então a tela nasce no tema certo, sem piscar. As cores são só CSS (`ui/styles/temas.css`); o efeito da janela e a cor da barra de título são do Rust (`src-tauri/src/aparencia.rs`).

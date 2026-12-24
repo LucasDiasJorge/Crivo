@@ -1,50 +1,57 @@
 /*
  * tokens.css: as decisões de design em um só lugar (cores, fontes, espaços).
  *
- * O resto do CSS usa só estas variáveis. Aqui fica o tema padrão, "Quente" no
- * modo claro: fundo marfim, texto quase preto, um único destaque cor de argila,
- * títulos com serifa, bordas finas e quase nenhuma sombra.
+ * O resto do CSS usa só estas variáveis. Aqui fica o tema padrão, "Mínimo Plus"
+ * no modo claro: preto, branco e cinzas neutros, com verde, amarelo e vermelho
+ * só nos estados, títulos com serifa, bordas finas e quase nenhuma sombra.
  *
- * Os outros temas (Quente escuro, Preto e branco, Mínimo Plus, Vidro…) ficam em temas.css e
+ * Os outros (Mínimo Plus escuro, Preto e branco, Vidro e Aurora) ficam em temas.css e
  * trocam só as variáveis que mudam. Quem escolhe o tema são os atributos
  * `data-tema` e `data-modo` do <html> (postos por src/tema-inicial.ts).
  */
 
 :root {
   /* Fundo da página. No tema Vidro é transparente: aparece o efeito da janela. */
-  --fundo: #faf9f5;
+  --fundo: #ffffff;
   /* Um fundo sempre opaco: texto sobre botão escuro, avisos, diálogos. */
-  --fundo-solido: #faf9f5;
+  --fundo-solido: #ffffff;
 
   /* Superfícies (cartões e camadas) */
   --superficie: #ffffff;
-  --superficie-2: #f3f1ea;
-  --superficie-3: #ece9df;
+  --superficie-2: #f5f5f5;
+  --superficie-3: #ebebeb;
   /* O que flutua por cima da tela (diálogo, painel de execução). */
   --superficie-flutuante: #ffffff;
   --lateral-fundo: var(--superficie-2);
   --rodape-fundo: color-mix(in srgb, var(--fundo-solido) 88%, transparent);
-  --borda: #e6e3d9;
-  --borda-forte: #d3cfc2;
+  --borda: #e3e3e3;
+  --borda-forte: #c4c4c4;
 
   /* Texto */
-  --texto: #1f1e1d;
-  --texto-2: #5e5d59;
-  --texto-3: #8f8d85;
+  --texto: #000000;
+  --texto-2: #404040;
+  --texto-3: #737373;
 
   /* Destaque (um só) e o texto que vai em cima dele */
-  --destaque: #d97757;
-  --destaque-forte: #bd5d3e;
-  --destaque-suave: #f7e6dd;
+  --destaque: #000000;
+  --destaque-forte: #2b2b2b;
+  --destaque-suave: #ebebeb;
   --sobre-destaque: #ffffff;
 
   /* Estados */
-  --ok: #4c7a50;
-  --ok-suave: #e3ede1;
-  --erro: #b4473a;
-  --erro-suave: #f6e1dc;
-  --aviso: #9c6c1c;
-  --aviso-suave: #f4ead4;
+  --ok: #166534;
+  --ok-suave: #dcfce7;
+  --erro: #b91c1c;
+  --erro-suave: #fee2e2;
+  /* Amarelo não se lê como texto no branco: o texto é escuro, e o fundo, amarelo. */
+  --aviso: #713f12;
+  --aviso-suave: #fef08a;
+
+  /* As mesmas cores, vivas, para o que não é texto (pontos, ícones e barras). Só no Mínimo Plus. */
+  --sinal-ok: #16a34a;
+  --sinal-erro: #dc2626;
+  --sinal-aviso: #eab308;
+  --sobre-sinal: #ffffff;
 
   /* Tipografia */
   --fonte-titulo: "Tiempos Headline", "Source Serif 4", "Iowan Old Style", Cambria, Georgia, serif;
@@ -69,7 +76,7 @@
 
   --altura-barra: 40px;
 
-  --sombra: 0 1px 2px rgba(31, 30, 29, 0.04), 0 8px 24px rgba(31, 30, 29, 0.06);
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.08);
   --transicao: 140ms ease;
 
   color-scheme: light;

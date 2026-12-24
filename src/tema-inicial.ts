@@ -15,7 +15,7 @@
  */
 
 /** Espelho do enum `Tema` do Rust. */
-type TemaApp = "quente" | "preto_branco" | "minimo_plus" | "vidro" | "grafite" | "floresta" | "aurora";
+type TemaApp = "preto_branco" | "minimo_plus" | "vidro" | "aurora";
 /** Espelho do enum `Modo` do Rust. */
 type ModoApp = "sistema" | "claro" | "escuro";
 /** Espelho do enum `Efeito` do Rust. */
@@ -33,7 +33,7 @@ interface Aparencia {
   idioma?: IdiomaApp;
 }
 
-const APARENCIA_PADRAO: Aparencia = { tema: "quente", modo: "sistema", efeito: "mica", idioma: "pt" };
+const APARENCIA_PADRAO: Aparencia = { tema: "minimo_plus", modo: "sistema", efeito: "mica", idioma: "pt" };
 
 /** O sistema operacional está no modo escuro? */
 function sistemaEscuro(): boolean {

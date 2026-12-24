@@ -29,19 +29,16 @@ use crate::erro::Resultado;
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Tema {
-    /// Marfim e argila, títulos com serifa (o padrão).
-    #[default]
-    Quente,
     /// Só preto, branco e cinzas. Nenhuma cor.
     PretoBranco,
-    /// O Preto e branco com verde, amarelo e vermelho, só nos estados.
+    /// O Preto e branco com verde, amarelo e vermelho, só nos estados (o padrão).
+    // Os temas que saíram do app: quem tinha um deles salvo cai no padrão, sem perder
+    // o modo e o idioma (um valor desconhecido invalidaria o arquivo inteiro).
+    #[default]
+    #[serde(alias = "quente", alias = "grafite", alias = "floresta")]
     MinimoPlus,
     /// Janela translúcida do Windows 11, no estilo Fluent.
     Vidro,
-    /// Cinzas frios e índigo, títulos sem serifa.
-    Grafite,
-    /// Sálvia e verde.
-    Floresta,
     /// Violeta no claro, turquesa no escuro.
     Aurora,
 }
@@ -164,6 +161,15 @@ mod testes {
         // O nome vai para o `data-tema` do CSS.
         assert_eq!(serde_json::to_string(&Tema::MinimoPlus).unwrap(), r#""minimo_plus""#);
         assert_eq!(script_inicial(&a), r#"window.__APARENCIA__ = {"tema":"preto_branco","modo":"claro","efeito":"mica","idioma":"pt"};"#);
+    }
+
+    #[test]
+    fn tema_que_saiu_do_app_vira_o_padrao_e_mantem_o_resto() {
+        for tema in ["quente", "grafite", "floresta"] {
+            let salvo = format!(r#"{{"tema":"{tema}","modo":"escuro","efeito":"mica","idioma":"es"}}"#);
+            let a: Aparencia = serde_json::from_str(&salvo).unwrap();
+            assert_eq!(a, Aparencia { tema: Tema::MinimoPlus, modo: Modo::Escuro, idioma: crate::i18n::Idioma::Es, ..Default::default() });
+        }
     }
 
     #[test]
