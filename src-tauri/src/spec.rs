@@ -199,6 +199,23 @@ fn pergunta_aberta(linha: &str) -> Option<String> {
     Some(texto)
 }
 
+/// Põe as linhas no fim da seção `## nome` (criando a seção no fim, se faltar).
+pub fn acrescentar_na_secao(markdown: &str, nome: &str, novas: &[String]) -> String {
+    let (novas, chave) = (novas.join("\n"), normalizar(nome));
+    let linhas: Vec<&str> = markdown.lines().collect();
+    let Some(i) = linhas.iter().position(|l| l.strip_prefix("## ").is_some_and(|n| normalizar(n) == chave)) else {
+        return format!("{}\n\n## {nome}\n\n{novas}\n", markdown.trim_end());
+    };
+    let fim = linhas[i + 1..].iter().position(|l| l.starts_with("## ")).map(|p| i + 1 + p).unwrap_or(linhas.len());
+    let secao = format!("{}\n{novas}", linhas[i..fim].join("\n").trim_end());
+    let mut partes = vec![linhas[..i].join("\n"), secao];
+    if fim < linhas.len() {
+        partes.push(String::new());
+        partes.push(linhas[fim..].join("\n"));
+    }
+    format!("{}\n", partes.join("\n").trim_end())
+}
+
 /// Troca o conteúdo de uma seção `## <nome>` (criando-a no fim, se faltar).
 /// Usado para aplicar o plano proposto dentro de `## Plano`.
 pub fn substituir_secao(markdown: &str, nome: &str, conteudo: &str) -> String {

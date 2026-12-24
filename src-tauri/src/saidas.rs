@@ -73,6 +73,10 @@ struct AchadoBruto {
     sugestao: String,
     #[serde(default)]
     regra: String,
+    #[serde(default)]
+    tipo: String,
+    #[serde(default)]
+    licao: String,
 }
 
 #[derive(Deserialize)]
@@ -203,6 +207,8 @@ fn aplicar_resposta(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> 
                     cenario: a.cenario,
                     sugestao: a.sugestao,
                     regra: a.regra,
+                    tipo: crate::erros_repetidos::normalizar_tipo(&a.tipo),
+                    licao: a.licao,
                     decisao: DecisaoAchado::Pendente,
                     motivo_descarte: String::new(),
                     orientacao: String::new(),

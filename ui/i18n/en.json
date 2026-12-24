@@ -1534,5 +1534,13 @@
  "Voltou a ser uma task completa, com a etapa Planejar.": "Back to a full task, with the Plan stage.",
  "Uma task pequena não tem a etapa Planejar. Volte para Especificar e desmarque \"Task pequena\".": "A small task has no Plan stage. Go back to Specify and uncheck \"Small task\".",
  "Cabe numa task pequena": "Fits in a small task",
- "{0} critérios: talvez ela precise de um plano. Desmarque \"Task pequena\" para ter a etapa Planejar.": "{0} criteria: it may need a plan. Uncheck \"Small task\" to get the Plan stage."
+ "{0} critérios: talvez ela precise de um plano. Desmarque \"Task pequena\" para ter a etapa Planejar.": "{0} criteria: it may need a plan. Uncheck \"Small task\" to get the Plan stage.",
+ "Quando o Revisor aponta o mesmo tipo de erro em três tasks, o Crivo sugere um artigo para a Constituição, em Revisar e na tela Constituição. Aceite com um clique, e todo agente passa a seguir a regra.": "When the Reviewer points out the same kind of error in three tasks, Crivo suggests an article for the Constitution, in Review and on the Constitution screen. Accept it with one click, and every agent follows the rule from then on.",
+ "Erro repetido vira regra": "A repeated error becomes a rule",
+ "Artigo sugerido": "Suggested article",
+ "Virou artigo da Constituição. Vale a partir da próxima execução.": "It is now an article of the Constitution. Applies from the next run on.",
+ "Virar artigo da Constituição": "Make it a Constitution article",
+ "Não é uma regra": "Not a rule",
+ "O mesmo erro em {n} tasks": "The same error in {n} tasks",
+ "Onde apareceu": "Where it showed up"
 }

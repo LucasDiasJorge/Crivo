@@ -527,6 +527,11 @@ pub fn salvar_constituicao(pasta: String, texto: String) -> Resultado<fluxo::Vis
 
 /// `conteudo`: o arquivo em base64, lido pela tela.
 #[tauri::command(async, rename_all = "snake_case")]
+pub fn decidir_erro_repetido(pasta: String, tipo: String, artigo: String) -> Resultado<fluxo::VisaoConstituicao> {
+    fluxo::decidir_erro_repetido(&armazem::validar_projeto(&pasta)?, &tipo, &artigo)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
 pub fn anexar_na_constituicao(pasta: String, nome: String, conteudo: String) -> Resultado<fluxo::VisaoConstituicao> {
     fluxo::anexar_na_constituicao(&armazem::validar_projeto(&pasta)?, &nome, &conteudo)
 }

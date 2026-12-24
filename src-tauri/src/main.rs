@@ -41,6 +41,7 @@ mod descanso;
 mod diff;
 mod equipe;
 mod erro;
+mod erros_repetidos;
 mod ferramentas;
 mod fluxo;
 mod gates;
@@ -201,6 +202,7 @@ fn main() {
             comandos::ler_constituicao,
             comandos::salvar_constituicao,
             comandos::anexar_na_constituicao,
+            comandos::decidir_erro_repetido,
             comandos::descrever_anexo,
             comandos::remover_anexo,
             comandos::ler_ambiente,

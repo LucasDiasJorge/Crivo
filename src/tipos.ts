@@ -182,6 +182,9 @@ export interface Achado {
   cenario: string;
   sugestao: string;
   regra: string;
+  /** A classe do erro ("" se só faz sentido nesta task) e a regra que o evitaria. */
+  tipo: string;
+  licao: string;
   decisao: DecisaoAchado;
   motivo_descarte: string;
   /** Sua dica para a correção (vai para o Desenvolvedor). */
@@ -507,6 +510,15 @@ export interface VisaoTask {
   projetos: VisaoProjetoDaTask[];
   /** Ausente ao controlar outro PC com um Crivo anterior aos workspaces. */
   destinos_da_memoria?: DestinoMemoria[];
+  /** Em Revisar: os erros desta task que já se repetiram em outras. */
+  erros_repetidos?: ErroRepetido[];
+}
+
+/** Um erro que já apareceu em várias tasks, com o artigo que o evitaria (erros_repetidos.rs). */
+export interface ErroRepetido {
+  tipo: string;
+  regra: string;
+  casos: { task: string; titulo: string; problema: string }[];
 }
 
 // --- Ferramentas de IA ------------------------------------------------------------
@@ -633,6 +645,7 @@ export interface VisaoConstituicao {
   anexos?: Anexo[];
   /** O que vem dos workspaces do projeto e também vale aqui. */
   herdados?: { workspace: string; artigos: string[]; protegidos: string[] }[];
+  erros_repetidos?: ErroRepetido[];
 }
 
 export interface ArquivoContexto {

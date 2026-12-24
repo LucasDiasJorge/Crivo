@@ -1534,5 +1534,13 @@
  "Voltou a ser uma task completa, com a etapa Planejar.": "Wieder eine vollständige Task mit der Stufe Planen.",
  "Uma task pequena não tem a etapa Planejar. Volte para Especificar e desmarque \"Task pequena\".": "Eine kleine Task hat keine Stufe Planen. Geh zurück zu Spezifizieren und entferne das Häkchen bei \"Kleine Task\".",
  "Cabe numa task pequena": "Passt in eine kleine Task",
- "{0} critérios: talvez ela precise de um plano. Desmarque \"Task pequena\" para ter a etapa Planejar.": "{0} Kriterien: Vielleicht braucht sie einen Plan. Entferne das Häkchen bei \"Kleine Task\", um die Stufe Planen zu haben."
+ "{0} critérios: talvez ela precise de um plano. Desmarque \"Task pequena\" para ter a etapa Planejar.": "{0} Kriterien: Vielleicht braucht sie einen Plan. Entferne das Häkchen bei \"Kleine Task\", um die Stufe Planen zu haben.",
+ "Quando o Revisor aponta o mesmo tipo de erro em três tasks, o Crivo sugere um artigo para a Constituição, em Revisar e na tela Constituição. Aceite com um clique, e todo agente passa a seguir a regra.": "Wenn der Reviewer in drei Tasks dieselbe Art von Fehler meldet, schlägt Crivo einen Artikel für die Verfassung vor, in Review und auf der Seite Verfassung. Ein Klick genügt, und jeder Agent hält sich künftig an die Regel.",
+ "Erro repetido vira regra": "Aus einem wiederholten Fehler wird eine Regel",
+ "Artigo sugerido": "Vorgeschlagener Artikel",
+ "Virou artigo da Constituição. Vale a partir da próxima execução.": "Ist jetzt ein Artikel der Verfassung. Gilt ab der nächsten Ausführung.",
+ "Virar artigo da Constituição": "Zum Artikel der Verfassung machen",
+ "Não é uma regra": "Keine Regel",
+ "O mesmo erro em {n} tasks": "Derselbe Fehler in {n} Tasks",
+ "Onde apareceu": "Wo er auftrat"
 }

@@ -313,6 +313,8 @@ export const api = {
   salvarConstituicao: (pasta: string, texto: string) =>
     chamar<VisaoConstituicao>("salvar_constituicao", { pasta, texto }),
   /** `conteudo`: o arquivo em base64. Mesmo nome = substitui. */
+  /** `artigo` vazio = não é uma regra. */
+  decidirErroRepetido: (pasta: string, tipo: string, artigo: string) => chamar<VisaoConstituicao>("decidir_erro_repetido", { pasta, tipo, artigo }),
   anexarNaConstituicao: (pasta: string, nome: string, conteudo: string) =>
     chamar<VisaoConstituicao>("anexar_na_constituicao", { pasta, nome, conteudo }),
   descreverAnexo: (pasta: string, nome: string, descricao: string) =>

@@ -484,6 +484,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             json_de(Ok(crate::ferramentas::catalogo(&config.executavel_claude, &config.executavel_copilot)))
         }
         "salvar_constituicao" => json_de(fluxo::salvar_constituicao(&projeto_permitido(app, args)?, &arg::<String>(args, "texto")?)),
+        "decidir_erro_repetido" => json_de(fluxo::decidir_erro_repetido(&projeto_permitido(app, args)?, &arg::<String>(args, "tipo")?, &arg::<String>(args, "artigo")?)),
         "anexar_na_constituicao" => json_de(fluxo::anexar_na_constituicao(&projeto_permitido(app, args)?, &arg::<String>(args, "nome")?, &arg::<String>(args, "conteudo")?)),
         "descrever_anexo" => json_de(fluxo::descrever_anexo(&projeto_permitido(app, args)?, &arg::<String>(args, "nome")?, &arg::<String>(args, "descricao")?)),
         "remover_anexo" => json_de(fluxo::remover_anexo(&projeto_permitido(app, args)?, &arg::<String>(args, "nome")?)),

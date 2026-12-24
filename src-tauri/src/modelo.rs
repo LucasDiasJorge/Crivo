@@ -575,6 +575,13 @@ pub struct Achado {
     pub sugestao: String,
     /// Regra do CLAUDE.md, decisão da `.memoria` ou critério (CA-xx) que fere.
     pub regra: String,
+    /// A classe do erro (`entrada-sem-validacao`), a mesma em todas as tasks; vazio
+    /// se ele só existe nesta. Veja `erros_repetidos.rs`.
+    #[serde(default)]
+    pub tipo: String,
+    /// A regra geral que teria evitado o erro.
+    #[serde(default)]
+    pub licao: String,
     #[serde(default)]
     pub decisao: DecisaoAchado,
     #[serde(default)]

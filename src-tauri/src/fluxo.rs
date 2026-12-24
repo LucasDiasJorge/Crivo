@@ -20,6 +20,7 @@ use crate::ferramentas;
 use crate::constituicao::{self, Constituicao};
 use crate::equipe::{self, VisaoAgente};
 use crate::erro::{Erro, Resultado};
+use crate::erros_repetidos::{self, ErroRepetido};
 use crate::gates::{self, Fatos, Gate, Nivel};
 use crate::git;
 use crate::memoria;
@@ -62,6 +63,8 @@ pub struct VisaoTask {
     pub projetos: Vec<VisaoProjetoDaTask>,
     /// Onde mais a memória desta task pode ser gravada, no fim.
     pub destinos_da_memoria: Vec<DestinoMemoria>,
+    /// Em Revisar: os erros desta task que já se repetiram em outras.
+    pub erros_repetidos: Vec<ErroRepetido>,
 }
 
 /// Um outro projeto da task, para a tela.
@@ -130,7 +133,13 @@ fn montar_visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
     } else {
         String::new()
     };
+    let erros_repetidos = if task.etapa == Etapa::Revisar {
+        erros_repetidos::repetidos(projeto).into_iter().filter(|e| e.casos.iter().any(|c| c.task == task.id)).collect()
+    } else {
+        Vec::new()
+    };
     Ok(VisaoTask {
+        erros_repetidos,
         destinos_da_memoria: destinos_da_memoria(projeto, &task),
         custo_usd: task.custo_total(),
         tokens: task.tokens_total(),
@@ -390,6 +399,7 @@ pub fn executar(
     let bloco_no_ar = no_ar.as_ref().map(|n| rodando::bloco_para_prompt(n, navegador)).unwrap_or_default();
     // As regras de negócio mapeadas (no máximo 40 linhas: vão em toda execução).
     let regras = regras_de_negocio(&membros, 40);
+    let tipos_de_erro = if acao == Acao::Revisar { erros_repetidos::tipos_usados(projeto) } else { Vec::new() };
     let ctx = Contexto {
         task: &task,
         spec_md: &spec_md,
@@ -404,6 +414,7 @@ pub fn executar(
         regras_de_negocio: &regras,
         qa_rodando: &bloco_no_ar,
         scripts: &scripts,
+        tipos_de_erro: &tipos_de_erro,
     };
     // Bloqueios do CLI: os comandos de Git proibidos + o que a Constituição protege.
     let negar = equipe::PROIBIDOS
@@ -1205,6 +1216,8 @@ pub struct VisaoConstituicao {
     pub anexos: Vec<Anexo>,
     /// O que vem dos workspaces do projeto e também vale aqui (só leitura).
     pub herdados: Vec<ConstituicaoHerdada>,
+    /// Os erros que se repetiram em várias tasks e ainda não viraram regra.
+    pub erros_repetidos: Vec<ErroRepetido>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -1231,6 +1244,7 @@ pub fn ler_constituicao(projeto: &Path) -> VisaoConstituicao {
         artigos: c.artigos,
         protegidos: c.protegidos,
         anexos: anexos::listar(projeto),
+        erros_repetidos: erros_repetidos::repetidos(projeto),
         texto,
         existe,
     }
@@ -1241,6 +1255,21 @@ pub fn salvar_constituicao(projeto: &Path, texto: &str) -> Resultado<VisaoConsti
         return Err(regra!("Prepare o projeto antes."));
     }
     armazem::gravar(&armazem::arquivo_constituicao(projeto), texto)?;
+    Ok(ler_constituicao(projeto))
+}
+
+/// O que fazer com um erro que se repete: com `artigo`, ele entra na Constituição;
+/// vazio, não é uma regra. Nos dois casos, não é sugerido de novo.
+pub fn decidir_erro_repetido(projeto: &Path, tipo: &str, artigo: &str) -> Resultado<VisaoConstituicao> {
+    if !armazem::pasta_memoria(projeto).is_dir() {
+        return Err(regra!("Prepare o projeto antes."));
+    }
+    let artigo = artigo.split_whitespace().collect::<Vec<_>>().join(" ");
+    let atual = ler_constituicao(projeto);
+    if !artigo.is_empty() && !atual.artigos.contains(&artigo) {
+        salvar_constituicao(projeto, &spec::acrescentar_na_secao(&atual.texto, "Artigos", &[format!("- {artigo}")]))?;
+    }
+    erros_repetidos::decidir(projeto, tipo)?;
     Ok(ler_constituicao(projeto))
 }
 
@@ -1400,6 +1429,27 @@ mod testes {
         assert_eq!(voltar(&p.0, &id).unwrap().task.etapa, Etapa::Especificar);
         definir_pequena(&p.0, &id, false).unwrap();
         assert_eq!(avancar(&p.0, &id, "").unwrap().task.etapa, Etapa::Planejar);
+    }
+
+    #[test]
+    fn erro_repetido_vira_artigo_no_fim_da_secao_e_nao_volta() {
+        let p = ProjetoTeste::novo("repetido");
+        std::fs::remove_file(armazem::arquivo_constituicao(&p.0)).unwrap(); // vale também sem o arquivo
+        for n in 1..=3 {
+            let id = criar_task(&p.0, &format!("T{n}")).unwrap().task.id;
+            let mut task = armazem::ler_task(&p.0, &id).unwrap();
+            task.etapa = Etapa::Revisar;
+            let resposta = serde_json::json!({"nota": 8, "resumo": "", "achados": [{"severidade": "importante", "arquivo": "a.ts", "linha": 0, "problema": "p", "cenario": "c", "sugestao": "s", "regra": "", "tipo": "Erro engolido", "licao": "Todo erro é tratado."}]});
+            saidas::aplicar(Acao::Revisar, &resposta, &mut task, &spec::Spec::default()).unwrap();
+            armazem::gravar_task(&p.0, &task).unwrap();
+        }
+        let v = abrir_task(&p.0, "003-t3").unwrap();
+        assert_eq!((v.erros_repetidos.len(), v.erros_repetidos[0].tipo.as_str()), (1, "erro-engolido"));
+
+        let c = decidir_erro_repetido(&p.0, "erro-engolido", " Todo erro é tratado\n ou registrado. ").unwrap();
+        assert_eq!(c.artigos, ["Todo erro é tratado ou registrado."]);
+        assert!(c.texto.find("Todo erro é").unwrap() < c.texto.find("## Arquivos protegidos").unwrap());
+        assert!(c.erros_repetidos.is_empty() && abrir_task(&p.0, "003-t3").unwrap().erros_repetidos.is_empty());
     }
 
     #[test]
@@ -1802,7 +1852,7 @@ mod testes {
         let spec_md = armazem::ler_spec(&p.0, &id).unwrap();
         let s = spec::analisar(&spec_md);
         let config = ConfigProjeto::default();
-        let ctx = Contexto { task: &task, spec_md: &spec_md, spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "" };
+        let ctx = Contexto { task: &task, spec_md: &spec_md, spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
         let m = prompts::mensagem(Acao::Especificar, &ctx);
         assert!(m.contains("[N2] Use a lib de datas"));
 
@@ -1865,7 +1915,7 @@ mod testes {
         // O Desenvolvedor recebe o comando do script que reprova.
         let s = spec::analisar(&armazem::ler_spec(&p.0, &id).unwrap());
         let config = ConfigProjeto::default();
-        let ctx = Contexto { task: &t, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "" };
+        let ctx = Contexto { task: &t, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
         assert!(prompts::mensagem(Acao::CorrigirQa, &ctx).contains(&format!("`bash .memoria/tasks/{id}/testes/ca-01.sh`")));
 
         // Ainda com o defeito: outra rodada, e continua reprovado.

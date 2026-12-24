@@ -482,6 +482,8 @@ mod testes {
             cenario: "c".into(),
             sugestao: "s".into(),
             regra: String::new(),
+            tipo: String::new(),
+            licao: String::new(),
             decisao,
             motivo_descarte: String::new(),
             orientacao: String::new(),

@@ -1534,5 +1534,13 @@
  "Voltou a ser uma task completa, com a etapa Planejar.": "Volvió a ser una tarea completa, con la etapa Planificar.",
  "Uma task pequena não tem a etapa Planejar. Volte para Especificar e desmarque \"Task pequena\".": "Una tarea pequeña no tiene la etapa Planificar. Vuelve a Especificar y desmarca \"Tarea pequeña\".",
  "Cabe numa task pequena": "Cabe en una tarea pequeña",
- "{0} critérios: talvez ela precise de um plano. Desmarque \"Task pequena\" para ter a etapa Planejar.": "{0} criterios: quizá necesite un plan. Desmarca \"Tarea pequeña\" para tener la etapa Planificar."
+ "{0} critérios: talvez ela precise de um plano. Desmarque \"Task pequena\" para ter a etapa Planejar.": "{0} criterios: quizá necesite un plan. Desmarca \"Tarea pequeña\" para tener la etapa Planificar.",
+ "Quando o Revisor aponta o mesmo tipo de erro em três tasks, o Crivo sugere um artigo para a Constituição, em Revisar e na tela Constituição. Aceite com um clique, e todo agente passa a seguir a regra.": "Cuando el Revisor señala el mismo tipo de error en tres tareas, Crivo sugiere un artículo para la Constitución, en Revisar y en la pantalla Constitución. Acéptalo con un clic y todos los agentes pasan a seguir la regla.",
+ "Erro repetido vira regra": "Un error repetido se vuelve regla",
+ "Artigo sugerido": "Artículo sugerido",
+ "Virou artigo da Constituição. Vale a partir da próxima execução.": "Ya es un artículo de la Constitución. Vale a partir de la próxima ejecución.",
+ "Virar artigo da Constituição": "Convertir en artículo de la Constitución",
+ "Não é uma regra": "No es una regla",
+ "O mesmo erro em {n} tasks": "El mismo error en {n} tareas",
+ "Onde apareceu": "Dónde apareció"
 }

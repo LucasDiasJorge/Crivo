@@ -330,6 +330,8 @@ As regras que todo agente cumpre, em toda task (**Ajustes do projeto** › **Con
 
 **O conteúdo dos anexos não vai no prompt**, só a lista com o caminho e quando consultar: o agente abre o que tiver a ver com a task. Assim um PDF grande não gasta tokens em toda execução. O que precisa valer sempre deve ser um artigo.
 
+**Erro repetido vira regra.** O Revisor dá a cada achado o nome da classe do erro (`entrada-sem-validacao`) e a regra que o evitaria. Quando a mesma classe aparece em **três tasks**, o app sugere um artigo, na etapa Revisar e no alto da tela Constituição, com os casos. Você ajusta o texto e clica em **Virar artigo da Constituição**, ou em **Não é uma regra**; nos dois casos ela não é sugerida de novo. A contagem é do app e não gasta IA. Não contam os achados que você descartou nem as revisões feitas antes desta versão, que não têm o nome da classe.
+
 Cada regra é garantida em camadas, e não só pedida:
 
 | Camada | O que faz |
@@ -376,6 +378,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
     projeto.json             comando de teste, branch base, nota mínima, modelos
     decisoes.md              decisões do projeto, com o porquê
     constituicao.md          artigos do projeto e arquivos protegidos
+    erros-repetidos.json     as classes de erro que você já decidiu (viraram artigo ou não são regra)
     anexos/                  anexos da Constituição (anexos.json: quando consultar cada um)
     ambiente/                variáveis de teste (fora do Git: .gitignore com *)
     dados/                   dados de teste sem segredo
