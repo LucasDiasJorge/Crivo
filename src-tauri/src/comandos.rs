@@ -367,6 +367,22 @@ pub fn scripts_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, origem
     resultado
 }
 
+/// Desfaz (ou refaz) a última execução do Desenvolvedor.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn voltar_atras(app: AppHandle, pasta: String, task_id: String, refazer: bool) -> Resultado<VisaoTask> {
+    let projeto = armazem::validar_projeto(&pasta)?;
+    tauri::async_runtime::spawn_blocking(move || desfazer_bloqueando(&app, &projeto, &task_id, refazer))
+        .await
+        .map_err(|e| regra!("Não consegui desfazer: {e}"))?
+}
+
+/// Ocupa a vaga dos agentes: ninguém mexe no código enquanto ele volta.
+pub fn desfazer_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, refazer: bool) -> Resultado<VisaoTask> {
+    let processos = app.state::<ProcessoAtual>();
+    let _reserva = processos.reservar("desfazer")?;
+    fluxo::desfazer_execucao(projeto, task_id, refazer)
+}
+
 /// Roda (ou simula) um script que você pediu no fim da task.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn rodar_script(app: AppHandle, pasta: String, task_id: String, nome: String, valores: BTreeMap<String, String>, simular: bool) -> Resultado<VisaoTask> {

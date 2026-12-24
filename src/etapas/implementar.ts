@@ -9,6 +9,7 @@ import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { abrirDiff, podeVerDiff } from "../componentes/diff.js";
 import { cartaoGate } from "../componentes/gate.js";
+import { linhaVoltarAtras } from "../componentes/voltar-atras.js";
 import { dataCurta, duracao, h } from "../dom.js";
 import { estado, noWorkspace } from "../estado.js";
 import type { VisaoTask } from "../tipos.js";
@@ -128,5 +129,6 @@ export function cartaoMudancas(v: VisaoTask): HTMLElement {
     v.diff_estatistica.trim()
       ? h("pre", { class: "mono estatistica" }, v.diff_estatistica.trim())
       : h("p", { class: "vazio" }, t("Nenhuma mudança (ou a pasta não é um repositório Git).")),
+    linhaVoltarAtras(v),
   );
 }

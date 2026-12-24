@@ -512,6 +512,8 @@ export interface VisaoTask {
   destinos_da_memoria?: DestinoMemoria[];
   /** Em Revisar: os erros desta task que já se repetiram em outras. */
   erros_repetidos?: ErroRepetido[];
+  /** Do Implementar ao QA: a última execução que mudou o código (voltar_atras.rs). */
+  voltar_atras?: { acao: Acao; em: string; desfeito: boolean; total: number; arquivos: string[] } | null;
 }
 
 /** Um erro que já apareceu em várias tasks, com o artigo que o evitaria (erros_repetidos.rs). */

@@ -49,6 +49,7 @@ const PASSOS: ReadonlyArray<Passo> = [
       { nome: t("Gates"), texto: t("Checagens locais, que não gastam token. Dá para pular um gate, mas com uma justificativa, que fica no histórico.") },
       { nome: t("Spec sem sintaxe"), texto: t("Escreva direto no documento formatado, sem lidar com a sintaxe do Markdown. + Critério e + Pergunta põem o item no lugar certo, e tudo salva sozinho.") },
       { nome: t("Correção em um botão"), texto: t("Teste falhou, achado aceito ou critério reprovado: o Desenvolvedor recebe só o que precisa corrigir.") },
+      { nome: t("Voltar atrás"), texto: t("Não gostou do que o Desenvolvedor fez? Em Implementar, Revisar e QA, Desfazer devolve os arquivos ao que eram antes da última execução, sem mexer no seu Git. Se você editou algum deles depois, nada muda. Dá para refazer.") },
       { nome: t("Tabela de evidências"), texto: t("O QA testa cada critério de aceite e devolve a prova, em uma tabela pronta para o PR.") },
       { nome: t("Scripts do QA"), texto: t("O QA escreve um script para cada critério, e o app roda cada um duas vezes. Depois de uma correção, Rodar os scripts de novo, na etapa QA, confere tudo sem gastar tokens.") },
       { nome: t("Scripts sob medida"), texto: t("Na etapa Concluída, peça um script ao Roteirista: um insert de configuração, um ajuste no banco. Você preenche os argumentos, simula para ver o que ele faria e só então roda.") },

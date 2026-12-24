@@ -13,6 +13,7 @@ import { cartaoAmbienteTask } from "../componentes/ambiente-task.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";
+import { linhaVoltarAtras } from "../componentes/voltar-atras.js";
 import { dataCurta, h } from "../dom.js";
 import { estado } from "../estado.js";
 import type { ResultadoCriterio, RodadaQa, StatusCriterio, VisaoTask } from "../tipos.js";
@@ -57,7 +58,7 @@ export function desenharQa(v: VisaoTask): HTMLElement {
         descricao: t("Escreve um script de teste para cada critério, sem alterar o projeto. O app roda cada um duas vezes, e quem decide é o resultado do script. O que não der para provar volta como \"não testado\"."),
         principal: !ultima || (falhas === 0 && !scriptsVelhos(v)),
       }),
-      h("div", { class: "coluna" }, cartaoGate(v.gate, adiarChecagem), cartaoAmbienteTask(v)),
+      h("div", { class: "coluna" }, cartaoGate(v.gate, adiarChecagem), linhaVoltarAtras(v), cartaoAmbienteTask(v)),
     ),
     rodadas.length ? tabelaEvidencias(v, falhas) : null,
     cartaoSpecLeitura(v),

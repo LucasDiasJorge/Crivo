@@ -235,6 +235,8 @@ export const api = {
   /** A task vista numa etapa que já passou (nada é gravado). */
   verEtapa: (pasta: string, task_id: string, etapa: Etapa) =>
     chamar<VisaoTask>("ver_etapa", { pasta, task_id, etapa }),
+  /** Desfaz (ou refaz) o que a última execução do Desenvolvedor mudou no código. */
+  voltarAtras: (pasta: string, task_id: string, refazer: boolean) => chamar<VisaoTask>("voltar_atras", { pasta, task_id, refazer }),
   definirPequena: (pasta: string, task_id: string, pequena: boolean) => chamar<VisaoTask>("definir_pequena", { pasta, task_id, pequena }),
   definirProjetosDaTask: (
     pasta: string,

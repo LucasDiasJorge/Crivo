@@ -68,6 +68,7 @@ mod scripts_qa;
 mod spec;
 mod usuario;
 mod verificacao;
+mod voltar_atras;
 mod widget;
 mod workspace;
 
@@ -190,6 +191,7 @@ fn main() {
             comandos::parar_execucao,
             comandos::rodar_verificacao,
             comandos::rodar_scripts_qa,
+            comandos::voltar_atras,
             comandos::rodar_script,
             comandos::situacao_das_principais,
             comandos::atualizar_com_a_principal,

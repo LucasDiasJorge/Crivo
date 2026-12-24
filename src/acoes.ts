@@ -312,6 +312,32 @@ export async function rodarVerificacao(): Promise<void> {
   await comPainel(t("Rodando {v}", { v: visao.comando_teste || t("verificação") }), () => api.rodarVerificacao(pastaAtual(), visao.task.id));
 }
 
+/** Desfaz a última execução do Desenvolvedor, depois de confirmar; se ela já foi desfeita, refaz. */
+export async function voltarAtras(): Promise<void> {
+  const { task, voltar_atras: ultima } = visaoAtual();
+  if (!ultima) return;
+  const refazer = ultima.desfeito;
+  if (!refazer) {
+    const nomes = ultima.arquivos.join(", ") + (ultima.total > ultima.arquivos.length ? "…" : "");
+    const ok = await confirmar(
+      t("Desfazer a última execução?"),
+      t("{n} arquivo(s) voltam ao que eram antes dela ({nomes}), inclusive o que você tiver mudado neles enquanto ela rodava. Dá para refazer depois.", { n: ultima.total, nomes }),
+      t("Desfazer"),
+    );
+    if (!ok) return;
+  }
+  definir({ executando: refazer ? t("Refazendo") : t("Desfazendo") });
+  try {
+    const visao = await api.voltarAtras(pastaAtual(), task.id, refazer);
+    definir({ executando: null }, false);
+    mostrarTask(visao);
+    avisar(refazer ? t("Execução refeita.") : t("Execução desfeita."));
+  } catch (erro) {
+    definir({ executando: null });
+    avisarErro(erro);
+  }
+}
+
 /** Roda de novo os scripts do último QA: sem IA e sem custo. */
 export async function rodarScriptsQa(): Promise<void> {
   const visao = visaoAtual();

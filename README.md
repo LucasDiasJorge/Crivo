@@ -101,6 +101,11 @@ Pular um gate é possível, com **justificativa escrita**, que fica no históric
 
 **Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores); no QA, [os scripts](#os-scripts-do-qa) bastam.
 
+**Voltar atrás.** Em Implementar, Revisar e QA, a linha **Última execução** diz quantos arquivos o Desenvolvedor mudou da última vez, e **Desfazer…** devolve todos ao que eram antes, inclusive o que você tinha sem commit. O relato volta junto, e o gate pede para conferir de novo. **Refazer** traz a execução de volta.
+- **Se você editou um desses arquivos depois, nada é mudado**, e o app diz quais são. O mesmo vale se o projeto está em outra branch. O que você mudou em outros arquivos fica.
+- **Seu Git não é tocado**: nem índice, nem branches, nem histórico. O antes e o depois ficam em `.memoria/tasks/<id>/voltar/`, só da última execução, e são apagados quando a task chega à Concluída.
+- **Não volta** o que o Git ignora (`node_modules`, `.env`…), o que está em submódulos e projetos sem Git. Com mais de 300 MB de arquivos novos ou mudados fora de commit, o app avisa no progresso que aquela execução não vai poder ser desfeita.
+
 ## Perguntas sobre o escopo
 
 Os agentes perguntam em vez de supor. Uma pergunta existe quando a resposta muda o que vai ser entregue e não está na spec, nas decisões nem no código.
@@ -318,7 +323,7 @@ No fim, a mesma lista diz o que aconteceu em cada um: atualizado (e quantos comm
 - O diff que o Revisor recebe continua só com o que é da task, mesmo com a `main` do PC atrasada.
 - Se há task em andamento, rode a verificação de novo: o app não refaz a revisão nem o QA por causa do que veio da principal.
 
-O código está em `src-tauri/src/sincronizar.rs`, o único lugar que escreve no Git.
+O código está em `src-tauri/src/sincronizar.rs`, o único lugar que escreve no seu Git.
 
 ## A Constituição
 
@@ -388,6 +393,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
       estado.json            etapa, QA, revisões, custo, histórico (do app)
       testes/                os scripts do QA, um por critério
       scripts/               os scripts que você pediu no fim da task
+      voltar/                o código antes e depois da última execução (para desfazer)
 ```
 
 - **A `.memoria/` nunca vai para o Git.** O app grava um `.memoria/.gitignore` com `*` ao preparar o projeto, ao abri-lo e em toda gravação lá dentro, sem mexer no `.gitignore` do projeto. Se a pasta já tinha arquivos commitados (de antes dessa regra), a Visão geral avisa e mostra o comando que os tira do Git sem apagar do disco (`git rm -r --cached .memoria`); o app não roda nada no Git, só lê. O `CLAUDE.md` fica na raiz e é versionado normalmente.

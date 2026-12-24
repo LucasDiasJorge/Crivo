@@ -131,7 +131,7 @@ fn repositorios(aberta: &Path) -> Vec<Achado> {
 }
 
 /// Procura `.git` nas subpastas, nível por nível, sem seguir atalhos.
-fn repositorios_dentro(raiz: &Path) -> Vec<PathBuf> {
+pub(crate) fn repositorios_dentro(raiz: &Path) -> Vec<PathBuf> {
     let mut achados = Vec::new();
     let mut nivel = vec![raiz.to_path_buf()];
     let mut vistas = 0;
