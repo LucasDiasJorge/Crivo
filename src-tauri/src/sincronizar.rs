@@ -64,7 +64,7 @@ pub struct ProjetoAtualizado {
     pub arquivos: Vec<String>,
 }
 
-/// A cor da etiqueta na Visão geral.
+/// A cor do repositório no traço da barra de título e no painel.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Cor {

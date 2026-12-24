@@ -1,6 +1,6 @@
 /**
- * A barra de título embutida na tela: a marca (leva ao Início), onde você está (projeto › task)
- * e os botões de minimizar, maximizar/restaurar e fechar.
+ * A barra de título embutida na tela: a marca (leva ao Início), onde você está (projeto › task),
+ * o traço das branches principais (principais.ts), o botão do diff e os botões de minimizar, maximizar/restaurar e fechar.
  *
  * A janela não tem a moldura do Windows (`decorations(false)` em main.rs).
  * - Arrastar e duplo clique (maximizar): o próprio Tauri cuida, pelo atributo
@@ -18,6 +18,7 @@ import { avancarNoHistorico, podeAvancar, podeVoltar, voltarNoHistorico } from "
 import { avisarErro } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
 import { botaoDiff } from "./diff.js";
+import { tracoPrincipais } from "./principais.js";
 import { botaoLateral } from "./recolher-lateral.js";
 import { t, traduzir } from "../i18n.js";
 
@@ -81,7 +82,7 @@ export function desenharBarraTitulo(): void {
   const daTela = (pedacos[estado.tela] ?? []).filter(Boolean);
   daTela.forEach((pedaco, i) => {
     if (trilha.length) trilha.push("›");
-    trilha.push(i === daTela.length - 1 ? h("strong", null, pedaco) : h("span", null, pedaco));
+    trilha.push(i === daTela.length - 1 ? h("strong", { title: pedaco }, pedaco) : h("span", null, pedaco));
   });
 
   const fechar = async () => {
@@ -107,17 +108,26 @@ export function desenharBarraTitulo(): void {
     h(
       "div",
       { class: "trilha" },
-      // Voltar e avançar entre as telas (também Alt+←/→ e os botões do mouse).
       h(
         "div",
-        { class: "navegacao" },
-        h("button", { title: t("Voltar (Alt+←)"), "aria-label": t("Voltar"), disabled: !podeVoltar(), onclick: () => void voltarNoHistorico() }, icone(ICONES.voltar)),
-        h("button", { title: t("Avançar (Alt+→)"), "aria-label": t("Avançar"), disabled: !podeAvancar(), onclick: () => void avancarNoHistorico() }, icone(ICONES.avancar)),
+        { class: "trilha-lugar" },
+        // Voltar e avançar entre as telas (também Alt+←/→ e os botões do mouse).
+        h(
+          "div",
+          { class: "navegacao" },
+          h("button", { title: t("Voltar (Alt+←)"), "aria-label": t("Voltar"), disabled: !podeVoltar(), onclick: () => void voltarNoHistorico() }, icone(ICONES.voltar)),
+          h("button", { title: t("Avançar (Alt+→)"), "aria-label": t("Avançar"), disabled: !podeAvancar(), onclick: () => void avancarNoHistorico() }, icone(ICONES.avancar)),
+        ),
+        trilha,
       ),
-      trilha,
-      // Controlando outro PC: sempre à vista, para não confundir com os projetos daqui.
-      estado.outroPc ? h("span", { class: "selo destaque selo-outro-pc", title: t("Os comandos vão para este PC; desconecte no Início") }, t("Outro PC · {endereco}", { endereco: estado.outroPc.endereco })) : null,
-      botaoDiff,
+      tracoPrincipais,
+      h(
+        "div",
+        { class: "trilha-acoes" },
+        // Controlando outro PC: sempre à vista, para não confundir com os projetos daqui.
+        estado.outroPc ? h("span", { class: "selo destaque selo-outro-pc", title: t("Os comandos vão para este PC; desconecte no Início") }, t("Outro PC · {endereco}", { endereco: estado.outroPc.endereco })) : null,
+        botaoDiff,
+      ),
     ),
     noApp
       ? h(

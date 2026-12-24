@@ -1501,7 +1501,7 @@
  "Você parou a atualização. Os projetos que já tinham sido atualizados continuam atualizados.": "You stopped the update. The projects already updated stay updated.",
  "Quatro temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua. No Mínimo Plus, preto e branco, só os estados têm cor: verde, amarelo e vermelho.": "Four themes, light, dark or following the system. It's the half-moon icon. In Minimum Plus, black and white, only states have colour: green, yellow and red.",
  "Branches principais em dia": "Main branches up to date",
- "No alto da barra lateral, uma etiqueta verde, amarela ou vermelha resume os repositórios do projeto ou do workspace, até os que estão em subpastas. Clique nela para atualizar um ou todos. Conflito é desfeito e avisado, e nada é enviado ao remoto.": "At the top of the sidebar, a green, yellow or red tag sums up the repositories of the project or workspace, including the ones in subfolders. Click it to update one or all of them. Conflicts are undone and reported, and nothing is pushed to the remote.",
+ "Um traço no meio da barra de título, verde, amarelo ou vermelho, resume os repositórios do projeto ou do workspace, até os que estão em subpastas. Passe o mouse para ler e clique para atualizar um ou todos. Conflito é desfeito e avisado, e nada é enviado ao remoto.": "A line in the middle of the title bar, green, yellow or red, sums up the repositories of the project or workspace, even the ones in subfolders. Hover to read it and click to update one or all of them. Conflicts are undone and reported, and nothing is pushed to the remote.",
  "{n} com problema": "{n} with a problem",
  "Atrás da principal": "Behind main branch",
  "{n} para atualizar": "{n} to update",

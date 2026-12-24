@@ -291,7 +291,7 @@ O workspace se abre como um projeto e tem tudo o que um projeto tem: tasks, deci
 
 ## Atualizar com a branch principal
 
-No alto da **barra lateral**, logo abaixo do projeto, uma etiqueta resume como estão os repositórios em relação à branch principal do remoto. Vale a cor do que mais precisa de você:
+No meio da **barra de título**, um traço discreto resume como estão os repositórios em relação à branch principal do remoto. Ao lado dele, só o número dos que precisam de você; o texto aparece ao passar o mouse. Vale a cor do que mais precisa de você:
 
 - **verde**: todos têm tudo o que há na principal;
 - **amarelo**: há commits da principal para trazer;
@@ -300,7 +300,7 @@ No alto da **barra lateral**, logo abaixo do projeto, uma etiqueta resume como e
 
 Os repositórios são a pasta aberta **e os que estão dentro dela** (até 4 níveis; ficam de fora submódulos, pastas ocultas e as de dependências e build, como `node_modules`). Num workspace, os de cada projeto dele.
 
-O clique na etiqueta abre a lista: cada repositório com a sua cor, a branch, quantos commits faltam e o botão **Atualizar**, além do **Atualizar todos**. O app confere ao abrir o projeto e a cada 10 minutos, só com `git fetch`, que não toca nas suas branches nem nos seus arquivos.
+O clique no traço abre a lista: cada repositório com a sua cor, a branch, quantos commits faltam e o botão **Atualizar**, além do **Atualizar todos**. O app confere ao abrir o projeto e a cada 10 minutos, só com `git fetch`, que não toca nas suas branches nem nos seus arquivos.
 
 Em cada repositório que você manda atualizar, o app:
 
