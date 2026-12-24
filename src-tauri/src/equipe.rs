@@ -6,7 +6,7 @@
 //! - as **ferramentas** que ele pode usar (o Revisor não edita código, por exemplo);
 //! - o **modelo** padrão (ajustável por projeto, como a ferramenta).
 //!
-//! Os sete primeiros trabalham nas etapas da task. Os dois últimos trabalham no
+//! Os oito primeiros trabalham nas etapas da task. Os dois últimos trabalham no
 //! projeto (tela "Análises do projeto", em `analises.rs`).
 //!
 //! Os arquivos de skill e schema são embutidos no binário com `include_str!`:
@@ -59,7 +59,7 @@ pub const PROIBIDOS: &[&str] = &[
 ];
 
 /// A equipe inteira, na ordem em que aparece no fluxo.
-pub const EQUIPE: [Perfil; 9] = [
+pub const EQUIPE: [Perfil; 10] = [
     Perfil {
         papel: Papel::Entrevistador,
         nome: "Entrevistador",
@@ -129,7 +129,7 @@ pub const EQUIPE: [Perfil; 9] = [
         papel: Papel::Qa,
         nome: "QA",
         prefixo: "QA",
-        descricao: "Testa cada critério de aceite de verdade (testes, comandos) e devolve a tabela de evidências.",
+        descricao: "Escreve um script determinístico para cada critério de aceite. O app roda os scripts e monta a tabela de evidências.",
         skill: "qa",
         skill_padrao: include_str!("../skills/qa.md"),
         schema: include_str!("../schemas/qa.json"),
@@ -149,6 +149,20 @@ pub const EQUIPE: [Perfil; 9] = [
         ferramentas: &["Read", "Glob", "Grep"],
         edita_codigo: false,
         modelo_padrao: "haiku",
+        recebe_ambiente: false,
+    },
+    Perfil {
+        papel: Papel::Roteirista,
+        nome: "Roteirista",
+        prefixo: "ROT",
+        descricao: "No fim da task, e só se você pedir: escreve scripts com argumentos (insert de configuração, ajuste no banco). Só você roda.",
+        skill: "scripts",
+        skill_padrao: include_str!("../skills/scripts.md"),
+        schema: include_str!("../schemas/scripts.json"),
+        // Sem Bash e sem o ambiente: não tem como rodar o que escreveu no seu banco.
+        ferramentas: &["Read", "Glob", "Grep"],
+        edita_codigo: false,
+        modelo_padrao: "sonnet",
         recebe_ambiente: false,
     },
     Perfil {
@@ -237,10 +251,11 @@ mod testes {
     #[test]
     fn quem_trabalha_nas_etapas_pode_perguntar() {
         // Do Entrevistador ao QA, a resposta tem o campo `perguntas`, obrigatório
-        // (o agente precisa pensar nele). O Arquivista e as análises não perguntam.
+        // (o agente precisa pensar nele). O Arquivista, o Roteirista
+        // (a dúvida dele vira argumento) e as análises não perguntam.
         for p in &EQUIPE {
             let v: serde_json::Value = serde_json::from_str(p.schema).unwrap();
-            let pergunta = !matches!(p.papel, Papel::Arquivista | Papel::Harness | Papel::Analista);
+            let pergunta = !matches!(p.papel, Papel::Arquivista | Papel::Roteirista | Papel::Harness | Papel::Analista);
             assert_eq!(v["properties"]["perguntas"].is_object(), pergunta, "{}", p.nome);
             assert_eq!(v["required"].as_array().unwrap().iter().any(|r| r == "perguntas"), pergunta, "{}", p.nome);
         }

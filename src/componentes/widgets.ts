@@ -1,6 +1,6 @@
 /**
  * O diálogo "Widgets" (ícone de quadradinhos, no pé da barra lateral): liga e
- * desliga as janelinhas do desktop e escolhe se ficam na frente das outras.
+ * desliga as janelinhas do desktop e, nas ligadas, escolhe se ficam na frente.
  *
  * Cada widget é uma janela à parte (widgets.rs) que carrega `ui/widget.html`
  * e mostra o projeto aberto aqui (src/widget.ts). A janela principal avisa o
@@ -27,40 +27,49 @@ export function abrirWidgets(): void {
     const linha = (w: (typeof WIDGETS)[number]) => {
       const s = situacao.find((x) => x.tipo === w.tipo);
       const aberto = s?.aberto ?? false;
+      const alternar = async () => {
+        try {
+          await api.widgetAlternar(w.tipo);
+          desenhar(await api.widgetsSituacao());
+          // Redesenhou: o foco volta para a mesma chave.
+          dialogo.querySelector<HTMLElement>(`[data-widget="${w.tipo}"]`)?.focus();
+        } catch (erro) {
+          avisarErro(erro);
+        }
+      };
       return h(
-        "div",
-        { class: "widget-opcao" },
-        h("div", null, h("strong", null, w.nome), h("p", { class: "pequeno-texto" }, w.descricao)),
+        "li",
+        { class: `widget-opcao ${aberto ? "ligado" : ""}` },
+        miniatura(w.tipo),
         h(
           "div",
-          { class: "botoes" },
-          h(
-            "label",
-            { class: "marcar pequeno-texto", title: t("Fica por cima das outras janelas") },
-            h("input", {
-              type: "checkbox",
-              checked: s?.sempre_na_frente ?? true,
-              onchange: (e: Event) => void api.widgetFixar(w.tipo, (e.target as HTMLInputElement).checked).catch(avisarErro),
-            }),
-            t("Na frente"),
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              class: `botao ${aberto ? "secundario" : "primario"} pequeno`,
-              onclick: async () => {
-                try {
-                  await api.widgetAlternar(w.tipo);
-                  desenhar(await api.widgetsSituacao());
-                } catch (erro) {
-                  avisarErro(erro);
-                }
-              },
-            },
-            aberto ? t("Fechar") : t("Mostrar"),
-          ),
+          { class: "widget-opcao-texto" },
+          h("strong", null, w.nome),
+          h("p", { class: "pequeno-texto" }, w.descricao),
+          // Só com o widget aberto: fechado, não há janela para pôr na frente.
+          aberto
+            ? h(
+                "label",
+                { class: "marcar pequeno-texto" },
+                h("input", {
+                  type: "checkbox",
+                  checked: s?.sempre_na_frente ?? true,
+                  onchange: (e: Event) => void api.widgetFixar(w.tipo, (e.target as HTMLInputElement).checked).catch(avisarErro),
+                }),
+                t("Manter na frente das outras janelas"),
+              )
+            : null,
         ),
+        h("button", {
+          type: "button",
+          class: "chave",
+          role: "switch",
+          "aria-checked": String(aberto),
+          "aria-label": w.nome,
+          "data-widget": w.tipo,
+          title: aberto ? t("Fechar") : t("Mostrar"),
+          onclick: () => void alternar(),
+        }),
       );
     };
     trocar(
@@ -69,8 +78,8 @@ export function abrirWidgets(): void {
         "form",
         { method: "dialog" },
         h("h2", null, t("Widgets")),
-        h("p", { class: "suave-texto" }, t("Janelinhas que ficam na área de trabalho, com o projeto aberto aqui. Arraste pelo topo; voltam onde estavam na próxima vez.")),
-        WIDGETS.map(linha),
+        h("p", { class: "suave-texto" }, t("Janelinhas na área de trabalho que acompanham o projeto aberto aqui. Ligue as que quiser e arraste pelo topo.")),
+        h("ul", { class: "widget-opcoes" }, WIDGETS.map(linha)),
         h("div", { class: "botoes", style: "justify-content:flex-end" }, h("button", { type: "submit", class: "botao primario" }, t("Pronto"))),
       ),
     );
@@ -83,6 +92,11 @@ export function abrirWidgets(): void {
       dialogo.showModal();
     })
     .catch(avisarErro);
+}
+
+/** Um desenho do widget, com as cores do tema: barras, etapas ou linhas do tempo. */
+function miniatura(tipo: TipoWidget): HTMLElement {
+  return h("span", { class: `widget-mini mini-${tipo}`, "aria-hidden": "true" }, h("i"), h("i"), h("i"));
 }
 
 /**

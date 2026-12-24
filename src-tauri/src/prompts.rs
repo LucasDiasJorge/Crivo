@@ -10,7 +10,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::equipe::REGRAS;
 use crate::git::Diff;
-use crate::modelo::{ConfigProjeto, DecisaoAchado, Etapa, Papel, Pergunta, Proposta, SituacaoPergunta, Task};
+use crate::modelo::{ConfigProjeto, DecisaoAchado, Etapa, Papel, Pergunta, Proposta, ResultadoCriterio, SituacaoPergunta, StatusCriterio, Task};
+use crate::scripts;
+use crate::scripts_da_task;
+use crate::scripts_qa;
 use crate::spec::Spec;
 
 /// O que o dev pediu para um agente fazer. Cada ação pertence a uma etapa
@@ -31,6 +34,8 @@ pub enum Acao {
     RetestarQa,
     CorrigirQa,
     Memoria,
+    /// Escreve os scripts que você pediu (scripts_da_task.rs).
+    Scripts,
 }
 
 impl Acao {
@@ -44,10 +49,11 @@ impl Acao {
             Acao::Revisar => Papel::Revisor,
             Acao::Qa | Acao::RetestarQa => Papel::Qa,
             Acao::Memoria => Papel::Arquivista,
+            Acao::Scripts => Papel::Roteirista,
         }
     }
 
-    /// Em que etapa a ação é permitida. A memória só no fim (pedido do dev).
+    /// Em que etapa a ação é permitida. A memória e os scripts só no fim (pedido do dev).
     pub fn etapa(self) -> Etapa {
         match self {
             Acao::Perguntar | Acao::Especificar => Etapa::Especificar,
@@ -55,7 +61,7 @@ impl Acao {
             Acao::Implementar | Acao::CorrigirVerificacao => Etapa::Implementar,
             Acao::Revisar | Acao::CorrigirRevisao => Etapa::Revisar,
             Acao::Qa | Acao::RetestarQa | Acao::CorrigirQa => Etapa::Qa,
-            Acao::Memoria => Etapa::Concluida,
+            Acao::Memoria | Acao::Scripts => Etapa::Concluida,
         }
     }
 
@@ -73,6 +79,7 @@ impl Acao {
             Acao::RetestarQa => "retestar_qa",
             Acao::CorrigirQa => "corrigir_qa",
             Acao::Memoria => "memoria",
+            Acao::Scripts => "scripts",
         }
     }
 
@@ -104,6 +111,9 @@ pub struct Contexto<'a> {
     pub regras_de_negocio: &'a str,
     /// O bloco "O projeto está rodando" do QA (vazio se o app não subiu o projeto).
     pub qa_rodando: &'a str,
+    /// O bloco de scripts do QA (scripts_qa.rs) ou do Roteirista (scripts_da_task.rs);
+    /// vazio para os outros.
+    pub scripts: &'a str,
 }
 
 /// As partes do prompt de sistema, na ordem de autoridade.
@@ -205,6 +215,9 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
                 // Só o que ainda precisa: o que você conferiu à mão ou adiou fica de fora.
                 for res in r.resultados.iter().filter(|r| r.precisa_correcao()) {
                     m.push_str(&format!("- {}: {}\n  Como testou: {}\n  Evidência: {}\n  Obs.: {}\n", res.id, res.criterio, res.como, res.evidencia, res.observacao));
+                    if !res.script.is_empty() {
+                        m.push_str(&format!("  Script que reprova: rode `{}` na pasta do projeto antes e depois da correção (não altere o script)\n", scripts::comando(&ctx.task.id, scripts_qa::PASTA, &res.script)));
+                    }
                     if !res.orientacao.trim().is_empty() {
                         m.push_str(&format!("  Orientação do dev (siga): {}\n", res.orientacao.trim()));
                     }
@@ -222,6 +235,11 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
             bloco_ambiente(&mut m, ctx, true);
             bloco_regras(&mut m, ctx.regras_de_negocio);
             m.push_str(ctx.qa_rodando);
+            m.push_str(ctx.scripts);
+            if let Some(i) = ctx.task.implementacao.as_ref().filter(|i| !i.arquivos_alterados.is_empty()) {
+                let qual = if i.correcao { "última correção" } else { "implementação" };
+                m.push_str(&format!("Arquivos que a {qual} mudou: {}\n\n", i.arquivos_alterados.join(", ")));
+            }
             // No reteste, só os critérios que ainda precisam (os outros já têm prova).
             let precisam: Vec<&str> = if acao == Acao::RetestarQa {
                 ctx.task.qa.last().map(|r| r.resultados.iter().filter(|x| x.precisa_correcao()).map(|x| x.id.as_str()).collect()).unwrap_or_default()
@@ -232,7 +250,7 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
             for k in ctx.spec.criterios.iter().filter(|k| precisam.is_empty() || precisam.contains(&k.id.as_str())) {
                 m.push_str(&format!("- {}: {}\n", k.id, k.texto));
             }
-            m.push_str("\n## Pedido\n\nTeste cada critério e devolva a evidência.\n");
+            m.push_str("\n## Pedido\n\nTeste cada critério e devolva o script e a evidência de cada um.\n");
         }
         Acao::Memoria => {
             bloco_decisoes(&mut m, ctx.decisoes);
@@ -247,11 +265,72 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
             }
             m.push_str("## Pedido\n\nProponha o que vale registrar na memória do projeto.\n");
         }
+        Acao::Scripts => {
+            bloco_decisoes(&mut m, ctx.decisoes);
+            bloco_regras(&mut m, ctx.regras_de_negocio);
+            if let Some(i) = &ctx.task.implementacao {
+                m.push_str(&format!("## Relato do Desenvolvedor\n\n{}\n\nArquivos alterados: {}\n\n", i.resumo, i.arquivos_alterados.join(", ")));
+            }
+            m.push_str(ctx.scripts);
+            m.push_str("Escreva o script do pedido abaixo, seguindo a sua skill.\n");
+        }
     }
 
     if !ctx.instrucao.trim().is_empty() {
         m.push_str(&format!("\n## Pedido do dev\n\n{}\n", ctx.instrucao.trim()));
     }
+    m
+}
+
+/// O bloco "Scripts de teste" do QA: em que linguagens escrever neste PC e os
+/// scripts que a task já tem.
+pub fn bloco_scripts(task: &Task) -> String {
+    let mut m = format!("## Scripts de teste\n\n{}", tipos_deste_pc("nenhum (use `nenhum`)"));
+    let com_script: Vec<&ResultadoCriterio> = task.qa.last().map(|r| r.resultados.iter().filter(|r| !r.script.is_empty()).collect()).unwrap_or_default();
+    if !com_script.is_empty() {
+        m.push_str("\nEstes critérios já têm script. Leia o do critério que for testar: se ele ainda prova o critério, devolva o mesmo `tipo` com o `conteudo` vazio, e o app roda o mesmo arquivo. Só reescreva se ele estiver errado, instável ou incompleto.\n");
+        for r in com_script {
+            let status = match r.status {
+                StatusCriterio::Passou => "passou",
+                StatusCriterio::Falhou => "falhou",
+                StatusCriterio::NaoTestado => "não conseguiu testar",
+            };
+            m.push_str(&format!("- {}: `{}` ({status} na última rodada)\n", r.id, scripts::caminho_relativo(&task.id, scripts_qa::PASTA, &r.script)));
+        }
+    }
+    m.push('\n');
+    m
+}
+
+/// Em que sistema e em que linguagens os scripts vão rodar.
+fn tipos_deste_pc(se_nenhum: &str) -> String {
+    let tipos: Vec<String> = scripts::tipos_disponiveis().into_iter().map(|(tipo, programa)| format!("`{tipo}` ({programa})")).collect();
+    format!("Sistema: {}. Tipos de script que este PC roda: {}.\n", std::env::consts::OS, if tipos.is_empty() { se_nenhum.to_string() } else { tipos.join(", ") })
+}
+
+/// O bloco do Roteirista: as linguagens, as variáveis que o script vai receber e os
+/// scripts que a task já tem, com o que aconteceu na última vez.
+pub fn bloco_scripts_da_task(task: &Task, variaveis: &[String]) -> String {
+    let mut m = format!("## Scripts da task\n\n{}", tipos_deste_pc("nenhum encontrado (escreva em `ps1` no Windows e em `sh` nos outros)"));
+    if variaveis.is_empty() {
+        m.push_str("Nenhuma variável de ambiente configurada: as que o script precisar, o dev preenche antes de rodar.\n");
+    } else {
+        m.push_str(&format!("Variáveis de ambiente que o script recebe quando o dev roda (você não tem os valores): {}.\n", variaveis.iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ")));
+    }
+    if !task.scripts.is_empty() {
+        m.push_str("\nScripts que a task já tem:\n");
+    }
+    for s in &task.scripts {
+        m.push_str(&format!("- [{}] {}: `{}`\n", s.nome, s.titulo, scripts::caminho_relativo(&task.id, scripts_da_task::PASTA, &s.arquivo)));
+        if !s.problema.is_empty() {
+            m.push_str(&format!("  Não roda: {}\n", s.problema));
+        }
+        if let Some(u) = s.ultima.as_ref().filter(|u| !u.ok) {
+            let valores: Vec<String> = u.valores.iter().map(|(n, v)| format!("{n}={v}")).collect();
+            m.push_str(&format!("  Última {}: falhou (código {:?}), com {}. Final da saída:\n\n```text\n{}\n```\n", if u.simulacao { "simulação" } else { "execução" }, u.codigo_saida, if valores.is_empty() { "nenhum argumento".to_string() } else { valores.join(", ") }, u.saida.trim()));
+        }
+    }
+    m.push('\n');
     m
 }
 
@@ -419,7 +498,7 @@ mod testes {
         });
         let s = spec::analisar("");
         let config = ConfigProjeto::default();
-        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "" };
+        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "" };
         let m = mensagem(Acao::CorrigirRevisao, &ctx);
         assert!(m.contains("problema R1-01"));
         assert!(m.contains("a.rs:3"));
@@ -438,7 +517,7 @@ mod testes {
         task.perguntas[1].situacao = SituacaoPergunta::Delegada;
         let s = spec::analisar("");
         let config = ConfigProjeto::default();
-        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "" };
+        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "" };
         for acao in [Acao::Perguntar, Acao::Especificar, Acao::Planejar, Acao::Implementar, Acao::Revisar, Acao::Qa] {
             let m = mensagem(acao, &ctx);
             assert!(m.contains("[Q1] (nova: ajuste o que ela muda no que já foi feito) Quem aprova? → Só o admin"), "{acao:?}: {m}");
@@ -463,7 +542,7 @@ mod testes {
         let config = ConfigProjeto::default();
         let nomes = vec!["BASE_URL".to_string(), "SENHA_QA".to_string()];
         let dados = vec![".memoria/dados/pedido.json".to_string()];
-        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &nomes, dados: &dados, projetos: "", regras_de_negocio: "", qa_rodando: "" };
+        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &nomes, dados: &dados, projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "" };
         let m = mensagem(Acao::Qa, &ctx);
         assert!(m.contains("`$SENHA_QA`"));
         assert!(m.contains(".memoria/dados/pedido.json"));

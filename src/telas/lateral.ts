@@ -16,6 +16,7 @@ import { avisoDeVersao, versaoDoApp } from "../componentes/atualizacao.js";
 import { abrirCelular } from "../componentes/celular.js";
 import { abrirOnboard } from "../componentes/onboard.js";
 import { abrirWidgets } from "../componentes/widgets.js";
+import { abrirListaDeWorkspaces } from "../componentes/workspaces.js";
 import { icone, type NomeIcone } from "../componentes/icones.js";
 import { type Filho, h, trocar } from "../dom.js";
 import { definir, estado, noWorkspace, type Tela } from "../estado.js";
@@ -63,6 +64,7 @@ function semProjeto(): Filho {
     { class: "lateral-grupo" },
     item("inicio", t("Início"), estado.tela === "inicio", () => irPara("inicio")),
     item("pasta", t("Abrir projeto…"), false, escolherProjeto),
+    item("camadas", t("Abrir workspace…"), false, abrirListaDeWorkspaces),
   );
 }
 

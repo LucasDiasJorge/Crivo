@@ -57,7 +57,12 @@ mod relatorio;
 mod remoto;
 mod rodando;
 mod saidas;
+mod scripts;
+mod sincronizar;
+mod scripts_da_task;
+mod scripts_qa;
 mod spec;
+mod usuario;
 mod verificacao;
 mod widgets;
 mod workspace;
@@ -146,6 +151,7 @@ fn main() {
             comandos::abrir_arquivo,
             comandos::criar_task,
             comandos::abrir_task,
+            comandos::apagar_task,
             comandos::salvar_spec,
             comandos::aprovar_plano,
             comandos::avancar,
@@ -172,6 +178,10 @@ fn main() {
             comandos::executar,
             comandos::parar_execucao,
             comandos::rodar_verificacao,
+            comandos::rodar_scripts_qa,
+            comandos::rodar_script,
+            comandos::atualizar_com_a_principal,
+            comandos::apagar_script,
             comandos::aplicar_proposta,
             comandos::descartar_proposta,
             comandos::decidir_achado,
@@ -223,6 +233,7 @@ fn main() {
             comandos::ler_aparencia,
             comandos::definir_aparencia,
             comandos::versao_app,
+            comandos::nome_usuario,
             comandos::verificar_atualizacao,
             comandos::abrir_pagina_da_versao,
             comandos::instalar_atualizacao,

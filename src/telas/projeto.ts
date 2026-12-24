@@ -9,10 +9,13 @@ import {
   abrirArquivo,
   abrirProjeto,
   abrirTask,
+  apagarTask,
   novaTask,
   prepararProjeto,
 } from "../acoes.js";
+import { botaoAtualizar } from "../componentes/atualizar-git.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
+import { icone } from "../componentes/icones.js";
 import { cartaoProjetosDoWorkspace, cartaoTasksDosProjetos } from "../componentes/workspaces.js";
 import { custo, dataCurta, h } from "../dom.js";
 import { estado, rotuloDoEscopo } from "../estado.js";
@@ -44,6 +47,7 @@ export function desenharProjeto(): HTMLElement {
             ? h("span", null, t("branch {branch}", { branch: p.branch }))
             : h("span", null, t("fora do Git")),
         h("span", null, t("{decisoes} decisão(ões) registrada(s)", { decisoes: p.decisoes })),
+        w ? null : botaoAtualizar(),
       ),
     ),
     p.memoria_no_git.length ? cartaoMemoriaNoGit(p) : null,
@@ -73,7 +77,7 @@ export function desenharProjeto(): HTMLElement {
 /**
  * Aviso: a .memoria deve ficar fora do Git, mas há arquivos dela já commitados
  * (de antes do .memoria/.gitignore). O .gitignore não tira o que o Git já
- * rastreia, e o app não escreve no Git (só lê): quem roda o comando é você.
+ * rastreia, e isso o app não faz por você: quem roda o comando é você.
  */
 function cartaoMemoriaNoGit(p: ResumoProjeto): HTMLElement {
   const comando = t("git rm -r --cached .memoria");
@@ -198,6 +202,17 @@ function cartaoTasks(p: ResumoProjeto): HTMLElement {
                     onclick: () => abrirTask(item.id),
                   },
                   t("Abrir"),
+                ),
+                h(
+                  "button",
+                  {
+                    class: "botao fantasma pequeno excluir",
+                    title: estado.executando ? t("Espere a execução terminar para excluir") : t("Excluir a task"),
+                    "aria-label": t("Excluir a task {titulo}", { titulo: item.titulo }),
+                    disabled: estado.executando !== null,
+                    onclick: () => void apagarTask(item),
+                  },
+                  icone("lixeira", 16),
                 ),
               ),
             ),

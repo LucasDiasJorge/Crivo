@@ -72,6 +72,9 @@ pub fn membros(principal: &Path, task: &Task) -> Vec<Membro> {
         }
         lista.push(Membro { nome: nome_da_pasta(&pasta), pasta, papel: p.papel.clone(), principal: false, so_memoria: false, config });
     }
+    if lista[0].so_memoria {
+        lista[0].config = workspace::com_a_dos_projetos(lista[0].config.clone(), lista[1..].iter().map(|m| m.pasta.as_path()));
+    }
     lista
 }
 

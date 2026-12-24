@@ -34,6 +34,8 @@ pub enum Tema {
     Quente,
     /// Só preto, branco e cinzas. Nenhuma cor.
     PretoBranco,
+    /// O Preto e branco com verde, amarelo e vermelho, só nos estados.
+    MinimoPlus,
     /// Janela translúcida do Windows 11, no estilo Fluent.
     Vidro,
     /// Cinzas frios e índigo, títulos sem serifa.
@@ -159,6 +161,8 @@ mod testes {
     #[test]
     fn script_inicial_e_javascript_com_o_json() {
         let a = Aparencia { tema: Tema::PretoBranco, modo: Modo::Claro, efeito: Efeito::Mica, ..Default::default() };
+        // O nome vai para o `data-tema` do CSS.
+        assert_eq!(serde_json::to_string(&Tema::MinimoPlus).unwrap(), r#""minimo_plus""#);
         assert_eq!(script_inicial(&a), r#"window.__APARENCIA__ = {"tema":"preto_branco","modo":"claro","efeito":"mica","idioma":"pt"};"#);
     }
 

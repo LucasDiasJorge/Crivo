@@ -167,6 +167,31 @@
   font-size: 20px;
 }
 
+/* A marca é um botão: leva ao Início. */
+.marca-botao {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: calc(-1 * var(--e2));
+  padding: 2px var(--e2);
+  border: none;
+  border-radius: var(--raio-m);
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: background var(--transicao);
+}
+
+.marca-botao:hover {
+  background: var(--superficie-3);
+}
+
+.marca-botao:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
+}
+
 .marca small {
   font-family: var(--fonte);
   font-size: var(--tamanho-pp);
@@ -507,6 +532,7 @@
 .meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--e2) var(--e4);
   color: var(--texto-3);
   font-size: var(--tamanho-p);

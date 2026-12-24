@@ -16,6 +16,7 @@
 //!   `await` espera sem ocupar o runtime;
 //! - `parar_execucao`: comum e síncrono, porque usa o estado global (`State`).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -35,6 +36,7 @@ use crate::projeto::{self, ResumoProjeto};
 use crate::prompts::Acao;
 use crate::regra;
 use crate::remoto::{self, Diario, Remoto, SituacaoRemoto};
+use crate::sincronizar::{self, ProjetoAtualizado};
 use crate::workspace::{self, ItemWorkspace};
 
 /// Evento emitido a cada passo de uma execução (o front escuta em `execucao.ts`).
@@ -185,6 +187,21 @@ pub fn abrir_task(pasta: String, task_id: String) -> Resultado<VisaoTask> {
     fluxo::abrir_task(&armazem::validar_projeto(&pasta)?, &task_id)
 }
 
+/// Exclui uma task. Só com nada rodando: um agente no meio gravaria a task de volta.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn apagar_task(app: AppHandle, pasta: String, task_id: String) -> Resultado<()> {
+    apagar_task_reservando(&app, &armazem::validar_projeto(&pasta)?, &task_id)
+}
+
+pub fn apagar_task_reservando(app: &AppHandle, projeto: &Path, task_id: &str) -> Resultado<()> {
+    let processos = app.state::<ProcessoAtual>();
+    let _reserva = processos.reservar("excluindo uma task")?;
+    fluxo::apagar_task(projeto, task_id)?;
+    // O item do Jira ou do GitHub de onde ela veio volta a ficar livre na Entrada.
+    app.state::<crate::entrada::Entrada>().atualizar_agora();
+    Ok(())
+}
+
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn salvar_spec(pasta: String, task_id: String, texto: String) -> Resultado<VisaoTask> {
     fluxo::salvar_spec(&armazem::validar_projeto(&pasta)?, &task_id, &texto)
@@ -301,6 +318,77 @@ pub fn verificar_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, orig
     comecar(app, "Verificação", task_id, origem);
     let resultado = fluxo::rodar_verificacao(projeto, task_id, |pid| reserva.definir_pid(pid));
     terminar(app, task_id, origem, &resultado);
+    resultado
+}
+
+/// Roda de novo os scripts do último QA (sem IA).
+#[tauri::command(rename_all = "snake_case")]
+pub async fn rodar_scripts_qa(app: AppHandle, pasta: String, task_id: String) -> Resultado<VisaoTask> {
+    let projeto = armazem::validar_projeto(&pasta)?;
+    tauri::async_runtime::spawn_blocking(move || scripts_bloqueando(&app, &projeto, &task_id, "pc"))
+        .await
+        .map_err(|e| regra!("Os scripts do QA falharam: {e}"))?
+}
+
+/// Igual a `executar_bloqueando`, para os scripts do QA.
+pub fn scripts_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, origem: &str) -> Resultado<VisaoTask> {
+    let processos = app.state::<ProcessoAtual>();
+    let reserva = processos.reservar("scripts do QA")?;
+    comecar(app, "Scripts do QA", task_id, origem);
+    let resultado = fluxo::rodar_scripts_qa(projeto, task_id, |pid| reserva.definir_pid(pid), || reserva.cancelado(), |linha| {
+        app.state::<Diario>().linha(&linha);
+        let _ = app.emit(EVENTO_PROGRESSO, Progresso { linha });
+    });
+    terminar(app, task_id, origem, &resultado);
+    resultado
+}
+
+/// Roda (ou simula) um script que você pediu no fim da task.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn rodar_script(app: AppHandle, pasta: String, task_id: String, nome: String, valores: BTreeMap<String, String>, simular: bool) -> Resultado<VisaoTask> {
+    let projeto = armazem::validar_projeto(&pasta)?;
+    tauri::async_runtime::spawn_blocking(move || script_bloqueando(&app, &projeto, &task_id, &nome, &valores, simular, "pc"))
+        .await
+        .map_err(|e| regra!("O script falhou: {e}"))?
+}
+
+/// Igual a `executar_bloqueando`, para um script da task.
+pub fn script_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, nome: &str, valores: &BTreeMap<String, String>, simular: bool, origem: &str) -> Resultado<VisaoTask> {
+    let processos = app.state::<ProcessoAtual>();
+    let reserva = processos.reservar("script da task")?;
+    comecar(app, "Script da task", task_id, origem);
+    let resultado = fluxo::rodar_script(projeto, task_id, nome, valores, simular, |pid| reserva.definir_pid(pid), || reserva.cancelado(), |linha| {
+        app.state::<Diario>().linha(&linha);
+        let _ = app.emit(EVENTO_PROGRESSO, Progresso { linha });
+    });
+    terminar(app, task_id, origem, &resultado);
+    resultado
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn apagar_script(pasta: String, task_id: String, nome: String) -> Resultado<VisaoTask> {
+    fluxo::apagar_script(&armazem::validar_projeto(&pasta)?, &task_id, &nome)
+}
+
+/// Traz a branch principal do remoto para o projeto (ou para todos os do workspace).
+#[tauri::command(rename_all = "snake_case")]
+pub async fn atualizar_com_a_principal(app: AppHandle, pasta: String) -> Resultado<Vec<ProjetoAtualizado>> {
+    let projeto = armazem::validar_projeto(&pasta)?;
+    tauri::async_runtime::spawn_blocking(move || sincronizar_bloqueando(&app, &projeto, "pc"))
+        .await
+        .map_err(|e| regra!("A atualização falhou: {e}"))?
+}
+
+/// Ocupa a mesma vaga dos agentes: o código não muda embaixo de quem está trabalhando nele.
+pub fn sincronizar_bloqueando(app: &AppHandle, projeto: &Path, origem: &str) -> Resultado<Vec<ProjetoAtualizado>> {
+    let processos = app.state::<ProcessoAtual>();
+    let reserva = processos.reservar("atualização com a branch principal")?;
+    comecar(app, "Atualização com a branch principal", "", origem);
+    let resultado = sincronizar::atualizar(projeto, |pid| reserva.definir_pid(pid), || reserva.cancelado(), |linha| {
+        app.state::<Diario>().linha(&linha);
+        let _ = app.emit(EVENTO_PROGRESSO, Progresso { linha });
+    });
+    terminar(app, "", origem, &resultado);
     resultado
 }
 
@@ -572,7 +660,7 @@ pub fn criar_task_de_item(app: AppHandle, pasta: String, item: crate::integracoe
 /// sugeridos de cada uma e se estão instaladas nesta máquina.
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn listar_ferramentas(pasta: String) -> Resultado<Vec<crate::ferramentas::InfoFerramenta>> {
-    let config = armazem::ler_config(&armazem::validar_projeto(&pasta)?);
+    let config = crate::workspace::config_em_vigor(&armazem::validar_projeto(&pasta)?);
     Ok(crate::ferramentas::catalogo(&config.executavel_claude, &config.executavel_copilot))
 }
 
@@ -773,6 +861,12 @@ pub fn aparelhos_esquecer(app: AppHandle, id: String) -> Resultado<Vec<crate::ap
 #[tauri::command(async)]
 pub fn versao_app() -> &'static str {
     env!("CARGO_PKG_VERSION")
+}
+
+/// O primeiro nome de quem usa o PC, para a saudação do Início (`None` se não der para saber).
+#[tauri::command(async)]
+pub fn nome_usuario() -> Option<String> {
+    crate::usuario::nome()
 }
 
 /// Há uma release mais nova que este app?

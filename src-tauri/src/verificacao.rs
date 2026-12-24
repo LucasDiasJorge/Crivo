@@ -3,14 +3,14 @@
 //! É o gate da etapa Implementar: prova local, sem IA e sem custo, de que o
 //! código compila e os testes passam.
 
-use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::time::Instant;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use crate::erro::Resultado;
 use crate::modelo::{agora, Verificacao};
-use crate::processo::{ler_tudo, sem_janela};
+use crate::processo::{ler_tudo, matar_arvore, sem_janela};
 use crate::regra;
 
 /// Quantos caracteres do fim da saída guardamos (o erro costuma estar no fim).
@@ -32,30 +32,53 @@ pub fn rodar(pasta: &Path, comando: &str, ambiente: &[(String, String)], ao_inic
         c.args(["-c", comando]);
         c
     };
-    cmd.current_dir(pasta).envs(ambiente.iter().map(|(k, v)| (k.as_str(), v.as_str()))).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.current_dir(pasta).envs(ambiente.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    rodar_processo(cmd, comando, None, ao_iniciar)
+}
 
+/// Roda um processo até o fim e junta a saída. `nome`: como ele aparece para o dev.
+/// `limite`: passou disso, é encerrado (fica sem código de saída, e a saída diz por quê).
+pub fn rodar_processo(mut cmd: Command, nome: &str, limite: Option<Duration>, ao_iniciar: impl FnOnce(u32)) -> Resultado<Verificacao> {
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let inicio = Instant::now();
-    let mut filho = sem_janela(&mut cmd).spawn().map_err(|e| regra!("Não consegui rodar `{comando}`: {e}"))?;
+    let mut filho = sem_janela(&mut cmd).spawn().map_err(|e| regra!("Não consegui rodar `{nome}`: {e}"))?;
     ao_iniciar(filho.id());
 
     // Lê stdout e stderr em paralelo (mesmo motivo de claude.rs: não travar).
-    let err = filho.stderr.take();
-    let leitor_erro = std::thread::spawn(move || err.map(ler_tudo).unwrap_or_default());
-    let mut saida = String::new();
-    if let Some(mut out) = filho.stdout.take() {
-        // Saída que não é UTF-8 válido não deve derrubar a verificação.
-        let mut bytes = Vec::new();
-        out.read_to_end(&mut bytes)?;
-        saida = String::from_utf8_lossy(&bytes).into_owned();
+    let leitor = |fluxo: Option<Box<dyn std::io::Read + Send>>| {
+        let (manda, recebe) = mpsc::channel();
+        std::thread::spawn(move || manda.send(fluxo.map(ler_tudo).unwrap_or_default()));
+        recebe
+    };
+    let saida = leitor(filho.stdout.take().map(|s| Box::new(s) as _));
+    let erros = leitor(filho.stderr.take().map(|s| Box::new(s) as _));
+
+    let mut estourou = false;
+    if let Some(limite) = limite {
+        while filho.try_wait()?.is_none() {
+            if inicio.elapsed() > limite {
+                estourou = true;
+                matar_arvore(filho.id());
+                let _ = filho.kill();
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
     let status = filho.wait()?;
-    let erros = leitor_erro.join().unwrap_or_default();
+    // Encerrado à força, algo que ele abriu pode seguir vivo e segurar a saída:
+    // não espera por ela para sempre.
+    let receber = |r: mpsc::Receiver<String>| if estourou { r.recv_timeout(Duration::from_secs(2)).unwrap_or_default() } else { r.recv().unwrap_or_default() };
+    let (saida, erros) = (receber(saida), receber(erros));
 
-    let tudo = if erros.trim().is_empty() { saida } else { format!("{saida}\n{erros}") };
+    let mut tudo = if erros.trim().is_empty() { saida } else { format!("{saida}\n{erros}") };
+    if estourou {
+        tudo.push_str(&format!("\nPassou do limite de {} s e foi encerrado.", limite.unwrap_or_default().as_secs()));
+    }
     Ok(Verificacao {
-        comando: comando.to_string(),
-        ok: status.success(),
-        codigo_saida: status.code(),
+        comando: nome.to_string(),
+        ok: status.success() && !estourou,
+        codigo_saida: if estourou { None } else { status.code() },
         saida: final_do_texto(&tudo, MAX_SAIDA),
         em: agora(),
         duracao_ms: inicio.elapsed().as_millis() as u64,
@@ -63,7 +86,7 @@ pub fn rodar(pasta: &Path, comando: &str, ambiente: &[(String, String)], ao_inic
 }
 
 /// Os últimos `max` caracteres.
-fn final_do_texto(texto: &str, max: usize) -> String {
+pub fn final_do_texto(texto: &str, max: usize) -> String {
     let n = texto.chars().count();
     if n <= max {
         return texto.trim().to_string();
@@ -91,6 +114,16 @@ mod testes {
     fn erro_que_nao_e_utf8_aparece_na_saida() {
         let falha = rodar(Path::new("."), r"printf 'n\343o achei\nteste quebrou\n' >&2; exit 1", &[], |_| {}).unwrap();
         assert!(falha.saida.contains("n\u{FFFD}o achei\nteste quebrou"), "{}", falha.saida);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn processo_que_passa_do_limite_e_encerrado() {
+        let mut cmd = Command::new("sh");
+        cmd.args(["-c", "echo comecou; sleep 30"]);
+        let v = rodar_processo(cmd, "lento", Some(Duration::from_millis(300)), |_| {}).unwrap();
+        assert!(!v.ok && v.codigo_saida.is_none() && v.duracao_ms < 10_000);
+        assert!(v.saida.contains("foi encerrado"), "{}", v.saida);
     }
 
     #[test]

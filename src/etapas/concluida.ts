@@ -1,6 +1,6 @@
 /**
- * Etapa 6 · Concluída: o resumo da entrega (evidências, revisão, custo) e o
- * único lugar onde a memória do projeto pode crescer, se você pedir.
+ * Etapa 6 · Concluída: o resumo da entrega (evidências, revisão, custo), os scripts
+ * que você pedir para rodar junto dela (componentes/scripts.ts) e o único lugar onde a memória do projeto pode crescer, se você pedir.
  */
 
 import { executarAcao, gravarMemoria } from "../acoes.js";
@@ -9,6 +9,7 @@ import { cartaoHistoricoCompleto, nomeDaAcao } from "../componentes/historico.js
 import { estado, noWorkspace } from "../estado.js";
 import type { DestinoMemoria, ItemMemoria, TipoMemoria, VisaoTask } from "../tipos.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
+import { cartaoScripts } from "../componentes/scripts.js";
 import { tabelaEvidencias } from "./qa.js";
 import { numero as formatarNumero, t } from "../i18n.js";
 
@@ -45,6 +46,7 @@ export function desenharConcluida(v: VisaoTask): HTMLElement {
         numero(duracao(tempoIa), t("de IA em {length} execução(ões)", { length: item.execucoes.length })),
       ),
     ),
+    cartaoScripts(v),
     ultimoQa ? tabelaEvidencias(v) : null,
     cartaoSpecLeitura(v),
     cartaoMemoria(v),

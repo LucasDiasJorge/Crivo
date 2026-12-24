@@ -21,7 +21,7 @@ import { ETAPAS, indiceEtapa, NOME_SEVERIDADE } from "../../../src/tipos.js";
 import { pc } from "../api.js";
 import { definir, estado, pasta } from "../estado.js";
 import { acompanhar } from "../progresso.js";
-import { numero, t } from "../../../src/i18n.js";
+import { numero, t, traduzir } from "../../../src/i18n.js";
 
 /** O agente de cada etapa: a ação e o texto do botão. */
 const ACAO_DA_ETAPA: Record<VisaoTask["task"]["etapa"], [Acao, string]> = {
@@ -154,6 +154,15 @@ async function verificar(): Promise<void> {
   const id = estado.visao!.task.id;
   try {
     await acompanhar(t("Verificação"), () => pc.rodarVerificacao(pasta(), id), recarregar);
+  } catch (erro) {
+    avisarErro(erro);
+  }
+}
+
+async function rodarScripts(): Promise<void> {
+  const id = estado.visao!.task.id;
+  try {
+    await acompanhar(t("Rodando os scripts do QA"), () => pc.rodarScriptsQa(pasta(), id), recarregar);
   } catch (erro) {
     avisarErro(erro);
   }
@@ -424,9 +433,10 @@ function cartaoQa(v: VisaoTask): HTMLElement {
               : h("span", { class: `selo ${status[x.status][0]}` }, status[x.status][1]),
         ),
         h("p", { class: "pequeno-texto" }, x.criterio),
-        h("p", { class: "pequeno-texto mono" }, x.como),
-        h("p", { class: "pequeno-texto mono" }, x.evidencia),
-        x.observacao ? h("p", { class: "pequeno-texto" }, x.observacao) : null,
+        h("p", { class: x.script ? "pequeno-texto" : "pequeno-texto mono" }, x.como),
+        x.script ? h("p", { class: "pequeno-texto mono" }, x.script) : null,
+        h("p", { class: "pequeno-texto mono evidencia" }, x.evidencia),
+        x.observacao ? h("p", { class: "pequeno-texto" }, traduzir(x.observacao)) : null,
         x.ajuste !== "nenhum" ? h("p", { class: "pequeno-texto" }, t("Você: {nota_ajuste}", { nota_ajuste: x.nota_ajuste })) : null,
         x.status === "passou"
           ? null
@@ -445,6 +455,7 @@ function cartaoQa(v: VisaoTask): HTMLElement {
               ),
       ),
     ),
+    r.resultados.some((x) => x.script) ? h("button", { class: "botao secundario largo", disabled: estado.acompanhando, onclick: rodarScripts }, t("Rodar os scripts de novo")) : null,
     falhas ? h("button", { class: "botao primario largo", disabled: estado.acompanhando, onclick: () => rodar("corrigir_qa", t("Corrigindo os critérios")) }, t("Corrigir {falhas} critério(s)", { falhas })) : null,
     falhas ? h("button", { class: "botao secundario largo", disabled: estado.acompanhando, onclick: () => rodar("retestar_qa", t("Testando de novo o que faltava")) }, falhas === 1 ? t("Testar de novo só esse") : t("Testar de novo só esses {falhas}", { falhas })) : null,
   );

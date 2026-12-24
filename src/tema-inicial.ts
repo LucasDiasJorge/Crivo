@@ -15,7 +15,7 @@
  */
 
 /** Espelho do enum `Tema` do Rust. */
-type TemaApp = "quente" | "preto_branco" | "vidro" | "grafite" | "floresta" | "aurora";
+type TemaApp = "quente" | "preto_branco" | "minimo_plus" | "vidro" | "grafite" | "floresta" | "aurora";
 /** Espelho do enum `Modo` do Rust. */
 type ModoApp = "sistema" | "claro" | "escuro";
 /** Espelho do enum `Efeito` do Rust. */

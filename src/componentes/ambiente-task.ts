@@ -13,29 +13,31 @@ import { avisar, avisarErro } from "./avisos.js";
 import { perguntar } from "./dialogo.js";
 import { t } from "../i18n.js";
 
+/** Edita as variáveis só desta task. `faltam`: nomes que já entram na lista, para preencher. */
+export async function editarVariaveisDaTask(v: VisaoTask, faltam: string[] = []): Promise<void> {
+  const id = v.task.id;
+  try {
+    const atual = await api.lerAmbiente(pastaAtual(), id);
+    const texto = await perguntar({
+      titulo: t("Variáveis desta task"),
+      texto: t("Valem por cima do comum.env{v}. Ficam em .memoria/ambiente/{id}.env, fora do Git.", { v: atual.herdadas.length ? t(" (que já tem: {v})", { v: atual.herdadas.join(", ") }) : "", id }),
+      campo: t("NOME=valor, uma por linha"),
+      valorInicial: [atual.texto.trimEnd(), ...faltam.map((n) => `${n}=`)].filter(Boolean).join("\n"),
+      multilinha: true,
+      opcional: true,
+      confirmar: t("Salvar"),
+    });
+    if (texto === null) return;
+    const salvo = await api.salvarAmbiente(pastaAtual(), id, texto);
+    avisar(salvo.erros.length ? t("Salvo, com {length} linha(s) ignorada(s).", { length: salvo.erros.length }) : t("Variáveis da task salvas."));
+    await abrirTask(id);
+  } catch (erro) {
+    avisarErro(erro);
+  }
+}
+
 export function cartaoAmbienteTask(v: VisaoTask): HTMLElement {
   const id = v.task.id;
-
-  const editarDaTask = async () => {
-    try {
-      const atual = await api.lerAmbiente(pastaAtual(), id);
-      const texto = await perguntar({
-        titulo: t("Variáveis desta task"),
-        texto: t("Valem por cima do comum.env{v}. Ficam em .memoria/ambiente/{id}.env, fora do Git.", { v: atual.herdadas.length ? t(" (que já tem: {v})", { v: atual.herdadas.join(", ") }) : "", id }),
-        campo: t("NOME=valor, uma por linha"),
-        valorInicial: atual.texto,
-        multilinha: true,
-        opcional: true,
-        confirmar: t("Salvar"),
-      });
-      if (texto === null) return;
-      const salvo = await api.salvarAmbiente(pastaAtual(), id, texto);
-      avisar(salvo.erros.length ? t("Salvo, com {length} linha(s) ignorada(s).", { length: salvo.erros.length }) : t("Variáveis da task salvas."));
-      await abrirTask(id);
-    } catch (erro) {
-      avisarErro(erro);
-    }
-  };
 
   const abrirPasta = async () => {
     try {
@@ -70,7 +72,7 @@ export function cartaoAmbienteTask(v: VisaoTask): HTMLElement {
     h(
       "div",
       { class: "botoes" },
-      h("button", { class: "botao fantasma pequeno", onclick: editarDaTask }, t("Variáveis desta task…")),
+      h("button", { class: "botao fantasma pequeno", onclick: () => editarVariaveisDaTask(v) }, t("Variáveis desta task…")),
       h("button", { class: "botao fantasma pequeno", onclick: abrirPasta }, t("Dados da task")),
       h("button", { class: "botao fantasma pequeno", onclick: () => irPara("ambiente") }, t("Comum")),
     ),

@@ -340,11 +340,66 @@ export function cartaoEntrada(): HTMLElement {
     ...v.erros.map((e) =>
       h("p", { class: "pequeno-texto", style: "color:var(--erro)" }, traduzir(e)),
     ),
-    v.itens.length
-      ? h("ul", { class: "lista" }, v.itens.map(itemDaEntrada))
-      : h("p", { class: "vazio" }, t("Nada na Entrada.")),
+    ...(v.itens.length ? comPesquisa(v) : [h("p", { class: "vazio" }, t("Nada na Entrada."))]),
   );
   return cartao;
+}
+
+/** O que está escrito na pesquisa da Entrada, e de que projeto. (Só da tela.) */
+let pesquisa = { pasta: "", texto: "" };
+
+const semAcento = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** O item tem todas as palavras da pesquisa, em qualquer ordem e em qualquer campo à vista? */
+function combina(i: ItemDaEntrada, texto: string): boolean {
+  const alvo = semAcento([i.origem, i.chave, i.titulo, i.estado, i.tipo, i.responsavel, ...i.etiquetas].join(" "));
+  return semAcento(texto).split(/\s+/).every((palavra) => alvo.includes(palavra));
+}
+
+/** O campo de pesquisa e a lista. Digitar troca só a lista. */
+function comPesquisa(v: VisaoEntrada): HTMLElement[] {
+  if (pesquisa.pasta !== v.pasta) pesquisa = { pasta: v.pasta, texto: "" };
+  const lista = h("div");
+  const conta = h("span", { class: "pequeno-texto", role: "status" });
+  const filtrar = () => {
+    const itens = v.itens.filter((i) => combina(i, pesquisa.texto));
+    conta.textContent = pesquisa.texto.trim() ? t("{v} de {total}", { v: itens.length, total: v.itens.length }) : "";
+    trocar(
+      lista,
+      itens.length
+        ? h("ul", { class: "lista" }, itens.map(itemDaEntrada))
+        : h("p", { class: "vazio" }, t("Nada encontrado. A Entrada traz até 50 itens de cada fonte: para trazer outros, mude a JQL ou o filtro em Jira e GitHub.")),
+    );
+  };
+  const campo = h("input", {
+    type: "search",
+    id: "pesquisa-entrada",
+    value: pesquisa.texto,
+    placeholder: t("Pesquisar por chave, título, status, responsável…"),
+    "aria-label": t("Pesquisar na Entrada"),
+    spellcheck: "false",
+    oninput: () => {
+      pesquisa.texto = campo.value;
+      filtrar();
+    },
+    onkeydown: (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !campo.value) return;
+      e.preventDefault();
+      campo.value = pesquisa.texto = "";
+      filtrar();
+    },
+  });
+  filtrar();
+  // A Entrada se atualiza sozinha e troca o cartão: quem está digitando não perde o cursor.
+  const antigo = document.activeElement;
+  if (antigo instanceof HTMLInputElement && antigo.id === campo.id) {
+    const { selectionStart, selectionEnd } = antigo;
+    queueMicrotask(() => {
+      campo.focus({ preventScroll: true });
+      campo.setSelectionRange(selectionStart, selectionEnd);
+    });
+  }
+  return [h("div", { class: "pesquisa-entrada" }, campo, conta), lista];
 }
 
 function itemDaEntrada(i: ItemDaEntrada): HTMLElement {

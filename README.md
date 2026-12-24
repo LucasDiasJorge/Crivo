@@ -1,6 +1,6 @@
 # Crivo
 
-App de mesa para **padronizar entregas** com IA: spec primeiro (SDD), um **gate de qualidade** em cada etapa, um **QA** que testa cada critério de aceite e devolve a **tabela de evidências**, e um **code review** que lê o diff contra as regras e as decisões do seu projeto.
+App de mesa para **padronizar entregas** com IA: spec primeiro (SDD), um **gate de qualidade** em cada etapa, um **QA** que escreve um script de teste determinístico para cada critério de aceite, com a **tabela de evidências** no fim, e um **code review** que lê o diff contra as regras e as decisões do seu projeto.
 
 Ele foi feito para resolver, de propósito, três problemas comuns de quem desenvolve com IA:
 
@@ -22,8 +22,8 @@ Na [última release](https://github.com/LucasDiasJorge/crivo/releases/latest):
 
 | Arquivo | Para | Observação |
 |---|---|---|
-| `Crivo_1.1.5_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
-| `Crivo_1.1.5_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
+| `Crivo_1.2.0_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
+| `Crivo_1.2.0_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
 
 No Windows, o Crivo **avisa quando sai uma versão nova**, no pé da barra lateral. **Atualizar** baixa o instalador da release, confere o hash com o `SHA256SUMS.txt`, fecha o app e abre a instalação; **Ver o que mudou** abre a página da release. Ele confere ao abrir e a cada hora, consultando a API pública do GitHub; clicar no **número da versão**, no mesmo pé, à direita, confere na hora e mostra o erro, se houver. O aviso vale para quem instalou uma versão que já o tem, e o app do Android não o mostra.
 
@@ -91,11 +91,13 @@ Em qualquer etapa, uma [pergunta de agente](#perguntas-sobre-o-escopo) sem respo
 
 Pular um gate é possível, com **justificativa escrita**, que fica no histórico da task.
 
-**Navegar sem perder o lugar.** A barra de título tem **‹ ›** (voltar e avançar, como num navegador; também `Alt+←`/`Alt+→` e os botões laterais do mouse). E as etapas da barra são clicáveis:
+**Navegar sem perder o lugar.** A barra de título tem **‹ ›** (voltar e avançar, como num navegador; também `Alt+←`/`Alt+→` e os botões laterais do mouse), e clicar em **Crivo**, no canto, leva ao Início. E as etapas da barra são clicáveis:
 - uma etapa **passada** abre só para ler (o gate e o painel dela, com os campos travados) e oferece **Trazer a task de volta para…**, que pula direto para ela (fica uma linha no histórico);
 - a etapa **seguinte** avança (com o gate, como o botão do rodapé).
 
-**Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores).
+**Excluir uma task.** Na Visão geral, a lixeira ao lado dela apaga, depois de confirmar e sem volta, a pasta da task (spec, histórico, evidências, scripts, dados) e as variáveis de ambiente só dela. O código, as decisões e os aprendizados já gravados ficam. Se ela nasceu de um item do Jira ou do GitHub, ele volta a ficar livre na Entrada. Com uma execução em andamento, é preciso esperar.
+
+**Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores); no QA, [os scripts](#os-scripts-do-qa) bastam.
 
 ## Perguntas sobre o escopo
 
@@ -137,7 +139,35 @@ Há também **Aceitar os N sem decisão**, para aceitar de uma vez os que sobrar
 - **Adiar…**, que vira pendência;
 - **Desfazer**.
 
-Depois, **Corrigir N critérios com o Desenvolvedor** ou **Testar de novo só esses N**. Nessa nova rodada, o QA testa só o que faltava, e os que já tinham passado mantêm a prova da rodada anterior.
+Depois, **Corrigir N critérios com o Desenvolvedor** ou **Testar de novo só esses N**. Nessa nova rodada, o QA testa só o que faltava. Os que já tinham passado rodam de novo pelo script (a correção pode ter quebrado algum) ou, sem script, mantêm a prova da rodada anterior.
+
+## Os scripts do QA
+
+O QA escreve **um script de teste por critério de aceite**, e quem roda e decide é o app:
+
+- **O resultado é o código de saída**, e não a opinião da IA: 0 passou, 1 falhou, outro = não deu para testar. A evidência da tabela é o que o script imprimiu.
+- **Cada script roda duas vezes**, no mesmo ambiente (fuso UTC, por exemplo). Se os resultados forem diferentes, ele é instável e o critério volta como "não testado".
+- **Rodar os scripts de novo** cria uma rodada nova sem IA e sem custo. É o que fazer depois de uma correção: o mesmo script que falhou tem que passar, e a tabela diz isso ("falhou na rodada 1 e agora passa").
+- **O Desenvolvedor recebe o comando do script que reprovou**, para ver a falha antes de corrigir.
+- **O QA continua sem editar arquivos.** O script vem na resposta, e o app o grava em `.memoria/tasks/<id>/testes/` (`ca-01.mjs`, `ca-02.py`…), fora do Git. Na última rodada, o nome do script na tabela abre o arquivo.
+- **Linguagens**: Node (`mjs`), Python, Bash (menos no Windows), PowerShell, PHP e Ruby, conforme o que o PC tiver. Em outra linguagem, o script chama o teste do projeto (ex.: `cargo test nome_do_teste`) e repassa o resultado. O limite é de 5 minutos por execução.
+- **Sem script**, vale a evidência que o QA mandar: é o caso do que ele só confere no navegador. Se o código mudar depois, esse critério precisa do QA de novo.
+
+O código está em `src-tauri/src/scripts_qa.rs`; as regras que o QA segue, em `src-tauri/skills/qa.md`.
+
+## Scripts sob medida (no fim da task)
+
+Na etapa **Concluída**, o cartão **Scripts da task** recebe pedidos como "um insert da configuração desta tela" ou "um script que corrige os pedidos sem data". O **Roteirista** lê o código, escreve o script e declara os argumentos dele; o app monta o formulário, e **só você roda**.
+
+- **Argumentos**: texto, número, sim ou não, ou escolha em uma lista, com padrão e obrigatórios. O app confere os valores antes de rodar e os passa na linha de comando (`--tela=clientes`; em PowerShell, `-tela:clientes`), sem passar por um shell. Os últimos valores ficam no formulário.
+- **Simular** mostra o que o script faria (em banco, o SQL já com os valores, pronto para copiar), sem mudar nada. **Rodar** pede confirmação e avisa se você ainda não simulou com aqueles valores. O respeito à simulação é uma regra da skill, não uma garantia do app: em banco importante, leia o script antes (o nome dele abre o arquivo).
+- **O Roteirista não roda nada**: não tem terminal nem recebe os valores das variáveis. No Claude Code, isso é bloqueado na linha de comando; no Copilot, é uma regra do prompt.
+- **Conexão e senha** vêm de Ambiente e dados. O script declara de quais variáveis precisa, o cartão mostra as que faltam, e o que ele imprime volta mascarado.
+- **O mesmo motor do QA**: as mesmas linguagens, o mesmo ambiente fixo (fuso UTC) e o botão Parar. A diferença: aqui cada clique roda **uma vez**, sem limite de tempo. A skill pede uma transação e que rodar duas vezes dê o mesmo resultado.
+- **Pedir mudança** leva ao Roteirista o script como está (com o que você mexeu à mão) e, se a última vez falhou, a saída dela. A sintaxe é conferida ao gravar; um script quebrado não roda.
+- Ficam em `.memoria/tasks/<id>/scripts/`, fora do Git. Quer versionar um? Copie para o projeto.
+
+O código está em `src-tauri/src/scripts_da_task.rs` (e a parte comum com o QA, em `scripts.rs`); as regras, em `src-tauri/skills/scripts.md`.
 
 ## QA com o projeto rodando
 
@@ -156,14 +186,15 @@ Testado de ponta a ponta (haiku, US$ 0,0044): o app subiu um servidor de exemplo
 | Planejador | Abordagem, arquivos, um teste por critério | Read, Glob, Grep | não | sonnet |
 | Desenvolvedor | Implementa e corrige | Read, Glob, Grep, Edit, Write, Bash | **sim** | sonnet |
 | Revisor | Code review do diff | Read, Glob, Grep | não | opus |
-| QA | Testa os critérios, devolve evidências | Read, Glob, Grep, Bash | não | sonnet |
+| QA | Escreve um script de teste por critério; o app roda | Read, Glob, Grep, Bash | não | sonnet |
 | Arquivista | Propõe decisões e aprendizados (fim da task) | Read, Glob, Grep | não | haiku |
+| Roteirista | Escreve os scripts que você pedir (fim da task); só você roda | Read, Glob, Grep | não | sonnet |
 | Engenheiro de harness | Fora das tasks: prepara o projeto para a IA | Read, Glob, Grep, Bash | não (só propõe) | sonnet |
 | Analista de negócio | Fora das tasks: fluxos e regras de negócio em HTML | Read, Glob, Grep | não | sonnet |
 
 Não há teto de gasto: o app não interrompe uma execução por custo. O custo e os tokens de cada execução continuam visíveis (na task e no histórico).
 
-- Ninguém pode `git commit/push/checkout/reset/stash/...` (bloqueado na linha de comando, não só no prompt). O próprio app só **lê** o Git.
+- Ninguém pode `git commit/push/checkout/reset/stash/...` (bloqueado na linha de comando, não só no prompt). O próprio app só **lê** o Git, com uma exceção que é um clique seu: [Atualizar com a branch principal](#atualizar-com-a-branch-principal).
 - Todos cumprem a [Constituição](#a-constituição) do projeto, e cada um pode ter a [sua própria](#a-constituição-de-cada-agente).
 - **Ferramenta**, modelo e esforço se ajustam por agente, por projeto (**Ajustes do projeto** › **Equipe**). O cartão **A equipe toda** troca a ferramenta (e, se quiser, o modelo e o esforço) de todos de uma vez. Veja [Ferramentas e modelos](#ferramentas-e-modelos).
 - Cada skill (o prompt do papel) pode ser personalizada por projeto: o botão copia a padrão para `.memoria/skills/<nome>.md` e o app passa a usar a sua.
@@ -191,6 +222,7 @@ Traga as tasks de um quadro do Jira e as issues de um repositório do GitHub par
 1. **Ajustes do projeto** › **Jira e GitHub**. Na sua conta: o endereço do Jira, a autenticação (token pessoal no Jira Server/Data Center, ou e-mail + API token no Jira Cloud) e o intervalo de atualização (padrão 60 s, mínimo 15). O **token fica no Gerenciador de Credenciais do Windows**, nunca num arquivo. O GitHub usa o `gh` já logado (`gh auth login`).
 2. No mesmo lugar, as **fontes do projeto** (gravadas no `projeto.json`): o id do quadro e/ou uma JQL, e o `dono/repositorio` com um filtro (`is:open assignee:@me`).
 3. A **Entrada** aparece na Visão do projeto: cada item com a chave, o status, o responsável e as etiquetas, e um selo **novo / mudou** quando alguma coisa mudou desde a última busca. **Criar task** cria a task com o título `CHAVE · título` e a descrição (Jira wiki e ADF viram Markdown) no Contexto da spec. Depois, o botão vira **Abrir task**, e o cabeçalho da task mostra o status atual no Jira/GitHub.
+4. **Pesquisar na Entrada**: o campo no topo dela filtra enquanto você digita, por chave, título, status, tipo, responsável, etiqueta ou origem, em qualquer ordem e sem ligar para acentos (`Esc` limpa). A pesquisa é nos itens que já chegaram, até 50 de cada fonte; para trazer outros, mude a JQL ou o filtro.
 
 Por que "de tempos em tempos" e não webhook: webhook exigiria expor este PC na internet. Com 60 s, na prática é ao vivo, e o evento `entrada` só troca o cartão da Entrada (o editor da spec não perde o cursor).
 
@@ -230,7 +262,7 @@ Se os projetos andam sempre juntos, em vez de montar isso em cada task, crie um 
 
 ## Workspaces
 
-Um workspace reúne vários projetos sob um escopo só, como no VS Code. No **Início › Workspaces**, crie um (nome, projetos e o papel de cada um) ou **importe um `.code-workspace`** do VS Code: o Crivo lê as pastas, mostra o que veio e você confirma.
+Um workspace reúne vários projetos sob um escopo só, como no VS Code. No **Início › Abrir workspace…** (ou na barra lateral, sem projeto aberto), escolha um que já existe, crie outro (nome, projetos e o papel de cada um) ou **importe um `.code-workspace`** do VS Code: o Crivo lê as pastas, mostra o que veio e você confirma.
 
 O workspace se abre como um projeto e tem tudo o que um projeto tem: tasks, decisões, Constituição, ambiente, equipe e Entrada. O que muda:
 
@@ -240,7 +272,7 @@ O workspace se abre como um projeto e tem tudo o que um projeto tem: tasks, deci
 | **Decisões** | Vão para o Planejador e o Revisor | Entram junto com as do projeto, marcadas com o nome do workspace |
 | **Constituição e anexos** | Valem em todos os projetos | Valem também: os artigos entram como W1, W2…, e os arquivos protegidos são bloqueados no CLI e no gate, contados a partir da raiz de cada projeto |
 | **Aprendizados** | No `CLAUDE.md` do workspace | O Claude Code lê junto com o `CLAUDE.md` do projeto |
-| **Teste e branch base** | Os de cada projeto. O workspace pode ter um teste a mais, do conjunto | Os do projeto |
+| **Teste, branch base, nota mínima e executáveis** | Os de cada projeto; não há o que ajustar no workspace. Vale a nota mínima mais exigente entre os projetos da task | Os do projeto |
 | **Ambiente, equipe e QA rodando** | Os do workspace (a equipe começa igual à do primeiro projeto preparado) | Os do projeto |
 
 - **No fim da task, você escolhe onde gravar cada item da memória**: numa task de workspace, nele ou em um dos projetos (só os que já têm `.memoria`); numa task de projeto, nele ou no workspace.
@@ -248,6 +280,24 @@ O workspace se abre como um projeto e tem tudo o que um projeto tem: tasks, deci
 - **Abrir no VS Code** abre todos juntos, pelo `<nome>.code-workspace` que o Crivo mantém em dia. As configurações que você puser nesse arquivo ficam; só a lista de pastas é do Crivo.
 - **Harness e regras de negócio** são de cada projeto: o workspace não tem código. As regras já mapeadas dos projetos entram nas tasks dele.
 - **No celular e em outro PC**, dá para abrir e trabalhar nos workspaces. Criar, mudar e apagar é só no próprio PC, porque isso libera o acesso a pastas novas.
+
+## Atualizar com a branch principal
+
+O botão fica na **Visão geral**: ao lado da branch, em um projeto, e no cartão **Projetos**, em um workspace (atualiza todos, um por vez). Em cada projeto, o app:
+
+1. busca o remoto (`git fetch`) e acha a principal: a **branch base** dos ajustes do projeto ou, se ela não existe no remoto, a padrão dele;
+2. se a branch atual não tem commits próprios (é o caso de quem está na `main`), só avança (`--ff-only`);
+3. se tem, junta a principal nela com um merge.
+
+No fim, uma lista diz o que aconteceu em cada um: atualizado (e quantos commits entraram), já estava em dia, não mexi (e por quê), conflito (e em quais arquivos) ou falhou.
+
+- **Conflito** é desfeito na hora (`git merge --abort`): o projeto fica como estava, e o merge é seu, no editor.
+- **Mudanças sem commit** nunca são tocadas. Se elas atrapalham, ou se seria preciso um merge com elas no meio, o app não mexe no projeto e avisa.
+- **Nunca** faz push, rebase, stash, reset nem troca de branch, e não roda enquanto um agente trabalha.
+- O diff que o Revisor recebe continua só com o que é da task, mesmo com a `main` do PC atrasada.
+- Se há task em andamento, rode a verificação de novo: o app não refaz a revisão nem o QA por causa do que veio da principal.
+
+O código está em `src-tauri/src/sincronizar.rs`, o único lugar que escreve no Git.
 
 ## A Constituição
 
@@ -312,6 +362,8 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
     tasks/<NNN-slug>/
       spec.md                a spec da task: sua, editável
       estado.json            etapa, QA, revisões, custo, histórico (do app)
+      testes/                os scripts do QA, um por critério
+      scripts/               os scripts que você pediu no fim da task
 ```
 
 - **A `.memoria/` nunca vai para o Git.** O app grava um `.memoria/.gitignore` com `*` ao preparar o projeto, ao abri-lo e em toda gravação lá dentro, sem mexer no `.gitignore` do projeto. Se a pasta já tinha arquivos commitados (de antes dessa regra), a Visão geral avisa e mostra o comando que os tira do Git sem apagar do disco (`git rm -r --cached .memoria`); o app não roda nada no Git, só lê. O `CLAUDE.md` fica na raiz e é versionado normalmente.
@@ -389,7 +441,7 @@ No pé da barra lateral, **Widgets** abre três janelinhas que ficam na área de
 | **Etapas** | A barra de etapas da task aberta, com **Avançar** (quando o gate passou) e **Abrir no Crivo** |
 | **Histórico geral** | O que aconteceu em todas as tasks do projeto, dos mais novos |
 
-Arraste pelo topo; cada um pode ficar **na frente** das outras janelas. O app lembra quais estavam abertos e onde, e os reabre na próxima vez. Fechar o Crivo fecha os widgets.
+Cada um tem uma chave de ligar. Arraste pelo topo; os ligados podem ficar **na frente** das outras janelas. O app lembra quais estavam abertos e onde, e os reabre na próxima vez. Fechar o Crivo fecha os widgets.
 
 ## Controlar outro PC
 
@@ -412,12 +464,13 @@ A **barra lateral** mostra só o essencial:
 - as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
 - no pé, que fica à vista mesmo com muitas tasks: o aviso de versão nova, Biblioteca de conceitos, Celular, Widgets, Aparência, o Guia do Crivo e o número da versão. Sem projeto aberto, cada um aparece com o nome; com projeto, só o ícone.
 
-Seis temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
+Sete temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
 
 | Tema | Como é |
 |---|---|
 | **Quente** (padrão) | Marfim e argila, títulos com serifa |
 | **Preto e branco** | Nenhuma cor: só preto, branco e cinzas. Os estados se diferenciam pela forma (erro invertido, aviso só com contorno) |
+| **Mínimo Plus** | O Preto e branco com três cores, só nos estados: verde (certo), amarelo (atenção, ou nem certo nem errado) e vermelho (errado). Botões, links e destaques continuam sem cor |
 | **Vidro** | Janela translúcida do Windows 11, com **Mica** (o papel de parede desfocado) ou **Acrílico** (mostra o que está atrás). Segoe UI, o azul do Windows e cartões translúcidos, no estilo Fluent. Requer Windows 11 |
 | **Grafite** | Cinzas frios e índigo, títulos sem serifa |
 | **Floresta** | Sálvia e verde, calmo |
@@ -463,10 +516,10 @@ npm run build        # gera o instalador em src-tauri/target/release/bundle/
 Testes:
 
 ```powershell
-npm run check                                                     # tsc + os 146 testes do Rust
+npm run check                                                     # tsc + os testes do Rust
 npm run i18n                                                      # frases sem tradução em ui/i18n/
 cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
-cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 5 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, máscara de segredo no QA, harness, regras de negócio e QA com navegador; e 1 que baixa a última release
+cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 7 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, scripts do QA, script sob medida, máscara de segredo no QA, harness, regras de negócio e QA com navegador; e 1 que baixa a última release
 ```
 
 ## Estrutura do repositório
@@ -501,9 +554,10 @@ src-tauri/      backend em Rust
                   multiprojeto.rs + workspace.rs (vários projetos),
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
                   constituicao.rs + anexos.rs,
-                  rodando.rs (o projeto no ar para o QA), aparelhos.rs (manter conectado),
+                  rodando.rs (o projeto no ar para o QA), sincronizar.rs (atualizar com a branch principal), scripts.rs (o motor dos scripts) + scripts_qa.rs (os testes do QA) + scripts_da_task.rs (os que você pede),
+                  aparelhos.rs (manter conectado),
                   widgets.rs + painel.rs (widgets), outro_pc.rs, i18n.rs,
-                  rede.rs (HTTPS com os certificados do sistema), atualizacao.rs (avisa e instala a versão nova)
+                  rede.rs (HTTPS com os certificados do sistema), usuario.rs (o nome na saudação), atualizacao.rs (avisa e instala a versão nova)
   icons/          icone.svg (a fonte de todos os ícones: `npx tauri icon`)
   skills/         o prompt de cada agente (+ regras comuns)
   schemas/        o JSON Schema da resposta de cada agente
@@ -522,6 +576,7 @@ docs/analise.html  o mapa do projeto
 - **Mudar o comportamento de um agente:** edite `src-tauri/skills/<nome>.md` (para todos) ou personalize pelo app (só no projeto).
 - **Mudar o que um agente devolve:** `src-tauri/schemas/<nome>.json` + o struct `Saida*` em `saidas.rs` + o tipo em `src/tipos.ts`.
 - **Novo comando do backend:** função em `fluxo.rs` → `#[tauri::command]` em `comandos.rs` → registrar em `main.rs` → função em `src/api.ts`.
+- **Nova linguagem de script:** um item em `TIPOS` (`src-tauri/src/scripts.rs`) e no `enum` de `schemas/qa.json` e `schemas/scripts.json` (um teste confere).
 - **Novo artigo fixo da Constituição:** um item em `ARTIGOS_FIXOS` (`src-tauri/src/constituicao.rs`). Se o app puder garantir, a garantia vai em `regras_de_bloqueio` ou em `gates::gate_constituicao`.
 - **Novo conceito ou artigo de agente:** pela tela (Biblioteca de conceitos; Equipe › Abrir). Para um exemplo novo que venha com o app: um `.md` em `src-tauri/modelos/conceitos/` e um item em `EXEMPLOS` (`src-tauri/src/biblioteca.rs`).
 - **Novo tema:** um bloco por modo em `ui/styles/temas.css`, a variante em `Tema` (`aparencia.rs`) e em `TemaApp` (`src/tema-inicial.ts`), e um item em `TEMAS` (`src/componentes/aparencia.ts`).
@@ -544,7 +599,8 @@ Detalhes, com o caminho de cada clique pelo código: [`docs/analise.html`](docs/
 - Uma execução por vez (de propósito: simples e previsível).
 - Workspaces: do `.code-workspace` do VS Code entram só as pastas deste PC (as remotas ficam de fora), e um workspace não entra dentro de outro.
 - Testado no Windows. O código tem os caminhos de Linux/macOS (shell, `kill`), mas não foi rodado lá.
-- O QA só prova o que o projeto deixa provar: sem testes nem comando, o critério volta como "não testado".
+- O QA só prova o que dá para exercitar por fora: sem como escrever um script nem rodar um comando, o critério volta como "não testado".
+- Rodar duas vezes pega script instável, mas não um script que confere a coisa errada: vale abrir o de um critério importante.
 - O leitor de Markdown cobre o que as specs usam (sem HTML embutido nem imagens).
 - Copilot CLI e Copilot no VS Code: sem custo por execução, sem JSON Schema (a resposta é pedida no formato e conferida pelo app) e não testados de ponta a ponta nesta máquina.
 - App do celular: só no mesmo Wi-Fi, em HTTP; o APK gerado é de depuração (grande, ~137 MB). A leitura do QR code não foi testada com a câmera de um celular de verdade (só o QR gerado e o formato do convite, por teste).

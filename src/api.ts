@@ -36,6 +36,7 @@ import type {
   ItemMemoria,
   ItemWorkspace,
   Papel,
+  ProjetoAtualizado,
   ProjetoDaTask,
   PromptMontado,
   RespostaPergunta,
@@ -99,6 +100,8 @@ const LOCAIS = new Set([
   "instalar_atualizacao",
   "abrir_pagina_da_versao",
   "versao_app",
+  // Quem está na frente desta tela.
+  "nome_usuario",
 ]);
 
 let outroPc: Promise<SituacaoOutroPc | null> | null = null;
@@ -153,6 +156,7 @@ export const api = {
   verificarAtualizacao: () => chamar<NovaVersao | null>("verificar_atualizacao"),
   instalarAtualizacao: () => chamar<void>("instalar_atualizacao"),
   versaoApp: () => chamar<string>("versao_app"),
+  nomeUsuario: () => chamar<string | null>("nome_usuario"),
   abrirPaginaDaVersao: () => chamar<void>("abrir_pagina_da_versao"),
 
   // Projeto
@@ -188,6 +192,7 @@ export const api = {
     chamar<VisaoTask>("criar_task", { pasta, titulo }),
   abrirTask: (pasta: string, task_id: string) =>
     chamar<VisaoTask>("abrir_task", { pasta, task_id }),
+  apagarTask: (pasta: string, task_id: string) => chamar<void>("apagar_task", { pasta, task_id }),
   salvarSpec: (pasta: string, task_id: string, texto: string) =>
     chamar<VisaoTask>("salvar_spec", { pasta, task_id, texto }),
   aprovarPlano: (pasta: string, task_id: string, aprovado: boolean) =>
@@ -231,6 +236,16 @@ export const api = {
   pararExecucao: () => chamar<boolean>("parar_execucao"),
   rodarVerificacao: (pasta: string, task_id: string) =>
     executarLongo("rodar_verificacao", { pasta, task_id }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
+  /** Traz a branch principal do remoto para o projeto ou para todos os do workspace. */
+  atualizarComAPrincipal: (pasta: string) =>
+    executarLongo("atualizar_com_a_principal", { pasta }, () => chamar<ProjetoAtualizado[]>("ultima_atualizacao")),
+  /** Simula ou roda um script pedido na Concluída. */
+  rodarScript: (pasta: string, task_id: string, nome: string, valores: Record<string, string>, simular: boolean) =>
+    executarLongo("rodar_script", { pasta, task_id, nome, valores, simular }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
+  apagarScript: (pasta: string, task_id: string, nome: string) => chamar<VisaoTask>("apagar_script", { pasta, task_id, nome }),
+  /** Roda de novo os scripts do último QA (sem IA). */
+  rodarScriptsQa: (pasta: string, task_id: string) =>
+    executarLongo("rodar_scripts_qa", { pasta, task_id }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
 
   // Propostas, revisão e memória
   aplicarProposta: (pasta: string, task_id: string) =>

@@ -3,7 +3,7 @@
  *
  * Cada bloco é um par tema + modo, escolhido pelos atributos do <html>:
  *
- *   <html data-tema="quente | preto_branco | vidro" data-modo="claro | escuro">
+ *   <html data-tema="quente | preto_branco | minimo_plus | vidro | …" data-modo="claro | escuro">
  *
  * Quem põe os atributos é src/tema-inicial.ts (antes da primeira pintura) e o
  * diálogo de Aparência (src/componentes/aparencia.ts). O modo "sistema" vira
@@ -49,11 +49,11 @@
 }
 
 /* ========================================================================== */
-/* Preto e branco                                                              */
+/* Preto e branco (e a base do Mínimo Plus, logo abaixo)                       */
 /* Nenhuma cor: só preto, branco e cinzas neutros (sem o tom quente).          */
 /* ========================================================================== */
 
-:root[data-tema="preto_branco"][data-modo="claro"] {
+:root:is([data-tema="preto_branco"], [data-tema="minimo_plus"])[data-modo="claro"] {
   --fundo: #ffffff;
   --fundo-solido: #ffffff;
   --superficie: #ffffff;
@@ -83,7 +83,7 @@
   color-scheme: light;
 }
 
-:root[data-tema="preto_branco"][data-modo="escuro"] {
+:root:is([data-tema="preto_branco"], [data-tema="minimo_plus"])[data-modo="escuro"] {
   --fundo: #000000;
   --fundo-solido: #000000;
   --superficie: #0a0a0a;
@@ -145,8 +145,88 @@
   border-left: 3px dashed var(--texto-2);
 }
 
-:root[data-tema="preto_branco"] .etapa.atual .bolinha {
+:root:is([data-tema="preto_branco"], [data-tema="minimo_plus"]) .etapa.atual .bolinha {
   box-shadow: 0 0 0 4px var(--superficie-3);
+}
+
+/* ========================================================================== */
+/* Mínimo Plus                                                                 */
+/* O Preto e branco com três cores, e só para dizer como algo está:            */
+/*   verde → certo · amarelo → atenção, ou nem certo nem errado · vermelho → errado */
+/* Botões, links e destaques continuam pretos ou brancos.                      */
+/* ========================================================================== */
+
+:root[data-tema="minimo_plus"][data-modo="claro"] {
+  --ok: #166534;
+  --ok-suave: #dcfce7;
+  --erro: #b91c1c;
+  --erro-suave: #fee2e2;
+  /* Amarelo não se lê como texto no branco: o texto é escuro, e o fundo, amarelo. */
+  --aviso: #713f12;
+  --aviso-suave: #fef08a;
+
+  /* As mesmas cores, vivas, para o que não é texto (pontos, ícones e barras). */
+  --sinal-ok: #16a34a;
+  --sinal-erro: #dc2626;
+  --sinal-aviso: #eab308;
+  --sobre-sinal: #ffffff;
+}
+
+:root[data-tema="minimo_plus"][data-modo="escuro"] {
+  --ok: #4ade80;
+  --ok-suave: #0d2917;
+  --erro: #f87171;
+  --erro-suave: #3b1212;
+  --aviso: #facc15;
+  --aviso-suave: #322a06;
+
+  --sinal-ok: #22c55e;
+  --sinal-erro: #ef4444;
+  --sinal-aviso: #facc15;
+  --sobre-sinal: #000000;
+}
+
+/* Um ponto de cor antes do texto de cada selo de estado. */
+:root[data-tema="minimo_plus"] .selo:is(.ok, .erro, .aviso)::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sinal-ok);
+}
+
+:root[data-tema="minimo_plus"] .selo.erro::before {
+  background: var(--sinal-erro);
+}
+
+:root[data-tema="minimo_plus"] .selo.aviso::before {
+  background: var(--sinal-aviso);
+}
+
+:root[data-tema="minimo_plus"] .checagem.ok .icone,
+:root[data-tema="minimo_plus"] .etapa.feita .bolinha {
+  background: var(--sinal-ok);
+  border-color: var(--sinal-ok);
+  color: var(--sobre-sinal);
+}
+
+:root[data-tema="minimo_plus"] .checagem.falha .icone {
+  background: var(--sinal-erro);
+  color: var(--sobre-sinal);
+}
+
+:root[data-tema="minimo_plus"] .checagem.alerta .icone {
+  background: var(--sinal-aviso);
+  color: #000000;
+}
+
+:root[data-tema="minimo_plus"] .achado.bloqueia {
+  border-left-color: var(--sinal-erro);
+}
+
+:root[data-tema="minimo_plus"] :is(.achado.importante, .cartao.atencao) {
+  border-left-color: var(--sinal-aviso);
 }
 
 /* ========================================================================== */

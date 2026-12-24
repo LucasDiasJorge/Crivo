@@ -8,7 +8,7 @@
  * O servidor em si é do Rust (src-tauri/src/remoto.rs).
  */
 
-import { abrirTask, recarregarProjeto } from "../acoes.js";
+import { abrirTask, aoSairTask, recarregarProjeto } from "../acoes.js";
 import { aoEventoRemoto, api } from "../api.js";
 import { dataCurta, h, porId, trocar } from "../dom.js";
 import { definir, estado } from "../estado.js";
@@ -42,6 +42,9 @@ async function reagir(e: EventoRemoto): Promise<void> {
     case "mudou":
       if (taskAberta && e.task_id) await abrirTask(e.task_id);
       else if (estado.projeto) await recarregarProjeto();
+      break;
+    case "apagada":
+      if (e.task_id) await aoSairTask(e.task_id);
       break;
     case "desligado":
       avisar(t("Acesso pelo celular desligado: muitos códigos errados."), "erro");

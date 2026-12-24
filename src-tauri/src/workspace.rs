@@ -33,7 +33,7 @@ use serde_json::{json, Value};
 use crate::armazem;
 use crate::constituicao::{self, Constituicao};
 use crate::erro::Resultado;
-use crate::modelo::{Etapa, ProjetoDaTask};
+use crate::modelo::{ConfigProjeto, Etapa, ProjetoDaTask};
 use crate::multiprojeto::normalizar;
 use crate::projeto;
 use crate::regra;
@@ -219,12 +219,35 @@ pub fn criar(nome: &str, projetos: &[ProjetoDaTask]) -> Resultado<PathBuf> {
     if let Some(modelo) = w.projetos.iter().map(|p| PathBuf::from(&p.pasta)).find(|p| armazem::arquivo_config(p).is_file()) {
         let (dele, mut config) = (armazem::ler_config(&modelo), armazem::ler_config(&pasta));
         config.equipe = dele.equipe;
-        config.nota_minima = dele.nota_minima;
-        config.executavel_claude = dele.executavel_claude;
-        config.executavel_copilot = dele.executavel_copilot;
         armazem::gravar_config(&pasta, &config)?;
     }
     Ok(pasta)
+}
+
+/// A configuração que vale na pasta aberta: a dela ou, num workspace, com o que
+/// vem dos projetos dele.
+pub fn config_em_vigor(pasta: &Path) -> ConfigProjeto {
+    match ler(pasta) {
+        Some(w) => com_a_dos_projetos(armazem::ler_config(pasta), w.projetos.iter().map(|p| Path::new(&p.pasta))),
+        None => armazem::ler_config(pasta),
+    }
+}
+
+/// Comando de teste, branch base, nota mínima, limite do diff e executáveis não
+/// são do workspace: vêm dos projetos já preparados (a nota mais exigente, o maior
+/// limite). O comando de teste some daqui porque cada projeto roda o dele.
+pub fn com_a_dos_projetos<'a>(mut config: ConfigProjeto, projetos: impl Iterator<Item = &'a Path>) -> ConfigProjeto {
+    config.comando_teste.clear();
+    let deles: Vec<ConfigProjeto> = projetos.filter(|p| armazem::arquivo_config(p).is_file()).map(armazem::ler_config).collect();
+    if deles.is_empty() {
+        return config;
+    }
+    config.nota_minima = deles.iter().map(|c| c.nota_minima).fold(0.0, f64::max);
+    config.limite_diff = deles.iter().map(|c| c.limite_diff).max().unwrap_or(config.limite_diff);
+    let primeiro = |valor: fn(&ConfigProjeto) -> &String| deles.iter().map(valor).find(|v| !v.trim().is_empty()).cloned().unwrap_or_default();
+    config.executavel_claude = primeiro(|c| &c.executavel_claude);
+    config.executavel_copilot = primeiro(|c| &c.executavel_copilot);
+    config
 }
 
 /// Muda o nome e os projetos. A pasta do workspace continua a mesma. As tasks já
@@ -410,7 +433,10 @@ mod testes {
         assert_eq!(ler(&w).unwrap().projetos.len(), 2, "o repetido não entra");
         assert_eq!(nome(&w), "Loja de Criar");
         assert!(armazem::arquivo_decisoes(&w).is_file() && armazem::arquivo_constituicao(&w).is_file());
-        assert_eq!(armazem::ler_config(&w).nota_minima, 9.0, "a configuração parte da do primeiro projeto");
+        assert_eq!(config_em_vigor(&w).nota_minima, 9.0, "a nota mínima é a dos projetos");
+        // Um teste guardado no workspace (de versões antigas) não roda mais.
+        armazem::gravar_config(&w, &ConfigProjeto { comando_teste: "exit 1".into(), ..Default::default() }).unwrap();
+        assert!(config_em_vigor(&w).comando_teste.is_empty());
         assert_eq!(do_projeto(Path::new(&app.pasta)), vec![w.clone()]);
         assert!(!armazem::pasta_memoria(Path::new(&app.pasta)).exists(), "a pasta do projeto não é tocada");
         assert!(listar().iter().any(|i| i.nome == "Loja de Criar" && i.projetos == ["api", "app"]));

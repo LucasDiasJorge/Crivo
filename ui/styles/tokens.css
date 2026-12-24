@@ -5,7 +5,7 @@
  * modo claro: fundo marfim, texto quase preto, um único destaque cor de argila,
  * títulos com serifa, bordas finas e quase nenhuma sombra.
  *
- * Os outros temas (Quente escuro, Preto e branco, Vidro) ficam em temas.css e
+ * Os outros temas (Quente escuro, Preto e branco, Mínimo Plus, Vidro…) ficam em temas.css e
  * trocam só as variáveis que mudam. Quem escolhe o tema são os atributos
  * `data-tema` e `data-modo` do <html> (postos por src/tema-inicial.ts).
  */

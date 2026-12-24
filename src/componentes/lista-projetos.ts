@@ -1,9 +1,10 @@
 /**
- * A lista editável de projetos: incluir (um dos sugeridos ou outra pasta), dizer
- * o papel de cada um e tirar. Usada pelos "Projetos da task" e pelo diálogo de
- * workspace.
- *
- * É um rascunho: quem usa lê `lista()` na hora de salvar.
+ * As duas listas de projetos:
+ * - a de abrir (`linhaAbrir`): a linha inteira é o botão. Usada pelos recentes do
+ *   Início e pelo diálogo "Abrir workspace";
+ * - a editável (`editorDeProjetos`): incluir (um dos sugeridos ou outra pasta),
+ *   dizer o papel de cada um e tirar. Usada pelos "Projetos da task" e pelo
+ *   diálogo de criar workspace. É um rascunho: quem usa lê `lista()` ao salvar.
  */
 
 import { api } from "../api.js";
@@ -11,10 +12,34 @@ import { h, trocar } from "../dom.js";
 import { estado } from "../estado.js";
 import type { ProjetoDaTask } from "../tipos.js";
 import { t } from "../i18n.js";
+import { icone, type NomeIcone } from "./icones.js";
 
 /** O nome da pasta, que é como o Crivo chama um projeto. */
 export function nomeDaPasta(caminho: string): string {
   return caminho.split(/[\\/]/).filter(Boolean).pop() ?? caminho;
+}
+
+interface LinhaAbrir {
+  icone: NomeIcone;
+  nome: string;
+  detalhe: string;
+  /** O detalhe é um caminho de pasta? (fonte de código) */
+  caminho?: boolean;
+  abrir: () => void;
+}
+
+/** Um item de `ul.lista-abrir`: clicar em qualquer ponto da linha abre. */
+export function linhaAbrir(l: LinhaAbrir): HTMLElement {
+  return h(
+    "li",
+    null,
+    h(
+      "button",
+      { type: "button", class: "linha-abrir", onclick: l.abrir, title: l.detalhe },
+      icone(l.icone, 16),
+      h("span", { class: "duas-linhas" }, h("strong", null, l.nome), h("span", { class: `pequeno-texto ${l.caminho ? "mono" : ""}` }, l.detalhe)),
+    ),
+  );
 }
 
 interface OpcoesLista {

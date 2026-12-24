@@ -15,7 +15,7 @@ use crate::equipe;
 use crate::erro::Resultado;
 use crate::modelo::{
     agora, Achado, DecisaoAchado, ItemMemoria, Proposta, RelatoImplementacao, ResultadoCriterio, Revisao,
-    RodadaQa, Severidade, StatusCriterio, Task,
+    RodadaQa, ScriptDaTask, Severidade, StatusCriterio, Task,
 };
 use crate::prompts::Acao;
 use crate::regra;
@@ -92,6 +92,9 @@ struct ResultadoBruto {
     evidencia: String,
     #[serde(default)]
     observacao: String,
+    /// Não vem do agente: `scripts_qa.rs` preenche com o script que gravou e rodou.
+    #[serde(default)]
+    arquivo_script: String,
 }
 
 #[derive(Deserialize)]
@@ -103,6 +106,13 @@ struct SaidaQa {
 struct SaidaArquivista {
     #[serde(default)]
     itens: Vec<ItemMemoria>,
+}
+
+/// O `arquivo`, o `simula` e o `problema` de cada um não vêm do agente:
+/// `scripts_da_task.rs` preenche ao gravar.
+#[derive(Deserialize)]
+struct SaidaRoteirista {
+    scripts: Vec<ScriptDaTask>,
 }
 
 /// Lê `valor` como `T`, com uma mensagem que diz quem respondeu errado.
@@ -131,6 +141,15 @@ pub fn aplicar(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> Resul
         task.registrar(format!("{nome} fez {feitas} pergunta(s) sobre o escopo."));
     }
     Ok(frase)
+}
+
+/// Um resultado que passa para a rodada seguinte sem ser testado de novo.
+pub fn copiar_da_rodada(r: &ResultadoCriterio, rodada: u32) -> ResultadoCriterio {
+    let mut copia = r.clone();
+    if !copia.observacao.starts_with("(da rodada") {
+        copia.observacao = format!("(da rodada {rodada}) {}", copia.observacao).trim().to_string();
+    }
+    copia
 }
 
 fn aplicar_resposta(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> Resultado<String> {
@@ -209,6 +228,7 @@ fn aplicar_resposta(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> 
                         como: r.como,
                         evidencia: r.evidencia,
                         observacao: r.observacao,
+                        script: r.arquivo_script,
                         orientacao: String::new(),
                         ajuste: Default::default(),
                         nota_ajuste: String::new(),
@@ -222,11 +242,7 @@ fn aplicar_resposta(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> 
                     // Os ids testados agora (a lista muda dentro do laço).
                     let testados: Vec<String> = resultados.iter().map(|n| n.id.clone()).collect();
                     for r in anterior.resultados.iter().filter(|r| !testados.contains(&r.id)) {
-                        let mut copia = r.clone();
-                        if !copia.observacao.starts_with("(da rodada") {
-                            copia.observacao = format!("(da rodada {}) {}", anterior.rodada, copia.observacao).trim().to_string();
-                        }
-                        resultados.push(copia);
+                        resultados.push(copiar_da_rodada(r, anterior.rodada));
                     }
                     // Na ordem da spec.
                     resultados.sort_by_key(|r| spec.criterios.iter().position(|k| k.id == r.id).unwrap_or(usize::MAX));
@@ -242,6 +258,19 @@ fn aplicar_resposta(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> 
             let n = s.itens.len();
             task.proposta = Some(Proposta::Memoria { itens: s.itens });
             Ok(format!("Arquivista propôs {n} item(ns) para a memória."))
+        }
+        Acao::Scripts => {
+            let s: SaidaRoteirista = ler(valor, "Roteirista")?;
+            let nomes: Vec<String> = s.scripts.iter().map(|x| x.nome.clone()).collect();
+            for mut novo in s.scripts {
+                novo.criado_em = agora();
+                novo.ultima = None; // o que rodou antes era outro texto
+                match task.scripts.iter_mut().find(|x| x.nome == novo.nome) {
+                    Some(antigo) => *antigo = novo,
+                    None => task.scripts.push(novo),
+                }
+            }
+            Ok(format!("Roteirista escreveu: {}.", nomes.join(", ")))
         }
     }
 }

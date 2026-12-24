@@ -48,7 +48,10 @@ const PASSOS: ReadonlyArray<Passo> = [
       { nome: t("Spec sem sintaxe"), texto: t("Escreva direto no documento formatado, sem lidar com a sintaxe do Markdown. + Critério e + Pergunta põem o item no lugar certo, e tudo salva sozinho.") },
       { nome: t("Correção em um botão"), texto: t("Teste falhou, achado aceito ou critério reprovado: o Desenvolvedor recebe só o que precisa corrigir.") },
       { nome: t("Tabela de evidências"), texto: t("O QA testa cada critério de aceite e devolve a prova, em uma tabela pronta para o PR.") },
-      { nome: t("Voltar sem se perder"), texto: t("Clique em uma etapa que já passou para rever ou trazer a task de volta. As setas ‹ › da barra de título funcionam como em um navegador.") },
+      { nome: t("Scripts do QA"), texto: t("O QA escreve um script para cada critério, e o app roda cada um duas vezes. Depois de uma correção, Rodar os scripts de novo, na etapa QA, confere tudo sem gastar tokens.") },
+      { nome: t("Scripts sob medida"), texto: t("Na etapa Concluída, peça um script ao Roteirista: um insert de configuração, um ajuste no banco. Você preenche os argumentos, simula para ver o que ele faria e só então roda.") },
+      { nome: t("Excluir uma task"), texto: t("Na Visão geral, a lixeira ao lado da task apaga tudo o que é dela, depois de confirmar. O código do projeto fica como está.") },
+      { nome: t("Voltar sem se perder"), texto: t("Clique em uma etapa que já passou para rever ou trazer a task de volta. As setas ‹ › da barra de título funcionam como em um navegador. Clicar em Crivo, no topo, leva ao Início.") },
     ],
   },
   {
@@ -78,8 +81,9 @@ const PASSOS: ReadonlyArray<Passo> = [
     itens: [
       { nome: t("Ambiente e dados"), texto: t("Variáveis e dados de teste. Os valores nunca vão para o prompt nem para o Git, e os segredos voltam mascarados.") },
       { nome: t("QA com o projeto rodando"), texto: t("Em Equipe, diga o comando e o endereço: o app sobe o projeto antes do QA e pode dar um navegador isolado a ele.") },
-      { nome: t("Jira e GitHub"), texto: t("Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique. O Crivo só lê.") },
+      { nome: t("Jira e GitHub"), texto: t("Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique. O campo de pesquisa no topo dela acha um item pela chave, pelo título ou pelo responsável. O Crivo só lê.") },
       { nome: t("Harness e regras"), texto: t("Dois agentes olham o projeto inteiro: um prepara o CLAUDE.md e as permissões; o outro desenha os fluxos e as regras de negócio.") },
+      { nome: t("Atualizar com a branch principal"), texto: t("Na Visão geral, um botão traz a branch principal do remoto para o projeto ou para todos os do workspace. Conflito é desfeito e avisado, e nada é enviado ao remoto.") },
       { nome: t("Vários projetos na mesma task"), texto: t("Na task, inclua outro projeto (a API e o app, por exemplo). O plano, a revisão e os testes passam a olhar os dois.") },
     ],
   },
@@ -87,7 +91,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     titulo: t("Workspaces"),
     texto: t("Projetos que andam juntos, sob um escopo só, como nos workspaces do VS Code."),
     itens: [
-      { nome: t("Crie ou importe"), texto: t("No Início, em Workspaces, escolha os projetos ou importe um .code-workspace do VS Code. As pastas dos projetos não mudam.") },
+      { nome: t("Abra, crie ou importe"), texto: t("Em Abrir workspace, no Início, escolha um que já existe, crie outro com os projetos que quiser ou importe um .code-workspace do VS Code. As pastas dos projetos não mudam.") },
       { nome: t("Tasks do workspace"), texto: t("Nascem com todos os projetos dele, e você desmarca os que a task não toca. O plano, os testes, a revisão e o QA olham cada um.") },
       { nome: t("Memória em comum"), texto: t("As decisões, os aprendizados e a Constituição do workspace valem também nas tasks de cada projeto. No fim da task, você escolhe onde gravar.") },
       { nome: t("Ir de um para o outro"), texto: t("Na barra lateral, o workspace lista os projetos dele, e cada projeto tem um atalho de volta. Na Visão geral, Abrir no VS Code abre todos juntos.") },
@@ -107,7 +111,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     texto: t("Acompanhe e conduza as tasks sem estar na frente do Crivo. O trabalho continua no PC."),
     itens: [
       { nome: t("Celular"), texto: t("No Android e no mesmo Wi-Fi, leia o QR code e faça quase tudo o que faz aqui. O app também tem widgets para a tela inicial.") },
-      { nome: t("Widgets"), texto: t("Janelinhas na área de trabalho com o progresso, a etapa da task aberta e o histórico geral.") },
+      { nome: t("Widgets"), texto: t("Janelinhas na área de trabalho com o progresso, a etapa da task aberta e o histórico geral. Ligue cada uma em Widgets, no pé da barra lateral.") },
       { nome: t("Controlar outro PC"), texto: t("Na tela inicial, use este Crivo como controle remoto de outro, na mesma rede.") },
     ],
   },
@@ -115,8 +119,9 @@ const PASSOS: ReadonlyArray<Passo> = [
     titulo: t("Do seu jeito"),
     texto: t("Os últimos ajustes ficam no pé da barra lateral."),
     itens: [
-      { nome: t("Aparência"), texto: t("Seis temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua.") },
+      { nome: t("Aparência"), texto: t("Sete temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua. No Mínimo Plus, preto e branco, só os estados têm cor: verde, amarelo e vermelho.") },
       { nome: t("Idioma"), texto: t("Português, inglês, espanhol ou alemão, na tela e nas respostas dos agentes. Também em Aparência.") },
+      { nome: t("Saudação do Início"), texto: t("O Início chama você pelo nome do usuário do sistema, e a frase muda com a hora do dia.") },
       { nome: t("Versão instalada"), texto: t("O número da versão do Crivo fica no pé da barra lateral, à direita. Clique nele para procurar atualização na hora.") },
       { nome: t("Versão nova"), texto: t("Quando sai uma versão nova, um aviso aparece no pé da barra lateral. No Windows, o botão Atualizar baixa o instalador, confere e abre.") },
       { nome: t("Este guia"), texto: t("Volte a ele quando quiser, no ícone de interrogação. As funcionalidades novas entram aqui.") },

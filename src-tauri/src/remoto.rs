@@ -389,6 +389,13 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         "ler_constituicao" => json_de(Ok(fluxo::ler_constituicao(&projeto_permitido(app, args)?))),
         "criar_task" => json_de(fluxo::criar_task(&projeto_permitido(app, args)?, &arg::<String>(args, "titulo")?)),
         "abrir_task" => json_de(fluxo::abrir_task(&projeto_permitido(app, args)?, &task_id)),
+        "apagar_task" => {
+            comandos::apagar_task_reservando(app, &projeto_permitido(app, args)?, &task_id)?;
+            // Se ela estiver aberta aqui, a janela sai dela.
+            let _ = app.emit(EVENTO_REMOTO, json!({ "tipo": "apagada", "task_id": task_id }));
+            json_de(Ok(()))
+        }
+        "apagar_script" => json_de(fluxo::apagar_script(&projeto_permitido(app, args)?, &task_id, &arg::<String>(args, "nome")?)),
         "salvar_spec" => json_de(fluxo::salvar_spec(&projeto_permitido(app, args)?, &task_id, &arg::<String>(args, "texto")?)),
         "aprovar_plano" => json_de(fluxo::aprovar_plano(&projeto_permitido(app, args)?, &task_id, arg(args, "aprovado")?)),
         "avancar" => json_de(fluxo::avancar(&projeto_permitido(app, args)?, &task_id, &arg::<String>(args, "justificativa").unwrap_or_default())),
@@ -460,7 +467,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             json_de(salvo)
         }
         "listar_ferramentas" => {
-            let config = armazem::ler_config(&projeto_permitido(app, args)?);
+            let config = crate::workspace::config_em_vigor(&projeto_permitido(app, args)?);
             json_de(Ok(crate::ferramentas::catalogo(&config.executavel_claude, &config.executavel_copilot)))
         }
         "salvar_constituicao" => json_de(fluxo::salvar_constituicao(&projeto_permitido(app, args)?, &arg::<String>(args, "texto")?)),
@@ -513,8 +520,8 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         "gravar_memoria" => json_de(fluxo::gravar_memoria(&projeto_permitido(app, args)?, &task_id, &arg::<Vec<ItemMemoria>>(args, "itens")?)),
         "tabela_evidencias" => json_de(fluxo::tabela_evidencias(&projeto_permitido(app, args)?, &task_id)),
         "parar_execucao" => json_de(Ok(app.state::<ProcessoAtual>().parar())),
-        // As duas que demoram: começam em outra thread e respondem na hora.
-        "executar" | "rodar_verificacao" | "executar_analise" if app.state::<ProcessoAtual>().ocupado().is_some() => {
+        // As que demoram: começam em outra thread e respondem na hora.
+        "executar" | "rodar_verificacao" | "rodar_scripts_qa" | "rodar_script" | "executar_analise" | "atualizar_com_a_principal" if app.state::<ProcessoAtual>().ocupado().is_some() => {
             let em_andamento = app.state::<ProcessoAtual>().ocupado().unwrap_or_default();
             Err(regra!("Já há uma execução em andamento no PC ({em_andamento})."))
         }
@@ -536,6 +543,32 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             });
             Ok(json!({ "iniciado": true }))
         }
+        "rodar_scripts_qa" => {
+            let projeto = projeto_permitido(app, args)?;
+            let (app2, id) = (app.clone(), task_id.clone());
+            std::thread::spawn(move || {
+                let _ = comandos::scripts_bloqueando(&app2, &projeto, &id, "celular");
+            });
+            Ok(json!({ "iniciado": true }))
+        }
+        "rodar_script" => {
+            let projeto = projeto_permitido(app, args)?;
+            let (app2, id, nome) = (app.clone(), task_id.clone(), arg::<String>(args, "nome")?);
+            let valores: std::collections::BTreeMap<String, String> = arg(args, "valores")?;
+            let simular: bool = arg(args, "simular")?;
+            std::thread::spawn(move || {
+                let _ = comandos::script_bloqueando(&app2, &projeto, &id, &nome, &valores, simular, "celular");
+            });
+            Ok(json!({ "iniciado": true }))
+        }
+        "atualizar_com_a_principal" => {
+            let (projeto, app2) = (projeto_permitido(app, args)?, app.clone());
+            std::thread::spawn(move || {
+                let _ = comandos::sincronizar_bloqueando(&app2, &projeto, "remoto");
+            });
+            Ok(json!({ "iniciado": true }))
+        }
+        "ultima_atualizacao" => json_de(Ok(crate::sincronizar::ultimo())),
         "executar_analise" => {
             let projeto = projeto_permitido(app, args)?;
             let analise: crate::analises::Analise = arg(args, "analise")?;
@@ -548,7 +581,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         }
         outro => Err(regra!("\"{outro}\" não está disponível pelo acesso remoto.")),
     };
-    if resposta.is_ok() && !task_id.is_empty() && !matches!(comando, "abrir_task" | "tabela_evidencias" | "executar" | "rodar_verificacao" | "ver_etapa") {
+    if resposta.is_ok() && !task_id.is_empty() && !matches!(comando, "abrir_task" | "apagar_task" | "tabela_evidencias" | "executar" | "rodar_verificacao" | "rodar_scripts_qa" | "rodar_script" | "ver_etapa") {
         avisar_mudanca(app, &task_id);
     }
     resposta
