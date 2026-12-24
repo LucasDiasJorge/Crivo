@@ -17,6 +17,7 @@ import { estado } from "../estado.js";
 import { avancarNoHistorico, podeAvancar, podeVoltar, voltarNoHistorico } from "../navegacao.js";
 import { avisarErro } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
+import { botaoLateral } from "./recolher-lateral.js";
 import { t, traduzir } from "../i18n.js";
 
 let maximizada = false;
@@ -100,8 +101,8 @@ export function desenharBarraTitulo(): void {
 
   trocar(
     barra,
-    // Só o botão é clicável: o resto do espaço da marca continua arrastando a janela.
-    h("div", { class: "marca" }, h("button", { class: "marca-botao", title: t("Ir para o Início"), onclick: () => irPara("inicio") }, h("span", { class: "ponto" }), t("Crivo"))),
+    // Só os botões são clicáveis: o resto do espaço da marca continua arrastando a janela.
+    h("div", { class: "marca" }, h("button", { class: "marca-botao", title: t("Ir para o Início"), onclick: () => irPara("inicio") }, h("span", { class: "ponto" }), t("Crivo")), botaoLateral),
     h(
       "div",
       { class: "trilha" },

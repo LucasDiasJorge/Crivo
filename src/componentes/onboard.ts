@@ -120,6 +120,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     texto: t("Os últimos ajustes ficam no pé da barra lateral."),
     itens: [
       { nome: t("Aparência"), texto: t("Quatro temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua. No Mínimo Plus, preto e branco, só os estados têm cor: verde, amarelo e vermelho.") },
+      { nome: t("Minimizar a barra lateral"), texto: t("O botão ao lado de Crivo, no topo, ou Ctrl+B. Ela vira uma coluna de ícones e sobra tela para a task; o mesmo botão expande de volta.") },
       { nome: t("Idioma"), texto: t("Português, inglês, espanhol ou alemão, na tela e nas respostas dos agentes. Também em Aparência.") },
       { nome: t("Saudação do Início"), texto: t("O Início chama você pelo nome do usuário do sistema, e a frase muda com a hora do dia.") },
       { nome: t("Versão instalada"), texto: t("O número da versão do Crivo fica no pé da barra lateral, à direita. Clique nele para procurar atualização na hora.") },
