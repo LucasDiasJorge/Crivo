@@ -131,9 +131,31 @@
   border-right: 1px solid var(--borda);
   display: flex;
   flex-direction: column;
-  gap: var(--e5);
-  padding: var(--e5) var(--e3) var(--e4);
+  min-height: 0;
+}
+
+/* O que rola: projeto, navegação e tasks. */
+.lateral-corpo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--e4);
+  padding: var(--e3);
   overflow-y: auto;
+}
+
+.lateral-corpo > * {
+  flex-shrink: 0;
+}
+
+/* O que fica: versão nova e as ferramentas do app. */
+.lateral-pe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+  padding: var(--e2) var(--e3);
+  border-top: 1px solid var(--borda);
 }
 
 .marca {
@@ -167,22 +189,39 @@
   gap: 2px;
 }
 
-/* Versão nova (componentes/atualizacao.ts): encostado nos ícones do pé. */
+/* Versão nova (componentes/atualizacao.ts): duas linhas, acima das ferramentas. */
 .lateral-atualizacao {
-  margin-top: auto;
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
-  gap: var(--e2);
-  padding: var(--e3);
+  gap: 4px;
+  padding: 4px 4px var(--e2) 10px;
   border: 1px solid var(--borda);
   border-radius: var(--raio-m);
   background: var(--superficie);
   font-size: var(--tamanho-p);
 }
 
+.lateral-atualizacao .topo,
+.lateral-atualizacao .botoes {
+  display: flex;
+  align-items: center;
+  gap: 4px var(--e3);
+}
+
+.lateral-atualizacao .topo {
+  justify-content: space-between;
+}
+
+.lateral-atualizacao .botoes {
+  flex-wrap: wrap;
+}
+
+.lateral-atualizacao .icone-botao {
+  width: 24px;
+  height: 24px;
+}
+
 .lateral-atualizacao .link {
-  align-self: flex-start;
   padding: 0;
   border: none;
   background: none;
@@ -191,10 +230,6 @@
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
-}
-
-.lateral-atualizacao:not([hidden]) + .lateral-icones {
-  margin-top: 0;
 }
 
 .lateral-titulo {
@@ -211,14 +246,14 @@
 .lateral-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--e2);
+  gap: 10px;
   width: 100%;
   text-align: left;
   background: none;
   border: none;
   border-radius: var(--raio-m);
-  padding: 7px var(--e2);
+  padding: 6px var(--e2);
+  line-height: 1.35;
   cursor: pointer;
   color: var(--texto-2);
   transition: background var(--transicao), color var(--transicao);
@@ -235,6 +270,33 @@
   box-shadow: inset 0 0 0 1px var(--borda);
 }
 
+.lateral-item svg,
+.lateral-projeto svg {
+  flex-shrink: 0;
+  color: var(--texto-3);
+}
+
+.lateral-item.ativo svg {
+  color: var(--texto);
+}
+
+.lateral-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Nome em cima, detalhe embaixo: cada um com a largura toda. */
+.duas-linhas {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lateral-item > .nome {
+  flex: 1;
+}
+
 .lateral-item .nome {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -245,14 +307,14 @@
 .lateral-projeto {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--e2);
+  gap: 10px;
   width: 100%;
   text-align: left;
   background: none;
   border: 1px solid var(--borda);
   border-radius: var(--raio-m);
   padding: 8px 10px;
+  line-height: 1.35;
   cursor: pointer;
   color: var(--texto-3);
 }
@@ -261,13 +323,6 @@
 .lateral-projeto.ativo {
   background: var(--superficie);
   color: var(--texto);
-}
-
-.lateral-projeto .nome {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
 }
 
 .lateral-projeto strong {
@@ -281,14 +336,23 @@
 .lateral-projeto .mono {
   font-size: var(--tamanho-pp);
   color: var(--texto-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* A etapa de cada task: texto discreto, sem selo. */
+/* A etapa da task ou a branch do projeto: texto discreto, sem selo. */
 .etapa-mini {
-  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--tamanho-pp);
   color: var(--texto-3);
+}
+
+.lateral-item > .etapa-mini {
+  max-width: 45%;
 }
 
 .lateral-item.ativo .etapa-mini {
@@ -327,19 +391,18 @@
   transform: rotate(90deg);
 }
 
-/* Rodapé: os ícones em linha. */
+/* As ferramentas em linha, com a versão no fim. */
 .lateral-icones {
-  margin-top: auto;
   display: flex;
   align-items: center;
   gap: 1px;
-  padding: 0 4px;
 }
 
 /* A versão instalada (componentes/atualizacao.ts), no fim da linha dos ícones. */
 .lateral-versao {
+  flex-shrink: 0;
   margin-left: auto;
-  padding: 4px 0;
+  padding: 4px;
   border: none;
   border-radius: var(--raio-p);
   background: none;

@@ -12,6 +12,7 @@ import { t } from "../i18n.js";
 import type { NovaVersao } from "../tipos.js";
 import { avisar, avisarErro } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
+import { icone } from "./icones.js";
 
 /** O app pode ficar aberto por dias: pergunta de novo de tempos em tempos. */
 const INTERVALO = 60 * 60 * 1000;
@@ -94,26 +95,23 @@ function mostrar(nova: NovaVersao): void {
     }
   };
 
+  const depois = h(
+    "button",
+    {
+      class: "icone-botao",
+      title: t("Depois"),
+      "aria-label": t("Depois"),
+      onclick: () => {
+        dispensada = nova.versao;
+        avisoDeVersao.hidden = true;
+      },
+    },
+    icone("fechar", 14),
+  );
   trocar(
     avisoDeVersao,
-    h("strong", null, t("Nova versão {versao}", { versao: nova.versao })),
-    h("button", { class: "link", onclick: () => void abrirPagina() }, t("Ver o que mudou")),
-    h(
-      "div",
-      { class: "botoes" },
-      principal,
-      h(
-        "button",
-        {
-          class: "botao fantasma pequeno",
-          onclick: () => {
-            dispensada = nova.versao;
-            avisoDeVersao.hidden = true;
-          },
-        },
-        t("Depois"),
-      ),
-    ),
+    h("div", { class: "topo" }, h("strong", null, t("Nova versão {versao}", { versao: nova.versao })), depois),
+    h("div", { class: "botoes" }, principal, h("button", { class: "link", onclick: () => void abrirPagina() }, t("Ver o que mudou"))),
   );
   avisoDeVersao.hidden = false;
 }
