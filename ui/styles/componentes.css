@@ -1467,7 +1467,7 @@ details.cartao[open] > summary {
   gap: var(--e3);
 }
 
-/* --- Histórico completo (Concluída e widget do histórico) ---------------- */
+/* --- Histórico completo (Concluída) -------------------------------------- */
 
 .filtros {
   display: flex;
@@ -1584,13 +1584,6 @@ dialog.tela-cheia {
   border-radius: 0;
   padding: var(--e5) var(--e6);
   overflow: auto;
-}
-
-.historico-completo.cheio {
-  border: none;
-  box-shadow: none;
-  background: transparent;
-  padding: 0;
 }
 
 /* O bloco do Copilot no VS Code, no painel de progresso. */

@@ -104,7 +104,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     texto: t("O que o projeto aprende fica com você, em arquivos simples, na pasta .memoria do projeto."),
     itens: [
       { nome: t("Memória sob controle"), texto: t("Decisões e aprendizados só são gravados no fim da task, se você pedir. A pasta .memoria fica fora do Git.") },
-      { nome: t("Histórico completo"), texto: t("Na etapa Concluída: tudo o que aconteceu na task, com filtros e tela cheia.") },
+      { nome: t("Histórico completo"), texto: t("Na etapa Concluída, um cartão que começa fechado: tudo o que aconteceu na task, com cada execução de IA e o custo dela, filtros e tela cheia.") },
       { nome: t("Custo à vista"), texto: t("Com o Claude Code, cada execução mostra o custo e os tokens. Não há teto: você para quando quiser, em Parar.") },
     ],
   },

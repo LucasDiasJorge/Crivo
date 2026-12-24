@@ -392,7 +392,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
 
 ## O histórico completo
 
-Na etapa **Concluída**, o histórico da task ocupa a largura toda: etapas, execuções de IA (custo, tokens, duração), rodadas de revisão e QA, pendências e intervenções, agrupados por dia. Filtros por tipo (com a contagem), ordem dos mais novos ou dos mais antigos e **Tela cheia**. O widget **Histórico geral** mostra o mesmo, de todas as tasks do projeto.
+Na etapa **Concluída**, o histórico da task é um cartão que começa fechado: etapas, execuções de IA, uma a uma (custo, tokens, duração), rodadas de revisão e QA, pendências e intervenções, agrupados por dia. Filtros por tipo (com a contagem), ordem dos mais novos ou dos mais antigos e **Tela cheia**. O widget **Histórico geral** mostra o mesmo, de todas as tasks do projeto.
 
 ## Editar a spec (sem ver a sintaxe)
 
