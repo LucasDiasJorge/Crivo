@@ -43,119 +43,141 @@
   align-items: center;
 }
 
-.barra-titulo .trilha {
+.barra-meio {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 var(--e5);
-  font-size: var(--tamanho-p);
+  gap: var(--e4);
+  min-width: 0;
+  padding: 0 var(--e3) 0 var(--e5);
+}
+
+/* Os dois lados com o mesmo espaço: o campo fica no centro. Se faltar espaço, é ele que encolhe. */
+.barra-lado {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+}
+
+.barra-lado.direito {
+  justify-content: flex-end;
+}
+
+/* O campo do Ctrl+K (paleta.ts): diz onde você está. */
+.campo-paleta {
+  flex: 0 1 520px;
+  min-width: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  padding: 0 5px 0 var(--e3);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+  background: var(--superficie-2);
   color: var(--texto-3);
-  overflow: hidden;
+  font: inherit;
+  font-size: var(--tamanho-p);
+  cursor: pointer;
+  transition: background var(--transicao), border-color var(--transicao);
+}
+
+.campo-paleta:hover {
+  background: var(--superficie-3);
+  border-color: var(--borda-forte);
+}
+
+.campo-paleta svg {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+}
+
+.campo-paleta .lugar {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
   white-space: nowrap;
 }
 
-.barra-titulo .trilha strong {
+/* Sem espaço, o nome do projeto é cortado antes do nome da tela. */
+.campo-paleta .lugar > * {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.campo-paleta .lugar > :last-child {
+  flex-shrink: 0;
+  max-width: calc(100% - 24px); /* o "›" e os espaços */
   color: var(--texto-2);
   font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-/* Onde você está à esquerda e as ações à direita, com o mesmo espaço: o traço fica no meio. */
-.barra-titulo :is(.trilha-lugar, .trilha-acoes) {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.barra-titulo .trilha-lugar {
-  overflow: hidden;
-}
-
-.barra-titulo .trilha-lugar > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.barra-titulo .trilha-acoes {
-  justify-content: flex-end;
-  gap: 2px;
-  margin-right: calc(-1 * var(--e3));
-}
-
-/* As branches principais (principais.ts): quase invisível até você olhar para ele. */
-.traco-principais {
+.campo-paleta kbd {
   flex-shrink: 0;
+  padding: 1px 6px;
+  border: 1px solid var(--borda);
+  border-radius: 5px;
+  font-size: var(--tamanho-pp);
+}
+
+/* As branches principais (principais.ts): a cor fica só no ponto. */
+.pilula-principais {
+  flex-shrink: 0;
+  max-width: 220px;
+  height: 24px;
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 24px;
   padding: 0 var(--e3);
-  border: none;
-  border-radius: var(--raio-m);
+  border: 1px solid var(--borda);
+  border-radius: 999px;
   background: none;
   color: var(--texto-3);
+  font: inherit;
   font-size: var(--tamanho-pp);
+  white-space: nowrap;
   cursor: pointer;
+  transition: background var(--transicao), color var(--transicao);
 }
 
-.traco-principais[hidden] {
+.pilula-principais[hidden] {
   display: none;
 }
 
-.traco-principais .traco {
-  width: 40px;
-  height: 3px;
-  border-radius: 3px;
-  background: var(--texto-3);
-  opacity: 0.45;
-  transition: opacity var(--transicao);
-}
-
-.traco-principais.verde .traco {
-  background: var(--ok);
-}
-
-.traco-principais.amarelo .traco {
-  background: var(--aviso);
-}
-
-.traco-principais.vermelho .traco {
-  background: var(--erro);
-}
-
-.traco-principais[aria-busy="true"] .traco {
-  opacity: 0.2;
-}
-
-.traco-principais .texto {
-  display: none;
-}
-
-.traco-principais:is(:hover, :focus-visible) {
+.pilula-principais:hover {
   background: var(--superficie-3);
   color: var(--texto-2);
-
-  .traco {
-    opacity: 1;
-  }
-
-  .texto {
-    display: inline;
-  }
-
-  .quantos {
-    display: none;
-  }
 }
 
-/* Voltar e avançar (antes da trilha). */
+.pilula-principais .texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pilula-principais.verde .ponto {
+  color: var(--ok);
+}
+
+.pilula-principais.amarelo .ponto {
+  color: var(--aviso);
+}
+
+.pilula-principais.vermelho .ponto {
+  color: var(--erro);
+}
+
+.pilula-principais[aria-busy="true"] .ponto {
+  opacity: 0.35;
+}
+
+/* Voltar e avançar. */
 .barra-titulo .navegacao {
-  display: flex;
   gap: 2px;
-  margin-right: var(--e2);
 }
 
 .barra-titulo .navegacao button {
@@ -823,6 +845,15 @@
   .grade-task,
   .grade-2 {
     grid-template-columns: 1fr;
+  }
+
+  /* Controlando outro PC, o endereço e o atalho saem antes do nome da tela. */
+  .selo-outro-pc {
+    max-width: 88px;
+  }
+
+  .barra-meio:has(.selo-outro-pc) .campo-paleta kbd {
+    display: none;
   }
 
   .coluna-lateral {

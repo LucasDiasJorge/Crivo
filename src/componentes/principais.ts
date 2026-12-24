@@ -1,13 +1,12 @@
 /**
- * As branches principais: o traço no meio da barra de título, com a cor do pior
- * repositório, e o painel que ele abre, para atualizar um ou todos.
+ * As branches principais: a pílula à direita da barra de título, com a cor do pior
+ * repositório e o que fazer, e o painel que ela abre, para atualizar um ou todos.
  *
  * Os repositórios são a pasta aberta e os que estão dentro dela ou, num workspace,
  * os de cada projeto. As regras (nunca envia, desfaz o merge com conflito, não toca
  * em mudanças sem commit) estão no Rust: sincronizar.rs.
  *
- * O traço é discreto de propósito: em repouso, só a cor e quantos precisam de você.
- * O texto aparece com o mouse em cima ou com o foco do teclado.
+ * A pílula é discreta de propósito: a cor fica só no ponto, e o texto é curto.
  *
  * É um elemento só, que a barra de título reaproveita: quando a resposta chega,
  * só ele muda. Redesenhar a tela apagaria o que está digitado e ainda não foi salvo.
@@ -25,7 +24,7 @@ const INTERVALO = 10 * 60 * 1000;
 /** Ao voltar para o app, relê o que há no disco (um commit seu no editor), sem ir ao remoto. */
 const RELER = 30 * 1000;
 
-export const tracoPrincipais = h("button", { class: "traco-principais", hidden: true, onclick: () => abrirPrincipais() });
+export const pilulaPrincipais = h("button", { class: "pilula-principais", hidden: true, onclick: () => abrirPrincipais() });
 
 /** De que pasta é o que está na tela. */
 let pasta = "";
@@ -72,24 +71,23 @@ async function conferir(buscar: boolean): Promise<void> {
 
 const daCor = (cor: CorDoRepositorio) => repositorios.filter((r) => r.cor === cor);
 
-/** A cor do traço, o texto e quantos são: manda o que mais precisa de você. */
-function resumo(): [CorDoRepositorio, string, number] {
+/** A cor do ponto e o texto: manda o que mais precisa de você. */
+function resumo(): [CorDoRepositorio, string] {
   const [vermelhos, amarelos, verdes] = [daCor("vermelho").length, daCor("amarelo").length, daCor("verde").length];
-  if (vermelhos) return ["vermelho", t("{n} com problema", { n: vermelhos }), vermelhos];
-  if (amarelos) return ["amarelo", repositorios.length === 1 ? t("Atrás da principal") : t("{n} para atualizar", { n: amarelos }), amarelos];
-  if (verdes) return ["verde", t("Principal em dia"), 0];
-  return ["cinza", t("Sem remoto"), 0];
+  if (vermelhos) return ["vermelho", t("{n} com problema", { n: vermelhos })];
+  if (amarelos) return ["amarelo", repositorios.length === 1 ? t("Atrás da principal") : t("{n} para atualizar", { n: amarelos })];
+  if (verdes) return ["verde", t("Principal em dia")];
+  return ["cinza", t("Sem remoto")];
 }
 
 function desenhar(): void {
   // Uma pasta só, fora do Git: não há branch de que falar.
-  tracoPrincipais.hidden = !repositorios.some((r) => r.branch || r.cor !== "cinza");
-  const [cor, texto, quantos] = resumo();
-  tracoPrincipais.className = `traco-principais ${cor}`;
-  tracoPrincipais.title = t("As branches principais dos repositórios. Clique para ver e atualizar.");
-  tracoPrincipais.setAttribute("aria-label", texto);
-  tracoPrincipais.setAttribute("aria-busy", String(conferindo));
-  trocar(tracoPrincipais, h("span", { class: "traco" }), quantos ? h("span", { class: "quantos" }, quantos) : null, h("span", { class: "texto" }, texto));
+  pilulaPrincipais.hidden = !repositorios.some((r) => r.branch || r.cor !== "cinza");
+  const [cor, texto] = resumo();
+  pilulaPrincipais.className = `pilula-principais ${cor}`;
+  pilulaPrincipais.title = t("As branches principais dos repositórios. Clique para ver e atualizar.");
+  pilulaPrincipais.setAttribute("aria-busy", String(conferindo));
+  trocar(pilulaPrincipais, h("span", { class: "ponto" }), h("span", { class: "texto" }, texto));
   if (painel.isConnected && porId<HTMLDialogElement>("dialogo").open) desenharPainel();
 }
 

@@ -1477,7 +1477,6 @@
  "Você parou a atualização. Os projetos que já tinham sido atualizados continuam atualizados.": "Du hast die Aktualisierung gestoppt. Schon aktualisierte Projekte bleiben aktualisiert.",
  "Quatro temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua. No Mínimo Plus, preto e branco, só os estados têm cor: verde, amarelo e vermelho.": "Vier Themes, hell, dunkel oder wie das System. Es ist das Halbmond-Symbol. In Minimum Plus, schwarzweiß, haben nur Zustände Farbe: Grün, Gelb und Rot.",
  "Branches principais em dia": "Hauptbranches aktuell",
- "Um traço no meio da barra de título, verde, amarelo ou vermelho, resume os repositórios do projeto ou do workspace, até os que estão em subpastas. Passe o mouse para ler e clique para atualizar um ou todos. Conflito é desfeito e avisado, e nada é enviado ao remoto.": "Ein Strich in der Mitte der Titelleiste, grün, gelb oder rot, fasst die Repositorys des Projekts oder Workspace zusammen, auch die in Unterordnern. Fahr mit der Maus darüber, um ihn zu lesen, und klicke, um eines oder alle zu aktualisieren. Konflikte werden rückgängig gemacht und gemeldet, und nichts wird an den Remote gesendet.",
  "{n} com problema": "{n} mit Problem",
  "Atrás da principal": "Hinter dem Hauptbranch",
  "{n} para atualizar": "{n} zu aktualisieren",
@@ -1513,7 +1512,6 @@
  "Avisos do Windows": "Windows-Benachrichtigungen",
  "O Windows não mostrou o aviso: {0}": "Windows hat die Benachrichtigung nicht angezeigt: {0}",
  "Quando um agente termina, falha ou faz uma pergunta e você está em outra janela, o Windows avisa. Clique no aviso para voltar ao Crivo.": "Wenn ein Agent fertig ist, scheitert oder etwas fragt und du in einem anderen Fenster bist, meldet sich Windows. Klicke auf die Meldung, um zu Crivo zurückzukehren.",
- "Aperte Ctrl+K, ou clique na lupa no alto à direita, e escreva um pedaço do nome: a lista leva a qualquer task, projeto, workspace ou ação. Setas escolhem e Enter abre.": "Drücke Strg+K oder klicke oben rechts auf die Lupe und tippe einen Teil des Namens: Die Liste führt zu jeder Task, jedem Projekt, Workspace und jeder Aktion. Pfeiltasten wählen, Enter öffnet.",
  "Ir para qualquer lugar": "Überallhin springen",
  "Minimizar ou expandir a barra lateral": "Seitenleiste ein- oder ausklappen",
  "Resultados": "Ergebnisse",
@@ -1570,5 +1568,8 @@
  "Última execução: {v} · {n} arquivo(s)": "Letzte Ausführung: {v} · {n} Datei(en)",
  "Voltar atrás": "Einen Schritt zurück",
  "{n} arquivo(s) voltam ao que eram antes dela ({nomes}), inclusive o que você tiver mudado neles enquanto ela rodava. Dá para refazer depois.": "{n} Datei(en) werden wieder so, wie sie vorher waren ({nomes}), auch das, was du während der Ausführung darin geändert hast. Du kannst es später wiederherstellen.",
- "Execução de {v} desfeita · {n} arquivo(s)": "Ausführung vom {v} rückgängig gemacht · {n} Datei(en)"
+ "Execução de {v} desfeita · {n} arquivo(s)": "Ausführung vom {v} rückgängig gemacht · {n} Datei(en)",
+ "Ctrl K": "Strg K",
+ "Aperte Ctrl+K, ou clique no campo no centro do topo, que mostra onde você está, e escreva um pedaço do nome: a lista leva a qualquer task, projeto, workspace ou ação. Setas escolhem e Enter abre.": "Drücke Strg+K oder klicke auf das Feld oben in der Mitte, das zeigt, wo du bist, und tippe einen Teil des Namens: Die Liste führt zu jeder Task, jedem Projekt, Workspace und jeder Aktion. Pfeiltasten wählen, Enter öffnet.",
+ "À direita da barra de título, um ponto verde, amarelo ou vermelho e um texto curto resumem os repositórios do projeto ou do workspace, até os que estão em subpastas. Clique para ver cada um e atualizar um ou todos. Conflito é desfeito e avisado, e nada é enviado ao remoto.": "Rechts in der Titelleiste fassen ein grüner, gelber oder roter Punkt und ein kurzer Text die Repositorys des Projekts oder Workspace zusammen, auch die in Unterordnern. Klicke, um jedes zu sehen und eines oder alle zu aktualisieren. Konflikte werden rückgängig gemacht und gemeldet, und nichts wird an den Remote gesendet."
 }

@@ -298,7 +298,7 @@ O workspace se abre como um projeto e tem tudo o que um projeto tem: tasks, deci
 
 ## Atualizar com a branch principal
 
-No meio da **barra de título**, um traço discreto resume como estão os repositórios em relação à branch principal do remoto. Ao lado dele, só o número dos que precisam de você; o texto aparece ao passar o mouse. Vale a cor do que mais precisa de você:
+À direita da **barra de título**, uma pílula discreta resume como estão os repositórios em relação à branch principal do remoto: um ponto de cor e um texto curto, como "4 com problema". Vale a cor do que mais precisa de você:
 
 - **verde**: todos têm tudo o que há na principal;
 - **amarelo**: há commits da principal para trazer;
@@ -307,7 +307,7 @@ No meio da **barra de título**, um traço discreto resume como estão os reposi
 
 Os repositórios são a pasta aberta **e os que estão dentro dela** (até 4 níveis; ficam de fora submódulos, pastas ocultas e as de dependências e build, como `node_modules`). Num workspace, os de cada projeto dele.
 
-O clique no traço abre a lista: cada repositório com a sua cor, a branch, quantos commits faltam e o botão **Atualizar**, além do **Atualizar todos**. O app confere ao abrir o projeto e a cada 10 minutos, só com `git fetch`, que não toca nas suas branches nem nos seus arquivos.
+O clique nela abre a lista: cada repositório com a sua cor, a branch, quantos commits faltam e o botão **Atualizar**, além do **Atualizar todos**. O app confere ao abrir o projeto e a cada 10 minutos, só com `git fetch`, que não toca nas suas branches nem nos seus arquivos.
 
 Em cada repositório que você manda atualizar, o app:
 
@@ -487,7 +487,7 @@ Na primeira vez que o app abre, um guia em passos apresenta o Crivo e tudo o que
 
 ## Janela e aparência
 
-A janela não tem a moldura do Windows: a **barra de título é da própria tela** (marca, onde você está e os botões de minimizar, maximizar/restaurar e fechar, no jeito do Windows 11). Arrastar a barra move a janela e o duplo clique maximiza (atributo `data-tauri-drag-region`); as bordas continuam redimensionando. Fechar a janela para o Claude ou o teste que estiver rodando.
+A janela não tem a moldura do Windows: a **barra de título é da própria tela** (marca, ‹ ›, o campo do Ctrl+K com o lugar onde você está, a situação das branches principais e os botões de minimizar, maximizar/restaurar e fechar, no jeito do Windows 11). Arrastar a barra move a janela e o duplo clique maximiza (atributo `data-tauri-drag-region`); as bordas continuam redimensionando. Fechar a janela para o Claude ou o teste que estiver rodando.
 
 A **barra lateral** mostra só o essencial:
 - o projeto, com a branch (clique para trocar de projeto);
@@ -496,7 +496,7 @@ A **barra lateral** mostra só o essencial:
 - as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
 - no pé, que fica à vista mesmo com muitas tasks: o aviso de versão nova, Biblioteca de conceitos, Celular, Widget, Aparência, o Guia do Crivo e o número da versão. Sem projeto aberto, cada um aparece com o nome; com projeto, só o ícone.
 
-**Ctrl+K** (ou a lupa, no alto à direita) leva a qualquer lugar: escreva um pedaço do nome de uma task, de um projeto, de um workspace ou de uma ação, escolha com as setas e abra com Enter. Acentos, maiúsculas e a ordem das palavras não importam. Vazio, mostra as tasks em andamento de todos os projetos.
+**Ctrl+K** (ou o campo no centro da barra de título, que mostra onde você está) leva a qualquer lugar: escreva um pedaço do nome de uma task, de um projeto, de um workspace ou de uma ação, escolha com as setas e abra com Enter. Acentos, maiúsculas e a ordem das palavras não importam. Vazio, mostra as tasks em andamento de todos os projetos.
 
 A barra lateral também se **minimiza** (o botão ao lado de Crivo, no topo, ou `Ctrl+B`): vira uma coluna de ícones, com o nome de cada um na dica e o número de cada task. A escolha fica guardada.
 

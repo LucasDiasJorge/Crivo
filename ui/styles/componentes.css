@@ -1611,7 +1611,9 @@ dialog.tela-cheia {
 }
 
 .selo-outro-pc {
-  margin-left: auto;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
