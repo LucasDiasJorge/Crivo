@@ -160,7 +160,7 @@ pub fn buscar_jira(dir_app: &Path, fontes: &FontesDoProjeto) -> Resultado<Vec<It
     let jql = if fontes.jira_jql.trim().is_empty() { "ORDER BY updated DESC".to_string() } else { fontes.jira_jql.trim().to_string() };
 
     let pedir = |url: &str| -> Resultado<Value> {
-        let resposta = ureq::get(url)
+        let resposta = crate::rede::agente().get(url)
             .set("Authorization", &autorizacao)
             .set("Accept", "application/json")
             .timeout(Duration::from_secs(20))

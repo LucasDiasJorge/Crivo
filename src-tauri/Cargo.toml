@@ -32,6 +32,10 @@ tiny_http = "0.12"
 getrandom = "0.3"
 # Cliente HTTPS (rustls) para o Jira. O GitHub vai pelo CLI `gh`, já logado.
 ureq = { version = "2", features = ["json"] }
+# Os certificados do sistema, além dos embutidos no ureq (rede.rs).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8"
+webpki-roots = "0.26"
 # Cofre de senhas do sistema (Gerenciador de Credenciais do Windows): o token do
 # Jira fica lá, nunca num arquivo.
 keyring = { version = "3", features = ["windows-native"] }

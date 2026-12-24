@@ -1323,5 +1323,8 @@
  "Nenhuma pasta dos projetos desta task existe neste PC: confira em Projetos › Gerenciar.": "Keiner der Projektordner dieser Task existiert auf diesem PC: Sieh unter Projekte › Verwalten nach.",
  "Versão {versao}": "Version {versao}",
  "Versão instalada": "Installierte Version",
- "O número da versão do Crivo fica no pé da barra lateral, abaixo dos ícones.": "Die Versionsnummer von Crivo steht unten in der Seitenleiste, unter den Symbolen."
+ "Procurar atualização": "Nach Updates suchen",
+ "Procurando…": "Wird gesucht…",
+ "O Crivo já está na última versão.": "Crivo ist bereits auf dem neuesten Stand.",
+ "O número da versão do Crivo fica no pé da barra lateral. Ao lado, Procurar atualização confere na hora se saiu outra e diz se algo impediu.": "Die Versionsnummer von Crivo steht unten in der Seitenleiste. Daneben prüft Nach Updates suchen sofort, ob es eine neuere gibt, und sagt, falls etwas im Weg war."
 }

@@ -52,6 +52,7 @@ mod painel;
 mod processo;
 mod projeto;
 mod prompts;
+mod rede;
 mod relatorio;
 mod remoto;
 mod rodando;
