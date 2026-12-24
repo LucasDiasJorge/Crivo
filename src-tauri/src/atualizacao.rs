@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::erro::Resultado;
+use crate::rede;
 use crate::regra;
 
 const API: &str = "https://api.github.com/repos/LucasDiasJorge/Crivo/releases/latest";
@@ -112,7 +113,8 @@ pub fn baixar(release: &Release, atual: &str, pasta: &Path, buscar: impl Fn(&str
 }
 
 fn pedir(url: &str) -> Resultado<ureq::Response> {
-    ureq::get(url)
+    rede::agente()
+        .get(url)
         // O GitHub recusa pedidos sem User-Agent.
         .set("User-Agent", "Crivo")
         .timeout(Duration::from_secs(120))

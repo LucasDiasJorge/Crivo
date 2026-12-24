@@ -10,15 +10,15 @@ import { api } from "../api.js";
 import { h, trocar } from "../dom.js";
 import { t } from "../i18n.js";
 import type { NovaVersao } from "../tipos.js";
-import { avisarErro } from "./avisos.js";
+import { avisar, avisarErro } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
 
 /** O app pode ficar aberto por dias: pergunta de novo de tempos em tempos. */
-const INTERVALO = 6 * 60 * 60 * 1000;
+const INTERVALO = 60 * 60 * 1000;
 
 export const avisoDeVersao = h("div", { class: "lateral-atualizacao", role: "status", hidden: true });
 
-/** A versão instalada, abaixo dos ícones. Como o aviso, é um elemento só. */
+/** A versão instalada e o "Procurar atualização", abaixo dos ícones. Como o aviso, é um elemento só. */
 export const versaoDoApp = h("div", { class: "lateral-versao", hidden: true });
 
 /** A versão que foi dispensada em "Depois" (só até fechar o app). */
@@ -36,12 +36,29 @@ export function iniciarAtualizacao(): void {
   void api
     .versaoApp()
     .then((versao) => {
-      versaoDoApp.textContent = t("Versão {versao}", { versao });
+      const procurar = h("button", { class: "link", onclick: () => void procurarAgora(procurar) }, t("Procurar atualização"));
+      trocar(versaoDoApp, h("span", null, t("Versão {versao}", { versao })), procurar);
       versaoDoApp.hidden = false;
     })
     .catch(() => {}); // Fora do app (navegador comum) não há versão para mostrar.
   void verificar();
   setInterval(() => void verificar(), INTERVALO);
+}
+
+/** O dev pediu: ao contrário da conferência automática, diz o resultado e o erro. */
+async function procurarAgora(botao: HTMLButtonElement): Promise<void> {
+  botao.disabled = true;
+  botao.textContent = t("Procurando…");
+  try {
+    const nova = await api.verificarAtualizacao();
+    if (nova) mostrar(nova);
+    else avisar(t("O Crivo já está na última versão."));
+  } catch (erro) {
+    avisarErro(erro);
+  } finally {
+    botao.disabled = false;
+    botao.textContent = t("Procurar atualização");
+  }
 }
 
 function mostrar(nova: NovaVersao): void {

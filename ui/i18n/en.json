@@ -1323,5 +1323,8 @@
  "Nenhuma pasta dos projetos desta task existe neste PC: confira em Projetos › Gerenciar.": "None of this task's project folders exists on this PC: check Projects › Manage.",
  "Versão {versao}": "Version {versao}",
  "Versão instalada": "Installed version",
- "O número da versão do Crivo fica no pé da barra lateral, abaixo dos ícones.": "Crivo's version number is at the foot of the sidebar, below the icons."
+ "Procurar atualização": "Check for updates",
+ "Procurando…": "Checking…",
+ "O Crivo já está na última versão.": "Crivo is already up to date.",
+ "O número da versão do Crivo fica no pé da barra lateral. Ao lado, Procurar atualização confere na hora se saiu outra e diz se algo impediu.": "Crivo's version number is at the foot of the sidebar. Next to it, Check for updates looks right away for a newer one and tells you if something got in the way."
 }

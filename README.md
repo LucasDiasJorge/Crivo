@@ -22,10 +22,10 @@ Na [última release](https://github.com/LucasDiasJorge/crivo/releases/latest):
 
 | Arquivo | Para | Observação |
 |---|---|---|
-| `Crivo_1.1.2_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
-| `Crivo_1.1.2_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
+| `Crivo_1.1.3_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
+| `Crivo_1.1.3_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
 
-No Windows, o Crivo **avisa quando sai uma versão nova**, no pé da barra lateral. **Atualizar** baixa o instalador da release, confere o hash com o `SHA256SUMS.txt`, fecha o app e abre a instalação; **Ver o que mudou** abre a página da release. Ele confere ao abrir e a cada 6 horas, consultando a API pública do GitHub. O aviso vale para quem instalou uma versão que já o tem, e o app do Android não o mostra.
+No Windows, o Crivo **avisa quando sai uma versão nova**, no pé da barra lateral. **Atualizar** baixa o instalador da release, confere o hash com o `SHA256SUMS.txt`, fecha o app e abre a instalação; **Ver o que mudou** abre a página da release. Ele confere ao abrir e a cada hora, consultando a API pública do GitHub; **Procurar atualização**, ao lado do número da versão, confere na hora e mostra o erro, se houver. O aviso vale para quem instalou uma versão que já o tem, e o app do Android não o mostra.
 
 ## Publicar uma versão
 
@@ -503,7 +503,7 @@ src-tauri/      backend em Rust
                   constituicao.rs + anexos.rs,
                   rodando.rs (o projeto no ar para o QA), aparelhos.rs (manter conectado),
                   widgets.rs + painel.rs (widgets), outro_pc.rs, i18n.rs,
-                  atualizacao.rs (avisa e instala a versão nova)
+                  rede.rs (HTTPS com os certificados do sistema), atualizacao.rs (avisa e instala a versão nova)
   icons/          icone.svg (a fonte de todos os ícones: `npx tauri icon`)
   skills/         o prompt de cada agente (+ regras comuns)
   schemas/        o JSON Schema da resposta de cada agente
