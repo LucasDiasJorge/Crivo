@@ -52,6 +52,7 @@ const PASSOS: ReadonlyArray<Passo> = [
       { nome: t("Scripts do QA"), texto: t("O QA escreve um script para cada critério, e o app roda cada um duas vezes. Depois de uma correção, Rodar os scripts de novo, na etapa QA, confere tudo sem gastar tokens.") },
       { nome: t("Scripts sob medida"), texto: t("Na etapa Concluída, peça um script ao Roteirista: um insert de configuração, um ajuste no banco. Você preenche os argumentos, simula para ver o que ele faria e só então roda.") },
       { nome: t("Excluir uma task"), texto: t("Na Visão geral, passe o mouse na task e clique na lixeira ao lado dela. Apaga tudo o que é dela, depois de confirmar. O código do projeto fica como está.") },
+      { nome: t("Diff do código"), texto: t("Em teste: o ícone de + e −, no alto à direita, abre um painel com tudo o que mudou, no editor do VS Code. Arraste a borda para mudar a largura.") },
       { nome: t("Voltar sem se perder"), texto: t("Clique em uma etapa que já passou para rever ou trazer a task de volta. As setas ‹ › da barra de título funcionam como em um navegador. Clicar em Crivo, no topo, leva ao Início.") },
     ],
   },
@@ -120,7 +121,8 @@ const PASSOS: ReadonlyArray<Passo> = [
     titulo: t("Do seu jeito"),
     texto: t("Os últimos ajustes ficam no pé da barra lateral."),
     itens: [
-      { nome: t("Aparência"), texto: t("Sete temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua. No Mínimo Plus, preto e branco, só os estados têm cor: verde, amarelo e vermelho.") },
+      { nome: t("Aparência"), texto: t("Quatro temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua. No Mínimo Plus, preto e branco, só os estados têm cor: verde, amarelo e vermelho.") },
+      { nome: t("Minimizar a barra lateral"), texto: t("O botão ao lado de Crivo, no topo, ou Ctrl+B. Ela vira uma coluna de ícones e sobra tela para a task; o mesmo botão expande de volta.") },
       { nome: t("Idioma"), texto: t("Português, inglês, espanhol ou alemão, na tela e nas respostas dos agentes. Também em Aparência.") },
       { nome: t("Saudação do Início"), texto: t("O Início chama você pelo nome do usuário do sistema, e a frase muda com a hora do dia.") },
       { nome: t("Versão instalada"), texto: t("O número da versão do Crivo fica no pé da barra lateral, à direita. Clique nele para procurar atualização na hora.") },

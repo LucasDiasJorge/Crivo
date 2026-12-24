@@ -19,7 +19,7 @@ use crate::processo::sem_janela;
 use crate::regra;
 
 /// Os únicos subcomandos que o app pode rodar.
-const LEITURA: &[&str] = &["rev-parse", "merge-base", "diff", "ls-files", "status", "rev-list", "for-each-ref"];
+const LEITURA: &[&str] = &["rev-parse", "merge-base", "diff", "ls-files", "status", "rev-list", "for-each-ref", "cat-file"];
 
 /// O diff da task, pronto para o prompt do Revisor e para a tela.
 #[derive(Serialize, Clone, Debug, Default)]
@@ -68,7 +68,7 @@ pub fn sem_repetir<T>(ler: impl FnOnce() -> T) -> T {
 }
 
 /// Roda `git <args>` na pasta e devolve a saída. Só subcomandos de leitura.
-fn git(pasta: &Path, args: &[&str]) -> Resultado<String> {
+pub(crate) fn git(pasta: &Path, args: &[&str]) -> Resultado<String> {
     if LIDOS.with(|l| l.borrow().is_none()) {
         return rodar(pasta, args);
     }
@@ -153,7 +153,7 @@ pub fn em_conflito(pasta: &Path) -> Vec<String> {
 /// Olha a base daqui e a dos remotos e fica com o ponto mais novo: depois de juntar
 /// a `origin/main` na branch, a `main` daqui pode ter ficado para trás, e o diff
 /// traria também o trabalho dos outros.
-fn ponto_de_partida(pasta: &Path, base: &str) -> String {
+pub(crate) fn ponto_de_partida(pasta: &Path, base: &str) -> String {
     if base.trim().is_empty() {
         return "HEAD".into();
     }
@@ -213,6 +213,16 @@ pub fn arquivos_alterados(pasta: &Path, base: &str) -> Vec<String> {
     lista.sort();
     lista.dedup();
     lista
+}
+
+/// Como `arquivos_alterados`, para o painel do diff (diff.rs): nomes crus e a partir
+/// da `pasta`, mesmo que ela seja uma subpasta do repositório.
+pub fn arquivos_do_diff(pasta: &Path, base: &str) -> Vec<String> {
+    let ponto = ponto_de_partida(pasta, base);
+    let fora = ":(exclude).memoria";
+    let mudados = git(pasta, &["diff", "--no-renames", "--relative", "--name-only", "-z", &ponto, "--", ".", fora]).unwrap_or_default();
+    let novos = git(pasta, &["ls-files", "--others", "--exclude-standard", "-z", "--", ".", fora]).unwrap_or_default();
+    mudados.split('\0').chain(novos.split('\0')).filter(|a| !a.is_empty()).map(str::to_string).collect()
 }
 
 /// Os arquivos da `.memoria` que o Git rastreia (foram commitados ou adicionados

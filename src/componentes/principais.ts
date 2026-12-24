@@ -83,7 +83,8 @@ function desenhar(): void {
   etiquetaPrincipais.hidden = !repositorios.some((r) => r.branch || r.cor !== "cinza");
   const [cor, texto] = resumo();
   etiquetaPrincipais.className = `etiqueta-principais ${cor}`;
-  etiquetaPrincipais.title = t("As branches principais dos repositórios. Clique para ver e atualizar.");
+  // Com a barra lateral minimizada só o ponto aparece: o texto vem também na dica.
+  etiquetaPrincipais.title = `${texto}\n${t("As branches principais dos repositórios. Clique para ver e atualizar.")}`;
   etiquetaPrincipais.setAttribute("aria-busy", String(conferindo));
   trocar(etiquetaPrincipais, h("span", { class: "ponto" }), texto);
   if (painel.isConnected && porId<HTMLDialogElement>("dialogo").open) desenharPainel();

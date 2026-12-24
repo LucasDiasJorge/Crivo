@@ -56,7 +56,7 @@ Os prints usam um projeto de exemplo (uma lojinha em Python) com três tasks em 
 | ![Code review](docs/prints/desktop-revisao.png) | ![Ajustes do projeto](docs/prints/desktop-ajustes.png) |
 | **Code review.** Cada achado com o cenário de falha e a sua decisão: aceito (com dica para a correção), corrigido à mão, não procede | **Ajustes do projeto.** Comando de teste, nota mínima e o QA com o projeto rodando (e um navegador isolado) |
 | ![Acesso pelo celular](docs/prints/desktop-celular.png) | ![Tema Preto e branco](docs/prints/desktop-preto-e-branco.png) |
-| **Celular.** Ligar o acesso mostra o QR code (os valores do print são de exemplo) | **Preto e branco, escuro.** Um dos três temas, cada um no claro e no escuro |
+| **Celular.** Ligar o acesso mostra o QR code (os valores do print são de exemplo) | **Preto e branco, escuro.** Um dos quatro temas, cada um no claro e no escuro |
 
 ### Celular (Android)
 
@@ -428,7 +428,7 @@ Controle o Crivo do PC pelo celular, **no mesmo Wi-Fi**. O PC continua fazendo o
    - criar e resolver pendências;
    - avançar ou voltar de etapa e gravar a memória.
 
-A tela é a mesma do PC: os mesmos componentes (barra de etapas, gate, faixa de pendências, leitor de Markdown) e o mesmo CSS, com o tema que estiver escolhido no PC (o Vidro vira Quente, porque o celular não tem o efeito de janela).
+A tela é a mesma do PC: os mesmos componentes (barra de etapas, gate, faixa de pendências, leitor de Markdown) e o mesmo CSS, com o tema que estiver escolhido no PC (o Vidro vira Mínimo Plus, porque o celular não tem o efeito de janela).
 
 Segurança: desligado por padrão; código novo a cada vez que liga (o QR code leva só o endereço e o código, nada mais); o token de "Manter conectado" só é criado com o código do momento, e o PC guarda só o hash dele (`aparelhos.json`, na pasta de dados do app); 10 códigos ou tokens errados seguidos desligam; só projetos já abertos no PC; **as variáveis de ambiente nunca saem pela rede** (a conexão no Wi-Fi é HTTP, sem criptografia: use em redes que você confia). Fechar o app do PC desliga.
 
@@ -483,16 +483,17 @@ A **barra lateral** mostra só o essencial:
 - as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
 - no pé, que fica à vista mesmo com muitas tasks: o aviso de versão nova, Biblioteca de conceitos, Celular, Widgets, Aparência, o Guia do Crivo e o número da versão. Sem projeto aberto, cada um aparece com o nome; com projeto, só o ícone.
 
-Sete temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
+A barra lateral também se **minimiza** (o botão ao lado de Crivo, no topo, ou `Ctrl+B`): vira uma coluna de ícones, com o nome de cada um na dica e o número de cada task. A escolha fica guardada.
+
+**Diff do código (em teste).** O ícone de + e −, no alto à direita (ou **Ver o diff**, nas etapas Implementar e Revisar), abre um painel com o que mudou desde que a branch saiu da principal, commitado ou não. Numa task, mostra os projetos dela; fora de uma, o projeto ou o workspace aberto. Quem desenha é o [Monaco](https://microsoft.github.io/monaco-editor/), o editor do VS Code, que vem junto com o app (~6 MB) e só carrega quando o painel abre. É só leitura e não aparece ao controlar outro PC. É uma prova de conceito: tudo dela está em um commit, para poder ser revertida.
+
+Quatro temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
 
 | Tema | Como é |
 |---|---|
-| **Quente** (padrão) | Marfim e argila, títulos com serifa |
 | **Preto e branco** | Nenhuma cor: só preto, branco e cinzas. Os estados se diferenciam pela forma (erro invertido, aviso só com contorno) |
-| **Mínimo Plus** | O Preto e branco com três cores, só nos estados: verde (certo), amarelo (atenção, ou nem certo nem errado) e vermelho (errado). Botões, links e destaques continuam sem cor |
+| **Mínimo Plus** (padrão) | O Preto e branco com três cores, só nos estados: verde (certo), amarelo (atenção, ou nem certo nem errado) e vermelho (errado). Botões, links e destaques continuam sem cor |
 | **Vidro** | Janela translúcida do Windows 11, com **Mica** (o papel de parede desfocado) ou **Acrílico** (mostra o que está atrás). Segoe UI, o azul do Windows e cartões translúcidos, no estilo Fluent. Requer Windows 11 |
-| **Grafite** | Cinzas frios e índigo, títulos sem serifa |
-| **Floresta** | Sálvia e verde, calmo |
 | **Aurora** | Violeta no claro, turquesa no escuro |
 
 Como funciona: o Rust guarda a escolha em `aparencia.json` (pasta de dados do app), cria a janela já transparente e injeta a escolha na página antes de ela carregar, então a tela nasce no tema certo, sem piscar. As cores são só CSS (`ui/styles/temas.css`); o efeito da janela e a cor da barra de título são do Rust (`src-tauri/src/aparencia.rs`).
@@ -573,7 +574,7 @@ src/            TypeScript da tela (compilado para ui/js/ pelo tsc)
   markdown.ts     o leitor de Markdown (spec formatada), usado também pelo celular
   markdown-escrever.ts  o caminho de volta: do documento editado na tela para o .md
 ui/             o que a janela carrega: index.html, widget.html, styles/ (tokens, temas…),
-                i18n/ (en, es, de: os dicionários) e js/ (gerado)
+                i18n/ (en, es, de: os dicionários), js/ (gerado) e vendor/ (o Monaco, copiado do node_modules)
 mobile/         o app Android (Tauri mobile): controle remoto do PC pelo Wi-Fi
   src/            TypeScript das telas do celular (reusa dom.ts, tipos.ts, markdown.ts… do PC)
   ui/             index.html e mobile.css (base/ é cópia gerada do CSS do PC)
@@ -594,7 +595,7 @@ src-tauri/      backend em Rust
   schemas/        o JSON Schema da resposta de cada agente
   modelos/        modelos de spec.md, CLAUDE.md e da .memoria; conceitos/ (exemplos da biblioteca)
 CLAUDE.md       instruções para agentes de IA (a regra do guia, como testar, convenções)
-scripts/        estilos-mobile.mjs (copia CSS e dicionários para o celular), i18n.mjs e release.mjs
+scripts/        estilos-mobile.mjs (copia CSS e dicionários para o celular), i18n.mjs, monaco.mjs (copia o Monaco para o painel do diff) e release.mjs
 .github/        o workflow que publica as releases
 docs/notas/     as novidades de cada versão, usadas na release
 docs/analise.html  o mapa do projeto

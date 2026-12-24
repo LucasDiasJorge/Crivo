@@ -31,7 +31,7 @@ import { t } from "../../src/i18n.js";
 
 /** A aparência do PC (aparencia.rs): o celular fica igual. */
 export interface AparenciaPc {
-  tema: "quente" | "preto_branco" | "minimo_plus" | "vidro" | "grafite" | "floresta" | "aurora";
+  tema: "preto_branco" | "minimo_plus" | "vidro" | "aurora";
   modo: "sistema" | "claro" | "escuro";
   efeito: string;
   /** O idioma do PC: o celular usa o mesmo. */

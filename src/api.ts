@@ -9,6 +9,8 @@
 
 import type {
   AparelhoConectado,
+  ConteudoDiff,
+  ListaDiff,
   Etapa,
   EstadoDiario,
   SituacaoOutroPc,
@@ -187,6 +189,11 @@ export const api = {
   apagarWorkspace: (pasta: string) => chamar<void>("apagar_workspace", { pasta }),
   importarWorkspace: () => chamar<WorkspaceImportado | null>("importar_workspace"),
   abrirNoVsCode: (pasta: string) => chamar<void>("abrir_no_vscode", { pasta }),
+
+  // O painel do diff (diff.rs). Sem task, vale o projeto (ou o workspace) aberto.
+  listarDiff: (pasta: string, task_id: string | null) => chamar<ListaDiff>("listar_diff", { pasta, task_id }),
+  lerDiff: (pasta: string, task_id: string | null, projeto: string, caminho: string) =>
+    chamar<ConteudoDiff>("ler_diff", { pasta, task_id, projeto, caminho }),
 
   // Task
   criarTask: (pasta: string, titulo: string) =>

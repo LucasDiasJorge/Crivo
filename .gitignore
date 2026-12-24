@@ -1,6 +1,7 @@
 # Dependências e saídas geradas
 node_modules/
 ui/js/
+ui/vendor/
 
 # Rust / Tauri
 src-tauri/target/

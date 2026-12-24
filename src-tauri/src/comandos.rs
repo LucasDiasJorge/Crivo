@@ -27,6 +27,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::aparencia::{self, Aparencia};
 use crate::armazem;
 use crate::biblioteca::Conceito;
+use crate::diff;
 use crate::equipe::VisaoAgente;
 use crate::erro::{Erro, Resultado};
 use crate::fluxo::{self, VisaoTask};
@@ -124,6 +125,18 @@ pub async fn importar_workspace(app: AppHandle) -> Resultado<Option<workspace::I
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn abrir_no_vscode(pasta: String) -> Resultado<()> {
     crate::copilot::abrir_pasta_no_vscode(&armazem::validar_projeto(&pasta)?)
+}
+
+// O painel do diff (diff.rs). Sem `task_id`, vale o projeto (ou o workspace) aberto.
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn listar_diff(pasta: String, task_id: Option<String>) -> Resultado<diff::ListaDiff> {
+    diff::listar(&armazem::validar_projeto(&pasta)?, task_id.as_deref())
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn ler_diff(pasta: String, task_id: Option<String>, projeto: String, caminho: String) -> Resultado<diff::ConteudoDiff> {
+    diff::ler(&armazem::validar_projeto(&pasta)?, task_id.as_deref(), &projeto, &caminho)
 }
 
 #[tauri::command(async, rename_all = "snake_case")]

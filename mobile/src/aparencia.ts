@@ -10,9 +10,9 @@ import { pc } from "./api.js";
 
 const CHAVE = "crivo-aparencia";
 
-/** Aplica no <html> e guarda. O Vidro depende do efeito do Windows: aqui vira Quente. */
+/** Aplica no <html> e guarda. O Vidro depende do efeito do Windows: aqui vira Mínimo Plus. */
 export function aplicarAparencia(a: AparenciaPc): void {
-  const tema = a.tema === "vidro" ? "quente" : a.tema;
+  const tema = a.tema === "vidro" ? "minimo_plus" : a.tema;
   localStorage.setItem(CHAVE, JSON.stringify({ ...a, tema }));
   const escuro = a.modo === "escuro" || (a.modo === "sistema" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.tema = tema;

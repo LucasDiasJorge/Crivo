@@ -6,6 +6,9 @@
  * Num workspace, a lista dos projetos dele entra no meio; num projeto que faz
  * parte de um, um link sobe para o workspace.
  *
+ * Minimizada (componentes/recolher-lateral.ts), só os ícones aparecem: por isso
+ * todo botão daqui tem `title`, e cada task leva o número dela.
+ *
  * As telas de configuração (Equipe, Constituição, Ambiente, Jira e GitHub,
  * Harness) viraram abas da página "Ajustes do projeto" (veja `abasAjustes`).
  */
@@ -77,7 +80,7 @@ function doProjeto(projeto: ResumoProjeto): Filho[] {
     // O projeto: um botão só, que leva para a troca de projeto.
     h(
       "button",
-      { class: `lateral-projeto ${estado.tela === "inicio" ? "ativo" : ""}`, onclick: () => irPara("inicio"), title: t("{pasta}\nTrocar de projeto", { pasta: projeto.pasta }) },
+      { class: `lateral-projeto ${estado.tela === "inicio" ? "ativo" : ""}`, onclick: () => irPara("inicio"), title: `${projeto.nome}\n${t("{pasta}\nTrocar de projeto", { pasta: projeto.pasta })}` },
       icone(projeto.workspace ? "camadas" : "pasta", 16),
       h("span", { class: "duas-linhas" }, h("strong", null, projeto.nome), projeto.branch ? h("span", { class: "mono" }, projeto.branch) : null),
       icone("trocar", 16),
@@ -102,11 +105,11 @@ function doProjeto(projeto: ResumoProjeto): Filho[] {
       ? h(
           "nav",
           { class: "lateral-grupo", "aria-label": t("Projetos do workspace") },
-          h("div", { class: "lateral-titulo" }, t("Projetos")),
+          h("div", { class: "lateral-titulo" }, h("span", null, t("Projetos"))),
           projeto.workspace.projetos.map((m) =>
             h(
               "button",
-              { class: "lateral-item", disabled: !m.existe, onclick: () => void abrirProjeto(m.pasta), title: m.existe ? m.pasta : t("pasta não encontrada") },
+              { class: "lateral-item", disabled: !m.existe, onclick: () => void abrirProjeto(m.pasta), title: m.existe ? `${m.nome}\n${m.pasta}` : t("pasta não encontrada") },
               icone("pasta", 16),
               h("span", { class: "nome" }, m.nome),
               m.branch ? h("span", { class: "etapa-mini" }, m.branch) : null,
@@ -121,7 +124,7 @@ function doProjeto(projeto: ResumoProjeto): Filho[] {
           h(
             "div",
             { class: "lateral-titulo" },
-            t("Tasks"),
+            h("span", null, t("Tasks")),
             h("button", { class: "icone-botao", onclick: novaTask, title: t("Nova task"), "aria-label": t("Nova task") }, icone("mais", 16)),
           ),
           ativas.length ? ativas.map(linhaTask) : h("p", { class: "lateral-vazio" }, t("Nenhuma task em andamento.")),
@@ -130,6 +133,7 @@ function doProjeto(projeto: ResumoProjeto): Filho[] {
                 "button",
                 {
                   class: `lateral-concluidas ${verConcluidas ? "aberto" : ""}`,
+                  title: t("Concluídas ({length})", { length: concluidas.length }),
                   "aria-expanded": String(verConcluidas),
                   onclick: () => {
                     verConcluidas = !verConcluidas;
@@ -137,7 +141,7 @@ function doProjeto(projeto: ResumoProjeto): Filho[] {
                   },
                 },
                 icone("seta", 14),
-                t("Concluídas ({length})", { length: concluidas.length }),
+                h("span", null, t("Concluídas ({length})", { length: concluidas.length })),
               )
             : null,
           verConcluidas ? concluidas.map(linhaTask) : null,
@@ -151,6 +155,8 @@ function linhaTask(task: ItemTask): HTMLElement {
   return h(
     "button",
     { class: `lateral-item ${estado.visao?.task.id === task.id ? "ativo" : ""}`, onclick: () => abrirTask(task.id), title: `${task.titulo}\n${task.id}` },
+    // O id começa por três números ("012-login"): é o que cabe com a barra minimizada.
+    h("span", { class: "numero-mini", "aria-hidden": "true" }, String(Number(task.id.slice(0, 3)))),
     h("span", { class: "duas-linhas" }, h("span", { class: "nome" }, task.titulo), task.etapa === "concluida" ? null : h("span", { class: "etapa-mini" }, nomeEtapa(task.etapa))),
     task.perguntas ? h("span", { class: "conta-perguntas", title: t("{perguntas} pergunta(s) esperando você", { perguntas: task.perguntas }) }, String(task.perguntas)) : null,
   );
@@ -178,7 +184,7 @@ function ferramentas(): HTMLElement {
 }
 
 function item(nome: NomeIcone, rotulo: string, ativo: boolean, aoClicar: () => void): HTMLElement {
-  return h("button", { class: `lateral-item ${ativo ? "ativo" : ""}`, onclick: aoClicar }, icone(nome, 16), h("span", { class: "nome" }, rotulo));
+  return h("button", { class: `lateral-item ${ativo ? "ativo" : ""}`, onclick: aoClicar, title: rotulo }, icone(nome, 16), h("span", { class: "nome" }, rotulo));
 }
 
 function botaoIcone(nome: NomeIcone, rotulo: string, aoClicar: () => void, ativo = false): HTMLElement {

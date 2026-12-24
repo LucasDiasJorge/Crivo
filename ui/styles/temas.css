@@ -3,7 +3,7 @@
  *
  * Cada bloco é um par tema + modo, escolhido pelos atributos do <html>:
  *
- *   <html data-tema="quente | preto_branco | minimo_plus | vidro | …" data-modo="claro | escuro">
+ *   <html data-tema="preto_branco | minimo_plus | vidro | aurora" data-modo="claro | escuro">
  *
  * Quem põe os atributos é src/tema-inicial.ts (antes da primeira pintura) e o
  * diálogo de Aparência (src/componentes/aparencia.ts). O modo "sistema" vira
@@ -15,72 +15,18 @@
  */
 
 /* ========================================================================== */
-/* Quente · escuro                                                             */
-/* ========================================================================== */
-
-:root[data-tema="quente"][data-modo="escuro"] {
-  --fundo: #1d1c1a;
-  --fundo-solido: #1d1c1a;
-  --superficie: #262523;
-  --superficie-2: #22211f;
-  --superficie-3: #2e2d2a;
-  --superficie-flutuante: #2a2927;
-  --borda: #363531;
-  --borda-forte: #4a4843;
-
-  --texto: #f2f0ea;
-  --texto-2: #b9b6ad;
-  --texto-3: #8a877f;
-
-  --destaque: #e08a6c;
-  --destaque-forte: #eb9d81;
-  --destaque-suave: #3b2a23;
-  --sobre-destaque: #1d1c1a;
-
-  --ok: #8cba8f;
-  --ok-suave: #243226;
-  --erro: #e48f82;
-  --erro-suave: #3a2522;
-  --aviso: #d9b26a;
-  --aviso-suave: #352c1c;
-
-  --sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
-  color-scheme: dark;
-}
-
-/* ========================================================================== */
 /* Preto e branco (e a base do Mínimo Plus, logo abaixo)                       */
-/* Nenhuma cor: só preto, branco e cinzas neutros (sem o tom quente).          */
+/* Nenhuma cor: só preto, branco e cinzas neutros.                             */
 /* ========================================================================== */
 
-:root:is([data-tema="preto_branco"], [data-tema="minimo_plus"])[data-modo="claro"] {
-  --fundo: #ffffff;
-  --fundo-solido: #ffffff;
-  --superficie: #ffffff;
-  --superficie-2: #f5f5f5;
-  --superficie-3: #ebebeb;
-  --superficie-flutuante: #ffffff;
-  --borda: #e3e3e3;
-  --borda-forte: #c4c4c4;
-
-  --texto: #000000;
-  --texto-2: #404040;
-  --texto-3: #737373;
-
-  --destaque: #000000;
-  --destaque-forte: #2b2b2b;
-  --destaque-suave: #ebebeb;
-  --sobre-destaque: #ffffff;
-
+/* No claro, as cores comuns são as do tokens.css: aqui, só os estados sem cor. */
+:root[data-tema="preto_branco"][data-modo="claro"] {
   --ok: #000000;
   --ok-suave: #f0f0f0;
   --erro: #000000;
   --erro-suave: #e0e0e0;
   --aviso: #000000;
   --aviso-suave: #f5f5f5;
-
-  --sombra: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.08);
-  color-scheme: light;
 }
 
 :root:is([data-tema="preto_branco"], [data-tema="minimo_plus"])[data-modo="escuro"] {
@@ -157,8 +103,7 @@
 /* ========================================================================== */
 
 /* As branches principais são um semáforo: têm cor até no Preto e branco. */
-:root[data-tema="preto_branco"][data-modo="claro"] :is(.etiqueta-principais, .principais),
-:root[data-tema="minimo_plus"][data-modo="claro"] {
+:root[data-tema="preto_branco"][data-modo="claro"] :is(.etiqueta-principais, .principais) {
   --ok: #166534;
   --ok-suave: #dcfce7;
   --erro: #b91c1c;
@@ -174,6 +119,7 @@
   --sobre-sinal: #ffffff;
 }
 
+/* O claro é o tema padrão: está no tokens.css. */
 :root[data-tema="preto_branco"][data-modo="escuro"] :is(.etiqueta-principais, .principais),
 :root[data-tema="minimo_plus"][data-modo="escuro"] {
   --ok: #4ade80;
@@ -346,110 +292,9 @@
 }
 
 /* ==========================================================================
- * Grafite, Floresta e Aurora: só cores (e, no Grafite, títulos sem serifa).
- * Mesmo esquema dos outros: um bloco por modo, redefinindo as variáveis do
+ * Aurora: só cores. Um bloco por modo, redefinindo as variáveis do
  * tokens.css. Para criar outro, copie um bloco e troque as cores.
  * ======================================================================== */
-
-:root[data-tema="grafite"][data-modo="claro"] {
-  --fundo: #f6f7f9;
-  --fundo-solido: #f6f7f9;
-  --superficie: #ffffff;
-  --superficie-2: #eef0f3;
-  --superficie-3: #e4e7ec;
-  --superficie-flutuante: #ffffff;
-  --borda: #e1e4ea;
-  --borda-forte: #cdd2da;
-  --texto: #17191d;
-  --texto-2: #4f5560;
-  --texto-3: #868c97;
-  --destaque: #4f5bd5;
-  --destaque-forte: #3d48b8;
-  --destaque-suave: #e6e8fb;
-  --sobre-destaque: #ffffff;
-  --ok: #2f7d5b;
-  --ok-suave: #e0f0e8;
-  --erro: #c0392b;
-  --erro-suave: #f8e1de;
-  --aviso: #a26b00;
-  --aviso-suave: #f7ecd5;
-}
-
-:root[data-tema="grafite"][data-modo="escuro"] {
-  --fundo: #15171b;
-  --fundo-solido: #15171b;
-  --superficie: #1c1f24;
-  --superficie-2: #191b20;
-  --superficie-3: #252930;
-  --superficie-flutuante: #20232a;
-  --borda: #2b2f37;
-  --borda-forte: #3b414c;
-  --texto: #eceef2;
-  --texto-2: #aab0bb;
-  --texto-3: #7b828e;
-  --destaque: #8b95ff;
-  --destaque-forte: #a3abff;
-  --destaque-suave: #262a4a;
-  --sobre-destaque: #15171b;
-  --ok: #7cc6a0;
-  --ok-suave: #1c3029;
-  --erro: #f08c80;
-  --erro-suave: #3a2321;
-  --aviso: #e1b55c;
-  --aviso-suave: #33291a;
-  --sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
-  color-scheme: dark;
-}
-
-:root[data-tema="floresta"][data-modo="claro"] {
-  --fundo: #f5f7f2;
-  --fundo-solido: #f5f7f2;
-  --superficie: #ffffff;
-  --superficie-2: #edf1e8;
-  --superficie-3: #e3e9dc;
-  --superficie-flutuante: #ffffff;
-  --borda: #dfe5d6;
-  --borda-forte: #c9d2bd;
-  --texto: #1a211b;
-  --texto-2: #4c5a4e;
-  --texto-3: #85917f;
-  --destaque: #3f7d57;
-  --destaque-forte: #2f6644;
-  --destaque-suave: #e1efe5;
-  --sobre-destaque: #ffffff;
-  --ok: #2e7d4f;
-  --ok-suave: #def0e3;
-  --erro: #b4473a;
-  --erro-suave: #f6e1dc;
-  --aviso: #946b14;
-  --aviso-suave: #f3ead2;
-}
-
-:root[data-tema="floresta"][data-modo="escuro"] {
-  --fundo: #141a16;
-  --fundo-solido: #141a16;
-  --superficie: #1b221d;
-  --superficie-2: #18201b;
-  --superficie-3: #232c25;
-  --superficie-flutuante: #1f2721;
-  --borda: #2a342c;
-  --borda-forte: #3a463c;
-  --texto: #e9efe8;
-  --texto-2: #aebbad;
-  --texto-3: #7e8b7e;
-  --destaque: #7cc49a;
-  --destaque-forte: #94d3ad;
-  --destaque-suave: #213429;
-  --sobre-destaque: #141a16;
-  --ok: #8fd0a8;
-  --ok-suave: #1f3427;
-  --erro: #e8907f;
-  --erro-suave: #3a2421;
-  --aviso: #d8b46a;
-  --aviso-suave: #332b1b;
-  --sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
-  color-scheme: dark;
-}
 
 :root[data-tema="aurora"][data-modo="claro"] {
   --fundo: #f4f6fb;
@@ -499,12 +344,6 @@
   --aviso-suave: #332a1a;
   --sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
   color-scheme: dark;
-}
-
-/* Grafite: técnico, títulos na mesma fonte do texto, mais firmes. */
-:root[data-tema="grafite"] {
-  --fonte-titulo: var(--fonte);
-  --peso-titulo: 650;
 }
 
 /* Aurora: um brilho leve de cor no fundo do conteúdo. */
