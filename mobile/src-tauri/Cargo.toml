@@ -1,6 +1,6 @@
 [package]
 name = "crivo-mobile"
-version = "1.4.0"
+version = "1.4.1"
 description = "Crivo para celular: controle remoto do Crivo do PC, pelo Wi-Fi"
 edition = "2021"
 license = "MIT"
