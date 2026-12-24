@@ -1421,6 +1421,18 @@ details.cartao[open] > summary {
   font-size: var(--tamanho-p);
 }
 
+/* Pesquisa da Entrada: o campo e, ao lado, quantos itens sobraram. */
+.pesquisa-entrada {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+}
+
+.pesquisa-entrada input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Um anexo da Constituição: o nome e, embaixo, quando consultar. */
 .anexo {
   flex: 1;

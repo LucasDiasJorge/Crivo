@@ -688,7 +688,6 @@
  "Os fluxos principais do código, com fluxograma, as regras de negócio de cada etapa, riscos e pontos positivos, num HTML para ler e compartilhar. As regras passam a ir para o Especificador, o Planejador, o Revisor e o QA.": "The code's main flows, with flowcharts, the business rules of each stage, risks and strengths, in an HTML to read and share. The rules then go to the Specifier, the Planner, the Reviewer and QA.",
  "Os agentes não conseguem ler {0}. Anexe texto, PDF ou imagem (um Word ou Excel, exporte para PDF ou CSV).": "The agents can't read {0}. Attach text, a PDF or an image (export Word or Excel to PDF or CSV).",
  "Os agentes que o usam deixam de recebê-lo (em todos os projetos).": "The agents that use it stop receiving it (in every project).",
- "Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique. O Crivo só lê.": "Board items and issues arrive in the Inbox, in Overview, and become tasks with one click. Crivo only reads.",
  "Os últimos ajustes ficam no pé da barra lateral.": "The final touches are at the bottom of the sidebar.",
  "Ou digite o endereço e o código": "Or type the address and the code",
  "Outra pasta…": "Another folder…",
@@ -1382,5 +1381,10 @@
  "Excluir a task {titulo}": "Delete the task {titulo}",
  "Excluir uma task": "Deleting a task",
  "Na Visão geral, a lixeira ao lado da task apaga tudo o que é dela, depois de confirmar. O código do projeto fica como está.": "In the Overview, the trash can next to the task deletes everything that belongs to it, after you confirm. The project's code stays as it is.",
- "Não consegui excluir a task: feche os arquivos dela que estiverem abertos e tente de novo ({0}).": "Couldn't delete the task: close any of its files that are open and try again ({0})."
+ "Não consegui excluir a task: feche os arquivos dela que estiverem abertos e tente de novo ({0}).": "Couldn't delete the task: close any of its files that are open and try again ({0}).",
+ "Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique. O campo de pesquisa no topo dela acha um item pela chave, pelo título ou pelo responsável. O Crivo só lê.": "Board items and issues arrive in the Inbox, in Overview, and become tasks with one click. The search field at the top of it finds an item by key, title or assignee. Crivo only reads.",
+ "{v} de {total}": "{v} of {total}",
+ "Nada encontrado. A Entrada traz até 50 itens de cada fonte: para trazer outros, mude a JQL ou o filtro em Jira e GitHub.": "Nothing found. The Inbox brings up to 50 items from each source: to bring others, change the JQL or the filter in Jira and GitHub.",
+ "Pesquisar por chave, título, status, responsável…": "Search by key, title, status, assignee…",
+ "Pesquisar na Entrada": "Search the Inbox"
 }

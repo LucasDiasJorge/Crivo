@@ -80,7 +80,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     itens: [
       { nome: t("Ambiente e dados"), texto: t("Variáveis e dados de teste. Os valores nunca vão para o prompt nem para o Git, e os segredos voltam mascarados.") },
       { nome: t("QA com o projeto rodando"), texto: t("Em Equipe, diga o comando e o endereço: o app sobe o projeto antes do QA e pode dar um navegador isolado a ele.") },
-      { nome: t("Jira e GitHub"), texto: t("Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique. O Crivo só lê.") },
+      { nome: t("Jira e GitHub"), texto: t("Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique. O campo de pesquisa no topo dela acha um item pela chave, pelo título ou pelo responsável. O Crivo só lê.") },
       { nome: t("Harness e regras"), texto: t("Dois agentes olham o projeto inteiro: um prepara o CLAUDE.md e as permissões; o outro desenha os fluxos e as regras de negócio.") },
       { nome: t("Vários projetos na mesma task"), texto: t("Na task, inclua outro projeto (a API e o app, por exemplo). O plano, a revisão e os testes passam a olhar os dois.") },
     ],

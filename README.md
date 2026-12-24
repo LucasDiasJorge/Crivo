@@ -207,6 +207,7 @@ Traga as tasks de um quadro do Jira e as issues de um repositório do GitHub par
 1. **Ajustes do projeto** › **Jira e GitHub**. Na sua conta: o endereço do Jira, a autenticação (token pessoal no Jira Server/Data Center, ou e-mail + API token no Jira Cloud) e o intervalo de atualização (padrão 60 s, mínimo 15). O **token fica no Gerenciador de Credenciais do Windows**, nunca num arquivo. O GitHub usa o `gh` já logado (`gh auth login`).
 2. No mesmo lugar, as **fontes do projeto** (gravadas no `projeto.json`): o id do quadro e/ou uma JQL, e o `dono/repositorio` com um filtro (`is:open assignee:@me`).
 3. A **Entrada** aparece na Visão do projeto: cada item com a chave, o status, o responsável e as etiquetas, e um selo **novo / mudou** quando alguma coisa mudou desde a última busca. **Criar task** cria a task com o título `CHAVE · título` e a descrição (Jira wiki e ADF viram Markdown) no Contexto da spec. Depois, o botão vira **Abrir task**, e o cabeçalho da task mostra o status atual no Jira/GitHub.
+4. **Pesquisar na Entrada**: o campo no topo dela filtra enquanto você digita, por chave, título, status, tipo, responsável, etiqueta ou origem, em qualquer ordem e sem ligar para acentos (`Esc` limpa). A pesquisa é nos itens que já chegaram, até 50 de cada fonte; para trazer outros, mude a JQL ou o filtro.
 
 Por que "de tempos em tempos" e não webhook: webhook exigiria expor este PC na internet. Com 60 s, na prática é ao vivo, e o evento `entrada` só troca o cartão da Entrada (o editor da spec não perde o cursor).
 
