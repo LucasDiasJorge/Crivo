@@ -30,6 +30,7 @@ mod aparelhos;
 mod aparencia;
 mod armazem;
 mod atualizacao;
+mod aviso_do_sistema;
 mod biblioteca;
 mod claude;
 mod comandos;
@@ -177,6 +178,7 @@ fn main() {
             comandos::painel_do_projeto,
             comandos::widget_avancar,
             comandos::widget_abrir_task,
+            comandos::avisar_no_sistema,
             comandos::vscode_situacao,
             comandos::vscode_reenviar,
             comandos::vscode_abrir,

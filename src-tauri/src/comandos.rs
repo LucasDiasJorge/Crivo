@@ -796,12 +796,15 @@ pub fn widget_avancar(app: AppHandle, pasta: String, task_id: String, justificat
 /// "Abrir no Crivo": traz a janela principal para a frente, já na task.
 #[tauri::command(rename_all = "snake_case")]
 pub fn widget_abrir_task(app: AppHandle, pasta: String, task_id: String) -> Resultado<()> {
-    if let Some(janela) = app.get_webview_window("main") {
-        let _ = janela.unminimize();
-        let _ = janela.set_focus();
-    }
+    crate::aviso_do_sistema::trazer_para_a_frente(&app);
     let _ = app.emit("widget-abrir", serde_json::json!({ "pasta": pasta, "task_id": task_id }));
     Ok(())
+}
+
+/// O aviso do Windows de que um agente terminou, falhou ou perguntou algo.
+#[tauri::command(async)]
+pub fn avisar_no_sistema(app: AppHandle, titulo: String, texto: String) -> Resultado<()> {
+    crate::aviso_do_sistema::avisar(&app, &titulo, &texto)
 }
 
 // --- Janela (a barra de título é da tela) ----------------------------------

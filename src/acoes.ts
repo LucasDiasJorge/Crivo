@@ -6,7 +6,8 @@
  */
 
 import { api } from "./api.js";
-import { avisar, avisarErro } from "./componentes/avisos.js";
+import { avisarNoSistema } from "./componentes/aviso-do-sistema.js";
+import { avisar, avisarErro, mensagemDoErro } from "./componentes/avisos.js";
 import { confirmar, perguntar, perguntarMais } from "./componentes/dialogo.js";
 import { salvarSpecPendente } from "./componentes/editor.js";
 import { abrirPainel, fecharPainel } from "./componentes/execucao.js";
@@ -237,11 +238,11 @@ const TITULOS: Record<Acao, string> = {
 /**
  * Roda algo demorado com o painel de progresso aberto e os botões travados.
  * Se falhar, recarrega a task: o Rust grava o que aconteceu (custo, histórico)
- * mesmo quando a execução não entrega. Devolve se deu certo. `aoTerminar` troca o
- * aviso de "Pronto".
+ * mesmo quando a execução não entrega. Devolve se deu certo. `resultado` troca o
+ * aviso de "Pronto". Se você estiver em outra janela, o Windows avisa também.
  */
-async function comPainel(titulo: string, fn: () => Promise<VisaoTask>, aoTerminar?: (v: VisaoTask) => void): Promise<boolean> {
-  const id = visaoAtual().task.id;
+async function comPainel(titulo: string, fn: () => Promise<VisaoTask>, resultado?: (v: VisaoTask) => { texto: string; erro: boolean }): Promise<boolean> {
+  const { id, titulo: task } = visaoAtual().task;
   definir({ executando: titulo });
   abrirPainel(titulo);
   try {
@@ -249,12 +250,14 @@ async function comPainel(titulo: string, fn: () => Promise<VisaoTask>, aoTermina
     definir({ executando: null }, false);
     mostrarTask(visao);
     const perguntas = perguntasAbertas(visao);
-    if (aoTerminar) aoTerminar(visao);
-    else avisar(perguntas ? t("Pronto. {perguntas} pergunta(s) esperando você.", { perguntas }) : t("Pronto."));
+    const r = resultado?.(visao) ?? { texto: perguntas ? t("Pronto. {perguntas} pergunta(s) esperando você.", { perguntas }) : t("Pronto."), erro: false };
+    avisar(r.texto, r.erro ? "erro" : "info");
+    avisarNoSistema(task, `${titulo}. ${r.texto}`);
     return true;
   } catch (erro) {
     definir({ executando: null }, false);
     avisarErro(erro);
+    avisarNoSistema(task, t("{titulo}: falhou. {erro}", { titulo, erro: mensagemDoErro(erro) }));
     await tentar(async () => mostrarTask(await api.abrirTask(pastaAtual(), id)));
     return false;
   } finally {
@@ -300,8 +303,10 @@ export async function atualizarComAPrincipal(repositorios: string[]): Promise<Pr
   abrirPainel(titulo);
   try {
     feitos = await api.atualizarComAPrincipal(pastaAtual(), repositorios);
+    avisarNoSistema(estado.projeto?.nome ?? "Crivo", t("{nome}: pronto.", { nome: titulo }));
   } catch (erro) {
     avisarErro(erro);
+    avisarNoSistema(estado.projeto?.nome ?? "Crivo", t("{titulo}: falhou. {erro}", { titulo, erro: mensagemDoErro(erro) }));
   } finally {
     definir({ executando: null });
     fecharPainel();
@@ -330,9 +335,9 @@ export async function rodarScript(s: ScriptDaTask, valores: Record<string, strin
   }
   await comPainel(simular ? t("Simulando {arquivo}", { arquivo: s.arquivo }) : t("Rodando {arquivo}", { arquivo: s.arquivo }), () => api.rodarScript(pastaAtual(), id, s.nome, valores, simular), (v) => {
     const u = v.task.scripts.find((x) => x.nome === s.nome)?.ultima;
-    if (u?.parada) avisar(t("Script parado no meio."), "erro");
-    else if (u?.ok) avisar(simular ? t("Simulado: nada mudou.") : t("O script rodou."));
-    else avisar(t("O script falhou: veja a saída."), "erro");
+    if (u?.parada) return { texto: t("Script parado no meio."), erro: true };
+    if (u?.ok) return { texto: simular ? t("Simulado: nada mudou.") : t("O script rodou."), erro: false };
+    return { texto: t("O script falhou: veja a saída."), erro: true };
   });
 }
 

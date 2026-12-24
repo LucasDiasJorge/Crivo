@@ -1508,5 +1508,9 @@
  "Task": "Task",
  "Widget (mostrar ou esconder)": "Widget (show or hide)",
  "Não consegui reabrir o widget: {0}": "Could not reopen the widget: {0}",
- "Uma janelinha na área de trabalho com a task atual, a etapa, o botão de avançar e o que está rodando. O ícone no pé da barra lateral mostra e esconde.": "A small desktop window with the current task, its stage, the advance button and what is running. The icon at the bottom of the sidebar shows and hides it."
+ "Uma janelinha na área de trabalho com a task atual, a etapa, o botão de avançar e o que está rodando. O ícone no pé da barra lateral mostra e esconde.": "A small desktop window with the current task, its stage, the advance button and what is running. The icon at the bottom of the sidebar shows and hides it.",
+ "{titulo}: falhou. {erro}": "{titulo}: failed. {erro}",
+ "Avisos do Windows": "Windows notifications",
+ "O Windows não mostrou o aviso: {0}": "Windows did not show the notification: {0}",
+ "Quando um agente termina, falha ou faz uma pergunta e você está em outra janela, o Windows avisa. Clique no aviso para voltar ao Crivo.": "When an agent finishes, fails or asks something and you are in another window, Windows lets you know. Click the notification to go back to Crivo."
 }

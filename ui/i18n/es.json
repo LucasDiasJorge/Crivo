@@ -1508,5 +1508,9 @@
  "Task": "Tarea",
  "Widget (mostrar ou esconder)": "Widget (mostrar u ocultar)",
  "Não consegui reabrir o widget: {0}": "No pude volver a abrir el widget: {0}",
- "Uma janelinha na área de trabalho com a task atual, a etapa, o botão de avançar e o que está rodando. O ícone no pé da barra lateral mostra e esconde.": "Una ventanita en el escritorio con la tarea actual, la etapa, el botón de avanzar y lo que se está ejecutando. El icono al pie de la barra lateral la muestra y la oculta."
+ "Uma janelinha na área de trabalho com a task atual, a etapa, o botão de avançar e o que está rodando. O ícone no pé da barra lateral mostra e esconde.": "Una ventanita en el escritorio con la tarea actual, la etapa, el botón de avanzar y lo que se está ejecutando. El icono al pie de la barra lateral la muestra y la oculta.",
+ "{titulo}: falhou. {erro}": "{titulo}: falló. {erro}",
+ "Avisos do Windows": "Avisos de Windows",
+ "O Windows não mostrou o aviso: {0}": "Windows no mostró el aviso: {0}",
+ "Quando um agente termina, falha ou faz uma pergunta e você está em outra janela, o Windows avisa. Clique no aviso para voltar ao Crivo.": "Cuando un agente termina, falla o hace una pregunta y estás en otra ventana, Windows te avisa. Haz clic en el aviso para volver a Crivo."
 }

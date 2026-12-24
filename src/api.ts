@@ -91,6 +91,8 @@ const LOCAIS = new Set([
   "widget_alternar",
   "widget_fixar",
   "widget_abrir_task",
+  // O aviso aparece onde você está, mesmo com o trabalho no outro PC.
+  "avisar_no_sistema",
   "contexto_atual",
   "definir_contexto",
   "escolher_pasta",
@@ -219,6 +221,7 @@ export const api = {
   widgetAvancar: async (pasta: string, task_id: string, justificativa: string) =>
     (await outroPcAtual()) ? chamar<VisaoTask>("avancar", { pasta, task_id, justificativa }) : chamar<VisaoTask>("widget_avancar", { pasta, task_id, justificativa }),
   widgetAbrirTask: (pasta: string, task_id: string) => chamar<void>("widget_abrir_task", { pasta, task_id }),
+  avisarNoSistema: (titulo: string, texto: string) => chamar<void>("avisar_no_sistema", { titulo, texto }),
   /** O pedido esperando o chat do VS Code, se houver. */
   vscodeSituacao: () => chamar<EsperaVsCode | null>("vscode_situacao"),
   vscodeReenviar: () => chamar<void>("vscode_reenviar"),

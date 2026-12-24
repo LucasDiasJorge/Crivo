@@ -51,6 +51,8 @@ sha2 = "0.11"
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
 windows-core = "0.62"
+# O aviso do Windows quando um agente termina (aviso_do_sistema.rs).
+tauri-winrt-notification = "0.8.1"
 
 [profile.release]
 # Binário menor e mais rápido no release; o dev continua compilando rápido.

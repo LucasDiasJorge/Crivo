@@ -13,9 +13,12 @@ export function avisar(mensagem: string, tipo: "info" | "erro" = "info"): void {
   setTimeout(() => aviso.remove(), tipo === "erro" ? 9000 : 3500);
 }
 
-/** Mostra a mensagem de um erro qualquer (Error, string…). */
+/** A mensagem de um erro qualquer (Error, string…), no idioma da tela. */
+export function mensagemDoErro(erro: unknown): string {
+  return traduzir(erro instanceof Error ? erro.message : String(erro));
+}
+
 export function avisarErro(erro: unknown): void {
-  const mensagem = traduzir(erro instanceof Error ? erro.message : String(erro));
-  avisar(mensagem, "erro");
+  avisar(mensagemDoErro(erro), "erro");
   console.error(erro);
 }

@@ -460,6 +460,10 @@ O ícone de **Widget**, no pé da barra lateral, mostra ou esconde uma janelinha
 
 Arraste pelo topo; o alfinete deixa a janelinha **na frente** das outras. O app lembra onde ela estava e a reabre na próxima vez. Fechar o Crivo fecha o widget.
 
+## Avisos do Windows
+
+Quando um agente termina, falha ou faz uma pergunta e o Crivo **não está na frente**, o Windows avisa, com o nome da task. Clicar no aviso traz o Crivo de volta. Com a janela na frente, nada aparece além do aviso da própria tela. Para desligar, use **Configurações › Sistema › Notificações**, do Windows.
+
 ## Controlar outro PC
 
 Um Crivo pode ser o controle remoto de outro, na mesma rede, do mesmo jeito que o celular: no PC que vai trabalhar, **Celular › Ligar**; no outro, na tela inicial, **Controlar outro PC** (endereço e código, ou cole o link do QR code). A partir daí, a janela inteira mostra os projetos e as tasks de lá (a barra de título mostra **Outro PC · endereço**). O Claude, o Git e os arquivos ficam no PC de lá; as execuções são acompanhadas daqui. O que só faz sentido no próprio PC (variáveis de ambiente, token do Jira, abrir arquivos e pastas) é recusado. **Desconectar** fica na tela inicial.
@@ -586,7 +590,7 @@ src-tauri/      backend em Rust
                   constituicao.rs + anexos.rs,
                   rodando.rs (o projeto no ar para o QA), sincronizar.rs (atualizar com a branch principal), scripts.rs (o motor dos scripts) + scripts_qa.rs (os testes do QA) + scripts_da_task.rs (os que você pede),
                   aparelhos.rs (manter conectado),
-                  widget.rs + painel.rs (o widget), outro_pc.rs, i18n.rs,
+                  widget.rs + painel.rs (o widget), aviso_do_sistema.rs, outro_pc.rs, i18n.rs,
                   rede.rs (HTTPS com os certificados do sistema), usuario.rs (o nome na saudação), atualizacao.rs (avisa e instala a versão nova)
   icons/          icone.svg (a fonte de todos os ícones: `npx tauri icon`)
   skills/         o prompt de cada agente (+ regras comuns)

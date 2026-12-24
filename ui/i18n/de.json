@@ -1508,5 +1508,9 @@
  "Task": "Task",
  "Widget (mostrar ou esconder)": "Widget (ein- oder ausblenden)",
  "Não consegui reabrir o widget: {0}": "Das Widget konnte nicht wieder geöffnet werden: {0}",
- "Uma janelinha na área de trabalho com a task atual, a etapa, o botão de avançar e o que está rodando. O ícone no pé da barra lateral mostra e esconde.": "Ein kleines Fenster auf dem Desktop mit der aktuellen Task, der Stufe, dem Knopf zum Weitergehen und dem, was gerade läuft. Das Symbol unten in der Seitenleiste blendet es ein und aus."
+ "Uma janelinha na área de trabalho com a task atual, a etapa, o botão de avançar e o que está rodando. O ícone no pé da barra lateral mostra e esconde.": "Ein kleines Fenster auf dem Desktop mit der aktuellen Task, der Stufe, dem Knopf zum Weitergehen und dem, was gerade läuft. Das Symbol unten in der Seitenleiste blendet es ein und aus.",
+ "{titulo}: falhou. {erro}": "{titulo}: fehlgeschlagen. {erro}",
+ "Avisos do Windows": "Windows-Benachrichtigungen",
+ "O Windows não mostrou o aviso: {0}": "Windows hat die Benachrichtigung nicht angezeigt: {0}",
+ "Quando um agente termina, falha ou faz uma pergunta e você está em outra janela, o Windows avisa. Clique no aviso para voltar ao Crivo.": "Wenn ein Agent fertig ist, scheitert oder etwas fragt und du in einem anderen Fenster bist, meldet sich Windows. Klicke auf die Meldung, um zu Crivo zurückzukehren."
 }
