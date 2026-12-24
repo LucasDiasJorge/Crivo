@@ -6,7 +6,9 @@
 //! clicar em Parar, nada fica rodando para trás.
 //!
 //! O navegador é o Playwright MCP (`@playwright/mcp`, da Microsoft), passado
-//! ao Claude Code só na execução do QA, com perfil isolado (nunca o seu).
+//! só na execução do QA, com perfil isolado (nunca o seu). Vale para o Claude
+//! Code e o Copilot CLI. O chat do VS Code não recebe MCP de fora: lá, o QA usa
+//! o navegador que o próprio chat tiver (`Navegador::DoVsCode`).
 
 use std::collections::VecDeque;
 use std::path::Path;
@@ -17,7 +19,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use crate::erro::Resultado;
-use crate::modelo::QaRodando;
+use crate::modelo::{Ferramenta, QaRodando};
 use crate::processo::{ler_linhas, matar_arvore, sem_janela};
 use crate::regra;
 
@@ -128,21 +130,45 @@ pub fn subir(
     }
 }
 
+/// De onde vem o navegador do QA nesta execução.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Navegador {
+    Nenhum,
+    /// O Playwright MCP que o app passa, em perfil isolado.
+    DoApp,
+    /// O que o chat do VS Code tiver, se tiver: o app não tem como passar o dele.
+    DoVsCode,
+}
+
+impl Navegador {
+    pub fn escolher(cfg: &QaRodando, no_ar: bool, ferramenta: Ferramenta) -> Self {
+        match ferramenta {
+            _ if !no_ar || !cfg.navegador => Navegador::Nenhum,
+            Ferramenta::ClaudeCode | Ferramenta::CopilotCli => Navegador::DoApp,
+            Ferramenta::CopilotVscode => Navegador::DoVsCode,
+        }
+    }
+}
+
 /// O bloco do prompt do QA quando o app subiu o projeto.
-pub fn bloco_para_prompt(no_ar: &ProjetoNoAr, navegador: bool) -> String {
+pub fn bloco_para_prompt(no_ar: &ProjetoNoAr, navegador: Navegador) -> String {
     let mut m = format!("## O projeto está rodando\n\nO app subiu o projeto com `{}` (não suba outro nem o derrube).", no_ar.comando);
     if !no_ar.url.is_empty() {
         m.push_str(&format!(" Endereço: {}", no_ar.url));
     }
     m.push('\n');
-    if navegador {
-        m.push_str("Você tem um navegador (ferramentas `mcp__playwright__*`): use-o para os critérios de interface (abrir, clicar, preencher, ler a página). Tire print só quando ele for a prova de um critério.\n");
-    }
+    m.push_str(match navegador {
+        Navegador::Nenhum => "",
+        // Cada ferramenta põe um prefixo no nome (`mcp__playwright__`, `playwright-`).
+        Navegador::DoApp => "Você tem um navegador (as ferramentas `browser_*` do servidor MCP `playwright`): use-o para os critérios de interface (abrir, clicar, preencher, ler a página). Tire print só quando ele for a prova de um critério, e sem `filename`: assim ele vai para a pasta de evidências, e não para o meio do projeto.\n",
+        Navegador::DoVsCode => "Se este chat tiver ferramentas de navegador (as do VS Code ou as do Playwright MCP), use-as para os critérios de interface (abrir, clicar, preencher, ler a página), só neste endereço e sem contas pessoais. Se não tiver, o critério que só se prova no navegador fica `nao_testado`: diga isso em `observacao`.\n",
+    });
     m.push('\n');
     m
 }
 
-/// A configuração do Playwright MCP para o Claude Code (`--mcp-config`, em JSON).
+/// A configuração do Playwright MCP, em JSON (`--mcp-config` no Claude Code; o
+/// `copilot.rs` adapta para o `--additional-mcp-config`).
 /// Perfil isolado: o navegador nunca usa o seu perfil, seus logins ou cookies.
 pub fn mcp_navegador(cfg: &QaRodando, pasta_evidencias: &Path) -> String {
     let mut args = vec!["-y".to_string(), "@playwright/mcp@latest".into(), "--isolated".into(), "--output-dir".into(), pasta_evidencias.display().to_string()];
@@ -173,6 +199,16 @@ mod testes {
         assert!(args.contains(&"--headless".to_string()));
         let visivel = QaRodando { navegador: true, navegador_visivel: true, ..Default::default() };
         assert!(!mcp_navegador(&visivel, Path::new("ev")).contains("--headless"));
+    }
+
+    #[test]
+    fn navegador_vale_para_o_claude_e_para_o_copilot() {
+        let cfg = QaRodando { navegador: true, ..Default::default() };
+        assert_eq!(Navegador::escolher(&cfg, true, Ferramenta::ClaudeCode), Navegador::DoApp);
+        assert_eq!(Navegador::escolher(&cfg, true, Ferramenta::CopilotCli), Navegador::DoApp);
+        assert_eq!(Navegador::escolher(&cfg, true, Ferramenta::CopilotVscode), Navegador::DoVsCode);
+        assert_eq!(Navegador::escolher(&cfg, false, Ferramenta::CopilotCli), Navegador::Nenhum, "sem o projeto no ar, sem navegador");
+        assert_eq!(Navegador::escolher(&QaRodando::default(), true, Ferramenta::CopilotCli), Navegador::Nenhum);
     }
 
     #[test]

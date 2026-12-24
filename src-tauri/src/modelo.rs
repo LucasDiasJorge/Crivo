@@ -211,7 +211,7 @@ pub struct QaRodando {
     pub comando: String,
     /// Endereço que responde quando o projeto está no ar (ex.: `http://localhost:5173`).
     pub url: String,
-    /// Dar ao QA um navegador (Playwright MCP, só com o Claude Code).
+    /// Dar ao QA um navegador (Playwright MCP; no chat do VS Code, o que ele tiver).
     pub navegador: bool,
     /// Mostrar a janela do navegador enquanto o QA testa (senão, invisível).
     pub navegador_visivel: bool,

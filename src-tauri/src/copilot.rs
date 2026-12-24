@@ -156,13 +156,35 @@ fn proibicao_para_copilot(regra_claude: &str) -> Option<String> {
     Some(format!("shell({})", dentro.trim_end_matches(":*").trim()))
 }
 
+/// O JSON de MCP do app no formato do Copilot, que pede o tipo do servidor e
+/// quais ferramentas dele liberar.
+fn mcp_para_copilot(mcp: &str) -> Option<String> {
+    let mut v: Value = serde_json::from_str(mcp).ok()?;
+    for servidor in v.get_mut("mcpServers")?.as_object_mut()?.values_mut() {
+        servidor["type"] = "local".into();
+        servidor["tools"] = serde_json::json!(["*"]);
+    }
+    Some(v.to_string())
+}
+
 // ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 
+/// O maior prompt que vai na linha de comando. O Windows aceita 32 mil caracteres
+/// ao todo, e cada aspa conta dobrado; o resto fica para os outros argumentos.
+const MAXIMO_NA_LINHA_DE_COMANDO: usize = 20_000;
+
+/// Um prompt grande (ex.: a revisão com o diff) vai pela entrada padrão.
+fn vai_pela_entrada(prompt: &str) -> bool {
+    prompt.encode_utf16().count() + prompt.matches(['"', '\\']).count() > MAXIMO_NA_LINHA_DE_COMANDO
+}
+
 /// Os argumentos do `copilot`. Separado para poder testar.
 pub fn argumentos_cli(p: &Pedido, prompt: &str) -> Vec<String> {
-    let mut a = vec!["-p".to_string(), prompt.to_string(), "--allow-all".to_string()];
+    // Sem `-p`, o Copilot lê o pedido da entrada padrão e também termina sozinho.
+    let mut a = if vai_pela_entrada(prompt) { Vec::new() } else { vec!["-p".to_string(), prompt.to_string()] };
+    a.push("--allow-all".into());
     if !p.modelo.trim().is_empty() {
         a.push("--model".into());
         a.push(p.modelo.trim().into());
@@ -184,6 +206,11 @@ pub fn argumentos_cli(p: &Pedido, prompt: &str) -> Vec<String> {
         a.push("--add-dir".into());
         a.push(dir.display().to_string());
     }
+    // Só o que o app passar (o navegador do QA). O `--allow-all` já libera o uso.
+    if let Some(mcp) = p.mcp.as_deref().and_then(mcp_para_copilot) {
+        a.push("--additional-mcp-config".into());
+        a.push(mcp);
+    }
     a
 }
 
@@ -198,11 +225,18 @@ pub fn executar_cli(p: Pedido, ao_iniciar: impl FnOnce(u32), mut ao_progresso: i
     cmd.args(argumentos_cli(&p, &prompt))
         .current_dir(&p.pasta)
         .envs(p.ambiente.iter().map(|(k, v)| (k.as_str(), v.as_str())))
-        .stdin(Stdio::null())
+        .stdin(if vai_pela_entrada(&prompt) { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let mut filho = sem_janela(&mut cmd).spawn().map_err(|e| regra!("Não consegui iniciar o Copilot CLI: {e}"))?;
     ao_iniciar(filho.id());
+    if let Some(mut entrada) = filho.stdin.take() {
+        // Numa linha à parte: se ele escrever antes de ler tudo, ninguém trava.
+        // Se fechar a entrada antes do fim, a saída dele é que explica.
+        std::thread::spawn(move || {
+            let _ = entrada.write_all(prompt.as_bytes());
+        });
+    }
 
     let erro_padrao = filho.stderr.take();
     let leitor_erro = std::thread::spawn(move || erro_padrao.map(ler_tudo).unwrap_or_default());
@@ -477,6 +511,41 @@ mod testes {
         assert!(a.contains(&"--deny-tool=write".to_string()), "o Revisor/QA não escreve");
         assert!(!a.iter().any(|x| x.contains("Edit(")), "regra de arquivo do Claude não vai para o Copilot");
         assert!(a.windows(2).any(|w| w == ["--model", "gpt-6.2-sol"]));
+    }
+
+    #[test]
+    fn prompt_grande_vai_pela_entrada_padrao() {
+        let grande = "x".repeat(MAXIMO_NA_LINHA_DE_COMANDO + 1);
+        let a = argumentos_cli(&pedido(), &grande);
+        assert_eq!(a[0], "--allow-all");
+        assert!(!a.contains(&grande) && !a.contains(&"-p".to_string()));
+        assert!(vai_pela_entrada(&"\"".repeat(MAXIMO_NA_LINHA_DE_COMANDO / 2 + 1)), "cada aspa conta dobrado");
+        assert!(!vai_pela_entrada("curto"));
+    }
+
+    /// Um `copilot` de mentira (em Node) que diz quanto recebeu.
+    #[test]
+    fn prompt_grande_chega_inteiro_ao_processo() {
+        let dir = std::env::temp_dir().join(format!("crivo-copilot-entrada-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let falso = dir.join("copilot.js");
+        std::fs::write(&falso, "const t = require('fs').readFileSync(0, 'utf8');\nconsole.log('```json\\n' + JSON.stringify({ temFim: t.includes('FIM-DA-MENSAGEM'), grande: t.length > 200000 }) + '\\n```');\n").unwrap();
+        let mensagem = format!("{}FIM-DA-MENSAGEM", "ação \"x\"\n".repeat(25_000));
+        let p = Pedido { pasta: dir.clone(), executavel: falso.display().to_string(), mensagem, ..pedido() };
+        let s = executar_cli(p, |_| {}, |_| {}).unwrap();
+        assert_eq!(s.estruturado.expect(&s.erro), serde_json::json!({ "temFim": true, "grande": true }));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn navegador_do_qa_chega_ao_copilot() {
+        assert!(!argumentos_cli(&pedido(), "P").iter().any(|x| x.contains("mcp")), "sem navegador, nada de MCP");
+        let com = Pedido { mcp: Some(r#"{"mcpServers":{"playwright":{"command":"npx","args":["-y"]}}}"#.into()), ..pedido() };
+        let a = argumentos_cli(&com, "P");
+        let i = a.iter().position(|x| x == "--additional-mcp-config").expect("o Copilot recebe o MCP");
+        let v: Value = serde_json::from_str(&a[i + 1]).unwrap();
+        let s = &v["mcpServers"]["playwright"];
+        assert_eq!((s["type"].as_str(), s["command"].as_str(), s["tools"][0].as_str()), (Some("local"), Some("npx"), Some("*")));
     }
 
     #[test]

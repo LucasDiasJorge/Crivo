@@ -173,9 +173,17 @@ O código está em `src-tauri/src/scripts_da_task.rs` (e a parte comum com o QA,
 
 Em **Ajustes do projeto** › **Equipe**, o cartão **QA com o projeto rodando**:
 - **Comando para rodar** (ex.: `npm run dev`), **Endereço** (ex.: `http://localhost:5173`) e quanto **esperar** (padrão 90 s). Antes do QA, o app sobe o projeto com esse comando, já com o ambiente de teste, e espera o endereço responder (qualquer resposta HTTP serve). No fim, ou no **Parar**, derruba o comando e tudo o que ele abriu. Se o projeto cair antes de responder, o erro mostra as últimas linhas da saída.
-- **Dar um navegador ao QA**: o QA ganha o [Playwright MCP](https://github.com/microsoft/playwright-mcp) (abrir páginas, clicar, preencher, ler, tirar print). Ele roda num **perfil isolado**, que nunca usa os seus logins nem cookies, sem janela por padrão (marque *Mostrar a janela* para acompanhar). Os prints de prova ficam em `.memoria/tasks/<id>/evidencias/`. Na primeira vez, o `npx` baixa o `@playwright/mcp`. Só funciona com o Claude Code.
+- **Dar um navegador ao QA**: o QA ganha o [Playwright MCP](https://github.com/microsoft/playwright-mcp) (abrir páginas, clicar, preencher, ler, tirar print). Ele roda num **perfil isolado**, que nunca usa os seus logins nem cookies, sem janela por padrão (marque *Mostrar a janela* para acompanhar). Os prints de prova ficam em `.memoria/tasks/<id>/evidencias/`. Na primeira vez, o `npx` baixa o `@playwright/mcp`.
 
-Testado de ponta a ponta (haiku, US$ 0,0044): o app subiu um servidor de exemplo, o QA abriu a página no navegador, provou o critério, e o servidor caiu no fim. O código está em `src-tauri/src/rodando.rs`.
+Qual navegador, conforme a ferramenta do QA:
+- **Claude Code** e **GitHub Copilot CLI**: o do Crivo, como descrito acima. No Copilot, a política da sua organização pode bloquear servidores MCP; nesse caso o QA segue sem navegador.
+- **Copilot no VS Code**: o chat não recebe MCP de fora. O QA usa o navegador que o chat tiver, se tiver, e o perfil isolado e a janela não dependem do Crivo. Para dar um a ele, uma vez só, abra no VS Code a paleta de comandos › **MCP: Open User Configuration** e inclua:
+
+  ```json
+  { "servers": { "playwright": { "command": "npx", "args": ["-y", "@playwright/mcp@latest", "--isolated"] } } }
+  ```
+
+Testado de ponta a ponta com o Claude Code (haiku, US$ 0,0044): o app subiu um servidor de exemplo, o QA abriu a página no navegador, provou o critério, e o servidor caiu no fim. Com o Copilot CLI de verdade (1.0.129), o mesmo caminho passou com um modelo de mentira no lugar do da assinatura. O código está em `src-tauri/src/rodando.rs`.
 
 ## A equipe (agentes de IA)
 
@@ -213,7 +221,7 @@ Enquanto espera o VS Code, o painel de progresso mostra o que fazer: **Abrir o V
 
 O que é do app vale para as três: o prompt (Constituição, skills, conceitos, ambiente pelo nome), a máscara de segredos no que volta, a leitura da resposta e os gates. Ex.: Revisor no Copilot com um modelo de outra família, para uma revisão independente.
 
-**Não testado de ponta a ponta:** o Copilot CLI não estava instalado nesta máquina (`npm install -g @github/copilot` e o login), e o chat do VS Code não foi acionado de verdade (o fluxo de espera, colar e reenviar foi testado com um `code` de mentira no PATH). Os argumentos usados no CLI são `--model`, `--reasoning-effort`, `--allow-all` e `--deny-tool=shell(git …)`, e a leitura da resposta tem testes.
+**Não testado de ponta a ponta:** o Copilot CLI só rodou com um modelo de mentira (faltou uma conta com assinatura), e o chat do VS Code não foi acionado de verdade (o fluxo de espera, colar e reenviar foi testado com um `code` de mentira no PATH). Os argumentos usados no CLI são `--model`, `--reasoning-effort`, `--allow-all`, `--deny-tool=shell(git …)` e, no QA com navegador, `--additional-mcp-config`; um prompt grande vai pela entrada padrão, porque a linha de comando do Windows tem limite. A leitura da resposta tem testes.
 
 ## Jira e GitHub (a Entrada)
 
@@ -519,7 +527,7 @@ Testes:
 npm run check                                                     # tsc + os testes do Rust
 npm run i18n                                                      # frases sem tradução em ui/i18n/
 cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
-cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 7 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, scripts do QA, script sob medida, máscara de segredo no QA, harness, regras de negócio e QA com navegador; e 1 que baixa a última release
+cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 7 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, scripts do QA, script sob medida, máscara de segredo no QA, harness, regras de negócio e QA com navegador; 1 do QA com navegador no Copilot CLI (precisa dele logado); e 1 que baixa a última release
 ```
 
 ## Estrutura do repositório
@@ -602,12 +610,12 @@ Detalhes, com o caminho de cada clique pelo código: [`docs/analise.html`](docs/
 - O QA só prova o que dá para exercitar por fora: sem como escrever um script nem rodar um comando, o critério volta como "não testado".
 - Rodar duas vezes pega script instável, mas não um script que confere a coisa errada: vale abrir o de um critério importante.
 - O leitor de Markdown cobre o que as specs usam (sem HTML embutido nem imagens).
-- Copilot CLI e Copilot no VS Code: sem custo por execução, sem JSON Schema (a resposta é pedida no formato e conferida pelo app) e não testados de ponta a ponta nesta máquina.
+- Copilot CLI e Copilot no VS Code: sem custo por execução, sem JSON Schema (a resposta é pedida no formato e conferida pelo app) e não testados com uma assinatura de verdade.
 - App do celular: só no mesmo Wi-Fi, em HTTP; o APK gerado é de depuração (grande, ~137 MB). A leitura do QR code não foi testada com a câmera de um celular de verdade (só o QR gerado e o formato do convite, por teste).
 - Manter conectado guarda o endereço com a porta. Se o PC abrir o acesso em outra porta (porque outro programa pegou a 7420), conecte de novo.
 - Os widgets do Android foram instalados e registrados no celular, mas o desenho deles na tela inicial não foi conferido.
 - As traduções (inglês, espanhol e alemão) foram feitas por IA: revise as frases que importam para você.
-- QA com o projeto rodando: numa task com vários projetos, sobe só o comando do projeto principal (numa task de workspace, o do workspace, na pasta dele). O navegador só existe com o Claude Code (o Copilot não recebe MCP).
+- QA com o projeto rodando: numa task com vários projetos, sobe só o comando do projeto principal (numa task de workspace, o do workspace, na pasta dele). No Copilot do VS Code, o navegador é o que o chat tiver: o Crivo não consegue passar o dele.
 - O tema Vidro depende do Windows 11 (Mica/Acrílico). Em outro sistema, o fundo fica sem o efeito.
 - Sem a moldura do Windows, o menu de layouts de encaixe do Windows 11 (passar o mouse no maximizar) não aparece.
 - O app nunca commita nem abre PR: isso é seu.
