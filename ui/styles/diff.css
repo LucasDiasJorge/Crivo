@@ -1,0 +1,209 @@
+/*
+ * diff.css: o painel do diff, à direita (POC: src/componentes/diff.ts).
+ * Tudo o que ele muda na moldura do app está aqui, e só vale com ele aberto.
+ */
+
+:root {
+  --largura-diff: 0px;
+}
+
+/* A largura pedida, sem engolir o conteúdo numa janela pequena. */
+:root:has(.painel-diff:not([hidden])) {
+  --largura-diff: min(var(--largura-diff-pedida, 50vw), 100vw - var(--largura-lateral) - 340px);
+}
+
+.app:has(> .painel-diff:not([hidden])) {
+  grid-template-columns: var(--largura-lateral) minmax(0, 1fr) var(--largura-diff);
+}
+
+.rodape-etapa {
+  right: var(--largura-diff);
+}
+
+.execucao {
+  right: calc(var(--e5) + var(--largura-diff));
+}
+
+.barra-titulo .botao-diff {
+  margin-left: auto;
+  margin-right: calc(-1 * var(--e3));
+}
+
+/* O conteúdo ao lado do painel: uma coluna só, como numa janela estreita. */
+.conteudo.estreito {
+  .grade-task,
+  .grade-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .coluna-lateral {
+    position: static;
+  }
+
+  .pagina {
+    padding: 32px 28px 180px;
+  }
+
+  .pagina-abas {
+    padding: 32px 28px 0;
+  }
+
+  .rodape-etapa {
+    flex-wrap: wrap;
+    padding-inline: 28px;
+  }
+}
+
+.conteudo.apertado {
+  .etapa:not(.atual) .nome-etapa,
+  .etapa .quem {
+    display: none;
+  }
+
+  .etapa.atual .nome-etapa {
+    white-space: nowrap;
+  }
+}
+
+/* --- O painel -------------------------------------------------------------- */
+
+.painel-diff {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--borda);
+  background: var(--fundo-solido);
+}
+
+.diff-puxador {
+  position: absolute;
+  inset: 0 auto 0 -4px;
+  width: 7px;
+  z-index: 6;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.diff-puxador:hover,
+.diff-puxador:focus-visible {
+  background: var(--borda-forte);
+  outline: none;
+}
+
+.diff-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e2) var(--e3);
+  padding: var(--e2) var(--e2) var(--e2) var(--e4);
+  border-bottom: 1px solid var(--borda);
+}
+
+.diff-acoes {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.diff-acoes .segmentado {
+  margin-right: var(--e2);
+  font-size: var(--tamanho-p);
+}
+
+.diff-acoes .segmentado button {
+  padding: 3px 10px;
+}
+
+.diff-arquivos {
+  flex: none;
+  max-height: 32%;
+  overflow-y: auto;
+  padding: var(--e2);
+  border-bottom: 1px solid var(--borda);
+}
+
+.diff-arquivos .lateral-titulo {
+  padding-top: 4px;
+}
+
+.diff-arquivo {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  width: 100%;
+  padding: 3px var(--e2);
+  border: none;
+  border-radius: var(--raio-p);
+  background: none;
+  font-size: var(--tamanho-p);
+  color: var(--texto-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.diff-arquivo:hover,
+.diff-arquivo.ativo {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+
+.diff-arquivo .nome {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff-arquivo .nome small {
+  margin-left: var(--e2);
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+}
+
+.diff-contagem {
+  display: inline-flex;
+  gap: 6px;
+  font-size: var(--tamanho-pp);
+  font-variant-numeric: tabular-nums;
+}
+
+.diff-contagem .mais,
+.diff-letra.novo {
+  color: var(--ok);
+}
+
+.diff-contagem .menos,
+.diff-letra.apagado {
+  color: var(--erro);
+}
+
+.diff-letra {
+  width: 1em;
+  font-size: var(--tamanho-pp);
+  font-weight: 600;
+  text-align: center;
+  color: var(--aviso);
+}
+
+.diff-recado {
+  margin: 0;
+  padding: var(--e5);
+  color: var(--texto-3);
+}
+
+.diff-editor {
+  flex: 1;
+  min-height: 0;
+}
+
+/* O Monaco também usa a classe `editor`: tira dele o que é do nosso campo de texto. */
+.diff-editor .editor {
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}

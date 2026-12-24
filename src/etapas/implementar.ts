@@ -7,6 +7,7 @@ import { adiarChecagem, executarAcao, irPara, rodarVerificacao } from "../acoes.
 import { cartaoAmbienteTask } from "../componentes/ambiente-task.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
+import { abrirDiff, podeVerDiff } from "../componentes/diff.js";
 import { cartaoGate } from "../componentes/gate.js";
 import { dataCurta, duracao, h } from "../dom.js";
 import { estado, noWorkspace } from "../estado.js";
@@ -116,7 +117,12 @@ export function cartaoMudancas(v: VisaoTask): HTMLElement {
   return h(
     "section",
     { class: "cartao suave" },
-    h("span", { class: "rotulo" }, t("Mudanças no código")),
+    h(
+      "div",
+      { class: "cartao-topo" },
+      h("span", { class: "rotulo" }, t("Mudanças no código")),
+      podeVerDiff() ? h("button", { class: "botao fantasma pequeno", onclick: abrirDiff }, t("Ver o diff")) : null,
+    ),
     v.diff_estatistica.trim()
       ? h("pre", { class: "mono estatistica" }, v.diff_estatistica.trim())
       : h("p", { class: "vazio" }, t("Nenhuma mudança (ou a pasta não é um repositório Git).")),

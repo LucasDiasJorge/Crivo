@@ -795,6 +795,30 @@ export interface PartesHarness {
   protegidos: boolean;
 }
 
+/** Um arquivo mudado, na lista do painel do diff (diff.rs). */
+export interface ArquivoMudado {
+  /** A pasta e o nome do projeto dele (uma task pode ter vários). */
+  projeto: string;
+  projeto_nome: string;
+  caminho: string;
+  situacao: "novo" | "alterado" | "apagado";
+  mais: number;
+  menos: number;
+}
+
+export interface ListaDiff {
+  arquivos: ArquivoMudado[];
+  /** Quantos ficaram de fora por passar do limite. */
+  omitidos: number;
+}
+
+/** Os dois lados de um arquivo. Com `aviso`, não há texto para comparar. */
+export interface ConteudoDiff {
+  antes: string;
+  depois: string;
+  aviso: string;
+}
+
 export type SituacaoAtualizacao = "atualizado" | "em_dia" | "pendente" | "conflito" | "falhou";
 
 /** O que "Atualizar com a principal" fez em um projeto (sincronizar.rs). */

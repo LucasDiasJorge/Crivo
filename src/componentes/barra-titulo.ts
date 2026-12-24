@@ -17,6 +17,7 @@ import { estado } from "../estado.js";
 import { avancarNoHistorico, podeAvancar, podeVoltar, voltarNoHistorico } from "../navegacao.js";
 import { avisarErro } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
+import { botaoDiff } from "./diff.js";
 import { botaoLateral } from "./recolher-lateral.js";
 import { t, traduzir } from "../i18n.js";
 
@@ -116,6 +117,7 @@ export function desenharBarraTitulo(): void {
       trilha,
       // Controlando outro PC: sempre à vista, para não confundir com os projetos daqui.
       estado.outroPc ? h("span", { class: "selo destaque selo-outro-pc", title: t("Os comandos vão para este PC; desconecte no Início") }, t("Outro PC · {endereco}", { endereco: estado.outroPc.endereco })) : null,
+      botaoDiff,
     ),
     noApp
       ? h(

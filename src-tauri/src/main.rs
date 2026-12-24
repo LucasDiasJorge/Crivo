@@ -36,6 +36,7 @@ mod comandos;
 mod entrada;
 mod constituicao;
 mod copilot;
+mod diff;
 mod equipe;
 mod erro;
 mod ferramentas;
@@ -144,6 +145,8 @@ fn main() {
             comandos::apagar_workspace,
             comandos::importar_workspace,
             comandos::abrir_no_vscode,
+            comandos::listar_diff,
+            comandos::ler_diff,
             comandos::salvar_config,
             comandos::listar_equipe,
             comandos::personalizar_skill,

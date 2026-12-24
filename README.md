@@ -466,6 +466,8 @@ A **barra lateral** mostra só o essencial:
 
 A barra lateral também se **minimiza** (o botão ao lado de Crivo, no topo, ou `Ctrl+B`): vira uma coluna de ícones, com o nome de cada um na dica e o número de cada task. A escolha fica guardada.
 
+**Diff do código (em teste).** O ícone de + e −, no alto à direita (ou **Ver o diff**, nas etapas Implementar e Revisar), abre um painel com o que mudou desde que a branch saiu da principal, commitado ou não. Numa task, mostra os projetos dela; fora de uma, o projeto ou o workspace aberto. Quem desenha é o [Monaco](https://microsoft.github.io/monaco-editor/), o editor do VS Code, que vem junto com o app (~6 MB) e só carrega quando o painel abre. É só leitura e não aparece ao controlar outro PC. É uma prova de conceito: tudo dela está em um commit, para poder ser revertida.
+
 Quatro temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
 
 | Tema | Como é |
@@ -541,7 +543,7 @@ src/            TypeScript da tela (compilado para ui/js/ pelo tsc)
   markdown.ts     o leitor de Markdown (spec formatada), usado também pelo celular
   markdown-escrever.ts  o caminho de volta: do documento editado na tela para o .md
 ui/             o que a janela carrega: index.html, widget.html, styles/ (tokens, temas…),
-                i18n/ (en, es, de: os dicionários) e js/ (gerado)
+                i18n/ (en, es, de: os dicionários), js/ (gerado) e vendor/ (o Monaco, copiado do node_modules)
 mobile/         o app Android (Tauri mobile): controle remoto do PC pelo Wi-Fi
   src/            TypeScript das telas do celular (reusa dom.ts, tipos.ts, markdown.ts… do PC)
   ui/             index.html e mobile.css (base/ é cópia gerada do CSS do PC)
@@ -562,7 +564,7 @@ src-tauri/      backend em Rust
   schemas/        o JSON Schema da resposta de cada agente
   modelos/        modelos de spec.md, CLAUDE.md e da .memoria; conceitos/ (exemplos da biblioteca)
 CLAUDE.md       instruções para agentes de IA (a regra do guia, como testar, convenções)
-scripts/        estilos-mobile.mjs (copia CSS e dicionários para o celular), i18n.mjs e release.mjs
+scripts/        estilos-mobile.mjs (copia CSS e dicionários para o celular), i18n.mjs, monaco.mjs (copia o Monaco para o painel do diff) e release.mjs
 .github/        o workflow que publica as releases
 docs/notas/     as novidades de cada versão, usadas na release
 docs/analise.html  o mapa do projeto
