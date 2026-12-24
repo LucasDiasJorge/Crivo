@@ -107,7 +107,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     texto: t("Acompanhe e conduza as tasks sem estar na frente do Crivo. O trabalho continua no PC."),
     itens: [
       { nome: t("Celular"), texto: t("No Android e no mesmo Wi-Fi, leia o QR code e faça quase tudo o que faz aqui. O app também tem widgets para a tela inicial.") },
-      { nome: t("Widgets"), texto: t("Janelinhas na área de trabalho com o progresso, a etapa da task aberta e o histórico geral.") },
+      { nome: t("Widgets"), texto: t("Janelinhas na área de trabalho com o progresso, a etapa da task aberta e o histórico geral. Ligue cada uma em Widgets, no pé da barra lateral.") },
       { nome: t("Controlar outro PC"), texto: t("Na tela inicial, use este Crivo como controle remoto de outro, na mesma rede.") },
     ],
   },
@@ -117,6 +117,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     itens: [
       { nome: t("Aparência"), texto: t("Seis temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua.") },
       { nome: t("Idioma"), texto: t("Português, inglês, espanhol ou alemão, na tela e nas respostas dos agentes. Também em Aparência.") },
+      { nome: t("Saudação do Início"), texto: t("O Início chama você pelo nome do usuário do sistema, e a frase muda com a hora do dia.") },
       { nome: t("Versão instalada"), texto: t("O número da versão do Crivo fica no pé da barra lateral, à direita. Clique nele para procurar atualização na hora.") },
       { nome: t("Versão nova"), texto: t("Quando sai uma versão nova, um aviso aparece no pé da barra lateral. No Windows, o botão Atualizar baixa o instalador, confere e abre.") },
       { nome: t("Este guia"), texto: t("Volte a ele quando quiser, no ícone de interrogação. As funcionalidades novas entram aqui.") },

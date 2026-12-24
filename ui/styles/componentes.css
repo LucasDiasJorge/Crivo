@@ -697,6 +697,11 @@ dialog form {
   font-size: 32px;
 }
 
+.saudacao p {
+  margin-top: var(--e1);
+  font-size: 16px;
+}
+
 .inicio-recentes {
   display: flex;
   flex-direction: column;
@@ -1587,18 +1592,154 @@ dialog.tela-cheia {
   color: var(--aviso);
 }
 
-/* O diálogo "Widgets": uma linha por widget. */
-.widget-opcao {
+/* O diálogo "Widgets": um cartão por widget (desenho, texto e a chave). */
+.widget-opcoes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: var(--e2);
+}
+
+.widget-opcao {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--e3);
-  padding: var(--e3) 0;
-  border-bottom: 1px solid var(--borda);
+  gap: var(--e4);
+  padding: var(--e3) var(--e4) var(--e3) var(--e3);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.widget-opcao.ligado {
+  border-color: var(--borda-forte);
+  background: var(--superficie-2);
+}
+
+.widget-opcao strong {
+  font-weight: 600;
 }
 
 .widget-opcao p {
   margin: 2px 0 0;
+}
+
+.widget-opcao .marcar {
+  width: fit-content;
+  margin-top: var(--e2);
+  color: var(--texto-2);
+}
+
+/* O desenho de cada widget: três traços, arrumados conforme o tipo. */
+.widget-mini {
+  width: 64px;
+  height: 48px;
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-p);
+  background: var(--superficie);
+}
+
+.widget-mini i {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--borda-forte);
+}
+
+/* Progresso: barras, a primeira mais adiantada. */
+.widget-mini.mini-progresso i:nth-child(1) {
+  background: var(--destaque);
+}
+
+.widget-mini.mini-progresso i:nth-child(2) {
+  width: 65%;
+}
+
+.widget-mini.mini-progresso i:nth-child(3) {
+  width: 35%;
+}
+
+/* Avançar etapa: as etapas em linha, com a atual em destaque. */
+.widget-mini.mini-etapas {
+  flex-direction: row;
+  align-items: center;
+}
+
+.widget-mini.mini-etapas i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.widget-mini.mini-etapas i:nth-child(2) {
+  background: var(--destaque);
+}
+
+/* Histórico: linhas de texto, cada uma com o seu ponto. */
+.widget-mini.mini-historico i {
+  position: relative;
+  height: 4px;
+  margin-left: 9px;
+}
+
+.widget-mini.mini-historico i::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--destaque);
+}
+
+.widget-mini.mini-historico i:nth-child(2) {
+  width: 60%;
+}
+
+/* Chave de ligar e desligar (um botão com role="switch"). */
+.chave {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--borda-forte);
+  border-radius: 999px;
+  background: var(--superficie-3);
+  cursor: pointer;
+  transition: background var(--transicao), border-color var(--transicao);
+}
+
+.chave::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--texto-2);
+  transition: transform var(--transicao), background var(--transicao);
+}
+
+.chave[aria-checked="true"] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+}
+
+.chave[aria-checked="true"]::after {
+  transform: translateX(16px);
+  background: var(--sobre-destaque);
+}
+
+.chave:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
 }
 
 /* Controlando outro PC: o aviso no Início e o selo na barra de título. */

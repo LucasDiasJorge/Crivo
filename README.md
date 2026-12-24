@@ -389,7 +389,7 @@ No pé da barra lateral, **Widgets** abre três janelinhas que ficam na área de
 | **Etapas** | A barra de etapas da task aberta, com **Avançar** (quando o gate passou) e **Abrir no Crivo** |
 | **Histórico geral** | O que aconteceu em todas as tasks do projeto, dos mais novos |
 
-Arraste pelo topo; cada um pode ficar **na frente** das outras janelas. O app lembra quais estavam abertos e onde, e os reabre na próxima vez. Fechar o Crivo fecha os widgets.
+Cada um tem uma chave de ligar. Arraste pelo topo; os ligados podem ficar **na frente** das outras janelas. O app lembra quais estavam abertos e onde, e os reabre na próxima vez. Fechar o Crivo fecha os widgets.
 
 ## Controlar outro PC
 
@@ -503,7 +503,7 @@ src-tauri/      backend em Rust
                   constituicao.rs + anexos.rs,
                   rodando.rs (o projeto no ar para o QA), aparelhos.rs (manter conectado),
                   widgets.rs + painel.rs (widgets), outro_pc.rs, i18n.rs,
-                  rede.rs (HTTPS com os certificados do sistema), atualizacao.rs (avisa e instala a versão nova)
+                  rede.rs (HTTPS com os certificados do sistema), usuario.rs (o nome na saudação), atualizacao.rs (avisa e instala a versão nova)
   icons/          icone.svg (a fonte de todos os ícones: `npx tauri icon`)
   skills/         o prompt de cada agente (+ regras comuns)
   schemas/        o JSON Schema da resposta de cada agente

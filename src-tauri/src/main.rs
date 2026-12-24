@@ -58,6 +58,7 @@ mod remoto;
 mod rodando;
 mod saidas;
 mod spec;
+mod usuario;
 mod verificacao;
 mod widgets;
 mod workspace;
@@ -223,6 +224,7 @@ fn main() {
             comandos::ler_aparencia,
             comandos::definir_aparencia,
             comandos::versao_app,
+            comandos::nome_usuario,
             comandos::verificar_atualizacao,
             comandos::abrir_pagina_da_versao,
             comandos::instalar_atualizacao,

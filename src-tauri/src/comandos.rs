@@ -775,6 +775,12 @@ pub fn versao_app() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+/// O primeiro nome de quem usa o PC, para a saudação do Início (`None` se não der para saber).
+#[tauri::command(async)]
+pub fn nome_usuario() -> Option<String> {
+    crate::usuario::nome()
+}
+
 /// Há uma release mais nova que este app?
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn verificar_atualizacao() -> Resultado<Option<crate::atualizacao::NovaVersao>> {

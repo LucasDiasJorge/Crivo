@@ -1,5 +1,5 @@
 /**
- * Tela de início, enxuta de propósito: abrir um projeto (pasta) ou um workspace,
+ * Tela de início, enxuta de propósito: uma saudação e abrir um projeto (pasta) ou um workspace,
  * ou voltar a um projeto recente. O que é raro (controlar outro PC) abre em um
  * diálogo; a apresentação do app fica no guia (componentes/onboard.ts).
  */
@@ -8,6 +8,7 @@ import { abrirProjeto, escolherProjeto } from "../acoes.js";
 import { api } from "../api.js";
 import { avisarErro } from "../componentes/avisos.js";
 import { linhaAbrir, nomeDaPasta } from "../componentes/lista-projetos.js";
+import { saudacao } from "../componentes/saudacao.js";
 import { abrirListaDeWorkspaces } from "../componentes/workspaces.js";
 import { h, porId, trocar } from "../dom.js";
 import { estado } from "../estado.js";
@@ -24,7 +25,7 @@ export function desenharInicio(): HTMLElement {
     h(
       "div",
       { class: "inicio-caixa" },
-      h("h1", null, t("Entregas padronizadas, sem ruído.")),
+      saudacao(),
       outroPc
         ? h("p", { class: "aviso-outro-pc" }, t("Controlando o Crivo de {endereco}: os projetos e o trabalho são de lá.", { endereco: outroPc.endereco }))
         : null,
