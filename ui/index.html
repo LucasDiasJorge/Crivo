@@ -11,12 +11,14 @@
     <!-- Script comum (não módulo) e antes do CSS: põe data-tema/data-modo no <html>
          antes da primeira pintura, para a tela não piscar no tema padrão. -->
     <script src="js/tema-inicial.js"></script>
-    <!-- A ordem importa: tokens (tema padrão) → temas (variações) → base → layout → componentes. -->
+    <!-- A ordem importa: tokens (tema padrão) → temas (variações) → base → layout → componentes → visao (só a Visão geral). -->
     <link rel="stylesheet" href="styles/tokens.css" />
     <link rel="stylesheet" href="styles/temas.css" />
     <link rel="stylesheet" href="styles/base.css" />
     <link rel="stylesheet" href="styles/layout.css" />
     <link rel="stylesheet" href="styles/componentes.css" />
+    <link rel="stylesheet" href="styles/visao.css" />
+    <link rel="stylesheet" href="styles/diff.css" />
     <!-- type="module": o navegador carrega os imports de cada arquivo sozinho, sem bundler. -->
     <script type="module" src="js/main.js"></script>
   </head>
@@ -29,6 +31,7 @@
       <div class="app">
         <aside class="lateral" id="lateral"></aside>
         <main class="conteudo" id="conteudo"></main>
+        <aside class="painel-diff" id="diff" hidden></aside>
       </div>
     </div>
 

@@ -3,8 +3,9 @@
  *
  * O tipo vem do Rust (`window.__WIDGET__`, widgets.rs). O widget mostra o
  * projeto aberto na janela principal (o "contexto") e se atualiza sozinho:
- * a cada evento (contexto, progresso, task que mudou, aparência) e, por
- * garantia, a cada 10 s. Os dados vêm de um comando só: `painel_do_projeto`.
+ * a cada evento (contexto, progresso, task que mudou, aparência) e a cada 30 s,
+ * para o que muda por fora do Crivo (o código que você edita). Escondido, não
+ * pergunta nada; ao aparecer, se atualiza. Os dados vêm de um comando só: `painel_do_projeto`.
  */
 
 import { aoEventoCom, api } from "./api.js";
@@ -27,10 +28,18 @@ let escolhida: string | null = null;
 let pedindoMotivo = false;
 let naFrente = true;
 let carregando = false;
+let deNovo = false;
+/** O que está na tela, para só redesenhar quando muda. */
+let desenhado = "";
+const INTERVALO_MS = 30_000;
 
 async function carregar(): Promise<void> {
-  if (carregando) return;
+  if (carregando) {
+    deNovo = true; // mudou algo durante a leitura: lê mais uma vez no fim
+    return;
+  }
   carregando = true;
+  deNovo = false;
   try {
     contexto = await api.contextoAtual();
     resumo = contexto.pasta ? await api.painelDoProjeto(contexto.pasta) : null;
@@ -39,8 +48,14 @@ async function carregar(): Promise<void> {
     erro = e instanceof Error ? e.message : String(e);
   } finally {
     carregando = false;
-    desenhar();
+    // Nada mudou: não redesenha (nem apaga o que você está escrevendo).
+    const lido = JSON.stringify([contexto, resumo, erro]);
+    if (lido !== desenhado) {
+      desenhado = lido;
+      desenhar();
+    }
   }
+  if (deNovo) await carregar();
 }
 
 function desenhar(): void {
@@ -180,6 +195,14 @@ function widgetHistorico(r: ResumoPainel): HTMLElement {
   return h("ul", { class: "historico-dia widget-historico" }, r.historico.map(linha));
 }
 
+/** Na mesma batida do relógio em todos os widgets: um lê, os outros aproveitam (painel.rs). */
+function agendar(): void {
+  window.setTimeout(() => {
+    if (!document.hidden) void carregar();
+    agendar();
+  }, INTERVALO_MS - (Date.now() % INTERVALO_MS));
+}
+
 // --- Início ------------------------------------------------------------------
 
 async function iniciar(): Promise<void> {
@@ -200,11 +223,13 @@ async function iniciar(): Promise<void> {
   });
   // Cada linha de progresso só troca a última linha (sem ler tudo de novo).
   await aoEventoCom<{ linha: string }>("progresso", (p) => {
+    if (tipo !== "progresso") return; // os outros não mostram o que está rodando
     const alvo = document.getElementById("ultima-linha");
     if (alvo) alvo.textContent = traduzir(p.linha);
     else void carregar();
   });
-  window.setInterval(() => void carregar(), 10_000);
+  document.addEventListener("visibilitychange", () => void (document.hidden || carregar()));
+  agendar();
 }
 
 void iniciar();

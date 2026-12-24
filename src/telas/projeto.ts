@@ -1,8 +1,10 @@
 /**
- * Visão do projeto: preparar a .memoria (na primeira vez), as tasks e os
- * arquivos de contexto que os agentes leem (CLAUDE.md e afins).
+ * A Visão geral de um projeto ou de um workspace, em uma coluna só: os números,
+ * as tasks, a Entrada, os projetos (num workspace) e os arquivos que os agentes
+ * leem (CLAUDE.md e afins). Na primeira vez, preparar a .memoria.
  *
- * Um workspace usa esta mesma tela, com os projetos dele no lugar da branch.
+ * Sem cartões: cada seção é um título e uma lista, e a linha inteira abre o item.
+ * O visual está em ui/styles/visao.css.
  */
 
 import {
@@ -13,66 +15,258 @@ import {
   novaTask,
   prepararProjeto,
 } from "../acoes.js";
-import { botaoAtualizar } from "../componentes/atualizar-git.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { icone } from "../componentes/icones.js";
-import { cartaoProjetosDoWorkspace, cartaoTasksDosProjetos } from "../componentes/workspaces.js";
+import { menuDoWorkspace, secaoProjetos } from "../componentes/workspaces.js";
 import { custo, dataCurta, h } from "../dom.js";
-import { estado, rotuloDoEscopo } from "../estado.js";
-import type { ResumoProjeto } from "../tipos.js";
-import { ETAPAS, nomeEtapa } from "../tipos.js";
-import { cartaoEntrada } from "./integracoes.js";
+import { definir, estado } from "../estado.js";
+import type { Etapa, ItemTask, ResumoProjeto } from "../tipos.js";
+import { ETAPAS, indiceEtapa, nomeEtapa } from "../tipos.js";
+import { secaoEntrada } from "./integracoes.js";
 import { t, traduzir } from "../i18n.js";
 
 export function desenharProjeto(): HTMLElement {
   const p = estado.projeto;
   if (!p) return h("div");
   const w = p.workspace;
+  const tasks = juntarTasks(p);
 
   return h(
     "div",
-    { class: "pagina" },
+    { class: "pagina visao" },
     h(
       "header",
-      { class: "cabecalho" },
-      h("span", { class: "rotulo" }, rotuloDoEscopo()),
-      h("h1", null, p.nome),
+      { class: "visao-topo" },
       h(
         "div",
-        { class: "meta" },
-        h("span", { class: "mono" }, p.pasta),
-        w
-          ? h("span", null, t("{n} projeto(s)", { n: w.projetos.length }))
-          : p.branch
-            ? h("span", null, t("branch {branch}", { branch: p.branch }))
-            : h("span", null, t("fora do Git")),
-        h("span", null, t("{decisoes} decisão(ões) registrada(s)", { decisoes: p.decisoes })),
-        w ? null : botaoAtualizar(),
+        { class: "visao-nome" },
+        h("h1", null, p.nome),
+        h(
+          "div",
+          { class: "visao-local" },
+          h("span", { class: "mono", title: p.pasta }, p.pasta),
+          w ? null : h("span", null, p.branch ? t("branch {branch}", { branch: p.branch }) : t("fora do Git")),
+        ),
+      ),
+      h(
+        "div",
+        { class: "botoes" },
+        w ? menuDoWorkspace(p, w) : null,
+        p.preparado ? h("button", { class: "botao primario", onclick: novaTask }, t("Nova task")) : null,
       ),
     ),
     p.memoria_no_git.length ? cartaoMemoriaNoGit(p) : null,
     p.preparado ? null : cartaoPreparar(p),
+    tasks.length ? numeros(p, tasks) : null,
+    p.preparado || tasks.length ? secaoTasks(tasks) : null,
+    p.preparado && !tasks.length ? comoFunciona() : null,
+    p.preparado ? secaoEntrada() : null,
+    w ? secaoProjetos(p, w) : null,
+    secaoContexto(p),
+  );
+}
+
+// --- As tasks ---------------------------------------------------------------------
+
+/** Uma task na lista: as daqui e as de outros lugares que têm a ver com este projeto. */
+interface TaskNaLista {
+  id: string;
+  titulo: string;
+  etapa: Etapa;
+  perguntas: number;
+  criada_em?: string;
+  custo_usd?: number;
+  /** Onde ela mora, se não for aqui. */
+  de?: { nome: string; pasta: string; dica: string };
+}
+
+/**
+ * Tudo em uma lista só: as tasks daqui, as de cada projeto do workspace e as de
+ * outros projetos que também mexem neste (task com vários projetos).
+ */
+function juntarTasks(p: ResumoProjeto): TaskNaLista[] {
+  const daqui = p.tasks.map((i: ItemTask): TaskNaLista => ({ ...i }));
+  const dosProjetos = (p.workspace?.projetos ?? []).flatMap((m) =>
+    m.tasks.map((i): TaskNaLista => ({ ...i, de: { nome: m.nome, pasta: m.pasta, dica: t("Mora só neste projeto do workspace.") } })),
+  );
+  const deFora = p.tasks_de_outros.map((i): TaskNaLista => ({
+    id: i.id,
+    titulo: i.titulo,
+    etapa: i.etapa,
+    perguntas: 0,
+    de: {
+      nome: `${i.projeto_nome}${i.papel ? t(" · aqui: {papel}", { papel: i.papel }) : ""}`,
+      pasta: i.projeto_pasta,
+      dica: t("Mora em outro projeto, ou em um workspace, e também mexe neste. A spec, o plano e os contratos dela estão lá."),
+    },
+  }));
+  return [...daqui, ...dosProjetos, ...deFora];
+}
+
+/** O resumo no topo, sobre as mesmas tasks da lista. */
+function numeros(p: ResumoProjeto, tasks: TaskNaLista[]): HTMLElement {
+  const concluidas = tasks.filter((i) => i.etapa === "concluida").length;
+  const perguntas = tasks.reduce((soma, i) => soma + i.perguntas, 0);
+  const um = (valor: string | number, rotulo: string, classe = "") => h("div", { class: classe }, h("dt", null, rotulo), h("dd", null, valor));
+  return h(
+    "dl",
+    { class: "visao-numeros" },
+    um(tasks.length - concluidas, t("Em andamento")),
+    um(perguntas, t("Perguntas para você"), perguntas ? "atencao" : ""),
+    um(concluidas, t("Concluídas")),
+    um(p.decisoes, t("Decisões na memória")),
+    um(custo(tasks.reduce((soma, i) => soma + (i.custo_usd ?? 0), 0)), t("Custo das tasks")),
+  );
+}
+
+/** Mostrar as tasks concluídas? (Só da tela: não precisa ir para o disco.) */
+let verConcluidas = false;
+
+function secaoTasks(tasks: TaskNaLista[]): HTMLElement {
+  const ativas = tasks.filter((i) => i.etapa !== "concluida");
+  const concluidas = tasks.filter((i) => i.etapa === "concluida");
+  const alternar = () => {
+    verConcluidas = !verConcluidas;
+    definir({});
+  };
+  return h(
+    "section",
+    { class: "secao" },
+    h("div", { class: "secao-topo" }, h("h2", null, t("Tasks"))),
+    ativas.length
+      ? h("ul", { class: "linhas" }, ativas.map(linhaTask))
+      : h("p", { class: "secao-vazia" }, tasks.length ? t("Nenhuma task em andamento.") : t("Nenhuma task. Comece por uma pequena e real.")),
+    concluidas.length
+      ? h(
+          "button",
+          { class: `lateral-concluidas ${verConcluidas ? "aberto" : ""}`, "aria-expanded": String(verConcluidas), onclick: alternar },
+          icone("seta", 14),
+          t("Concluídas ({length})", { length: concluidas.length }),
+        )
+      : null,
+    verConcluidas && concluidas.length ? h("ul", { class: "linhas" }, concluidas.map(linhaTask)) : null,
+  );
+}
+
+function linhaTask(i: TaskNaLista): HTMLElement {
+  const abrir = async () => {
+    if (i.de) await abrirProjeto(i.de.pasta);
+    await abrirTask(i.id);
+  };
+  return h(
+    "li",
+    { class: "com-acao" },
+    h(
+      "button",
+      { class: "linha linha-task", title: i.id, onclick: () => void abrir() },
+      h(
+        "span",
+        { class: "principal" },
+        h("span", { class: "titulo" }, i.titulo),
+        h(
+          "span",
+          { class: "detalhe" },
+          i.de ? h("span", { title: i.de.dica }, i.de.nome) : null,
+          i.de && i.criada_em ? " · " : null,
+          i.criada_em ? t("criada {v}", { v: dataCurta(i.criada_em) }) : null,
+        ),
+      ),
+      i.perguntas ? h("span", { class: "selo aviso" }, t("{perguntas} pergunta(s)", { perguntas: i.perguntas })) : null,
+      andamento(i.etapa),
+      h("span", { class: "valor" }, i.custo_usd === undefined ? "" : custo(i.custo_usd)),
+    ),
+    // A que mora em outro lugar se exclui lá.
+    i.de
+      ? null
+      : h(
+          "button",
+          {
+            class: "icone-botao excluir",
+            title: estado.executando ? t("Espere a execução terminar para excluir") : t("Excluir a task"),
+            "aria-label": t("Excluir a task {titulo}", { titulo: i.titulo }),
+            disabled: estado.executando !== null,
+            onclick: () => void apagarTask(i),
+          },
+          icone("lixeira", 16),
+        ),
+  );
+}
+
+/** A etapa em palavras e em traços: um por etapa de trabalho, com a atual em destaque. */
+function andamento(etapa: Etapa): HTMLElement {
+  const atual = indiceEtapa(etapa);
+  const trabalho = ETAPAS.filter((e) => e.id !== "concluida");
+  return h(
+    "span",
+    { class: `andamento ${etapa === "concluida" ? "concluida" : ""}` },
+    h("span", { class: "nome-etapa" }, nomeEtapa(etapa)),
+    h("span", { class: "tracos", "aria-hidden": "true" }, trabalho.map((_, n) => h("i", { class: n < atual ? "feita" : n === atual ? "atual" : "" }))),
+  );
+}
+
+// --- O contexto dos agentes -------------------------------------------------------
+
+function secaoContexto(p: ResumoProjeto): HTMLElement {
+  return h(
+    "section",
+    { class: "secao" },
     h(
       "div",
-      { class: "grade-2" },
+      { class: "secao-topo" },
       h(
-        "div",
-        { class: "coluna" },
-        w ? cartaoProjetosDoWorkspace(p, w) : null,
-        p.preparado ? cartaoTasks(p) : null,
-        w ? cartaoTasksDosProjetos(w) : null,
-        p.preparado ? cartaoEntrada() : null,
-        cartaoComoFunciona(),
+        "h2",
+        {
+          title: p.workspace
+            ? t("O que vale para todos os projetos, em toda task deles. Os agentes também leem o CLAUDE.md de cada projeto.")
+            : t("O que a IA lê sobre o projeto. O Claude Code carrega o CLAUDE.md sozinho em toda execução: mantenha-o curto."),
+        },
+        t("Contexto dos agentes"),
       ),
-      h(
-        "div",
-        { class: "coluna" },
-        p.tasks_de_outros.length ? cartaoDeOutros(p) : null,
-        cartaoContexto(p),
+    ),
+    h(
+      "ul",
+      { class: "linhas" },
+      p.arquivos_contexto.map((a) =>
+        h(
+          "li",
+          null,
+          h(
+            "button",
+            { class: "linha linha-arquivo", disabled: !a.existe, onclick: () => abrirArquivo(a.caminho) },
+            h("span", { class: "mono" }, a.caminho),
+            h("span", { class: "detalhe" }, traduzir(a.descricao)),
+            h("span", { class: "valor" }, a.existe ? t("{linhas} linhas", { linhas: a.linhas }) : t("não existe")),
+          ),
+        ),
       ),
     ),
   );
 }
+
+/** As etapas, para quem ainda não criou nenhuma task (depois, isso está no guia). */
+function comoFunciona(): HTMLElement {
+  const resumo: Record<string, string> = {
+    especificar:
+      t("O Entrevistador pergunta o que falta no escopo e você escreve a spec (o Especificador ajuda). Gate: objetivo, critérios testáveis, sem perguntas abertas."),
+    planejar:
+      t("O Planejador propõe arquivos e como testar cada critério. Gate: todo critério coberto e o seu aprovo."),
+    implementar:
+      t("O Desenvolvedor implementa. Gate: o comando de teste do projeto passa, rodado pelo app."),
+    revisar:
+      t("O Revisor lê o diff contra a spec, o CLAUDE.md e as decisões. Gate: nada bloqueante e nota mínima."),
+    qa: t("O QA testa cada critério e devolve a tabela de evidências. Gate: todos passaram, no código atual."),
+    concluida:
+      t("Você commita. Se quiser, grava decisões e aprendizados na memória do projeto."),
+  };
+  return h(
+    "section",
+    { class: "secao" },
+    h("div", { class: "secao-topo" }, h("h2", null, t("Como uma task anda"))),
+    h("ol", { class: "linhas" }, ETAPAS.map((e) => h("li", { class: "linha linha-etapa" }, h("span", { class: "titulo" }, e.nome), h("span", { class: "detalhe" }, resumo[e.id])))),
+  );
+}
+
+// --- Avisos do topo ---------------------------------------------------------------
 
 /**
  * Aviso: a .memoria deve ficar fora do Git, mas há arquivos dela já commitados
@@ -151,210 +345,6 @@ function cartaoPreparar(p: ResumoProjeto): HTMLElement {
           onclick: () => prepararProjeto(marcar.checked),
         },
         t("Preparar"),
-      ),
-    ),
-  );
-}
-
-function cartaoTasks(p: ResumoProjeto): HTMLElement {
-  return h(
-    "section",
-    { class: "cartao" },
-    h(
-      "div",
-      { class: "cartao-topo" },
-      h("h2", null, t("Tasks")),
-      h("button", { class: "botao primario", onclick: novaTask }, t("Nova task")),
-    ),
-    p.tasks.length
-      ? h(
-          "ul",
-          { class: "lista" },
-          p.tasks.map((item) =>
-            h(
-              "li",
-              null,
-              h(
-                "div",
-                null,
-                h("strong", null, item.titulo),
-                h(
-                  "div",
-                  { class: "pequeno-texto" },
-                  t("{id} · criada {v} · {custo}", { id: item.id, v: dataCurta(item.criada_em), custo: custo(item.custo_usd) }),
-                ),
-              ),
-              h(
-                "div",
-                { class: "botoes" },
-                item.perguntas ? h("span", { class: "selo aviso" }, t("{perguntas} pergunta(s)", { perguntas: item.perguntas })) : null,
-                h(
-                  "span",
-                  {
-                    class: `selo ${item.etapa === "concluida" ? "ok" : "destaque"}`,
-                  },
-                  nomeEtapa(item.etapa),
-                ),
-                h(
-                  "button",
-                  {
-                    class: "botao secundario pequeno",
-                    onclick: () => abrirTask(item.id),
-                  },
-                  t("Abrir"),
-                ),
-                h(
-                  "button",
-                  {
-                    class: "botao fantasma pequeno excluir",
-                    title: estado.executando ? t("Espere a execução terminar para excluir") : t("Excluir a task"),
-                    "aria-label": t("Excluir a task {titulo}", { titulo: item.titulo }),
-                    disabled: estado.executando !== null,
-                    onclick: () => void apagarTask(item),
-                  },
-                  icone("lixeira", 16),
-                ),
-              ),
-            ),
-          ),
-        )
-      : h(
-          "p",
-          { class: "vazio" },
-          t("Nenhuma task. Comece por uma pequena e real."),
-        ),
-  );
-}
-
-function cartaoContexto(p: ResumoProjeto): HTMLElement {
-  return h(
-    "section",
-    { class: "cartao" },
-    h("h2", null, t("Contexto dos agentes")),
-    h(
-      "p",
-      { class: "pequeno-texto" },
-      p.workspace
-        ? t("O que vale para todos os projetos, em toda task deles. Os agentes também leem o CLAUDE.md de cada projeto.")
-        : t("O que a IA lê sobre o projeto. O Claude Code carrega o CLAUDE.md sozinho em toda execução: mantenha-o curto."),
-    ),
-    h(
-      "ul",
-      { class: "lista" },
-      p.arquivos_contexto.map((a) =>
-        h(
-          "li",
-          null,
-          h(
-            "div",
-            null,
-            h("span", { class: "mono" }, a.caminho),
-            h("div", { class: "pequeno-texto" }, traduzir(a.descricao)),
-          ),
-          a.existe
-            ? h(
-                "div",
-                { class: "botoes" },
-                h("span", { class: "pequeno-texto" }, t("{linhas} linhas", { linhas: a.linhas })),
-                h(
-                  "button",
-                  {
-                    class: "botao fantasma pequeno",
-                    onclick: () => abrirArquivo(a.caminho),
-                  },
-                  t("Abrir"),
-                ),
-              )
-            : h("span", { class: "selo" }, t("não existe")),
-        ),
-      ),
-    ),
-  );
-}
-
-function cartaoComoFunciona(): HTMLElement {
-  const resumo: Record<string, string> = {
-    especificar:
-      t("O Entrevistador pergunta o que falta no escopo e você escreve a spec (o Especificador ajuda). Gate: objetivo, critérios testáveis, sem perguntas abertas."),
-    planejar:
-      t("O Planejador propõe arquivos e como testar cada critério. Gate: todo critério coberto e o seu aprovo."),
-    implementar:
-      t("O Desenvolvedor implementa. Gate: o comando de teste do projeto passa, rodado pelo app."),
-    revisar:
-      t("O Revisor lê o diff contra a spec, o CLAUDE.md e as decisões. Gate: nada bloqueante e nota mínima."),
-    qa: t("O QA testa cada critério e devolve a tabela de evidências. Gate: todos passaram, no código atual."),
-    concluida:
-      t("Você commita. Se quiser, grava decisões e aprendizados na memória do projeto."),
-  };
-  return h(
-    "section",
-    { class: "cartao suave" },
-    h("span", { class: "rotulo" }, t("Como uma task anda")),
-    h(
-      "ol",
-      { class: "lista" },
-      ETAPAS.map((e) =>
-        h(
-          "li",
-          null,
-          h(
-            "div",
-            null,
-            h("strong", null, e.nome),
-            h("div", { class: "pequeno-texto" }, resumo[e.id]),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/** Tasks de outros projetos que também mexem neste (task com vários projetos). */
-function cartaoDeOutros(p: ResumoProjeto): HTMLElement {
-  const abrir = async (pasta: string, id: string) => {
-    await abrirProjeto(pasta);
-    await abrirTask(id);
-  };
-  return h(
-    "section",
-    { class: "cartao" },
-    h("h2", null, t("Tasks de fora que mexem aqui")),
-    h(
-      "p",
-      { class: "pequeno-texto" },
-      t("Tasks que moram em outro projeto, ou em um workspace, e também mexem neste. A spec, o plano e os contratos delas estão lá."),
-    ),
-    h(
-      "ul",
-      { class: "lista" },
-      p.tasks_de_outros.map((item) =>
-        h(
-          "li",
-          null,
-          h(
-            "div",
-            null,
-            h("strong", null, item.titulo),
-            h(
-              "div",
-              { class: "pequeno-texto" },
-              `${item.projeto_nome} · ${item.id}${item.papel ? t(" · aqui: {papel}", { papel: item.papel }) : ""}`,
-            ),
-          ),
-          h(
-            "div",
-            { class: "botoes" },
-            h("span", { class: "selo" }, nomeEtapa(item.etapa)),
-            h(
-              "button",
-              {
-                class: "botao secundario pequeno",
-                onclick: () => abrir(item.projeto_pasta, item.id),
-              },
-              t("Abrir"),
-            ),
-          ),
-        ),
       ),
     ),
   );

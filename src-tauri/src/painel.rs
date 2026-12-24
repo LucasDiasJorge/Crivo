@@ -5,7 +5,9 @@
 //! do Tauri, `widgets.rs`) e os do Android (código nativo no app do celular,
 //! que pede isto ao PC pelo Wi-Fi). Só leitura: nada aqui grava.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
@@ -58,8 +60,40 @@ pub struct LinhaHistorico {
     pub tipo: String,
 }
 
+/// Por quanto tempo um resumo serve a outro widget que pergunte em seguida.
+/// Uma mudança feita pelo Crivo o invalida na hora (`armazem::versao`); o prazo é
+/// para o que muda por fora (você editando o código).
+const VALE_POR: Duration = Duration::from_secs(3);
+
+struct Guardado {
+    projeto: PathBuf,
+    versao: u64,
+    quando: Instant,
+    resumo: ResumoPainel,
+}
+
+static GUARDADO: Mutex<Option<Guardado>> = Mutex::new(None);
+
+/// Como `resumo`, mas os widgets que perguntam juntos dividem a mesma leitura: a
+/// trava fica presa enquanto o primeiro lê, e os outros recebem o que ele leu.
+pub fn resumo_dividido(projeto: &Path) -> Resultado<ResumoPainel> {
+    let mut guardado = GUARDADO.lock().unwrap_or_else(|e| e.into_inner());
+    // Antes de ler: se algo for gravado durante a leitura, ela já não vale depois.
+    let versao = armazem::versao();
+    if let Some(g) = guardado.as_ref().filter(|g| g.projeto == projeto && g.versao == versao && g.quando.elapsed() < VALE_POR) {
+        return Ok(g.resumo.clone());
+    }
+    let resumo = resumo(projeto)?;
+    *guardado = Some(Guardado { projeto: projeto.to_path_buf(), versao, quando: Instant::now(), resumo: resumo.clone() });
+    Ok(resumo)
+}
+
 /// Monta o resumo lendo as tasks do projeto (os gates são avaliados agora).
 pub fn resumo(projeto: &Path) -> Resultado<ResumoPainel> {
+    crate::git::sem_repetir(|| montar(projeto))
+}
+
+fn montar(projeto: &Path) -> Resultado<ResumoPainel> {
     let config = armazem::ler_config(projeto);
     let todas = armazem::listar_tasks(projeto);
     let concluidas = todas.iter().filter(|t| t.etapa == Etapa::Concluida).count();
@@ -166,6 +200,58 @@ mod testes {
         assert!(!t.gate_passou && t.pendentes > 0);
         assert!(r.historico.iter().any(|l| l.task == "Segunda" && l.texto.contains("Concluída")));
         assert!(r.historico.windows(2).all(|w| w[0].em >= w[1].em), "mais novas primeiro");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Abrir uma task ou atualizar os widgets não pode repetir a mesma leitura do
+    /// Git: no Windows, cada processo custa dezenas de milissegundos.
+    #[test]
+    fn le_o_git_uma_vez_so() {
+        let dir = std::env::temp_dir().join(format!("crivo-painel-git-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let git = |args: &[&str]| {
+            let s = std::process::Command::new("git").args(["-c", "user.name=T", "-c", "user.email=t@exemplo.com"]).args(args).current_dir(&dir).output().unwrap();
+            assert!(s.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&s.stderr));
+        };
+        git(&["init", "-q", "-b", "main"]);
+        std::fs::write(dir.join("a.txt"), "1\n").unwrap();
+        git(&["add", "a.txt"]);
+        git(&["commit", "-q", "-m", "a"]);
+        git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        git(&["checkout", "-q", "-b", "tarefa"]);
+        std::fs::write(dir.join("a.txt"), "2\n").unwrap();
+        crate::projeto::preparar(&dir, false).unwrap();
+        fluxo::salvar_ambiente(&dir, None, "SENHA=segredo-de-teste\n").unwrap();
+        let ids: Vec<String> = (0..6)
+            .map(|i| {
+                let id = fluxo::criar_task(&dir, &format!("Task {i}")).unwrap().task.id;
+                fluxo::avancar(&dir, &id, "teste").unwrap();
+                fluxo::avancar(&dir, &id, "teste").unwrap();
+                id
+            })
+            .collect();
+
+        let processos = |f: &dyn Fn()| {
+            let antes = crate::git::PROCESSOS.with(|n| n.get());
+            f();
+            crate::git::PROCESSOS.with(|n| n.get()) - antes
+        };
+        let abrir_task = processos(&|| assert!(fluxo::abrir_task(&dir, &ids[0]).unwrap().diff_estatistica.contains("a.txt")));
+        let abrir_projeto = processos(&|| assert_eq!(crate::projeto::resumo(&dir).branch.as_deref(), Some("tarefa")));
+        let widgets = processos(&|| assert_eq!(resumo(&dir).unwrap().tasks.len(), 6));
+        println!("processos do git: abrir a task {abrir_task}, abrir o projeto {abrir_projeto}, widgets com 6 tasks {widgets}");
+        assert!(abrir_task <= 11 && abrir_projeto <= 3 && widgets <= 11, "{abrir_task}, {abrir_projeto}, {widgets}");
+
+        // Os widgets dividem a leitura, mas uma mudança do Crivo aparece na hora.
+        assert_eq!(resumo_dividido(&dir).unwrap().tasks.len(), 6);
+        // (Os outros testes também gravam, e isso invalida: basta uma das vezes.)
+        assert!((0..50).any(|_| processos(&|| assert_eq!(resumo_dividido(&dir).unwrap().tasks.len(), 6)) == 0));
+        fluxo::apagar_task(&dir, &ids[0]).unwrap();
+        assert_eq!(resumo_dividido(&dir).unwrap().tasks.len(), 5);
+        // E o que muda por fora aparece na operação seguinte (nada fica na memória).
+        std::fs::write(dir.join("b.txt"), "novo\n").unwrap();
+        assert!(fluxo::abrir_task(&dir, &ids[1]).unwrap().diff_estatistica.contains("b.txt"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

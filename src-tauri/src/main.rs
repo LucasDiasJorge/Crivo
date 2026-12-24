@@ -36,6 +36,8 @@ mod comandos;
 mod entrada;
 mod constituicao;
 mod copilot;
+mod descanso;
+mod diff;
 mod equipe;
 mod erro;
 mod ferramentas;
@@ -120,11 +122,14 @@ fn main() {
         .on_window_event(|janela, evento| {
             if janela.label() != "main" {
                 match evento {
-                    WindowEvent::Moved(_) | WindowEvent::Resized(_) => widgets::lembrar(janela),
+                    WindowEvent::Moved(_) | WindowEvent::Resized(_) => widgets::mexeu(janela),
                     WindowEvent::CloseRequested { .. } => widgets::esquecer(janela),
                     _ => {}
                 }
                 return;
+            }
+            if let WindowEvent::Resized(_) = evento {
+                descanso::ao_mudar_de_tamanho(janela);
             }
             if let WindowEvent::CloseRequested { .. } = evento {
                 janela.state::<processo::ProcessoAtual>().parar();
@@ -144,6 +149,8 @@ fn main() {
             comandos::apagar_workspace,
             comandos::importar_workspace,
             comandos::abrir_no_vscode,
+            comandos::listar_diff,
+            comandos::ler_diff,
             comandos::salvar_config,
             comandos::listar_equipe,
             comandos::personalizar_skill,
@@ -180,6 +187,7 @@ fn main() {
             comandos::rodar_verificacao,
             comandos::rodar_scripts_qa,
             comandos::rodar_script,
+            comandos::situacao_das_principais,
             comandos::atualizar_com_a_principal,
             comandos::apagar_script,
             comandos::aplicar_proposta,

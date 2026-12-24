@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Textos e cores dos widgets (tema claro). As cores seguem o tema Quente do app. -->
+<!-- Textos e cores dos widgets (tema claro). A paleta é própria, em tons quentes: não segue o tema do app. -->
 <resources>
     <string name="crivo_widget_progresso">Crivo · Progresso</string>
     <string name="crivo_widget_progresso_desc">As tasks em andamento, a etapa e o gate de cada uma</string>

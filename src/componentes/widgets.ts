@@ -104,13 +104,15 @@ function miniatura(tipo: TipoWidget): HTMLElement {
  * e atende o "Abrir no Crivo" dos widgets. Chamado uma vez, no main.ts.
  */
 export async function iniciarContextoDosWidgets(abrir: (pasta: string, taskId: string) => Promise<void>): Promise<void> {
-  let ultimo = "";
+  let ultimo: unknown[] = [];
   aoMudar(() => {
     const pasta = estado.projeto?.pasta ?? null;
     const taskId = estado.tela === "task" ? estado.visao?.task.id ?? null : null;
-    const chave = `${pasta}|${taskId}`;
-    if (chave === ultimo) return;
-    ultimo = chave;
+    // Uma visão nova = a task ou o projeto mudou: os widgets se atualizam na hora,
+    // sem precisar perguntar de tempos em tempos.
+    const agora = [pasta, taskId, estado.projeto, estado.visao, estado.executando];
+    if (agora.every((x, i) => x === ultimo[i])) return;
+    ultimo = agora;
     api.definirContexto(pasta, taskId).catch(() => {});
   });
   await aoEventoCom<{ pasta: string; task_id: string }>("widget-abrir", (e) => void abrir(e.pasta, e.task_id));

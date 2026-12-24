@@ -795,7 +795,47 @@ export interface PartesHarness {
   protegidos: boolean;
 }
 
+/** Um arquivo mudado, na lista do painel do diff (diff.rs). */
+export interface ArquivoMudado {
+  /** A pasta e o nome do projeto dele (uma task pode ter vários). */
+  projeto: string;
+  projeto_nome: string;
+  caminho: string;
+  situacao: "novo" | "alterado" | "apagado";
+  mais: number;
+  menos: number;
+}
+
+export interface ListaDiff {
+  arquivos: ArquivoMudado[];
+  /** Quantos ficaram de fora por passar do limite. */
+  omitidos: number;
+}
+
+/** Os dois lados de um arquivo. Com `aviso`, não há texto para comparar. */
+export interface ConteudoDiff {
+  antes: string;
+  depois: string;
+  aviso: string;
+}
+
 export type SituacaoAtualizacao = "atualizado" | "em_dia" | "pendente" | "conflito" | "falhou";
+
+export type CorDoRepositorio = "verde" | "amarelo" | "vermelho" | "cinza";
+
+/** Um repositório em relação à branch principal do remoto (sincronizar.rs). */
+export interface SituacaoDoRepositorio {
+  nome: string;
+  pasta: string;
+  /** O caminho a partir da pasta aberta ("" se é ela mesma). */
+  dentro: string;
+  branch: string;
+  principal: string;
+  cor: CorDoRepositorio;
+  /** Quantos commits da principal faltam aqui. */
+  atras: number;
+  detalhe: string;
+}
 
 /** O que "Atualizar com a principal" fez em um projeto (sincronizar.rs). */
 export interface ProjetoAtualizado {

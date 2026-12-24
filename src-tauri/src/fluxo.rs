@@ -86,6 +86,10 @@ pub struct NomeVariavel {
 
 /// Monta a visão a partir da task (lê a spec e avalia o gate).
 fn visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
+    git::sem_repetir(|| montar_visao(projeto, task))
+}
+
+fn montar_visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
     let membros = multiprojeto::membros(projeto, &task);
     let config = multiprojeto::config_da_task(&membros);
     let spec_md = armazem::ler_spec(projeto, &task.id)?;
@@ -352,8 +356,8 @@ pub fn executar(
         Acao::Scripts => prompts::bloco_scripts_da_task(&task, &vars.iter().map(|v| v.nome.clone()).collect::<Vec<_>>()),
         _ => String::new(),
     };
-    // O navegador só com o Claude Code (é ele quem recebe o `--mcp-config`).
-    let navegador = no_ar.is_some() && qa.navegador && ajustes.ferramenta == crate::modelo::Ferramenta::ClaudeCode;
+    let navegador = rodando::Navegador::escolher(qa, no_ar.is_some(), ajustes.ferramenta);
+    let navegador_do_app = navegador == rodando::Navegador::DoApp;
     let bloco_no_ar = no_ar.as_ref().map(|n| rodando::bloco_para_prompt(n, navegador)).unwrap_or_default();
     // As regras de negócio mapeadas (no máximo 40 linhas: vão em toda execução).
     let regras = regras_de_negocio(&membros, 40);
@@ -400,8 +404,8 @@ pub fn executar(
         ambiente: ambiente_do_agente,
         // Os workspaces entram para o agente ler o CLAUDE.md e os anexos deles.
         diretorios_extras: multiprojeto::pastas_extras(&membros).into_iter().chain(workspace::do_projeto(projeto)).collect(),
-        mcp: if navegador { Some(rodando::mcp_navegador(qa, &armazem::pasta_task(projeto, id)?.join("evidencias"))) } else { None },
-        permitir_extra: if navegador { vec!["mcp__playwright".into()] } else { Vec::new() },
+        mcp: if navegador_do_app { Some(rodando::mcp_navegador(qa, &armazem::pasta_task(projeto, id)?.join("evidencias"))) } else { None },
+        permitir_extra: if navegador_do_app { vec!["mcp__playwright".into()] } else { Vec::new() },
     };
     // Onde o chat do VS Code grava a resposta (as outras ferramentas não usam).
     let arquivo_resposta = armazem::pasta_task(projeto, id)?.join(format!(".resposta-{}.json", acao.id()));
@@ -603,6 +607,7 @@ pub fn apagar_task(projeto: &Path, id: &str) -> Resultado<()> {
         std::fs::remove_dir_all(&saindo)?; // sobra de uma exclusão interrompida
     }
     std::fs::rename(&pasta, &saindo).map_err(|e| regra!("Não consegui excluir a task: feche os arquivos dela que estiverem abertos e tente de novo ({e})."))?;
+    armazem::mudou();
     let ambiente_dela = ambiente::arquivo(projeto, Some(id))?;
     if ambiente_dela.is_file() {
         std::fs::remove_file(ambiente_dela)?;
@@ -1971,11 +1976,23 @@ mod testes {
     #[test]
     #[ignore]
     fn qa_com_navegador_de_verdade() {
-        let p = ProjetoTeste::novo("navegador");
+        testar_qa_com_navegador("navegador", crate::modelo::ConfigAgente { modelo: "haiku".into(), ..Default::default() });
+    }
+
+    /// O mesmo, com o Copilot CLI instalado e logado (usa a sua assinatura).
+    /// `cargo test -- --ignored --nocapture qa_com_navegador_no_copilot`
+    #[test]
+    #[ignore]
+    fn qa_com_navegador_no_copilot() {
+        testar_qa_com_navegador("navegador-copilot", crate::modelo::ConfigAgente { ferramenta: crate::modelo::Ferramenta::CopilotCli, modelo: String::new(), ..Default::default() });
+    }
+
+    fn testar_qa_com_navegador(nome: &str, agente: crate::modelo::ConfigAgente) {
+        let p = ProjetoTeste::novo(nome);
         std::fs::write(p.0.join("index.html"), "<!doctype html><html><head><title>Loja</title></head><body><h1>Loja Exemplo</h1><p>3 produtos</p></body></html>").unwrap();
         let porta = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let mut config = armazem::ler_config(&p.0);
-        config.equipe.insert(Papel::Qa, crate::modelo::ConfigAgente { modelo: "haiku".into(), ..Default::default() });
+        config.equipe.insert(Papel::Qa, agente);
         config.qa_rodando = crate::modelo::QaRodando {
             comando: format!("python -m http.server {porta} --bind 127.0.0.1"),
             url: format!("http://127.0.0.1:{porta}/"),

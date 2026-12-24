@@ -43,7 +43,7 @@ pub struct Pedido {
     /// Outros projetos da task (`--add-dir`): a IA pode ler e editar neles também.
     pub diretorios_extras: Vec<PathBuf>,
     /// Servidores MCP só desta execução (JSON do `--mcp-config`), ex.: o
-    /// navegador do QA. `None` = nenhum MCP (o padrão: menos tokens).
+    /// navegador do QA. `None` = nenhum MCP do app (o padrão: menos tokens).
     pub mcp: Option<String>,
     /// Ferramentas a mais já liberadas (ex.: `mcp__playwright`).
     pub permitir_extra: Vec<String>,

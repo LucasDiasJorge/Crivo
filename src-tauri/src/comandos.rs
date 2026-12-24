@@ -27,6 +27,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::aparencia::{self, Aparencia};
 use crate::armazem;
 use crate::biblioteca::Conceito;
+use crate::diff;
 use crate::equipe::VisaoAgente;
 use crate::erro::{Erro, Resultado};
 use crate::fluxo::{self, VisaoTask};
@@ -36,7 +37,7 @@ use crate::projeto::{self, ResumoProjeto};
 use crate::prompts::Acao;
 use crate::regra;
 use crate::remoto::{self, Diario, Remoto, SituacaoRemoto};
-use crate::sincronizar::{self, ProjetoAtualizado};
+use crate::sincronizar::{self, ProjetoAtualizado, SituacaoDoRepositorio};
 use crate::workspace::{self, ItemWorkspace};
 
 /// Evento emitido a cada passo de uma execução (o front escuta em `execucao.ts`).
@@ -124,6 +125,18 @@ pub async fn importar_workspace(app: AppHandle) -> Resultado<Option<workspace::I
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn abrir_no_vscode(pasta: String) -> Resultado<()> {
     crate::copilot::abrir_pasta_no_vscode(&armazem::validar_projeto(&pasta)?)
+}
+
+// O painel do diff (diff.rs). Sem `task_id`, vale o projeto (ou o workspace) aberto.
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn listar_diff(pasta: String, task_id: Option<String>) -> Resultado<diff::ListaDiff> {
+    diff::listar(&armazem::validar_projeto(&pasta)?, task_id.as_deref())
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn ler_diff(pasta: String, task_id: Option<String>, projeto: String, caminho: String) -> Resultado<diff::ConteudoDiff> {
+    diff::ler(&armazem::validar_projeto(&pasta)?, task_id.as_deref(), &projeto, &caminho)
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
@@ -370,21 +383,27 @@ pub fn apagar_script(pasta: String, task_id: String, nome: String) -> Resultado<
     fluxo::apagar_script(&armazem::validar_projeto(&pasta)?, &task_id, &nome)
 }
 
-/// Traz a branch principal do remoto para o projeto (ou para todos os do workspace).
+/// Como estão os repositórios da pasta aberta em relação à principal do remoto.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn situacao_das_principais(pasta: String, buscar: bool) -> Resultado<Vec<SituacaoDoRepositorio>> {
+    Ok(sincronizar::situacao(&armazem::validar_projeto(&pasta)?, buscar))
+}
+
+/// Traz a branch principal do remoto para os repositórios pedidos (vazio: todos).
 #[tauri::command(rename_all = "snake_case")]
-pub async fn atualizar_com_a_principal(app: AppHandle, pasta: String) -> Resultado<Vec<ProjetoAtualizado>> {
+pub async fn atualizar_com_a_principal(app: AppHandle, pasta: String, repositorios: Vec<String>) -> Resultado<Vec<ProjetoAtualizado>> {
     let projeto = armazem::validar_projeto(&pasta)?;
-    tauri::async_runtime::spawn_blocking(move || sincronizar_bloqueando(&app, &projeto, "pc"))
+    tauri::async_runtime::spawn_blocking(move || sincronizar_bloqueando(&app, &projeto, &repositorios, "pc"))
         .await
         .map_err(|e| regra!("A atualização falhou: {e}"))?
 }
 
 /// Ocupa a mesma vaga dos agentes: o código não muda embaixo de quem está trabalhando nele.
-pub fn sincronizar_bloqueando(app: &AppHandle, projeto: &Path, origem: &str) -> Resultado<Vec<ProjetoAtualizado>> {
+pub fn sincronizar_bloqueando(app: &AppHandle, projeto: &Path, repositorios: &[String], origem: &str) -> Resultado<Vec<ProjetoAtualizado>> {
     let processos = app.state::<ProcessoAtual>();
     let reserva = processos.reservar("atualização com a branch principal")?;
     comecar(app, "Atualização com a branch principal", "", origem);
-    let resultado = sincronizar::atualizar(projeto, |pid| reserva.definir_pid(pid), || reserva.cancelado(), |linha| {
+    let resultado = sincronizar::atualizar(projeto, repositorios, |pid| reserva.definir_pid(pid), || reserva.cancelado(), |linha| {
         app.state::<Diario>().linha(&linha);
         let _ = app.emit(EVENTO_PROGRESSO, Progresso { linha });
     });
@@ -761,10 +780,8 @@ pub fn definir_contexto(app: AppHandle, contexto: State<'_, crate::widgets::Cont
 /// O resumo do projeto para os widgets, com o que está rodando agora.
 #[tauri::command(async)]
 pub fn painel_do_projeto(app: AppHandle, pasta: String) -> Resultado<crate::painel::ResumoPainel> {
-    let mut resumo = crate::painel::resumo(&armazem::validar_projeto(&pasta)?)?;
-    let diario = app.state::<remoto::Diario>().ler(0);
-    resumo.executando = diario.executando;
-    resumo.ultima_linha = diario.linhas.last().cloned().unwrap_or_default();
+    let mut resumo = crate::painel::resumo_dividido(&armazem::validar_projeto(&pasta)?)?;
+    (resumo.executando, resumo.ultima_linha) = app.state::<Diario>().agora();
     Ok(resumo)
 }
 

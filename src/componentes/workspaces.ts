@@ -1,22 +1,21 @@
 /**
- * Workspaces na tela: o diálogo "Abrir workspace", o de criar e editar, e os
- * cartões da Visão geral (os projetos e as tasks de cada um).
+ * Workspaces na tela: o diálogo "Abrir workspace", o de criar e editar, e o que
+ * a Visão geral mostra a mais num workspace (o menu do topo e os projetos).
  *
  * O que é um workspace e o que ele muda está em src-tauri/src/workspace.rs. Aqui
  * basta saber que ele se abre como um projeto (`abrirProjeto` com a pasta dele) e
  * que `estado.projeto.workspace` diz que é um.
  */
 
-import { abrirProjeto, abrirTask } from "../acoes.js";
+import { abrirProjeto } from "../acoes.js";
 import { api } from "../api.js";
 import { h, porId, trocar } from "../dom.js";
 import { definir, estado } from "../estado.js";
 import type { ItemWorkspace, ProjetoDaTask, ProjetoDoWorkspace, ResumoProjeto, ResumoWorkspace } from "../tipos.js";
-import { nomeEtapa } from "../tipos.js";
-import { botaoAtualizar } from "./atualizar-git.js";
 import { avisar, avisarErro } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
 import { editorDeProjetos, linhaAbrir } from "./lista-projetos.js";
+import { type ItemMenu, menu } from "./menu.js";
 import { t } from "../i18n.js";
 
 // --- Abrir ------------------------------------------------------------------------
@@ -161,89 +160,51 @@ async function apagar(p: ResumoProjeto): Promise<void> {
 
 // --- Visão geral de um workspace --------------------------------------------------
 
-/** Os projetos do workspace, com a branch e o que está em andamento em cada um. */
-export function cartaoProjetosDoWorkspace(p: ResumoProjeto, w: ResumoWorkspace): HTMLElement {
+/** O menu "⋯" do topo: o que se faz de vez em quando com o workspace inteiro. */
+export function menuDoWorkspace(p: ResumoProjeto, w: ResumoWorkspace): HTMLElement | null {
+  if (estado.outroPc) return null; // as ações mexem no PC de lá
+  const itens: ItemMenu[] = [
+    { rotulo: t("Abrir no VS Code"), dica: w.arquivo_vscode, aoClicar: () => void api.abrirNoVsCode(p.pasta).catch(avisarErro) },
+    { rotulo: t("Apagar o workspace…"), desativado: estado.executando !== null, perigo: true, aoClicar: () => void apagar(p) },
+  ];
+  return menu(t("Mais ações do workspace"), itens);
+}
+
+/** Os projetos do workspace. A linha inteira abre o projeto. */
+export function secaoProjetos(p: ResumoProjeto, w: ResumoWorkspace): HTMLElement {
   const editar = () => void abrirDialogo({ pasta: p.pasta, nome: p.nome, projetos: w.projetos.map((m) => ({ pasta: m.pasta, papel: m.papel })) });
-  const ocupado = estado.executando !== null;
   return h(
     "section",
-    { class: "cartao" },
+    { class: "secao" },
     h(
       "div",
-      { class: "cartao-topo" },
-      h("h2", null, t("Projetos")),
-      h(
-        "div",
-        { class: "botoes" },
-        estado.outroPc
-          ? null
-          : [
-              h("button", { class: "botao fantasma pequeno", title: w.arquivo_vscode, onclick: () => void api.abrirNoVsCode(p.pasta).catch(avisarErro) }, t("Abrir no VS Code")),
-              h("button", { class: "botao fantasma pequeno", disabled: ocupado, onclick: () => void apagar(p) }, t("Apagar…")),
-              h("button", { class: "botao secundario pequeno", disabled: ocupado, onclick: editar }, t("Editar…")),
-            ],
-        botaoAtualizar(),
-      ),
+      { class: "secao-topo" },
+      h("h2", null, t("Projetos"), h("span", { class: "conta" }, w.projetos.length)),
+      estado.outroPc ? null : h("button", { class: "botao fantasma pequeno", disabled: estado.executando !== null, onclick: editar }, t("Editar…")),
     ),
-    h("ul", { class: "lista" }, w.projetos.map(linhaProjeto)),
+    h("ul", { class: "linhas" }, w.projetos.map(linhaProjeto)),
   );
 }
 
 function linhaProjeto(m: ProjetoDoWorkspace): HTMLElement {
-  const ativas = m.tasks.filter((i) => i.etapa !== "concluida").length;
-  const detalhes = [m.branch ? t("branch {branch}", { branch: m.branch }) : "", ativas ? t("{n} task(s) em andamento", { n: ativas }) : ""].filter(Boolean);
   return h(
     "li",
     null,
     h(
-      "div",
-      null,
-      h("strong", null, m.nome),
-      m.papel ? h("span", { class: "suave-texto" }, ` · ${m.papel}`) : null,
-      h("div", { class: "pequeno-texto mono" }, m.pasta),
-      detalhes.length ? h("div", { class: "pequeno-texto" }, detalhes.join(" · ")) : null,
-    ),
-    m.existe
-      ? h(
-          "div",
-          { class: "botoes" },
-          m.preparado ? null : h("span", { class: "selo", title: t("Sem .memoria própria. As tasks do workspace funcionam mesmo assim.") }, t("não preparado")),
-          h("button", { class: "botao secundario pequeno", onclick: () => void abrirProjeto(m.pasta) }, t("Abrir")),
-        )
-      : h("span", { class: "selo erro" }, t("pasta não encontrada")),
-  );
-}
-
-/** As tasks em andamento que moram em cada projeto do workspace (`null` se não há). */
-export function cartaoTasksDosProjetos(w: ResumoWorkspace): HTMLElement | null {
-  const itens = w.projetos.flatMap((m) => m.tasks.filter((i) => i.etapa !== "concluida").map((i) => ({ m, i })));
-  if (!itens.length) return null;
-  const abrir = async (pasta: string, id: string) => {
-    await abrirProjeto(pasta);
-    await abrirTask(id);
-  };
-  return h(
-    "section",
-    { class: "cartao" },
-    h("h2", null, t("Tasks dos projetos")),
-    h("p", { class: "pequeno-texto" }, t("As que estão em andamento e moram em um projeto só.")),
-    h(
-      "ul",
-      { class: "lista" },
-      itens.map(({ m, i }) =>
-        h(
-          "li",
-          null,
-          h("div", null, h("strong", null, i.titulo), h("div", { class: "pequeno-texto" }, `${m.nome} · ${i.id}`)),
-          h(
-            "div",
-            { class: "botoes" },
-            i.perguntas ? h("span", { class: "selo aviso" }, t("{perguntas} pergunta(s)", { perguntas: i.perguntas })) : null,
-            h("span", { class: "selo" }, nomeEtapa(i.etapa)),
-            h("button", { class: "botao secundario pequeno", onclick: () => void abrir(m.pasta, i.id) }, t("Abrir")),
-          ),
-        ),
+      "button",
+      { class: "linha linha-projeto", disabled: !m.existe, onclick: () => void abrirProjeto(m.pasta) },
+      h(
+        "span",
+        { class: "principal" },
+        h("span", { class: "titulo" }, m.nome, m.papel ? h("span", { class: "suave-texto" }, ` · ${m.papel}`) : null),
+        h("span", { class: "detalhe mono", title: m.pasta }, m.pasta),
       ),
+      m.existe
+        ? m.preparado
+          ? null
+          : h("span", { class: "detalhe", title: t("Sem .memoria própria. As tasks do workspace funcionam mesmo assim.") }, t("não preparado"))
+        : h("span", { class: "selo erro" }, t("pasta não encontrada")),
+      m.branch ? h("span", { class: "detalhe mono", title: t("branch {branch}", { branch: m.branch }) }, m.branch) : null,
     ),
   );
 }

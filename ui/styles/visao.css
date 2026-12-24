@@ -1,0 +1,439 @@
+/*
+ * visao.css: a Visão geral (telas/projeto.ts) e o menu "⋯" (componentes/menu.ts).
+ *
+ * Uma coluna só e nenhum cartão: título, espaço e linhas finas separam as seções.
+ * O que é secundário (caminho, data, custo) usa as cores de texto mais fracas.
+ */
+
+.visao {
+  max-width: 1040px;
+}
+
+/* --- Topo ------------------------------------------------------------------ */
+
+.visao-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--e5);
+  margin-bottom: var(--e6);
+}
+
+.visao-topo > .botoes {
+  flex-shrink: 0;
+}
+
+.visao-nome {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.visao-nome h1 {
+  overflow-wrap: anywhere;
+}
+
+.visao-local {
+  display: flex;
+  gap: var(--e4);
+  min-width: 0;
+  font-size: var(--tamanho-p);
+  color: var(--texto-3);
+}
+
+.visao-local > span {
+  white-space: nowrap;
+}
+
+.visao-local > .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- Os números ------------------------------------------------------------ */
+
+.visao-numeros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e4) 44px;
+  margin: 0;
+}
+
+.visao-numeros > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.visao-numeros dt {
+  font-size: var(--tamanho-p);
+  color: var(--texto-3);
+}
+
+.visao-numeros dd {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-weight: var(--peso-titulo);
+  font-size: 26px;
+  line-height: 1.25;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.visao-numeros .atencao dd {
+  color: var(--aviso);
+}
+
+/* --- Seções ---------------------------------------------------------------- */
+
+.secao {
+  margin-top: 44px;
+}
+
+.secao-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--e4);
+  min-height: 32px;
+  padding-bottom: var(--e2);
+  border-bottom: 1px solid var(--borda);
+}
+
+.secao-topo h2 {
+  font-size: 18px;
+}
+
+.secao-topo .conta {
+  margin-left: var(--e2);
+  font-family: var(--fonte);
+  font-size: var(--tamanho-p);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--texto-3);
+}
+
+.secao-topo input {
+  width: 240px;
+  padding: 4px 10px;
+  font-size: var(--tamanho-p);
+}
+
+.secao-vazia {
+  padding: var(--e3) 0;
+  color: var(--texto-3);
+}
+
+.secao > .lateral-concluidas {
+  margin: var(--e2) 0 0 calc(-1 * var(--e2));
+}
+
+/* Botões sem fundo: o texto, e não a caixa, alinha com a borda da seção. */
+.mostrar-todos {
+  margin: var(--e2) 0 0 -11px;
+}
+
+.secao-topo > .botao.fantasma {
+  margin-right: -11px;
+}
+
+/* --- Linhas ---------------------------------------------------------------- */
+
+.linhas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.linhas > li {
+  border-bottom: 1px solid var(--borda);
+}
+
+.linhas > li:last-child {
+  border-bottom: none;
+}
+
+.linha {
+  display: grid;
+  align-items: center;
+  gap: var(--e4);
+  padding: 11px 0;
+}
+
+/* A linha que abre algo é um botão. O fundo do hover passa um pouco das bordas,
+   e o texto continua alinhado com o título da seção. */
+button.linha {
+  width: calc(100% + 2 * var(--e3));
+  margin: 0 calc(-1 * var(--e3));
+  padding-left: var(--e3);
+  padding-right: var(--e3);
+  border: none;
+  border-radius: var(--raio-m);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transicao);
+}
+
+button.linha:not(:disabled):hover {
+  background: var(--superficie-2);
+}
+
+button.linha:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
+}
+
+button.linha:disabled {
+  cursor: default;
+}
+
+button.linha:disabled :is(.mono, .titulo) {
+  color: var(--texto-3);
+}
+
+.linha .principal {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.linha .titulo {
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.linha .titulo .selo {
+  margin-left: var(--e2);
+}
+
+.linha .detalhe,
+.linha .valor {
+  font-size: var(--tamanho-p);
+  color: var(--texto-3);
+}
+
+.linha .valor {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tasks: título, perguntas (se há), andamento e custo. As duas últimas têm largura
+   fixa, para formar colunas de uma linha para a outra. */
+.linha-task {
+  grid-template-columns: minmax(0, 1fr) auto 132px 76px;
+}
+
+.linha-task > .principal:first-child {
+  grid-column: 1;
+}
+
+.linha-task > .andamento {
+  grid-column: 3;
+}
+
+.linha-task > .valor {
+  grid-column: 4;
+}
+
+.andamento {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--tamanho-p);
+  line-height: 1.2;
+}
+
+.andamento .tracos {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+}
+
+.andamento i {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--borda-forte);
+}
+
+/* As que passaram ficam mais fracas: o que salta é onde a task está. */
+.andamento i.feita {
+  background: color-mix(in srgb, var(--destaque) 55%, transparent);
+}
+
+.andamento i.atual {
+  background: var(--destaque);
+}
+
+.andamento.concluida {
+  color: var(--texto-3);
+}
+
+.andamento.concluida i.feita {
+  background: var(--ok);
+}
+
+/* A lixeira fica fora do botão da linha e só aparece quando a linha está em foco. */
+.linhas > .com-acao {
+  position: relative;
+}
+
+.com-acao > .excluir {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  margin-left: var(--e3);
+  transform: translateY(-50%);
+  opacity: 0;
+}
+
+/* A ponte entre a linha e a lixeira, para ela não sumir no caminho do mouse. */
+.com-acao > .excluir::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0 -8px calc(-1 * var(--e3));
+  z-index: -1;
+}
+
+.com-acao:is(:hover, :focus-within) > .excluir {
+  opacity: 1;
+}
+
+.com-acao > .excluir:disabled {
+  cursor: not-allowed;
+}
+
+.com-acao:is(:hover, :focus-within) > .excluir:disabled {
+  opacity: 0.45;
+}
+
+.com-acao > .excluir:not(:disabled):is(:hover, :focus-visible) {
+  color: var(--erro);
+}
+
+@media (hover: none) {
+  .com-acao > .excluir {
+    opacity: 1;
+  }
+}
+
+.linha-entrada {
+  grid-template-columns: 76px minmax(0, 1fr) 120px 108px;
+}
+
+.linha-entrada > .mono {
+  color: var(--texto-2);
+}
+
+.linha-entrada > .botao {
+  justify-self: end;
+}
+
+/* Sem fundo, é o texto que encosta na borda. */
+.linha-entrada > .botao.fantasma {
+  margin-right: -11px;
+}
+
+/* Nem todo projeto tem aviso e branch: em flex, o que houver encosta na direita. */
+.linha-projeto {
+  display: flex;
+}
+
+.linha-projeto > .principal {
+  flex: 1;
+}
+
+.linha-projeto > .principal > .detalhe,
+.linha-projeto > .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linha-projeto > .mono {
+  max-width: 220px;
+}
+
+.linha-arquivo {
+  grid-template-columns: 210px minmax(0, 1fr) auto;
+}
+
+.linha-etapa {
+  grid-template-columns: 210px minmax(0, 1fr);
+  align-items: baseline;
+}
+
+/* --- Menu "⋯" ------------------------------------------------------------- */
+
+.menu {
+  position: relative;
+}
+
+.menu > .icone-botao {
+  color: var(--texto-2);
+}
+
+.menu-lista {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 6;
+  min-width: 220px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  background: var(--superficie-flutuante);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+  box-shadow: var(--sombra);
+}
+
+.menu-lista button {
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--raio-p);
+  background: none;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-lista button:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--superficie-3);
+  outline: none;
+}
+
+.menu-lista button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.menu-lista .perigo:not(:disabled):is(:hover, :focus-visible) {
+  color: var(--erro);
+}
+
+/* --- Janela estreita ------------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  /* Sem margem de sobra para a lixeira ficar fora: ela ganha um lugar na linha. */
+  .com-acao > .linha-task {
+    padding-right: 44px;
+  }
+
+  .com-acao > .excluir {
+    left: auto;
+    right: -4px;
+    margin-left: 0;
+  }
+
+  .visao-numeros {
+    column-gap: 26px;
+  }
+
+  .linha-arquivo,
+  .linha-etapa {
+    grid-template-columns: 170px minmax(0, 1fr) auto;
+  }
+}

@@ -80,7 +80,7 @@ function frasesDoRust() {
   for (const arquivo of listar(path.join(raiz, "src-tauri", "src"), ".rs")) {
     if (RUST_DE_FORA.has(path.basename(arquivo))) continue;
     let texto = readFileSync(arquivo, "utf8");
-    const testes = texto.indexOf("#[cfg(test)]");
+    const testes = texto.search(/#\[cfg\(test\)\]\r?\nmod /);
     if (testes >= 0) texto = texto.slice(0, testes);
     // Tira os comentários (// e //!) para não pegar texto deles.
     texto = texto.replace(/^\s*\/\/.*$/gm, "");

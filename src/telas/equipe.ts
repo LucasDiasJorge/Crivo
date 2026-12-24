@@ -300,8 +300,9 @@ function cartaoQaRodando(config: ConfigProjeto): HTMLElement {
         h("input", { type: "number", min: "5", step: "5", value: String(q.espera_segundos), oninput: (e: Event) => (q.espera_segundos = Number((e.target as HTMLInputElement).value)) }),
       ),
     ),
-    marca(t("Dar um navegador ao QA (Playwright MCP, só com o Claude Code). Na primeira vez, o npx baixa o @playwright/mcp."), q.navegador, (v) => (q.navegador = v)),
+    marca(t("Dar um navegador ao QA (Playwright MCP). Na primeira vez, o npx baixa o @playwright/mcp."), q.navegador, (v) => (q.navegador = v)),
     marca(t("Mostrar a janela do navegador enquanto testa"), q.navegador_visivel, (v) => (q.navegador_visivel = v)),
+    h("p", { class: "pequeno-texto" }, t("Funciona com o Claude Code e com o GitHub Copilot CLI. No Copilot do VS Code, o QA usa o navegador que o chat tiver, se tiver: lá, o perfil isolado e a janela não dependem do Crivo.")),
     h("p", { class: "pequeno-texto" }, t("O navegador abre num perfil isolado: nunca usa os seus logins nem cookies. Prints de prova ficam em .memoria/tasks/<id>/evidencias/.")),
   );
 }

@@ -1,8 +1,7 @@
 //! A Entrada: as tasks do Jira e as issues do GitHub do projeto aberto, ao vivo.
 //!
-//! Uma thread (`iniciar`, chamada uma vez em main.rs) acorda a cada segundo e,
-//! quando passa o intervalo configurado (ou quando alguém pede "atualizar
-//! agora"), busca as duas fontes do projeto aberto, marca o que é novo ou mudou
+//! Uma thread (`iniciar`, chamada uma vez em main.rs) dorme até passar o intervalo
+//! configurado (ou até alguém pedir "atualizar agora"), busca as duas fontes do projeto aberto, marca o que é novo ou mudou
 //! desde a última busca e avisa a tela pelo evento "entrada".
 //!
 //! Por que perguntar de tempos em tempos (e não webhook)? Webhook exigiria
@@ -11,8 +10,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -23,6 +21,9 @@ use crate::integracoes::{self, ItemExterno};
 use crate::modelo::agora;
 
 pub const EVENTO_ENTRADA: &str = "entrada";
+
+/// Reabrir o projeto antes disto não busca de novo.
+const RECENTE: Duration = Duration::from_secs(15);
 
 /// Um item da Entrada, com o que o app sabe dele.
 #[derive(Serialize, Clone, Debug)]
@@ -55,14 +56,22 @@ struct Interno {
     /// chave → atualizado_em da busca anterior (para marcar o que mudou).
     vistos: HashMap<String, String>,
     ultima: Option<Instant>,
+    /// "Atualizar agora": a thread busca já, sem esperar o intervalo.
+    forcar: bool,
+}
+
+impl Interno {
+    fn hora_de_buscar(&self, intervalo: Duration) -> bool {
+        self.pasta.is_some() && (self.forcar || self.ultima.map_or(true, |u| u.elapsed() >= intervalo))
+    }
 }
 
 /// Estado global (registrado em main.rs).
 #[derive(Default)]
 pub struct Entrada {
     interno: Mutex<Interno>,
-    /// "Atualizar agora": a thread busca na próxima volta, sem esperar o intervalo.
-    forcar: AtomicBool,
+    /// Acorda a thread (pedido de busca, projeto novo ou configuração mudada).
+    acordar: Condvar,
 }
 
 impl Entrada {
@@ -70,20 +79,42 @@ impl Entrada {
         self.interno.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Passa a acompanhar este projeto (ao abri-lo) e já pede uma busca.
+    /// Passa a acompanhar este projeto (ao abri-lo) e já pede uma busca, a menos
+    /// que ele tenha sido buscado agora mesmo (a tela reabre o projeto a cada ação).
     pub fn acompanhar(&self, pasta: PathBuf) {
         let mut i = self.trava();
         if i.pasta.as_ref() != Some(&pasta) {
             i.pasta = Some(pasta.clone());
             i.vistos.clear();
             i.visao = VisaoEntrada { pasta: pasta.display().to_string(), ..Default::default() };
+            i.ultima = None;
         }
+        i.forcar |= i.ultima.map_or(true, |u| u.elapsed() >= RECENTE);
         drop(i);
-        self.forcar.store(true, Ordering::SeqCst);
+        self.acordar.notify_one();
     }
 
     pub fn atualizar_agora(&self) {
-        self.forcar.store(true, Ordering::SeqCst);
+        self.trava().forcar = true;
+        self.acordar.notify_one();
+    }
+
+    /// Dorme até a hora de buscar (ou até ser acordada). Devolve o projeto a
+    /// buscar, ou `None` se acordou antes da hora (ex.: o intervalo mudou).
+    fn esperar(&self, intervalo: Duration) -> Option<PathBuf> {
+        let mut i = self.trava();
+        if !i.hora_de_buscar(intervalo) {
+            i = match i.ultima.filter(|_| i.pasta.is_some()) {
+                Some(u) => self.acordar.wait_timeout(i, intervalo.saturating_sub(u.elapsed())).unwrap_or_else(|e| e.into_inner()).0,
+                // Sem projeto aberto, não há o que buscar: dorme até abrirem um.
+                None => self.acordar.wait(i).unwrap_or_else(|e| e.into_inner()),
+            };
+        }
+        if !i.hora_de_buscar(intervalo) {
+            return None;
+        }
+        i.forcar = false;
+        i.pasta.clone()
     }
 
     pub fn ler(&self) -> VisaoEntrada {
@@ -136,21 +167,16 @@ fn task_do_item(tasks: &[crate::modelo::Task], chave: &str) -> Option<String> {
 
 /// Inicia a thread que mantém a Entrada em dia. Chame uma vez.
 pub fn iniciar(app: AppHandle) {
-    std::thread::spawn(move || loop {
-        std::thread::sleep(Duration::from_secs(1));
-        let Ok(dir_app) = app.path().app_config_dir() else { continue };
-        let intervalo = Duration::from_secs(integracoes::ler_config(&dir_app).intervalo_segundos.max(15));
+    let Ok(dir_app) = app.path().app_config_dir() else { return };
+    std::thread::spawn(move || {
         let entrada = app.state::<Entrada>();
-        let (pasta, vencido) = {
-            let i = entrada.trava();
-            (i.pasta.clone(), i.ultima.map(|u| u.elapsed() >= intervalo).unwrap_or(true))
-        };
-        let Some(pasta) = pasta else { continue };
-        if !(vencido || entrada.forcar.swap(false, Ordering::SeqCst)) {
-            continue;
+        loop {
+            // Relido a cada volta: mudar a configuração acorda a thread.
+            let intervalo = Duration::from_secs(integracoes::ler_config(&dir_app).intervalo_segundos.max(15));
+            let Some(pasta) = entrada.esperar(intervalo) else { continue };
+            let visao = buscar(&dir_app, &pasta, &entrada, intervalo.as_secs());
+            let _ = app.emit(EVENTO_ENTRADA, &visao);
         }
-        let visao = buscar(&dir_app, &pasta, &entrada, intervalo.as_secs());
-        let _ = app.emit(EVENTO_ENTRADA, &visao);
     });
 }
 
@@ -180,4 +206,33 @@ fn buscar(dir_app: &std::path::Path, pasta: &std::path::Path, entrada: &Entrada,
     i.ultima = Some(Instant::now());
     i.visao = VisaoEntrada { pasta: pasta.display().to_string(), itens, erros, atualizado_em: agora(), configurada, intervalo_segundos: intervalo };
     i.visao.clone()
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn dorme_ate_ter_o_que_buscar() {
+        let hora = Duration::from_secs(3600);
+        let e = Arc::new(Entrada::default());
+        // Sem projeto aberto, a thread dorme; abrir um a acorda.
+        let (outra, (avisa, recebe)) = (e.clone(), std::sync::mpsc::channel());
+        std::thread::spawn(move || avisa.send(outra.esperar(hora)));
+        assert!(recebe.recv_timeout(Duration::from_millis(100)).is_err(), "sem projeto, nada a buscar");
+        e.acompanhar("loja".into());
+        assert_eq!(recebe.recv_timeout(Duration::from_secs(5)).unwrap(), Some(PathBuf::from("loja")));
+
+        // Acabou de buscar: reabrir o projeto não busca de novo, pedir busca.
+        e.trava().ultima = Some(Instant::now());
+        e.acompanhar("loja".into());
+        assert_eq!(e.esperar(Duration::from_millis(1)), Some("loja".into()), "o intervalo venceu");
+        assert!(!e.trava().hora_de_buscar(hora));
+        e.atualizar_agora();
+        assert_eq!(e.esperar(hora), Some("loja".into()));
+        // Outro projeto busca já.
+        e.acompanhar("site".into());
+        assert_eq!(e.esperar(hora), Some("site".into()));
+    }
 }

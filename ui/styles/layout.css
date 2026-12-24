@@ -2,6 +2,15 @@
  * layout.css: a moldura do app (barra lateral + conteúdo) e as grades das telas.
  */
 
+/* A barra lateral tem duas larguras (componentes/recolher-lateral.ts). */
+:root {
+  --largura-lateral: 252px;
+}
+
+:root[data-lateral="minimizada"] {
+  --largura-lateral: 57px;
+}
+
 /* A janela inteira: a barra de título em cima, o app embaixo. */
 .janela {
   display: grid;
@@ -11,7 +20,7 @@
 
 .app {
   display: grid;
-  grid-template-columns: 252px 1fr;
+  grid-template-columns: var(--largura-lateral) minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -19,7 +28,7 @@
 
 .barra-titulo {
   display: grid;
-  grid-template-columns: 252px minmax(0, 1fr) auto;
+  grid-template-columns: var(--largura-lateral) minmax(0, 1fr) auto;
   align-items: stretch;
   background: var(--fundo);
   user-select: none;
@@ -366,6 +375,88 @@
   white-space: nowrap;
 }
 
+/* As branches principais dos repositórios, logo abaixo do projeto (principais.ts). */
+.etiqueta-principais {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  max-width: 100%;
+  border: none;
+  border-radius: 999px;
+  padding: 2px 10px 2px 8px;
+  font-size: var(--tamanho-pp);
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  background: var(--superficie-3);
+  color: var(--texto-2);
+}
+
+.etiqueta-principais[hidden] {
+  display: none;
+}
+
+.etiqueta-principais:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.etiqueta-principais.verde {
+  background: var(--ok-suave);
+  color: var(--ok);
+}
+
+.etiqueta-principais.amarelo {
+  background: var(--aviso-suave);
+  color: var(--aviso);
+}
+
+.etiqueta-principais.vermelho {
+  background: var(--erro-suave);
+  color: var(--erro);
+}
+
+.ponto {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.etiqueta-principais[aria-busy="true"] .ponto {
+  opacity: 0.4;
+}
+
+/* No painel, um ponto por repositório, na altura do nome. */
+.principais .ponto {
+  align-self: flex-start;
+  margin-top: 7px;
+  color: var(--texto-3);
+}
+
+.principais .ponto.verde {
+  color: var(--ok);
+}
+
+.principais .ponto.amarelo {
+  color: var(--aviso);
+}
+
+.principais .ponto.vermelho {
+  color: var(--erro);
+}
+
+.principais .lista {
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.principais .repositorio {
+  flex: 1;
+  min-width: 0;
+}
+
 /* A etapa da task ou a branch do projeto: texto discreto, sem selo. */
 .etapa-mini {
   max-width: 100%;
@@ -462,6 +553,103 @@
 .icone-botao.ativo {
   background: var(--superficie-3);
   color: var(--texto);
+}
+
+/* --- Barra lateral minimizada: só os ícones; o nome de cada um é a dica ---- */
+
+.barra-titulo .botao-lateral {
+  margin-left: auto;
+  margin-right: calc(-1 * var(--e2));
+}
+
+/* O número da task ("12"): o lugar do ícone, só com a barra minimizada. */
+.numero-mini {
+  display: none;
+  font-size: var(--tamanho-p);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-lateral="minimizada"] {
+  .marca {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .botao-lateral {
+    margin: 0;
+  }
+
+  /* As branches principais viram só o ponto de cor; o texto está na dica. */
+  .etiqueta-principais {
+    align-self: center;
+    gap: 0;
+    padding: 6px;
+    font-size: 0;
+    line-height: 0;
+  }
+
+  .marca-botao,
+  .lateral-titulo > span,
+  .lateral-vazio,
+  .lateral-versao,
+  .lateral-concluidas > span,
+  .lateral-projeto > :not(svg:first-child),
+  .lateral-item > :is(.nome, .duas-linhas, .etapa-mini) {
+    display: none;
+  }
+
+  .lateral-corpo,
+  .lateral-pe {
+    padding-inline: var(--e2);
+  }
+
+  .lateral-projeto,
+  .lateral-item,
+  .lateral-titulo,
+  .lateral-concluidas {
+    justify-content: center;
+    min-height: 32px;
+    padding-inline: 0;
+  }
+
+  .lateral-item {
+    position: relative;
+  }
+
+  .numero-mini {
+    display: block;
+  }
+
+  /* As perguntas da task: no canto do número. */
+  .lateral-item .conta-perguntas {
+    position: absolute;
+    top: -2px;
+    right: 0;
+  }
+
+  .lateral-icones {
+    flex-direction: column;
+  }
+
+  /* Não cabe o cartão da versão nova: um ponto no botão de expandir avisa que há algo a ver. */
+  .lateral-atualizacao {
+    display: none;
+  }
+
+  &:has(.lateral-atualizacao:not([hidden])) .botao-lateral {
+    position: relative;
+  }
+
+  &:has(.lateral-atualizacao:not([hidden])) .botao-lateral::after {
+    content: "";
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--destaque);
+  }
 }
 
 /* As abas de "Ajustes do projeto", no topo dessas telas. */
@@ -575,7 +763,7 @@
 .rodape-etapa {
   position: fixed;
   /* (A barra de título não interfere: o rodapé é preso ao pé da janela.) */
-  left: 252px;
+  left: var(--largura-lateral);
   right: 0;
   bottom: 0;
   display: flex;

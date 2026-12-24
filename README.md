@@ -22,8 +22,8 @@ Na [última release](https://github.com/LucasDiasJorge/crivo/releases/latest):
 
 | Arquivo | Para | Observação |
 |---|---|---|
-| `Crivo_1.2.0_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
-| `Crivo_1.2.0_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
+| `Crivo_1.3.0_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
+| `Crivo_1.3.0_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
 
 No Windows, o Crivo **avisa quando sai uma versão nova**, no pé da barra lateral. **Atualizar** baixa o instalador da release, confere o hash com o `SHA256SUMS.txt`, fecha o app e abre a instalação; **Ver o que mudou** abre a página da release. Ele confere ao abrir e a cada hora, consultando a API pública do GitHub; clicar no **número da versão**, no mesmo pé, à direita, confere na hora e mostra o erro, se houver. O aviso vale para quem instalou uma versão que já o tem, e o app do Android não o mostra.
 
@@ -56,7 +56,7 @@ Os prints usam um projeto de exemplo (uma lojinha em Python) com três tasks em 
 | ![Code review](docs/prints/desktop-revisao.png) | ![Ajustes do projeto](docs/prints/desktop-ajustes.png) |
 | **Code review.** Cada achado com o cenário de falha e a sua decisão: aceito (com dica para a correção), corrigido à mão, não procede | **Ajustes do projeto.** Comando de teste, nota mínima e o QA com o projeto rodando (e um navegador isolado) |
 | ![Acesso pelo celular](docs/prints/desktop-celular.png) | ![Tema Preto e branco](docs/prints/desktop-preto-e-branco.png) |
-| **Celular.** Ligar o acesso mostra o QR code (os valores do print são de exemplo) | **Preto e branco, escuro.** Um dos três temas, cada um no claro e no escuro |
+| **Celular.** Ligar o acesso mostra o QR code (os valores do print são de exemplo) | **Preto e branco, escuro.** Um dos quatro temas, cada um no claro e no escuro |
 
 ### Celular (Android)
 
@@ -95,7 +95,7 @@ Pular um gate é possível, com **justificativa escrita**, que fica no históric
 - uma etapa **passada** abre só para ler (o gate e o painel dela, com os campos travados) e oferece **Trazer a task de volta para…**, que pula direto para ela (fica uma linha no histórico);
 - a etapa **seguinte** avança (com o gate, como o botão do rodapé).
 
-**Excluir uma task.** Na Visão geral, a lixeira ao lado dela apaga, depois de confirmar e sem volta, a pasta da task (spec, histórico, evidências, scripts, dados) e as variáveis de ambiente só dela. O código, as decisões e os aprendizados já gravados ficam. Se ela nasceu de um item do Jira ou do GitHub, ele volta a ficar livre na Entrada. Com uma execução em andamento, é preciso esperar.
+**Excluir uma task.** Na Visão geral, passe o mouse na task: a lixeira ao lado dela apaga, depois de confirmar e sem volta, a pasta da task (spec, histórico, evidências, scripts, dados) e as variáveis de ambiente só dela. O código, as decisões e os aprendizados já gravados ficam. Se ela nasceu de um item do Jira ou do GitHub, ele volta a ficar livre na Entrada. Com uma execução em andamento, é preciso esperar.
 
 **Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores); no QA, [os scripts](#os-scripts-do-qa) bastam.
 
@@ -173,9 +173,17 @@ O código está em `src-tauri/src/scripts_da_task.rs` (e a parte comum com o QA,
 
 Em **Ajustes do projeto** › **Equipe**, o cartão **QA com o projeto rodando**:
 - **Comando para rodar** (ex.: `npm run dev`), **Endereço** (ex.: `http://localhost:5173`) e quanto **esperar** (padrão 90 s). Antes do QA, o app sobe o projeto com esse comando, já com o ambiente de teste, e espera o endereço responder (qualquer resposta HTTP serve). No fim, ou no **Parar**, derruba o comando e tudo o que ele abriu. Se o projeto cair antes de responder, o erro mostra as últimas linhas da saída.
-- **Dar um navegador ao QA**: o QA ganha o [Playwright MCP](https://github.com/microsoft/playwright-mcp) (abrir páginas, clicar, preencher, ler, tirar print). Ele roda num **perfil isolado**, que nunca usa os seus logins nem cookies, sem janela por padrão (marque *Mostrar a janela* para acompanhar). Os prints de prova ficam em `.memoria/tasks/<id>/evidencias/`. Na primeira vez, o `npx` baixa o `@playwright/mcp`. Só funciona com o Claude Code.
+- **Dar um navegador ao QA**: o QA ganha o [Playwright MCP](https://github.com/microsoft/playwright-mcp) (abrir páginas, clicar, preencher, ler, tirar print). Ele roda num **perfil isolado**, que nunca usa os seus logins nem cookies, sem janela por padrão (marque *Mostrar a janela* para acompanhar). Os prints de prova ficam em `.memoria/tasks/<id>/evidencias/`. Na primeira vez, o `npx` baixa o `@playwright/mcp`.
 
-Testado de ponta a ponta (haiku, US$ 0,0044): o app subiu um servidor de exemplo, o QA abriu a página no navegador, provou o critério, e o servidor caiu no fim. O código está em `src-tauri/src/rodando.rs`.
+Qual navegador, conforme a ferramenta do QA:
+- **Claude Code** e **GitHub Copilot CLI**: o do Crivo, como descrito acima. No Copilot, a política da sua organização pode bloquear servidores MCP; nesse caso o QA segue sem navegador.
+- **Copilot no VS Code**: o chat não recebe MCP de fora. O QA usa o navegador que o chat tiver, se tiver, e o perfil isolado e a janela não dependem do Crivo. Para dar um a ele, uma vez só, abra no VS Code a paleta de comandos › **MCP: Open User Configuration** e inclua:
+
+  ```json
+  { "servers": { "playwright": { "command": "npx", "args": ["-y", "@playwright/mcp@latest", "--isolated"] } } }
+  ```
+
+Testado de ponta a ponta com o Claude Code (haiku, US$ 0,0044): o app subiu um servidor de exemplo, o QA abriu a página no navegador, provou o critério, e o servidor caiu no fim. Com o Copilot CLI de verdade (1.0.129), o mesmo caminho passou com um modelo de mentira no lugar do da assinatura. O código está em `src-tauri/src/rodando.rs`.
 
 ## A equipe (agentes de IA)
 
@@ -213,7 +221,7 @@ Enquanto espera o VS Code, o painel de progresso mostra o que fazer: **Abrir o V
 
 O que é do app vale para as três: o prompt (Constituição, skills, conceitos, ambiente pelo nome), a máscara de segredos no que volta, a leitura da resposta e os gates. Ex.: Revisor no Copilot com um modelo de outra família, para uma revisão independente.
 
-**Não testado de ponta a ponta:** o Copilot CLI não estava instalado nesta máquina (`npm install -g @github/copilot` e o login), e o chat do VS Code não foi acionado de verdade (o fluxo de espera, colar e reenviar foi testado com um `code` de mentira no PATH). Os argumentos usados no CLI são `--model`, `--reasoning-effort`, `--allow-all` e `--deny-tool=shell(git …)`, e a leitura da resposta tem testes.
+**Não testado de ponta a ponta:** o Copilot CLI só rodou com um modelo de mentira (faltou uma conta com assinatura), e o chat do VS Code não foi acionado de verdade (o fluxo de espera, colar e reenviar foi testado com um `code` de mentira no PATH). Os argumentos usados no CLI são `--model`, `--reasoning-effort`, `--allow-all`, `--deny-tool=shell(git …)` e, no QA com navegador, `--additional-mcp-config`; um prompt grande vai pela entrada padrão, porque a linha de comando do Windows tem limite. A leitura da resposta tem testes.
 
 ## Jira e GitHub (a Entrada)
 
@@ -221,7 +229,7 @@ Traga as tasks de um quadro do Jira e as issues de um repositório do GitHub par
 
 1. **Ajustes do projeto** › **Jira e GitHub**. Na sua conta: o endereço do Jira, a autenticação (token pessoal no Jira Server/Data Center, ou e-mail + API token no Jira Cloud) e o intervalo de atualização (padrão 60 s, mínimo 15). O **token fica no Gerenciador de Credenciais do Windows**, nunca num arquivo. O GitHub usa o `gh` já logado (`gh auth login`).
 2. No mesmo lugar, as **fontes do projeto** (gravadas no `projeto.json`): o id do quadro e/ou uma JQL, e o `dono/repositorio` com um filtro (`is:open assignee:@me`).
-3. A **Entrada** aparece na Visão do projeto: cada item com a chave, o status, o responsável e as etiquetas, e um selo **novo / mudou** quando alguma coisa mudou desde a última busca. **Criar task** cria a task com o título `CHAVE · título` e a descrição (Jira wiki e ADF viram Markdown) no Contexto da spec. Depois, o botão vira **Abrir task**, e o cabeçalho da task mostra o status atual no Jira/GitHub.
+3. A **Entrada** aparece na Visão geral, com os primeiros itens (**Mostrar todos** abre o resto) e um campo de pesquisa que procura em todos: cada item com a chave, o status, o responsável e as etiquetas, e um selo **novo / mudou** quando alguma coisa mudou desde a última busca. **Criar task** cria a task com o título `CHAVE · título` e a descrição (Jira wiki e ADF viram Markdown) no Contexto da spec. Depois, o botão vira **Abrir task**, e o cabeçalho da task mostra o status atual no Jira/GitHub.
 4. **Pesquisar na Entrada**: o campo no topo dela filtra enquanto você digita, por chave, título, status, tipo, responsável, etiqueta ou origem, em qualquer ordem e sem ligar para acentos (`Esc` limpa). A pesquisa é nos itens que já chegaram, até 50 de cada fonte; para trazer outros, mude a JQL ou o filtro.
 
 Por que "de tempos em tempos" e não webhook: webhook exigiria expor este PC na internet. Com 60 s, na prática é ao vivo, e o evento `entrada` só troca o cartão da Entrada (o editor da spec não perde o cursor).
@@ -277,19 +285,30 @@ O workspace se abre como um projeto e tem tudo o que um projeto tem: tasks, deci
 
 - **No fim da task, você escolhe onde gravar cada item da memória**: numa task de workspace, nele ou em um dos projetos (só os que já têm `.memoria`); numa task de projeto, nele ou no workspace.
 - **Nada muda nas pastas dos projetos.** O workspace mora na pasta de dados do app (`%APPDATA%\dev.crivo\workspaces\<nome>\`), com a sua própria `.memoria/`. Um projeto pode estar em vários, e apagar o workspace apaga só a memória dele.
-- **Abrir no VS Code** abre todos juntos, pelo `<nome>.code-workspace` que o Crivo mantém em dia. As configurações que você puser nesse arquivo ficam; só a lista de pastas é do Crivo.
+- **Abrir no VS Code**, no menu **⋯** da Visão geral, abre todos juntos, pelo `<nome>.code-workspace` que o Crivo mantém em dia. As configurações que você puser nesse arquivo ficam; só a lista de pastas é do Crivo.
 - **Harness e regras de negócio** são de cada projeto: o workspace não tem código. As regras já mapeadas dos projetos entram nas tasks dele.
 - **No celular e em outro PC**, dá para abrir e trabalhar nos workspaces. Criar, mudar e apagar é só no próprio PC, porque isso libera o acesso a pastas novas.
 
 ## Atualizar com a branch principal
 
-O botão fica na **Visão geral**: ao lado da branch, em um projeto, e no cartão **Projetos**, em um workspace (atualiza todos, um por vez). Em cada projeto, o app:
+No alto da **barra lateral**, logo abaixo do projeto, uma etiqueta resume como estão os repositórios em relação à branch principal do remoto. Vale a cor do que mais precisa de você:
+
+- **verde**: todos têm tudo o que há na principal;
+- **amarelo**: há commits da principal para trazer;
+- **vermelho**: algum precisa de você (mudanças sem commit no caminho, merge pela metade, falha ao falar com o remoto…);
+- **cinza**: nada a comparar (sem remoto).
+
+Os repositórios são a pasta aberta **e os que estão dentro dela** (até 4 níveis; ficam de fora submódulos, pastas ocultas e as de dependências e build, como `node_modules`). Num workspace, os de cada projeto dele.
+
+O clique na etiqueta abre a lista: cada repositório com a sua cor, a branch, quantos commits faltam e o botão **Atualizar**, além do **Atualizar todos**. O app confere ao abrir o projeto e a cada 10 minutos, só com `git fetch`, que não toca nas suas branches nem nos seus arquivos.
+
+Em cada repositório que você manda atualizar, o app:
 
 1. busca o remoto (`git fetch`) e acha a principal: a **branch base** dos ajustes do projeto ou, se ela não existe no remoto, a padrão dele;
 2. se a branch atual não tem commits próprios (é o caso de quem está na `main`), só avança (`--ff-only`);
 3. se tem, junta a principal nela com um merge.
 
-No fim, uma lista diz o que aconteceu em cada um: atualizado (e quantos commits entraram), já estava em dia, não mexi (e por quê), conflito (e em quais arquivos) ou falhou.
+No fim, a mesma lista diz o que aconteceu em cada um: atualizado (e quantos commits entraram), já estava em dia, não mexi (e por quê), conflito (e em quais arquivos) ou falhou.
 
 - **Conflito** é desfeito na hora (`git merge --abort`): o projeto fica como estava, e o merge é seu, no editor.
 - **Mudanças sem commit** nunca são tocadas. Se elas atrapalham, ou se seria preciso um merge com elas no meio, o app não mexe no projeto e avisa.
@@ -409,7 +428,7 @@ Controle o Crivo do PC pelo celular, **no mesmo Wi-Fi**. O PC continua fazendo o
    - criar e resolver pendências;
    - avançar ou voltar de etapa e gravar a memória.
 
-A tela é a mesma do PC: os mesmos componentes (barra de etapas, gate, faixa de pendências, leitor de Markdown) e o mesmo CSS, com o tema que estiver escolhido no PC (o Vidro vira Quente, porque o celular não tem o efeito de janela).
+A tela é a mesma do PC: os mesmos componentes (barra de etapas, gate, faixa de pendências, leitor de Markdown) e o mesmo CSS, com o tema que estiver escolhido no PC (o Vidro vira Mínimo Plus, porque o celular não tem o efeito de janela).
 
 Segurança: desligado por padrão; código novo a cada vez que liga (o QR code leva só o endereço e o código, nada mais); o token de "Manter conectado" só é criado com o código do momento, e o PC guarda só o hash dele (`aparelhos.json`, na pasta de dados do app); 10 códigos ou tokens errados seguidos desligam; só projetos já abertos no PC; **as variáveis de ambiente nunca saem pela rede** (a conexão no Wi-Fi é HTTP, sem criptografia: use em redes que você confia). Fechar o app do PC desliga.
 
@@ -464,16 +483,17 @@ A **barra lateral** mostra só o essencial:
 - as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
 - no pé, que fica à vista mesmo com muitas tasks: o aviso de versão nova, Biblioteca de conceitos, Celular, Widgets, Aparência, o Guia do Crivo e o número da versão. Sem projeto aberto, cada um aparece com o nome; com projeto, só o ícone.
 
-Sete temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
+A barra lateral também se **minimiza** (o botão ao lado de Crivo, no topo, ou `Ctrl+B`): vira uma coluna de ícones, com o nome de cada um na dica e o número de cada task. A escolha fica guardada.
+
+**Diff do código (em teste).** O ícone de + e −, no alto à direita (ou **Ver o diff**, nas etapas Implementar e Revisar), abre um painel com o que mudou desde que a branch saiu da principal, commitado ou não. Numa task, mostra os projetos dela; fora de uma, o projeto ou o workspace aberto. Quem desenha é o [Monaco](https://microsoft.github.io/monaco-editor/), o editor do VS Code, que vem junto com o app (~6 MB) e só carrega quando o painel abre. É só leitura e não aparece ao controlar outro PC. É uma prova de conceito: tudo dela está em um commit, para poder ser revertida.
+
+Quatro temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
 
 | Tema | Como é |
 |---|---|
-| **Quente** (padrão) | Marfim e argila, títulos com serifa |
 | **Preto e branco** | Nenhuma cor: só preto, branco e cinzas. Os estados se diferenciam pela forma (erro invertido, aviso só com contorno) |
-| **Mínimo Plus** | O Preto e branco com três cores, só nos estados: verde (certo), amarelo (atenção, ou nem certo nem errado) e vermelho (errado). Botões, links e destaques continuam sem cor |
+| **Mínimo Plus** (padrão) | O Preto e branco com três cores, só nos estados: verde (certo), amarelo (atenção, ou nem certo nem errado) e vermelho (errado). Botões, links e destaques continuam sem cor |
 | **Vidro** | Janela translúcida do Windows 11, com **Mica** (o papel de parede desfocado) ou **Acrílico** (mostra o que está atrás). Segoe UI, o azul do Windows e cartões translúcidos, no estilo Fluent. Requer Windows 11 |
-| **Grafite** | Cinzas frios e índigo, títulos sem serifa |
-| **Floresta** | Sálvia e verde, calmo |
 | **Aurora** | Violeta no claro, turquesa no escuro |
 
 Como funciona: o Rust guarda a escolha em `aparencia.json` (pasta de dados do app), cria a janela já transparente e injeta a escolha na página antes de ela carregar, então a tela nasce no tema certo, sem piscar. As cores são só CSS (`ui/styles/temas.css`); o efeito da janela e a cor da barra de título são do Rust (`src-tauri/src/aparencia.rs`).
@@ -500,6 +520,18 @@ Para uma frase nova: escreva em português dentro de `t("…")`, rode `npm run i
 
 Medido no teste de ponta a ponta: o Especificador (haiku) reescreveu uma spec por **US$ 0,0034** e ~20 mil tokens, quase todos de cache.
 
+## Por que gasta pouca CPU e memória
+
+O Crivo fica aberto o dia todo: parado, não pode custar nada.
+
+- **O Git, uma vez por operação.** Abrir uma task faz a mesma pergunta ao Git para o gate, o diff e a tela; `git::sem_repetir` roda um processo só por pergunta. A memória vale só naquela operação, então nada aparece velho.
+- **Os widgets dividem a leitura.** Mudou algo no Crivo, eles se atualizam na hora; por fora (você editando o código), a cada 30 s. Um lê e os outros aproveitam (`painel::resumo_dividido`), e um widget escondido não lê nada.
+- **Ninguém acorda à toa.** A thread da Entrada dorme até a hora da próxima busca.
+- **Animação só quando diz algo.** Uma animação sem fim redesenha a janela o tempo todo, e com `backdrop-filter` por perto isso pesa: o desfoque fica só onde o fundo é translúcido (tema Vidro) e não há nada girando.
+- **Minimizado, devolve memória.** O app pede ao WebView2 o nível baixo de memória (`descanso.rs`) e volta ao normal ao restaurar. As execuções continuam.
+
+Medido no Chromium, sem placa de vídeo, em % de um núcleo: com um agente rodando, de 57% para 6%; com a Entrada na tela, de 5,5% para 0%. Processos do Git: ao abrir uma task, de 23 para 9; a cada atualização dos widgets com 6 tasks, de 90 para 8.
+
 ## Rodar
 
 Requisitos: Windows 10/11 (testado), [Rust](https://rustup.rs) 1.80+, Node.js 20+, WebView2 (já vem no Windows 11) e o **Claude Code** instalado e logado (`claude` no PATH, ou o caminho em *Ajustes do projeto › Equipe*).
@@ -519,7 +551,7 @@ Testes:
 npm run check                                                     # tsc + os testes do Rust
 npm run i18n                                                      # frases sem tradução em ui/i18n/
 cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
-cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 7 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, scripts do QA, script sob medida, máscara de segredo no QA, harness, regras de negócio e QA com navegador; e 1 que baixa a última release
+cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 7 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, scripts do QA, script sob medida, máscara de segredo no QA, harness, regras de negócio e QA com navegador; 1 do QA com navegador no Copilot CLI (precisa dele logado); e 1 que baixa a última release
 ```
 
 ## Estrutura do repositório
@@ -542,7 +574,7 @@ src/            TypeScript da tela (compilado para ui/js/ pelo tsc)
   markdown.ts     o leitor de Markdown (spec formatada), usado também pelo celular
   markdown-escrever.ts  o caminho de volta: do documento editado na tela para o .md
 ui/             o que a janela carrega: index.html, widget.html, styles/ (tokens, temas…),
-                i18n/ (en, es, de: os dicionários) e js/ (gerado)
+                i18n/ (en, es, de: os dicionários), js/ (gerado) e vendor/ (o Monaco, copiado do node_modules)
 mobile/         o app Android (Tauri mobile): controle remoto do PC pelo Wi-Fi
   src/            TypeScript das telas do celular (reusa dom.ts, tipos.ts, markdown.ts… do PC)
   ui/             index.html e mobile.css (base/ é cópia gerada do CSS do PC)
@@ -563,7 +595,7 @@ src-tauri/      backend em Rust
   schemas/        o JSON Schema da resposta de cada agente
   modelos/        modelos de spec.md, CLAUDE.md e da .memoria; conceitos/ (exemplos da biblioteca)
 CLAUDE.md       instruções para agentes de IA (a regra do guia, como testar, convenções)
-scripts/        estilos-mobile.mjs (copia CSS e dicionários para o celular), i18n.mjs e release.mjs
+scripts/        estilos-mobile.mjs (copia CSS e dicionários para o celular), i18n.mjs, monaco.mjs (copia o Monaco para o painel do diff) e release.mjs
 .github/        o workflow que publica as releases
 docs/notas/     as novidades de cada versão, usadas na release
 docs/analise.html  o mapa do projeto
@@ -602,12 +634,12 @@ Detalhes, com o caminho de cada clique pelo código: [`docs/analise.html`](docs/
 - O QA só prova o que dá para exercitar por fora: sem como escrever um script nem rodar um comando, o critério volta como "não testado".
 - Rodar duas vezes pega script instável, mas não um script que confere a coisa errada: vale abrir o de um critério importante.
 - O leitor de Markdown cobre o que as specs usam (sem HTML embutido nem imagens).
-- Copilot CLI e Copilot no VS Code: sem custo por execução, sem JSON Schema (a resposta é pedida no formato e conferida pelo app) e não testados de ponta a ponta nesta máquina.
+- Copilot CLI e Copilot no VS Code: sem custo por execução, sem JSON Schema (a resposta é pedida no formato e conferida pelo app) e não testados com uma assinatura de verdade.
 - App do celular: só no mesmo Wi-Fi, em HTTP; o APK gerado é de depuração (grande, ~137 MB). A leitura do QR code não foi testada com a câmera de um celular de verdade (só o QR gerado e o formato do convite, por teste).
 - Manter conectado guarda o endereço com a porta. Se o PC abrir o acesso em outra porta (porque outro programa pegou a 7420), conecte de novo.
 - Os widgets do Android foram instalados e registrados no celular, mas o desenho deles na tela inicial não foi conferido.
 - As traduções (inglês, espanhol e alemão) foram feitas por IA: revise as frases que importam para você.
-- QA com o projeto rodando: numa task com vários projetos, sobe só o comando do projeto principal (numa task de workspace, o do workspace, na pasta dele). O navegador só existe com o Claude Code (o Copilot não recebe MCP).
+- QA com o projeto rodando: numa task com vários projetos, sobe só o comando do projeto principal (numa task de workspace, o do workspace, na pasta dele). No Copilot do VS Code, o navegador é o que o chat tiver: o Crivo não consegue passar o dele.
 - O tema Vidro depende do Windows 11 (Mica/Acrílico). Em outro sistema, o fundo fica sem o efeito.
 - Sem a moldura do Windows, o menu de layouts de encaixe do Windows 11 (passar o mouse no maximizar) não aparece.
 - O app nunca commita nem abre PR: isso é seu.

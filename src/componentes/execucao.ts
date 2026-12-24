@@ -55,6 +55,7 @@ export function abrirPainel(titulo: string): void {
     (blocoVsCode = h("div")),
     log,
   );
+  pendentes = [];
   ultimaEspera = "";
   painel.hidden = false;
   clearInterval(relogio);
@@ -119,10 +120,33 @@ function desenharEsperaVsCode(e: EsperaVsCode): HTMLElement {
   );
 }
 
-/** Acrescenta uma linha de progresso (e rola para ela). */
+/** Quantas linhas ficam no painel: as mais antigas saem. */
+const MAXIMO_DE_LINHAS = 1000;
+let pendentes: string[] = [];
+let quadroPedido = false;
+
+/**
+ * Acrescenta uma linha de progresso (e rola para ela).
+ *
+ * As linhas que chegam juntas entram de uma vez, no próximo quadro: rolar até o
+ * fim obriga a refazer o layout, e uma vez por linha travava a tela.
+ */
 export function adicionarLinha(linha: string): void {
   if (!log) return;
-  log.appendChild(h("li", null, traduzir(linha)));
+  pendentes.push(linha);
+  // Minimizado, não há quadros: não deixa a fila crescer sem limite.
+  if (pendentes.length > 2 * MAXIMO_DE_LINHAS) pendentes = pendentes.slice(-MAXIMO_DE_LINHAS);
+  if (!quadroPedido) requestAnimationFrame(mostrarPendentes);
+  quadroPedido = true;
+}
+
+function mostrarPendentes(): void {
+  quadroPedido = false;
+  const linhas = pendentes.slice(-MAXIMO_DE_LINHAS);
+  pendentes = [];
+  if (!log) return;
+  log.append(...linhas.map((linha) => h("li", null, traduzir(linha))));
+  while (log.childElementCount > MAXIMO_DE_LINHAS) log.firstElementChild?.remove();
   log.scrollTop = log.scrollHeight;
 }
 
