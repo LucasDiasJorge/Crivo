@@ -540,6 +540,10 @@ pub struct ResultadoCriterio {
     pub como: String,
     /// A prova: trecho da saída, nome do teste que passou, arquivo:linha.
     pub evidencia: String,
+    /// O script de teste que decidiu o resultado (`ca-01.mjs`, em
+    /// `.memoria/tasks/<id>/testes/`). Vazio = o QA testou de outro jeito.
+    #[serde(default)]
+    pub script: String,
     #[serde(default)]
     pub observacao: String,
     /// Sua dica para a correção deste critério (vai para o Desenvolvedor).

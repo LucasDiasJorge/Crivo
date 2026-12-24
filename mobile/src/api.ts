@@ -206,6 +206,7 @@ export const pc = {
   voltar: (pasta: string, task_id: string) => chamar<VisaoTask>("voltar", { pasta, task_id }),
   executar: (pasta: string, task_id: string, acao: Acao, instrucao: string) => chamar<{ iniciado: boolean }>("executar", { pasta, task_id, acao, instrucao }),
   rodarVerificacao: (pasta: string, task_id: string) => chamar<{ iniciado: boolean }>("rodar_verificacao", { pasta, task_id }),
+  rodarScriptsQa: (pasta: string, task_id: string) => chamar<{ iniciado: boolean }>("rodar_scripts_qa", { pasta, task_id }),
   pararExecucao: () => chamar<boolean>("parar_execucao"),
   aplicarProposta: (pasta: string, task_id: string) => chamar<VisaoTask>("aplicar_proposta", { pasta, task_id }),
   descartarProposta: (pasta: string, task_id: string) => chamar<VisaoTask>("descartar_proposta", { pasta, task_id }),

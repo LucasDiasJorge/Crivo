@@ -1,6 +1,6 @@
 # Crivo
 
-App de mesa para **padronizar entregas** com IA: spec primeiro (SDD), um **gate de qualidade** em cada etapa, um **QA** que testa cada critério de aceite e devolve a **tabela de evidências**, e um **code review** que lê o diff contra as regras e as decisões do seu projeto.
+App de mesa para **padronizar entregas** com IA: spec primeiro (SDD), um **gate de qualidade** em cada etapa, um **QA** que escreve um script de teste determinístico para cada critério de aceite, com a **tabela de evidências** no fim, e um **code review** que lê o diff contra as regras e as decisões do seu projeto.
 
 Ele foi feito para resolver, de propósito, três problemas comuns de quem desenvolve com IA:
 
@@ -95,7 +95,7 @@ Pular um gate é possível, com **justificativa escrita**, que fica no históric
 - uma etapa **passada** abre só para ler (o gate e o painel dela, com os campos travados) e oferece **Trazer a task de volta para…**, que pula direto para ela (fica uma linha no histórico);
 - a etapa **seguinte** avança (com o gate, como o botão do rodapé).
 
-**Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores).
+**Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores); no QA, [os scripts](#os-scripts-do-qa) bastam.
 
 ## Perguntas sobre o escopo
 
@@ -137,7 +137,21 @@ Há também **Aceitar os N sem decisão**, para aceitar de uma vez os que sobrar
 - **Adiar…**, que vira pendência;
 - **Desfazer**.
 
-Depois, **Corrigir N critérios com o Desenvolvedor** ou **Testar de novo só esses N**. Nessa nova rodada, o QA testa só o que faltava, e os que já tinham passado mantêm a prova da rodada anterior.
+Depois, **Corrigir N critérios com o Desenvolvedor** ou **Testar de novo só esses N**. Nessa nova rodada, o QA testa só o que faltava. Os que já tinham passado rodam de novo pelo script (a correção pode ter quebrado algum) ou, sem script, mantêm a prova da rodada anterior.
+
+## Os scripts do QA
+
+O QA escreve **um script de teste por critério de aceite**, e quem roda e decide é o app:
+
+- **O resultado é o código de saída**, e não a opinião da IA: 0 passou, 1 falhou, outro = não deu para testar. A evidência da tabela é o que o script imprimiu.
+- **Cada script roda duas vezes**, no mesmo ambiente (fuso UTC, por exemplo). Se os resultados forem diferentes, ele é instável e o critério volta como "não testado".
+- **Rodar os scripts de novo** cria uma rodada nova sem IA e sem custo. É o que fazer depois de uma correção: o mesmo script que falhou tem que passar, e a tabela diz isso ("falhou na rodada 1 e agora passa").
+- **O Desenvolvedor recebe o comando do script que reprovou**, para ver a falha antes de corrigir.
+- **O QA continua sem editar arquivos.** O script vem na resposta, e o app o grava em `.memoria/tasks/<id>/testes/` (`ca-01.mjs`, `ca-02.py`…), fora do Git. Na última rodada, o nome do script na tabela abre o arquivo.
+- **Linguagens**: Node (`mjs`), Python, Bash (menos no Windows), PowerShell, PHP e Ruby, conforme o que o PC tiver. Em outra linguagem, o script chama o teste do projeto (ex.: `cargo test nome_do_teste`) e repassa o resultado. O limite é de 5 minutos por execução.
+- **Sem script**, vale a evidência que o QA mandar: é o caso do que ele só confere no navegador. Se o código mudar depois, esse critério precisa do QA de novo.
+
+O código está em `src-tauri/src/scripts_qa.rs`; as regras que o QA segue, em `src-tauri/skills/qa.md`.
 
 ## QA com o projeto rodando
 
@@ -156,7 +170,7 @@ Testado de ponta a ponta (haiku, US$ 0,0044): o app subiu um servidor de exemplo
 | Planejador | Abordagem, arquivos, um teste por critério | Read, Glob, Grep | não | sonnet |
 | Desenvolvedor | Implementa e corrige | Read, Glob, Grep, Edit, Write, Bash | **sim** | sonnet |
 | Revisor | Code review do diff | Read, Glob, Grep | não | opus |
-| QA | Testa os critérios, devolve evidências | Read, Glob, Grep, Bash | não | sonnet |
+| QA | Escreve um script de teste por critério; o app roda | Read, Glob, Grep, Bash | não | sonnet |
 | Arquivista | Propõe decisões e aprendizados (fim da task) | Read, Glob, Grep | não | haiku |
 | Engenheiro de harness | Fora das tasks: prepara o projeto para a IA | Read, Glob, Grep, Bash | não (só propõe) | sonnet |
 | Analista de negócio | Fora das tasks: fluxos e regras de negócio em HTML | Read, Glob, Grep | não | sonnet |
@@ -240,7 +254,7 @@ O workspace se abre como um projeto e tem tudo o que um projeto tem: tasks, deci
 | **Decisões** | Vão para o Planejador e o Revisor | Entram junto com as do projeto, marcadas com o nome do workspace |
 | **Constituição e anexos** | Valem em todos os projetos | Valem também: os artigos entram como W1, W2…, e os arquivos protegidos são bloqueados no CLI e no gate, contados a partir da raiz de cada projeto |
 | **Aprendizados** | No `CLAUDE.md` do workspace | O Claude Code lê junto com o `CLAUDE.md` do projeto |
-| **Teste e branch base** | Os de cada projeto. O workspace pode ter um teste a mais, do conjunto | Os do projeto |
+| **Teste, branch base, nota mínima e executáveis** | Os de cada projeto; não há o que ajustar no workspace. Vale a nota mínima mais exigente entre os projetos da task | Os do projeto |
 | **Ambiente, equipe e QA rodando** | Os do workspace (a equipe começa igual à do primeiro projeto preparado) | Os do projeto |
 
 - **No fim da task, você escolhe onde gravar cada item da memória**: numa task de workspace, nele ou em um dos projetos (só os que já têm `.memoria`); numa task de projeto, nele ou no workspace.
@@ -312,6 +326,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
     tasks/<NNN-slug>/
       spec.md                a spec da task: sua, editável
       estado.json            etapa, QA, revisões, custo, histórico (do app)
+      testes/                os scripts do QA, um por critério
 ```
 
 - **A `.memoria/` nunca vai para o Git.** O app grava um `.memoria/.gitignore` com `*` ao preparar o projeto, ao abri-lo e em toda gravação lá dentro, sem mexer no `.gitignore` do projeto. Se a pasta já tinha arquivos commitados (de antes dessa regra), a Visão geral avisa e mostra o comando que os tira do Git sem apagar do disco (`git rm -r --cached .memoria`); o app não roda nada no Git, só lê. O `CLAUDE.md` fica na raiz e é versionado normalmente.
@@ -466,7 +481,7 @@ Testes:
 npm run check                                                     # tsc + os 146 testes do Rust
 npm run i18n                                                      # frases sem tradução em ui/i18n/
 cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
-cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 5 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, máscara de segredo no QA, harness, regras de negócio e QA com navegador; e 1 que baixa a última release
+cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 6 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, scripts do QA, máscara de segredo no QA, harness, regras de negócio e QA com navegador; e 1 que baixa a última release
 ```
 
 ## Estrutura do repositório
@@ -501,7 +516,7 @@ src-tauri/      backend em Rust
                   multiprojeto.rs + workspace.rs (vários projetos),
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
                   constituicao.rs + anexos.rs,
-                  rodando.rs (o projeto no ar para o QA), aparelhos.rs (manter conectado),
+                  rodando.rs (o projeto no ar para o QA), scripts_qa.rs (os scripts de teste do QA), aparelhos.rs (manter conectado),
                   widgets.rs + painel.rs (widgets), outro_pc.rs, i18n.rs,
                   rede.rs (HTTPS com os certificados do sistema), usuario.rs (o nome na saudação), atualizacao.rs (avisa e instala a versão nova)
   icons/          icone.svg (a fonte de todos os ícones: `npx tauri icon`)
@@ -544,7 +559,8 @@ Detalhes, com o caminho de cada clique pelo código: [`docs/analise.html`](docs/
 - Uma execução por vez (de propósito: simples e previsível).
 - Workspaces: do `.code-workspace` do VS Code entram só as pastas deste PC (as remotas ficam de fora), e um workspace não entra dentro de outro.
 - Testado no Windows. O código tem os caminhos de Linux/macOS (shell, `kill`), mas não foi rodado lá.
-- O QA só prova o que o projeto deixa provar: sem testes nem comando, o critério volta como "não testado".
+- O QA só prova o que dá para exercitar por fora: sem como escrever um script nem rodar um comando, o critério volta como "não testado".
+- Rodar duas vezes pega script instável, mas não um script que confere a coisa errada: vale abrir o de um critério importante.
 - O leitor de Markdown cobre o que as specs usam (sem HTML embutido nem imagens).
 - Copilot CLI e Copilot no VS Code: sem custo por execução, sem JSON Schema (a resposta é pedida no formato e conferida pelo app) e não testados de ponta a ponta nesta máquina.
 - App do celular: só no mesmo Wi-Fi, em HTTP; o APK gerado é de depuração (grande, ~137 MB). A leitura do QR code não foi testada com a câmera de um celular de verdade (só o QR gerado e o formato do convite, por teste).

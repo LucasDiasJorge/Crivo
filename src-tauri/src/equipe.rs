@@ -129,7 +129,7 @@ pub const EQUIPE: [Perfil; 9] = [
         papel: Papel::Qa,
         nome: "QA",
         prefixo: "QA",
-        descricao: "Testa cada critério de aceite de verdade (testes, comandos) e devolve a tabela de evidências.",
+        descricao: "Escreve um script determinístico para cada critério de aceite. O app roda os scripts e monta a tabela de evidências.",
         skill: "qa",
         skill_padrao: include_str!("../skills/qa.md"),
         schema: include_str!("../schemas/qa.json"),

@@ -460,7 +460,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             json_de(salvo)
         }
         "listar_ferramentas" => {
-            let config = armazem::ler_config(&projeto_permitido(app, args)?);
+            let config = crate::workspace::config_em_vigor(&projeto_permitido(app, args)?);
             json_de(Ok(crate::ferramentas::catalogo(&config.executavel_claude, &config.executavel_copilot)))
         }
         "salvar_constituicao" => json_de(fluxo::salvar_constituicao(&projeto_permitido(app, args)?, &arg::<String>(args, "texto")?)),
@@ -513,8 +513,8 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         "gravar_memoria" => json_de(fluxo::gravar_memoria(&projeto_permitido(app, args)?, &task_id, &arg::<Vec<ItemMemoria>>(args, "itens")?)),
         "tabela_evidencias" => json_de(fluxo::tabela_evidencias(&projeto_permitido(app, args)?, &task_id)),
         "parar_execucao" => json_de(Ok(app.state::<ProcessoAtual>().parar())),
-        // As duas que demoram: começam em outra thread e respondem na hora.
-        "executar" | "rodar_verificacao" | "executar_analise" if app.state::<ProcessoAtual>().ocupado().is_some() => {
+        // As que demoram: começam em outra thread e respondem na hora.
+        "executar" | "rodar_verificacao" | "rodar_scripts_qa" | "executar_analise" if app.state::<ProcessoAtual>().ocupado().is_some() => {
             let em_andamento = app.state::<ProcessoAtual>().ocupado().unwrap_or_default();
             Err(regra!("Já há uma execução em andamento no PC ({em_andamento})."))
         }
@@ -536,6 +536,14 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             });
             Ok(json!({ "iniciado": true }))
         }
+        "rodar_scripts_qa" => {
+            let projeto = projeto_permitido(app, args)?;
+            let (app2, id) = (app.clone(), task_id.clone());
+            std::thread::spawn(move || {
+                let _ = comandos::scripts_bloqueando(&app2, &projeto, &id, "celular");
+            });
+            Ok(json!({ "iniciado": true }))
+        }
         "executar_analise" => {
             let projeto = projeto_permitido(app, args)?;
             let analise: crate::analises::Analise = arg(args, "analise")?;
@@ -548,7 +556,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         }
         outro => Err(regra!("\"{outro}\" não está disponível pelo acesso remoto.")),
     };
-    if resposta.is_ok() && !task_id.is_empty() && !matches!(comando, "abrir_task" | "tabela_evidencias" | "executar" | "rodar_verificacao" | "ver_etapa") {
+    if resposta.is_ok() && !task_id.is_empty() && !matches!(comando, "abrir_task" | "tabela_evidencias" | "executar" | "rodar_verificacao" | "rodar_scripts_qa" | "ver_etapa") {
         avisar_mudanca(app, &task_id);
     }
     resposta

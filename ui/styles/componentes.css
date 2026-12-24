@@ -412,6 +412,11 @@ fieldset.somente-leitura :is(button, input, textarea, select):disabled {
   word-break: break-word;
 }
 
+/* A saída de um script vem em linhas (uma por conferência). */
+.evidencia {
+  white-space: pre-wrap;
+}
+
 /* --- Achados do code review ------------------------------------------------ */
 
 .achado {

@@ -1,13 +1,13 @@
 /**
- * Equipe e configuração: o comando de teste, a branch base, a nota mínima e,
- * para cada agente, a ferramenta, o modelo, o esforço e a skill.
+ * Equipe e configuração: o comando de teste, a branch base e a nota mínima (só num
+ * projeto: um workspace usa os dos projetos dele) e, para cada agente, a ferramenta, o modelo, o esforço e a skill.
  */
 
 import { abrirAgente, recarregarProjeto } from "../acoes.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { h } from "../dom.js";
-import { definir, estado, noWorkspace, pastaAtual, rotuloDoEscopo } from "../estado.js";
+import { definir, estado, noWorkspace, pastaAtual } from "../estado.js";
 import type { ConfigProjeto, Ferramenta, InfoFerramenta, Papel, VisaoAgente } from "../tipos.js";
 import { t, traduzir } from "../i18n.js";
 
@@ -70,22 +70,25 @@ export function desenharEquipe(): HTMLElement {
       h("h1", null, noWorkspace() ? t("Equipe do workspace") : t("Equipe e projeto")),
       h("p", { class: "suave-texto" }, t("Gravado em .memoria/projeto.json. Modelos menores custam menos: use opus só onde o raciocínio paga.")),
     ),
-    h(
-      "section",
-      { class: "cartao", style: "margin-bottom:24px" },
-      h("h2", null, rotuloDoEscopo()),
-      noWorkspace() ? h("p", { class: "suave-texto" }, t("A branch base e o comando de teste são os de cada projeto. Aqui, só um teste a mais, do conjunto, se houver: ele roda na pasta do workspace.")) : null,
-      h(
-        "div",
-        { class: "campos" },
-        campoTexto(noWorkspace() ? t("Teste do conjunto (opcional)") : t("Comando de teste (gate de Implementar)"), config.comando_teste, (v) => (config.comando_teste = v), t("cargo test")),
-        noWorkspace() ? null : campoTexto(t("Branch base (diff do Revisor)"), config.branch_base, (v) => (config.branch_base = v), "main"),
-        campoNumero(t("Nota mínima da revisão (0–10)"), config.nota_minima, "0.5", (v) => (config.nota_minima = v)),
-        campoNumero(t("Limite do diff (caracteres)"), config.limite_diff, "1000", (v) => (config.limite_diff = v)),
-        campoTexto(t("Executável do claude (vazio = PATH)"), config.executavel_claude, (v) => (config.executavel_claude = v)),
-        campoTexto(t("Executável do copilot (vazio = PATH)"), config.executavel_copilot, (v) => (config.executavel_copilot = v)),
-      ),
-    ),
+    // Num workspace não há o que ajustar aqui: teste, branch base, nota e
+    // executáveis são os dos projetos (workspace::com_a_dos_projetos).
+    noWorkspace()
+      ? null
+      : h(
+          "section",
+          { class: "cartao", style: "margin-bottom:24px" },
+          h("h2", null, t("Projeto")),
+          h(
+            "div",
+            { class: "campos" },
+            campoTexto(t("Comando de teste (gate de Implementar)"), config.comando_teste, (v) => (config.comando_teste = v), t("cargo test")),
+            campoTexto(t("Branch base (diff do Revisor)"), config.branch_base, (v) => (config.branch_base = v), "main"),
+            campoNumero(t("Nota mínima da revisão (0–10)"), config.nota_minima, "0.5", (v) => (config.nota_minima = v)),
+            campoNumero(t("Limite do diff (caracteres)"), config.limite_diff, "1000", (v) => (config.limite_diff = v)),
+            campoTexto(t("Executável do claude (vazio = PATH)"), config.executavel_claude, (v) => (config.executavel_claude = v)),
+            campoTexto(t("Executável do copilot (vazio = PATH)"), config.executavel_copilot, (v) => (config.executavel_copilot = v)),
+          ),
+        ),
     cartaoQaRodando(config),
     h("h2", { style: "margin-bottom:12px" }, t("Equipe")),
     cartaoEquipeToda(config, salvar),

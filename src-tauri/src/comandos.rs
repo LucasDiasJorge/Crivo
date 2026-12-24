@@ -304,6 +304,28 @@ pub fn verificar_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, orig
     resultado
 }
 
+/// Roda de novo os scripts do último QA (sem IA).
+#[tauri::command(rename_all = "snake_case")]
+pub async fn rodar_scripts_qa(app: AppHandle, pasta: String, task_id: String) -> Resultado<VisaoTask> {
+    let projeto = armazem::validar_projeto(&pasta)?;
+    tauri::async_runtime::spawn_blocking(move || scripts_bloqueando(&app, &projeto, &task_id, "pc"))
+        .await
+        .map_err(|e| regra!("Os scripts do QA falharam: {e}"))?
+}
+
+/// Igual a `executar_bloqueando`, para os scripts do QA.
+pub fn scripts_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, origem: &str) -> Resultado<VisaoTask> {
+    let processos = app.state::<ProcessoAtual>();
+    let reserva = processos.reservar("scripts do QA")?;
+    comecar(app, "Scripts do QA", task_id, origem);
+    let resultado = fluxo::rodar_scripts_qa(projeto, task_id, |pid| reserva.definir_pid(pid), || reserva.cancelado(), |linha| {
+        app.state::<Diario>().linha(&linha);
+        let _ = app.emit(EVENTO_PROGRESSO, Progresso { linha });
+    });
+    terminar(app, task_id, origem, &resultado);
+    resultado
+}
+
 fn comecar(app: &AppHandle, titulo: &str, task_id: &str, origem: &str) {
     app.state::<Diario>().comecar(titulo, task_id);
     if origem == "celular" {
@@ -572,7 +594,7 @@ pub fn criar_task_de_item(app: AppHandle, pasta: String, item: crate::integracoe
 /// sugeridos de cada uma e se estão instaladas nesta máquina.
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn listar_ferramentas(pasta: String) -> Resultado<Vec<crate::ferramentas::InfoFerramenta>> {
-    let config = armazem::ler_config(&armazem::validar_projeto(&pasta)?);
+    let config = crate::workspace::config_em_vigor(&armazem::validar_projeto(&pasta)?);
     Ok(crate::ferramentas::catalogo(&config.executavel_claude, &config.executavel_copilot))
 }
 

@@ -53,7 +53,7 @@ impl Programa {
 }
 
 /// Procura `nome.exe` e `nome.cmd` no PATH.
-fn no_path(nome: &str) -> Option<PathBuf> {
+pub(crate) fn no_path(nome: &str) -> Option<PathBuf> {
     let caminhos = std::env::var_os("PATH")?;
     for dir in std::env::split_paths(&caminhos) {
         for ext in ["exe", "cmd", ""] {

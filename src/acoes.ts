@@ -254,6 +254,12 @@ export async function rodarVerificacao(): Promise<void> {
   await comPainel(t("Rodando {v}", { v: visao.comando_teste || t("verificação") }), () => api.rodarVerificacao(pastaAtual(), visao.task.id));
 }
 
+/** Roda de novo os scripts do último QA: sem IA e sem custo. */
+export async function rodarScriptsQa(): Promise<void> {
+  const visao = visaoAtual();
+  await comPainel(t("Rodando os scripts do QA"), () => api.rodarScriptsQa(pastaAtual(), visao.task.id));
+}
+
 // --- Propostas, revisão, memória -------------------------------------------
 
 export async function aplicarProposta(): Promise<void> {

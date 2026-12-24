@@ -31,6 +31,7 @@ use crate::prompts::{self, Acao, Contexto, PartesDoSistema};
 use crate::regra;
 use crate::rodando;
 use crate::saidas;
+use crate::scripts_qa::{self, Rodador};
 use crate::spec::{self, Criterio};
 use crate::projeto::MODELO_CONSTITUICAO;
 use crate::workspace;
@@ -301,7 +302,7 @@ pub fn executar(
     id: &str,
     acao: Acao,
     instrucao: &str,
-    ao_iniciar: impl FnOnce(u32),
+    ao_iniciar: impl Fn(u32),
     deve_parar: impl Fn() -> bool,
     ao_progresso: impl FnMut(String),
 ) -> Resultado<VisaoTask> {
@@ -338,13 +339,9 @@ pub fn executar(
     // QA com o projeto no ar: o app sobe antes e derruba no fim (Drop do `no_ar`).
     let mut ao_progresso = ao_progresso;
     let qa = &config.qa_rodando;
-    let no_ar = if matches!(acao, Acao::Qa | Acao::RetestarQa) && !qa.comando.trim().is_empty() {
-        let envs = if vscode { Vec::new() } else { pares(&vars) };
-        let mascara = vars.clone();
-        Some(rodando::subir(projeto, qa, &envs, &deve_parar, &mut |l| ao_progresso(ambiente::mascarar(&l, &mascara)))?)
-    } else {
-        None
-    };
+    let testando = matches!(acao, Acao::Qa | Acao::RetestarQa);
+    let no_ar = if testando { subir_para_o_qa(projeto, &config, &vars, &deve_parar, &mut ao_progresso)? } else { None };
+    let scripts = if testando { prompts::bloco_scripts(&task) } else { String::new() };
     // O navegador só com o Claude Code (é ele quem recebe o `--mcp-config`).
     let navegador = no_ar.is_some() && qa.navegador && ajustes.ferramenta == crate::modelo::Ferramenta::ClaudeCode;
     let bloco_no_ar = no_ar.as_ref().map(|n| rodando::bloco_para_prompt(n, navegador)).unwrap_or_default();
@@ -363,6 +360,7 @@ pub fn executar(
         projetos: &bloco_projetos,
         regras_de_negocio: &regras,
         qa_rodando: &bloco_no_ar,
+        scripts: &scripts,
     };
     // Bloqueios do CLI: os comandos de Git proibidos + o que a Constituição protege.
     let negar = equipe::PROIBIDOS
@@ -371,6 +369,12 @@ pub fn executar(
         .chain(constituicao::regras_de_bloqueio(&multiprojeto::constituicao_do_principal(&membros)))
         .chain(multiprojeto::bloqueios_fora_do_principal(&membros))
         .collect();
+
+    // O QA experimenta os scripts no mesmo ambiente em que o app vai rodá-los.
+    let mut ambiente_do_agente = if perfil.recebe_ambiente && !vscode { pares(&vars) } else { Vec::new() };
+    if testando && !vscode {
+        ambiente_do_agente.splice(0..0, scripts_qa::AMBIENTE_FIXO.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+    }
 
     let pedido = claude::Pedido {
         pasta: projeto.to_path_buf(),
@@ -383,7 +387,7 @@ pub fn executar(
         negar,
         edita: perfil.edita_codigo,
         schema: minificar(perfil.schema)?,
-        ambiente: if perfil.recebe_ambiente && !vscode { pares(&vars) } else { Vec::new() },
+        ambiente: ambiente_do_agente,
         // Os workspaces entram para o agente ler o CLAUDE.md e os anexos deles.
         diretorios_extras: multiprojeto::pastas_extras(&membros).into_iter().chain(workspace::do_projeto(projeto)).collect(),
         mcp: if navegador { Some(rodando::mcp_navegador(qa, &armazem::pasta_task(projeto, id)?.join("evidencias"))) } else { None },
@@ -392,10 +396,22 @@ pub fn executar(
     // Onde o chat do VS Code grava a resposta (as outras ferramentas não usam).
     let arquivo_resposta = armazem::pasta_task(projeto, id)?.join(format!(".resposta-{}.json", acao.id()));
     // Tudo o que volta passa pela máscara: o valor de um segredo vira ‹NOME›.
-    let mascara = vars.clone();
-    let resultado = ferramentas::executar(ajustes.ferramenta, pedido, &arquivo_resposta, ao_iniciar, deve_parar, move |linha| {
-        ao_progresso(ambiente::mascarar(&linha, &mascara))
+    let resultado = ferramentas::executar(ajustes.ferramenta, pedido, &arquivo_resposta, &ao_iniciar, &deve_parar, |linha| {
+        ao_progresso(ambiente::mascarar(&linha, &vars))
     });
+    let mut resultado = resultado.map(|mut s| {
+        if let Some(valor) = s.estruturado.as_mut() {
+            ambiente::mascarar_json(valor, &vars);
+        }
+        s.texto = ambiente::mascarar(&s.texto, &vars);
+        s.erro = ambiente::mascarar(&s.erro, &vars);
+        s
+    });
+    // Quem dá o resultado do QA é o app, rodando os scripts com o projeto no ar.
+    if let (true, Ok(claude::Saida { ok: true, estruturado: Some(valor), .. })) = (testando, &mut resultado) {
+        let rodador = Rodador { projeto, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
+        rodador.conferir_resposta(valor, &spec, task.qa.last(), acao == Acao::RetestarQa, &mut ao_progresso);
+    }
     // O QA terminou: o projeto sai do ar agora.
     drop(no_ar);
 
@@ -409,14 +425,7 @@ pub fn executar(
     }
 
     let saida = match resultado {
-        Ok(mut s) => {
-            if let Some(valor) = s.estruturado.as_mut() {
-                ambiente::mascarar_json(valor, &vars);
-            }
-            s.texto = ambiente::mascarar(&s.texto, &vars);
-            s.erro = ambiente::mascarar(&s.erro, &vars);
-            s
-        }
+        Ok(s) => s,
         Err(e) => {
             task.registrar(format!("{} não rodou: {e}", perfil.nome));
             armazem::gravar_task(projeto, &task)?;
@@ -469,6 +478,45 @@ pub fn executar(
         Some(e) => Err(e),
         None => visao(projeto, task),
     }
+}
+
+/// O projeto no ar para o QA, se houver um comando configurado. Cai no `Drop`.
+fn subir_para_o_qa(projeto: &Path, config: &ConfigProjeto, vars: &[Variavel], deve_parar: &dyn Fn() -> bool, ao_progresso: &mut dyn FnMut(String)) -> Resultado<Option<rodando::ProjetoNoAr>> {
+    if config.qa_rodando.comando.trim().is_empty() {
+        return Ok(None);
+    }
+    rodando::subir(projeto, &config.qa_rodando, &pares(vars), deve_parar, &mut |l| ao_progresso(ambiente::mascarar(&l, vars))).map(Some)
+}
+
+/// Roda de novo os scripts do último QA, sem IA e sem custo: uma rodada nova, com
+/// o que cada um mostrou. É o caminho depois de uma correção.
+pub fn rodar_scripts_qa(projeto: &Path, id: &str, ao_iniciar: impl Fn(u32), deve_parar: impl Fn() -> bool, mut ao_progresso: impl FnMut(String)) -> Resultado<VisaoTask> {
+    let task = armazem::ler_task(projeto, id)?;
+    if task.etapa != Etapa::Qa {
+        return Err(regra!("Os scripts do QA rodam na etapa QA; a task está em {}.", task.etapa.nome()));
+    }
+    let anterior = task.qa.last().filter(|r| r.resultados.iter().any(|x| !x.script.is_empty())).ok_or_else(|| regra!("Nenhum critério do último QA tem script."))?;
+    let spec = spec::analisar(&armazem::ler_spec(projeto, id)?);
+    let config = multiprojeto::config_da_task(&multiprojeto::membros(projeto, &task));
+    let vars = ambiente::carregar(projeto, id)?;
+    let codigo_mudou = task.codigo_alterado_em.as_ref().is_some_and(|c| *c > anterior.em);
+
+    let no_ar = subir_para_o_qa(projeto, &config, &vars, &deve_parar, &mut ao_progresso)?;
+    let rodador = Rodador { projeto, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
+    let resultados = rodador.repetir_rodada(anterior, &spec, codigo_mudou, &mut ao_progresso);
+    drop(no_ar);
+    // Sem IA não há gasto a registrar: parar no meio não deixa uma rodada pela metade.
+    if deve_parar() {
+        return Err(regra!("Você parou os scripts: o último QA continua como estava."));
+    }
+
+    let mut task = armazem::ler_task(projeto, id)?;
+    let rodada = task.qa.len() as u32 + 1;
+    let passaram = resultados.iter().filter(|r| r.status == StatusCriterio::Passou).count();
+    task.registrar(format!("Scripts do QA de novo, rodada {rodada}: {passaram} de {} critério(s) passaram.", resultados.len()));
+    task.qa.push(RodadaQa { rodada, em: agora(), resultados });
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
 }
 
 /// As regras de negócio mapeadas. Num workspace, as de cada projeto, dividindo o
@@ -993,7 +1041,8 @@ fn tabela_markdown(task: &Task, rodada: &RodadaQa) -> String {
             (_, StatusCriterio::NaoTestado) => "⚪ Não testado",
         };
         let evidencia = if r.ajuste == AjusteCriterio::Nenhum { r.evidencia.clone() } else { format!("{} (QA: {})", r.nota_ajuste, r.evidencia) };
-        t.push_str(&format!("| **{}** {} | {status} | `{}` | {} |\n", r.id, celula(&r.criterio), celula(&r.como), celula(&evidencia)));
+        let script = if r.script.is_empty() { String::new() } else { format!(" (script `{}`, 2 execuções iguais)", r.script) };
+        t.push_str(&format!("| **{}** {} | {status} | `{}`{} | {} |\n", r.id, celula(&r.criterio), celula(&r.como), if r.status == StatusCriterio::NaoTestado { "" } else { &script }, celula(&evidencia)));
     }
     let abertas: Vec<&crate::modelo::Pendencia> = task.pendencias.iter().filter(|p| p.aberta()).collect();
     if !abertas.is_empty() {
@@ -1514,6 +1563,7 @@ mod testes {
                 status: StatusCriterio::Passou,
                 como: "cargo test".into(),
                 evidencia: "ok".into(),
+                script: String::new(),
                 observacao: String::new(),
                 orientacao: String::new(),
                 ajuste: Default::default(),
@@ -1540,6 +1590,7 @@ mod testes {
                 status: StatusCriterio::Falhou,
                 como: "x".into(),
                 evidencia: "y".into(),
+                script: String::new(),
                 observacao: String::new(),
                 orientacao: String::new(),
                 ajuste: AjusteCriterio::Nenhum,
@@ -1604,7 +1655,7 @@ mod testes {
         let spec_md = armazem::ler_spec(&p.0, &id).unwrap();
         let s = spec::analisar(&spec_md);
         let config = ConfigProjeto::default();
-        let ctx = Contexto { task: &task, spec_md: &spec_md, spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "" };
+        let ctx = Contexto { task: &task, spec_md: &spec_md, spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "" };
         let m = prompts::mensagem(Acao::Especificar, &ctx);
         assert!(m.contains("[N2] Use a lib de datas"));
 
@@ -1612,6 +1663,91 @@ mod testes {
         let task = armazem::ler_task(&p.0, &id).unwrap();
         let ctx = Contexto { task: &task, ..ctx };
         assert!(!prompts::mensagem(Acao::Especificar, &ctx).contains("[N2]"));
+    }
+
+    /// Depois da correção, os scripts do QA rodam sozinhos e abrem o gate.
+    #[cfg(not(windows))]
+    #[test]
+    fn scripts_do_qa_rodam_de_novo_sem_ia() {
+        let p = ProjetoTeste::novo("scripts");
+        let id = criar_task(&p.0, "Frete").unwrap().task.id;
+        salvar_spec(&p.0, &id, "# Frete\n\n## Objetivo\nFrete.\n\n## Critérios de aceite\n- CA-01: Dado um pedido, quando fecha, então o frete é 0\n").unwrap();
+        armazem::gravar(&armazem::pasta_task(&p.0, &id).unwrap().join("testes/ca-01.sh"), "cat frete.txt; grep -qx 0 frete.txt").unwrap();
+        std::fs::write(p.0.join("frete.txt"), "15\n").unwrap();
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.etapa = Etapa::Qa;
+        t.qa.push(RodadaQa {
+            rodada: 1,
+            em: "2026-01-01T10:00:00-03:00".into(),
+            resultados: vec![ResultadoCriterio {
+                id: "CA-01".into(),
+                criterio: "Dado um pedido, quando fecha, então o frete é 0".into(),
+                status: StatusCriterio::Falhou,
+                como: "fecha um pedido".into(),
+                evidencia: "15".into(),
+                script: "ca-01.sh".into(),
+                observacao: String::new(),
+                orientacao: String::new(),
+                ajuste: Default::default(),
+                nota_ajuste: String::new(),
+            }],
+        });
+        t.codigo_alterado_em = Some("2026-01-01T11:00:00-03:00".into());
+        armazem::gravar_task(&p.0, &t).unwrap();
+
+        // O Desenvolvedor recebe o comando do script que reprova.
+        let s = spec::analisar(&armazem::ler_spec(&p.0, &id).unwrap());
+        let config = ConfigProjeto::default();
+        let ctx = Contexto { task: &t, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "" };
+        assert!(prompts::mensagem(Acao::CorrigirQa, &ctx).contains(&format!("`bash .memoria/tasks/{id}/testes/ca-01.sh`")));
+
+        // Ainda com o defeito: outra rodada, e continua reprovado.
+        let v = rodar_scripts_qa(&p.0, &id, |_| {}, || false, |_| {}).unwrap();
+        assert!(!v.gate.passou && v.task.qa[1].resultados[0].status == StatusCriterio::Falhou);
+        // Corrigido: o mesmo script passa, e o gate também.
+        std::fs::write(p.0.join("frete.txt"), "0\n").unwrap();
+        let v = rodar_scripts_qa(&p.0, &id, |_| {}, || false, |_| {}).unwrap();
+        let r = &v.task.qa[2].resultados[0];
+        assert!(v.gate.passou, "{:?}", v.gate.checagens);
+        assert_eq!((r.evidencia.as_str(), r.observacao.as_str()), ("0", "Este mesmo script falhou na rodada 2 e agora passa."));
+        assert!(tabela_evidencias(&p.0, &id).unwrap().contains("(script `ca-01.sh`, 2 execuções iguais)"));
+        assert!(v.task.execucoes.is_empty(), "sem IA");
+        // Parar não deixa uma rodada pela metade.
+        assert!(rodar_scripts_qa(&p.0, &id, |_| {}, || true, |_| {}).is_err());
+        assert_eq!(armazem::ler_task(&p.0, &id).unwrap().qa.len(), 3);
+    }
+
+    /// O QA escreve os scripts de verdade: um critério que vale e um com defeito.
+    /// `cargo test -- --ignored --nocapture qa_escreve_scripts_de_verdade`
+    #[test]
+    #[ignore]
+    fn qa_escreve_scripts_de_verdade() {
+        let p = ProjetoTeste::novo("scripts-reais");
+        std::fs::write(p.0.join("package.json"), "{\"name\":\"loja\",\"type\":\"module\"}").unwrap();
+        // O defeito: `>` em vez de `>=`.
+        std::fs::write(p.0.join("frete.js"), "export function frete(total) {\n  return total > 100 ? 0 : 15;\n}\n").unwrap();
+        let mut config = armazem::ler_config(&p.0);
+        config.equipe.insert(Papel::Qa, crate::modelo::ConfigAgente { modelo: "haiku".into(), ..Default::default() });
+        armazem::gravar_config(&p.0, &config).unwrap();
+        let id = criar_task(&p.0, "Frete grátis").unwrap().task.id;
+        salvar_spec(&p.0, &id, "# Frete grátis\n\n## Objetivo\nFrete grátis a partir de R$ 100.\n\n## Critérios de aceite\n- CA-01: Dado um pedido de R$ 99,99, quando o frete é calculado, então ele é 15\n- CA-02: Dado um pedido de exatamente R$ 100, quando o frete é calculado, então ele é 0\n").unwrap();
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.etapa = Etapa::Qa;
+        armazem::gravar_task(&p.0, &t).unwrap();
+
+        let v = executar(&p.0, &p.0, &id, Acao::Qa, "", |_| {}, || false, |l| println!("  {l}")).expect("o QA deveria responder");
+        let r = &v.task.qa[0].resultados;
+        println!("{r:#?}\ncusto: US$ {:.4}", v.custo_usd);
+        for x in r {
+            println!("--- {}\n{}", x.script, std::fs::read_to_string(armazem::pasta_task(&p.0, &id).unwrap().join("testes").join(&x.script)).unwrap_or_default());
+        }
+        assert!(r.iter().all(|x| !x.script.is_empty()), "todo critério com script");
+        assert_eq!((r[0].status, r[1].status), (StatusCriterio::Passou, StatusCriterio::Falhou));
+
+        // Corrige à mão: os mesmos scripts, sem IA, agora passam.
+        std::fs::write(p.0.join("frete.js"), "export function frete(total) {\n  return total >= 100 ? 0 : 15;\n}\n").unwrap();
+        let v = rodar_scripts_qa(&p.0, &id, |_| {}, || false, |_| {}).unwrap();
+        assert!(v.gate.passou, "{:?}", v.gate.checagens);
     }
 
     /// QA com o projeto no ar e o navegador (Playwright MCP), com o Claude real.

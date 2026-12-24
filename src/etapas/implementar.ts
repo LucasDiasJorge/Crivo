@@ -9,7 +9,7 @@ import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";
 import { dataCurta, duracao, h } from "../dom.js";
-import { estado } from "../estado.js";
+import { estado, noWorkspace } from "../estado.js";
 import type { VisaoTask } from "../tipos.js";
 import { t } from "../i18n.js";
 
@@ -82,7 +82,9 @@ function cartaoVerificacao(v: VisaoTask): HTMLElement {
       h("span", { class: "rotulo" }, t("Verificação")),
       ver ? h("span", { class: `selo ${ver.ok ? "ok" : "erro"}` }, ver.ok ? t("passou") : t("falhou (código {v})", { v: ver.codigo_saida ?? "?" })) : null,
     ),
-    semComando
+    semComando && noWorkspace()
+      ? h("p", { class: "suave-texto" }, t("Nenhum projeto do workspace tem comando de teste: configure nos Ajustes de cada um."))
+      : semComando
       ? h(
           "p",
           { class: "suave-texto" },

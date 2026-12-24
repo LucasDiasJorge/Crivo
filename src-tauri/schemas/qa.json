@@ -10,9 +10,19 @@
           "status": { "type": "string", "enum": ["passou", "falhou", "nao_testado"] },
           "como": { "type": "string" },
           "evidencia": { "type": "string" },
-          "observacao": { "type": "string" }
+          "observacao": { "type": "string" },
+          "script": {
+            "type": "object",
+            "description": "O teste deste critério em um arquivo. O app grava, roda duas vezes e decide pelo código de saída: 0 passou, 1 falhou, 2 não deu para testar",
+            "properties": {
+              "tipo": { "type": "string", "enum": ["nenhum", "mjs", "py", "sh", "ps1", "php", "rb"], "description": "A linguagem, entre as que este PC roda (no prompt)" },
+              "conteudo": { "type": "string", "description": "O arquivo inteiro. Vazio para manter o script que o critério já tem" }
+            },
+            "required": ["tipo", "conteudo"],
+            "additionalProperties": false
+          }
         },
-        "required": ["id", "status", "como", "evidencia", "observacao"],
+        "required": ["id", "status", "como", "evidencia", "observacao", "script"],
         "additionalProperties": false
       }
     },

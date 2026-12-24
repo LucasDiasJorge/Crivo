@@ -1,13 +1,14 @@
 /**
- * Etapa 5 · QA: o QA testa cada critério de aceite e devolve a evidência. A
- * tabela é a prova da entrega (copiável em Markdown para o PR).
+ * Etapa 5 · QA: o QA escreve um script de teste para cada critério de aceite, e o
+ * app roda (scripts_qa.rs). A tabela é a prova da entrega (copiável em Markdown
+ * para o PR). Depois de uma correção, "Rodar os scripts de novo" não usa IA.
  *
  * Num critério reprovado, um clique: Corrigir (com a sua dica, vai para o
  * Desenvolvedor) · Conferi à mão (com a sua prova) · Adiar (pendência, não
  * trava). Depois, "Testar de novo só esses" refaz só o que faltava.
  */
 
-import { adiarChecagem, ajustarCriterio, copiarEvidencias, executarAcao, orientar } from "../acoes.js";
+import { abrirArquivo, adiarChecagem, ajustarCriterio, copiarEvidencias, executarAcao, orientar, rodarScriptsQa } from "../acoes.js";
 import { cartaoAmbienteTask } from "../componentes/ambiente-task.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
@@ -15,11 +16,17 @@ import { cartaoGate } from "../componentes/gate.js";
 import { dataCurta, h } from "../dom.js";
 import { estado } from "../estado.js";
 import type { ResultadoCriterio, RodadaQa, StatusCriterio, VisaoTask } from "../tipos.js";
-import { t } from "../i18n.js";
+import { t, traduzir } from "../i18n.js";
 
 /** Ainda precisa de correção? (Reprovado e sem ajuste seu.) Igual ao Rust. */
 export function precisaCorrecao(r: ResultadoCriterio): boolean {
   return r.status !== "passou" && r.ajuste === "nenhum";
+}
+
+/** O QA tem scripts e o código mudou depois dele: basta rodar os scripts. */
+function scriptsVelhos(v: VisaoTask): boolean {
+  const ultima = v.task.qa[v.task.qa.length - 1];
+  return Boolean(v.task.codigo_alterado_em && ultima?.resultados.some((r) => r.script) && v.task.codigo_alterado_em > ultima.em);
 }
 
 const STATUS: Record<StatusCriterio, { texto: string; classe: string }> = {
@@ -47,8 +54,8 @@ export function desenharQa(v: VisaoTask): HTMLElement {
         papel: "qa",
         acao: "qa",
         rotulo: ultima ? t("Testar de novo (rodada {v})", { v: rodadas.length + 1 }) : t("Testar os critérios"),
-        descricao: t("Prova cada critério com teste automatizado ou comando, sem alterar arquivos. O que não conseguir provar volta como \"não testado\"."),
-        principal: !ultima || falhas === 0,
+        descricao: t("Escreve um script de teste para cada critério, sem alterar o projeto. O app roda cada um duas vezes, e quem decide é o resultado do script. O que não der para provar volta como \"não testado\"."),
+        principal: !ultima || (falhas === 0 && !scriptsVelhos(v)),
       }),
       h("div", { class: "coluna" }, cartaoGate(v.gate, adiarChecagem), cartaoAmbienteTask(v)),
     ),
@@ -64,6 +71,8 @@ export function tabelaEvidencias(v: VisaoTask, falhas = 0, comAcoes = true): HTM
   const rodada = rodadas.find((r) => r.rodada === numero) ?? rodadas[rodadas.length - 1];
   const ocupado = estado.executando !== null;
   const ehUltima = rodada.rodada === rodadas.length;
+  const comScript = rodada.resultados.some((r) => r.script);
+  const velhos = scriptsVelhos(v);
 
   const seletor =
     rodadas.length > 1
@@ -89,23 +98,31 @@ export function tabelaEvidencias(v: VisaoTask, falhas = 0, comAcoes = true): HTM
       h("span", { class: "rotulo" }, t("Evidências dos testes · rodada {rodada} · {v}", { rodada: rodada.rodada, v: dataCurta(rodada.em) })),
       seletor,
     ),
-    tabela(rodada, comAcoes && ehUltima && !ocupado),
+    comAcoes && ehUltima && velhos ? h("p", { class: "suave-texto" }, t("O código mudou depois desta rodada. Rode os scripts de novo para conferir a correção, sem gastar tokens.")) : null,
+    tabela(v.task.id, rodada, comAcoes && ehUltima && !ocupado, ehUltima),
     comAcoes
       ? h(
           "div",
           { class: "botoes" },
+          ehUltima && comScript
+            ? h(
+                "button",
+                { class: `botao ${velhos ? "primario" : "secundario"}`, disabled: ocupado, onclick: rodarScriptsQa, title: t("Os mesmos scripts, sem IA e sem custo") },
+                t("Rodar os scripts de novo"),
+              )
+            : null,
           h("button", { class: "botao secundario", onclick: copiarEvidencias }, t("Copiar tabela (Markdown)")),
           ehUltima && falhas > 0
             ? h(
                 "button",
-                { class: "botao primario", disabled: ocupado, onclick: () => executarAcao("corrigir_qa") },
+                { class: `botao ${velhos ? "secundario" : "primario"}`, disabled: ocupado, onclick: () => executarAcao("corrigir_qa") },
                 t("Corrigir {falhas} critério{v} com o Desenvolvedor", { falhas, v: falhas === 1 ? "" : "s" }),
               )
             : null,
           ehUltima && falhas > 0
             ? h(
                 "button",
-                { class: "botao secundario", disabled: ocupado, onclick: () => executarAcao("retestar_qa"), title: t("Os que passaram continuam com a prova da rodada anterior") },
+                { class: "botao secundario", disabled: ocupado, onclick: () => executarAcao("retestar_qa"), title: t("O QA olha só estes. Os que passaram rodam de novo pelo script, ou ficam com a prova da rodada anterior") },
                 falhas === 1 ? t("Testar de novo só esse") : t("Testar de novo só esses {falhas}", { falhas }),
               )
             : null,
@@ -146,7 +163,20 @@ function acoesCriterio(r: ResultadoCriterio): HTMLElement | null {
   );
 }
 
-function tabela(rodada: RodadaQa, comAjustes = false): HTMLElement {
+/** O script do critério: na última rodada, abre o arquivo (as anteriores podem ter tido outro). */
+function linhaScript(taskId: string, r: ResultadoCriterio, abre: boolean): HTMLElement | null {
+  if (!r.script) return null;
+  return h(
+    "div",
+    { class: "pequeno-texto" },
+    abre
+      ? h("a", { href: "#", class: "mono", title: t("Abrir o script"), onclick: (e: Event) => (e.preventDefault(), abrirArquivo(`.memoria/tasks/${taskId}/testes/${r.script}`)) }, r.script)
+      : h("span", { class: "mono" }, r.script),
+    r.status === "nao_testado" ? null : ` · ${t("2 execuções iguais")}`,
+  );
+}
+
+function tabela(taskId: string, rodada: RodadaQa, comAjustes = false, ehUltima = false): HTMLElement {
   return h(
     "div",
     { class: "tabela-envoltorio" },
@@ -167,12 +197,12 @@ function tabela(rodada: RodadaQa, comAjustes = false): HTMLElement {
             null,
             h("td", null, h("strong", null, r.id), h("div", { class: "pequeno-texto" }, r.criterio)),
             h("td", null, celulaStatus(r)),
-            h("td", { class: "mono" }, r.como),
+            h("td", null, h("span", { class: r.script ? "" : "mono" }, r.como), linhaScript(taskId, r, ehUltima)),
             h(
               "td",
               null,
-              h("span", { class: "mono" }, r.evidencia),
-              r.observacao ? h("div", { class: "pequeno-texto" }, r.observacao) : null,
+              h("span", { class: "mono evidencia" }, r.evidencia),
+              r.observacao ? h("div", { class: "pequeno-texto" }, traduzir(r.observacao)) : null,
               r.ajuste !== "nenhum" ? h("div", { class: "pequeno-texto" }, t("Você: {nota_ajuste}", { nota_ajuste: r.nota_ajuste })) : null,
             ),
             comAjustes ? h("td", { style: "min-width:220px" }, acoesCriterio(r)) : null,

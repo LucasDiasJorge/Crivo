@@ -57,6 +57,7 @@ mod relatorio;
 mod remoto;
 mod rodando;
 mod saidas;
+mod scripts_qa;
 mod spec;
 mod usuario;
 mod verificacao;
@@ -173,6 +174,7 @@ fn main() {
             comandos::executar,
             comandos::parar_execucao,
             comandos::rodar_verificacao,
+            comandos::rodar_scripts_qa,
             comandos::aplicar_proposta,
             comandos::descartar_proposta,
             comandos::decidir_achado,

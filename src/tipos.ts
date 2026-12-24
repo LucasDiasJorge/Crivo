@@ -203,6 +203,8 @@ export interface ResultadoCriterio {
   como: string;
   evidencia: string;
   observacao: string;
+  /** O script que decidiu o resultado (`ca-01.mjs`, em `.memoria/tasks/<id>/testes/`). Vazio = testado de outro jeito. */
+  script: string;
   orientacao: string;
   ajuste: AjusteCriterio;
   /** A sua prova (conferido à mão) ou o motivo (adiado). */

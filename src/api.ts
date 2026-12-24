@@ -234,6 +234,9 @@ export const api = {
   pararExecucao: () => chamar<boolean>("parar_execucao"),
   rodarVerificacao: (pasta: string, task_id: string) =>
     executarLongo("rodar_verificacao", { pasta, task_id }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
+  /** Roda de novo os scripts do último QA (sem IA). */
+  rodarScriptsQa: (pasta: string, task_id: string) =>
+    executarLongo("rodar_scripts_qa", { pasta, task_id }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
 
   // Propostas, revisão e memória
   aplicarProposta: (pasta: string, task_id: string) =>

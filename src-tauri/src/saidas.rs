@@ -92,6 +92,9 @@ struct ResultadoBruto {
     evidencia: String,
     #[serde(default)]
     observacao: String,
+    /// Não vem do agente: `scripts_qa.rs` preenche com o script que gravou e rodou.
+    #[serde(default)]
+    arquivo_script: String,
 }
 
 #[derive(Deserialize)]
@@ -131,6 +134,15 @@ pub fn aplicar(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> Resul
         task.registrar(format!("{nome} fez {feitas} pergunta(s) sobre o escopo."));
     }
     Ok(frase)
+}
+
+/// Um resultado que passa para a rodada seguinte sem ser testado de novo.
+pub fn copiar_da_rodada(r: &ResultadoCriterio, rodada: u32) -> ResultadoCriterio {
+    let mut copia = r.clone();
+    if !copia.observacao.starts_with("(da rodada") {
+        copia.observacao = format!("(da rodada {rodada}) {}", copia.observacao).trim().to_string();
+    }
+    copia
 }
 
 fn aplicar_resposta(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> Resultado<String> {
@@ -209,6 +221,7 @@ fn aplicar_resposta(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> 
                         como: r.como,
                         evidencia: r.evidencia,
                         observacao: r.observacao,
+                        script: r.arquivo_script,
                         orientacao: String::new(),
                         ajuste: Default::default(),
                         nota_ajuste: String::new(),
@@ -222,11 +235,7 @@ fn aplicar_resposta(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> 
                     // Os ids testados agora (a lista muda dentro do laço).
                     let testados: Vec<String> = resultados.iter().map(|n| n.id.clone()).collect();
                     for r in anterior.resultados.iter().filter(|r| !testados.contains(&r.id)) {
-                        let mut copia = r.clone();
-                        if !copia.observacao.starts_with("(da rodada") {
-                            copia.observacao = format!("(da rodada {}) {}", anterior.rodada, copia.observacao).trim().to_string();
-                        }
-                        resultados.push(copia);
+                        resultados.push(copiar_da_rodada(r, anterior.rodada));
                     }
                     // Na ordem da spec.
                     resultados.sort_by_key(|r| spec.criterios.iter().position(|k| k.id == r.id).unwrap_or(usize::MAX));
