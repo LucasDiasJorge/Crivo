@@ -167,6 +167,11 @@ function abrirPaleta(): void {
   document.body.append(dialogo);
   desenhar();
   dialogo.showModal();
+  // Abre em cima do campo da barra, com o mesmo centro, sem sair da janela.
+  const campoDaBarra = campoPaleta.getBoundingClientRect();
+  const sobra = window.innerWidth - dialogo.offsetWidth;
+  dialogo.style.marginTop = `${campoDaBarra.top}px`;
+  dialogo.style.marginLeft = `${Math.max(8, Math.min(sobra - 8, campoDaBarra.left + (campoDaBarra.width - dialogo.offsetWidth) / 2))}px`;
   api
     .indiceDaBusca()
     .then((novo) => {
@@ -181,8 +186,24 @@ function abrirPaleta(): void {
     .catch(() => {}); // sem o índice, ficam o projeto aberto e as ações
 }
 
-/** É um elemento só: a barra de título o reaproveita a cada redesenho. */
-export const botaoPaleta = h("button", { class: "icone-botao", title: t("Ir para… (Ctrl+K)"), "aria-label": t("Ir para… (Ctrl+K)"), onclick: abrirPaleta }, icone("busca"));
+const lugar = h("span", { class: "lugar" });
+
+/**
+ * O campo no centro da barra de título: diz onde você está, e o clique abre a paleta
+ * no lugar dele. É um elemento só, que a barra reaproveita a cada redesenho.
+ */
+export const campoPaleta = h(
+  "button",
+  { class: "campo-paleta", title: t("Ir para… (Ctrl+K)"), "aria-keyshortcuts": "Control+K", onclick: abrirPaleta },
+  icone("busca"),
+  lugar,
+  h("kbd", { "aria-hidden": "true" }, t("Ctrl K")),
+);
+
+/** Onde você está, em pedaços: projeto › tela. */
+export function mostrarLugar(pedacos: (HTMLElement | string)[]): void {
+  trocar(lugar, pedacos);
+}
 
 /** Chamado uma vez, no main.ts. */
 export function iniciarPaleta(): void {

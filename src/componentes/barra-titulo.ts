@@ -1,6 +1,7 @@
 /**
- * A barra de título embutida na tela: a marca (leva ao Início), onde você está (projeto › task),
- * o traço das branches principais (principais.ts), o botão do diff e os botões de minimizar, maximizar/restaurar e fechar.
+ * A barra de título embutida na tela: a marca (leva ao Início), ‹ ›, o campo do Ctrl+K no
+ * centro, que diz onde você está (projeto › task), a pílula das branches principais
+ * (principais.ts), o botão do diff e os botões de minimizar, maximizar/restaurar e fechar.
  *
  * A janela não tem a moldura do Windows (`decorations(false)` em main.rs).
  * - Arrastar e duplo clique (maximizar): o próprio Tauri cuida, pelo atributo
@@ -18,8 +19,8 @@ import { avancarNoHistorico, podeAvancar, podeVoltar, voltarNoHistorico } from "
 import { avisarErro } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
 import { botaoDiff } from "./diff.js";
-import { botaoPaleta } from "./paleta.js";
-import { tracoPrincipais } from "./principais.js";
+import { campoPaleta, mostrarLugar } from "./paleta.js";
+import { pilulaPrincipais } from "./principais.js";
 import { botaoLateral } from "./recolher-lateral.js";
 import { t, traduzir } from "../i18n.js";
 
@@ -63,28 +64,32 @@ export async function iniciarBarraTitulo(): Promise<void> {
   await atualizar();
 }
 
-/** Desenha a barra (chamado a cada mudança de estado, para a trilha ficar em dia). */
+/** Desenha a barra (chamado a cada mudança de estado, para o lugar ficar em dia). */
 export function desenharBarraTitulo(): void {
   const barra = porId("barra-titulo");
   const noApp = Boolean(window.__TAURI__);
 
   // Onde você está: projeto › tela (› task ou agente).
   const trilha: (HTMLElement | string)[] = [];
-  if (estado.projeto) trilha.push(h("span", null, estado.projeto.nome));
+  if (estado.projeto && estado.tela !== "inicio") trilha.push(h("span", null, estado.projeto.nome));
   const agente = estado.equipe.find((f) => f.papel === estado.agente);
   const pedacos: Partial<Record<typeof estado.tela, string[]>> = {
+    inicio: [t("Início")],
     task: estado.visao ? [estado.visao.task.titulo] : [],
     equipe: [t("Equipe e configuração")],
     agente: [t("Equipe"), traduzir(agente?.nome ?? "")],
     constituicao: [t("Constituição")],
     ambiente: [t("Ambiente e dados de teste")],
+    integracoes: [t("Jira e GitHub")],
+    analises: [t("Harness e regras")],
     biblioteca: [t("Biblioteca de conceitos")],
   };
   const daTela = (pedacos[estado.tela] ?? []).filter(Boolean);
   daTela.forEach((pedaco, i) => {
     if (trilha.length) trilha.push("›");
-    trilha.push(i === daTela.length - 1 ? h("strong", { title: pedaco }, pedaco) : h("span", null, pedaco));
+    trilha.push(h(i === daTela.length - 1 ? "strong" : "span", null, pedaco));
   });
+  mostrarLugar(trilha);
 
   const fechar = async () => {
     // Fechar para o que estiver rodando: melhor perguntar antes.
@@ -108,26 +113,21 @@ export function desenharBarraTitulo(): void {
     h("div", { class: "marca" }, h("button", { class: "marca-botao", title: t("Ir para o Início"), onclick: () => irPara("inicio") }, h("span", { class: "ponto" }), t("Crivo")), botaoLateral),
     h(
       "div",
-      { class: "trilha" },
+      { class: "barra-meio" },
+      // Voltar e avançar entre as telas (também Alt+←/→ e os botões do mouse).
       h(
         "div",
-        { class: "trilha-lugar" },
-        // Voltar e avançar entre as telas (também Alt+←/→ e os botões do mouse).
-        h(
-          "div",
-          { class: "navegacao" },
-          h("button", { title: t("Voltar (Alt+←)"), "aria-label": t("Voltar"), disabled: !podeVoltar(), onclick: () => void voltarNoHistorico() }, icone(ICONES.voltar)),
-          h("button", { title: t("Avançar (Alt+→)"), "aria-label": t("Avançar"), disabled: !podeAvancar(), onclick: () => void avancarNoHistorico() }, icone(ICONES.avancar)),
-        ),
-        trilha,
+        { class: "barra-lado navegacao" },
+        h("button", { title: t("Voltar (Alt+←)"), "aria-label": t("Voltar"), disabled: !podeVoltar(), onclick: () => void voltarNoHistorico() }, icone(ICONES.voltar)),
+        h("button", { title: t("Avançar (Alt+→)"), "aria-label": t("Avançar"), disabled: !podeAvancar(), onclick: () => void avancarNoHistorico() }, icone(ICONES.avancar)),
       ),
-      tracoPrincipais,
+      campoPaleta,
       h(
         "div",
-        { class: "trilha-acoes" },
+        { class: "barra-lado direito" },
         // Controlando outro PC: sempre à vista, para não confundir com os projetos daqui.
-        estado.outroPc ? h("span", { class: "selo destaque selo-outro-pc", title: t("Os comandos vão para este PC; desconecte no Início") }, t("Outro PC · {endereco}", { endereco: estado.outroPc.endereco })) : null,
-        botaoPaleta,
+        estado.outroPc ? h("span", { class: "selo destaque selo-outro-pc", title: `${estado.outroPc.endereco}\n${t("Os comandos vão para este PC; desconecte no Início")}` }, t("Outro PC · {endereco}", { endereco: estado.outroPc.endereco })) : null,
+        pilulaPrincipais,
         botaoDiff,
       ),
     ),

@@ -1477,7 +1477,6 @@
  "Você parou a atualização. Os projetos que já tinham sido atualizados continuam atualizados.": "Paraste la actualización. Los proyectos que ya se habían actualizado siguen actualizados.",
  "Quatro temas, no claro, no escuro ou seguindo o sistema. É o ícone de meia-lua. No Mínimo Plus, preto e branco, só os estados têm cor: verde, amarelo e vermelho.": "Cuatro temas, en claro, en oscuro o siguiendo el sistema. Es el icono de media luna. En Mínimo Plus, blanco y negro, solo los estados tienen color: verde, amarillo y rojo.",
  "Branches principais em dia": "Ramas principales al día",
- "Um traço no meio da barra de título, verde, amarelo ou vermelho, resume os repositórios do projeto ou do workspace, até os que estão em subpastas. Passe o mouse para ler e clique para atualizar um ou todos. Conflito é desfeito e avisado, e nada é enviado ao remoto.": "Un trazo en el centro de la barra de título, verde, amarillo o rojo, resume los repositorios del proyecto o del workspace, hasta los que están en subcarpetas. Pasa el ratón para leerlo y haz clic para actualizar uno o todos. Los conflictos se deshacen y se avisan, y no se envía nada al remoto.",
  "{n} com problema": "{n} con problemas",
  "Atrás da principal": "Detrás de la principal",
  "{n} para atualizar": "{n} por actualizar",
@@ -1513,7 +1512,6 @@
  "Avisos do Windows": "Avisos de Windows",
  "O Windows não mostrou o aviso: {0}": "Windows no mostró el aviso: {0}",
  "Quando um agente termina, falha ou faz uma pergunta e você está em outra janela, o Windows avisa. Clique no aviso para voltar ao Crivo.": "Cuando un agente termina, falla o hace una pregunta y estás en otra ventana, Windows te avisa. Haz clic en el aviso para volver a Crivo.",
- "Aperte Ctrl+K, ou clique na lupa no alto à direita, e escreva um pedaço do nome: a lista leva a qualquer task, projeto, workspace ou ação. Setas escolhem e Enter abre.": "Pulsa Ctrl+K, o haz clic en la lupa de arriba a la derecha, y escribe parte del nombre: la lista lleva a cualquier tarea, proyecto, workspace o acción. Las flechas eligen y Enter abre.",
  "Ir para qualquer lugar": "Ir a cualquier parte",
  "Minimizar ou expandir a barra lateral": "Minimizar o expandir la barra lateral",
  "Resultados": "Resultados",
@@ -1570,5 +1568,8 @@
  "Última execução: {v} · {n} arquivo(s)": "Última ejecución: {v} · {n} archivo(s)",
  "Voltar atrás": "Volver atrás",
  "{n} arquivo(s) voltam ao que eram antes dela ({nomes}), inclusive o que você tiver mudado neles enquanto ela rodava. Dá para refazer depois.": "{n} archivo(s) vuelven a como estaban antes de ella ({nomes}), incluso lo que hayas cambiado en ellos mientras se ejecutaba. Puedes rehacerla después.",
- "Execução de {v} desfeita · {n} arquivo(s)": "Ejecución de {v} deshecha · {n} archivo(s)"
+ "Execução de {v} desfeita · {n} arquivo(s)": "Ejecución de {v} deshecha · {n} archivo(s)",
+ "Ctrl K": "Ctrl K",
+ "Aperte Ctrl+K, ou clique no campo no centro do topo, que mostra onde você está, e escreva um pedaço do nome: a lista leva a qualquer task, projeto, workspace ou ação. Setas escolhem e Enter abre.": "Pulsa Ctrl+K, o haz clic en el campo del centro de arriba, que muestra dónde estás, y escribe parte del nombre: la lista lleva a cualquier tarea, proyecto, workspace o acción. Las flechas eligen y Enter abre.",
+ "À direita da barra de título, um ponto verde, amarelo ou vermelho e um texto curto resumem os repositórios do projeto ou do workspace, até os que estão em subpastas. Clique para ver cada um e atualizar um ou todos. Conflito é desfeito e avisado, e nada é enviado ao remoto.": "A la derecha de la barra de título, un punto verde, amarillo o rojo y un texto corto resumen los repositorios del proyecto o del workspace, hasta los que están en subcarpetas. Haz clic para ver cada uno y actualizar uno o todos. Los conflictos se deshacen y se avisan, y no se envía nada al remoto."
 }
