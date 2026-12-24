@@ -43,7 +43,7 @@ let ultimaTela = "";
 
 function desenhar(): void {
   desenharBarraTitulo();
-  trocar(lateral, desenharLateral());
+  desenharLateral(lateral);
 
   // Mesma tela (ex.: a task foi atualizada): mantém a rolagem onde estava.
   const chave = `${estado.tela}:${estado.visao?.task.id ?? estado.agente ?? ""}`;

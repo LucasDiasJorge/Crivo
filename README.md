@@ -25,7 +25,7 @@ Na [última release](https://github.com/LucasDiasJorge/crivo/releases/latest):
 | `Crivo_1.1.4_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
 | `Crivo_1.1.4_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
 
-No Windows, o Crivo **avisa quando sai uma versão nova**, no pé da barra lateral. **Atualizar** baixa o instalador da release, confere o hash com o `SHA256SUMS.txt`, fecha o app e abre a instalação; **Ver o que mudou** abre a página da release. Ele confere ao abrir e a cada hora, consultando a API pública do GitHub; clicar no **número da versão**, ao lado dos ícones, confere na hora e mostra o erro, se houver. O aviso vale para quem instalou uma versão que já o tem, e o app do Android não o mostra.
+No Windows, o Crivo **avisa quando sai uma versão nova**, no pé da barra lateral. **Atualizar** baixa o instalador da release, confere o hash com o `SHA256SUMS.txt`, fecha o app e abre a instalação; **Ver o que mudou** abre a página da release. Ele confere ao abrir e a cada hora, consultando a API pública do GitHub; clicar no **número da versão**, no mesmo pé, à direita, confere na hora e mostra o erro, se houver. O aviso vale para quem instalou uma versão que já o tem, e o app do Android não o mostra.
 
 ## Publicar uma versão
 
@@ -410,7 +410,7 @@ A **barra lateral** mostra só o essencial:
 - **Visão geral**;
 - **Ajustes do projeto**, com as abas Equipe, Constituição, Ambiente e dados, Jira e GitHub, e Harness e regras;
 - as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
-- no pé, cinco ícones: Biblioteca de conceitos, Celular, Widgets, Aparência e o Guia do Crivo.
+- no pé, que fica à vista mesmo com muitas tasks: o aviso de versão nova, Biblioteca de conceitos, Celular, Widgets, Aparência, o Guia do Crivo e o número da versão. Sem projeto aberto, cada um aparece com o nome; com projeto, só o ícone.
 
 Seis temas, cada um no claro, no escuro ou seguindo o sistema (ícone de meia-lua, no pé da barra lateral):
 

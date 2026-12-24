@@ -1324,5 +1324,6 @@
  "Versão instalada": "Installed version",
  "O Crivo já está na última versão.": "Crivo is already up to date.",
  "Versão {versao} · Procurar atualização": "Version {versao} · Check for updates",
- "O número da versão do Crivo fica no pé da barra lateral, ao lado dos ícones. Clique nele para procurar atualização na hora.": "Crivo's version number is at the foot of the sidebar, next to the icons. Click it to check for updates right away."
+ "Início": "Home",
+ "O número da versão do Crivo fica no pé da barra lateral, à direita. Clique nele para procurar atualização na hora.": "Crivo's version number is at the foot of the sidebar, on the right. Click it to check for updates right away."
 }

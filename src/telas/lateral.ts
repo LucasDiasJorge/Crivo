@@ -17,9 +17,9 @@ import { abrirCelular } from "../componentes/celular.js";
 import { abrirOnboard } from "../componentes/onboard.js";
 import { abrirWidgets } from "../componentes/widgets.js";
 import { icone, type NomeIcone } from "../componentes/icones.js";
-import { type Filho, h } from "../dom.js";
+import { type Filho, h, trocar } from "../dom.js";
 import { definir, estado, noWorkspace, type Tela } from "../estado.js";
-import { nomeEtapa } from "../tipos.js";
+import { nomeEtapa, type ItemTask, type ResumoProjeto } from "../tipos.js";
 import { t } from "../i18n.js";
 
 /** As telas que são abas de "Ajustes do projeto", na ordem das abas. */
@@ -46,51 +46,49 @@ function emAjustes(): boolean {
 /** Mostrar as tasks concluídas? (Só da tela: não precisa ir para o disco.) */
 let verConcluidas = false;
 
-export function desenharLateral(): Filho[] {
-  const projeto = estado.projeto;
-  const rodape = h(
-    "div",
-    { class: "lateral-icones" },
-    botaoIcone("biblioteca", t("Biblioteca de conceitos"), () => irPara("biblioteca"), estado.tela === "biblioteca"),
-    botaoIcone("celular", t("Celular"), abrirCelular),
-    botaoIcone("widgets", t("Widgets"), abrirWidgets),
-    botaoIcone("aparencia", t("Aparência"), abrirAparencia),
-    botaoIcone("guia", t("Guia do Crivo"), abrirOnboard),
-    versaoDoApp,
+/** As duas partes da barra: o corpo rola; o pé fica sempre à vista. */
+const corpo = h("div", { class: "lateral-corpo" });
+const pe = h("div", { class: "lateral-pe" });
+
+/** Redesenha a barra. As duas partes são sempre as mesmas, para a rolagem não voltar ao topo. */
+export function desenharLateral(raiz: HTMLElement): void {
+  if (!corpo.isConnected) trocar(raiz, corpo, pe);
+  trocar(corpo, estado.projeto ? doProjeto(estado.projeto) : semProjeto());
+  trocar(pe, avisoDeVersao, ferramentas());
+}
+
+function semProjeto(): Filho {
+  return h(
+    "nav",
+    { class: "lateral-grupo" },
+    item("inicio", t("Início"), estado.tela === "inicio", () => irPara("inicio")),
+    item("pasta", t("Abrir projeto…"), false, escolherProjeto),
   );
+}
 
-  if (!projeto) {
-    return [h("div", { class: "lateral-grupo" }, item(t("Abrir projeto…"), false, escolherProjeto)), avisoDeVersao, rodape];
-  }
-
-  const ativas = projeto.tasks.filter((item) => item.etapa !== "concluida");
-  const concluidas = projeto.tasks.filter((item) => item.etapa === "concluida");
-  const linhaTask = (item: (typeof projeto.tasks)[number]) =>
-    h(
-      "button",
-      { class: `lateral-item ${estado.visao?.task.id === item.id ? "ativo" : ""}`, onclick: () => abrirTask(item.id), title: item.id },
-      h("span", { class: "nome" }, item.titulo),
-      item.perguntas ? h("span", { class: "conta-perguntas", title: t("{perguntas} pergunta(s) esperando você", { perguntas: item.perguntas }) }, String(item.perguntas)) : null,
-      h("span", { class: "etapa-mini" }, nomeEtapa(item.etapa)),
-    );
+function doProjeto(projeto: ResumoProjeto): Filho[] {
+  const ativas = projeto.tasks.filter((task) => task.etapa !== "concluida");
+  const concluidas = projeto.tasks.filter((task) => task.etapa === "concluida");
 
   return [
     // O projeto: um botão só, que leva para a troca de projeto.
     h(
       "button",
       { class: `lateral-projeto ${estado.tela === "inicio" ? "ativo" : ""}`, onclick: () => irPara("inicio"), title: t("{pasta}\nTrocar de projeto", { pasta: projeto.pasta }) },
-      h("span", { class: "nome" }, h("strong", null, projeto.nome), projeto.branch ? h("span", { class: "mono" }, projeto.branch) : null),
+      icone(projeto.workspace ? "camadas" : "pasta", 16),
+      h("span", { class: "duas-linhas" }, h("strong", null, projeto.nome), projeto.branch ? h("span", { class: "mono" }, projeto.branch) : null),
       icone("trocar", 16),
     ),
     h(
       "nav",
       { class: "lateral-grupo" },
-      item(t("Visão geral"), estado.tela === "projeto", () => irPara("projeto")),
-      item(rotuloAjustes(), emAjustes(), () => irPara("equipe")),
+      item("visao", t("Visão geral"), estado.tela === "projeto", () => irPara("projeto")),
+      item("ajustes", rotuloAjustes(), emAjustes(), () => irPara("equipe")),
       (projeto.workspaces ?? []).map((w) =>
         h(
           "button",
           { class: "lateral-item", onclick: () => void abrirProjeto(w.pasta), title: t("Abrir o workspace {nome}", { nome: w.nome }) },
+          icone("camadas", 16),
           h("span", { class: "nome" }, w.nome),
           h("span", { class: "etapa-mini" }, t("workspace")),
         ),
@@ -105,6 +103,7 @@ export function desenharLateral(): Filho[] {
             h(
               "button",
               { class: "lateral-item", disabled: !m.existe, onclick: () => void abrirProjeto(m.pasta), title: m.existe ? m.pasta : t("pasta não encontrada") },
+              icone("pasta", 16),
               h("span", { class: "nome" }, m.nome),
               m.branch ? h("span", { class: "etapa-mini" }, m.branch) : null,
             ),
@@ -114,7 +113,7 @@ export function desenharLateral(): Filho[] {
     projeto.preparado
       ? h(
           "div",
-          { class: "lateral-grupo lateral-tasks" },
+          { class: "lateral-grupo" },
           h(
             "div",
             { class: "lateral-titulo" },
@@ -127,6 +126,7 @@ export function desenharLateral(): Filho[] {
                 "button",
                 {
                   class: `lateral-concluidas ${verConcluidas ? "aberto" : ""}`,
+                  "aria-expanded": String(verConcluidas),
                   onclick: () => {
                     verConcluidas = !verConcluidas;
                     definir({});
@@ -139,13 +139,42 @@ export function desenharLateral(): Filho[] {
           verConcluidas ? concluidas.map(linhaTask) : null,
         )
       : null,
-    avisoDeVersao,
-    rodape,
   ];
 }
 
-function item(rotulo: string, ativo: boolean, aoClicar: () => void): HTMLElement {
-  return h("button", { class: `lateral-item ${ativo ? "ativo" : ""}`, onclick: aoClicar }, h("span", { class: "nome" }, rotulo));
+/** Uma task: o título com a largura toda e, embaixo, a etapa (a concluída já está no grupo dela). */
+function linhaTask(task: ItemTask): HTMLElement {
+  return h(
+    "button",
+    { class: `lateral-item ${estado.visao?.task.id === task.id ? "ativo" : ""}`, onclick: () => abrirTask(task.id), title: `${task.titulo}\n${task.id}` },
+    h("span", { class: "duas-linhas" }, h("span", { class: "nome" }, task.titulo), task.etapa === "concluida" ? null : h("span", { class: "etapa-mini" }, nomeEtapa(task.etapa))),
+    task.perguntas ? h("span", { class: "conta-perguntas", title: t("{perguntas} pergunta(s) esperando você", { perguntas: task.perguntas }) }, String(task.perguntas)) : null,
+  );
+}
+
+/**
+ * O que vale para o app todo, no pé. Sem projeto há espaço: cada um leva o nome.
+ * Com projeto, viram uma linha de ícones, e a altura fica para as tasks.
+ */
+function ferramentas(): HTMLElement {
+  const lista: [NomeIcone, string, () => void, boolean][] = [
+    ["biblioteca", t("Biblioteca de conceitos"), () => irPara("biblioteca"), estado.tela === "biblioteca"],
+    ["celular", t("Celular"), abrirCelular, false],
+    ["widgets", t("Widgets"), abrirWidgets, false],
+    ["aparencia", t("Aparência"), abrirAparencia, false],
+    ["guia", t("Guia do Crivo"), abrirOnboard, false],
+  ];
+  if (estado.projeto) {
+    return h("div", { class: "lateral-icones" }, lista.map(([nome, rotulo, abrir, ativo]) => botaoIcone(nome, rotulo, abrir, ativo)), versaoDoApp);
+  }
+  const itens = lista.map(([nome, rotulo, abrir, ativo]) => item(nome, rotulo, ativo, abrir));
+  const ultimo = itens.pop();
+  // A versão fica no mesmo canto nos dois jeitos: embaixo, à direita.
+  return h("div", { class: "lateral-grupo" }, itens, h("div", { class: "lateral-icones" }, ultimo, versaoDoApp));
+}
+
+function item(nome: NomeIcone, rotulo: string, ativo: boolean, aoClicar: () => void): HTMLElement {
+  return h("button", { class: `lateral-item ${ativo ? "ativo" : ""}`, onclick: aoClicar }, icone(nome, 16), h("span", { class: "nome" }, rotulo));
 }
 
 function botaoIcone(nome: NomeIcone, rotulo: string, aoClicar: () => void, ativo = false): HTMLElement {
