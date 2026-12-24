@@ -20,6 +20,7 @@ use crate::ferramentas;
 use crate::constituicao::{self, Constituicao};
 use crate::equipe::{self, VisaoAgente};
 use crate::erro::{Erro, Resultado};
+use crate::erros_repetidos::{self, ErroRepetido};
 use crate::gates::{self, Fatos, Gate, Nivel};
 use crate::git;
 use crate::memoria;
@@ -36,9 +37,11 @@ use crate::scripts::{self, Rodador};
 use crate::scripts_da_task;
 use crate::spec::{self, Criterio};
 use crate::projeto::MODELO_CONSTITUICAO;
+use crate::voltar_atras;
 use crate::workspace;
 
 const MODELO_SPEC: &str = include_str!("../modelos/spec.md");
+const MODELO_SPEC_PEQUENA: &str = include_str!("../modelos/spec-pequena.md");
 
 /// Tudo o que a tela de uma task precisa, de uma vez.
 #[derive(Serialize, Clone, Debug)]
@@ -61,6 +64,10 @@ pub struct VisaoTask {
     pub projetos: Vec<VisaoProjetoDaTask>,
     /// Onde mais a memória desta task pode ser gravada, no fim.
     pub destinos_da_memoria: Vec<DestinoMemoria>,
+    /// Em Revisar: os erros desta task que já se repetiram em outras.
+    pub erros_repetidos: Vec<ErroRepetido>,
+    /// Do Implementar ao QA: a última execução que mudou o código, para desfazer.
+    pub voltar_atras: Option<voltar_atras::Resumo>,
 }
 
 /// Um outro projeto da task, para a tela.
@@ -129,7 +136,15 @@ fn montar_visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
     } else {
         String::new()
     };
+    let erros_repetidos = if task.etapa == Etapa::Revisar {
+        erros_repetidos::repetidos(projeto).into_iter().filter(|e| e.casos.iter().any(|c| c.task == task.id)).collect()
+    } else {
+        Vec::new()
+    };
+    let mexe_no_codigo = (Etapa::Implementar..=Etapa::Qa).contains(&task.etapa);
     Ok(VisaoTask {
+        voltar_atras: if mexe_no_codigo { voltar_atras::ler(projeto, &task.id).map(|p| p.resumo()) } else { None },
+        erros_repetidos,
         destinos_da_memoria: destinos_da_memoria(projeto, &task),
         custo_usd: task.custo_total(),
         tokens: task.tokens_total(),
@@ -190,8 +205,33 @@ pub fn criar_task(projeto: &Path, titulo: &str) -> Resultado<VisaoTask> {
     if let Some(w) = workspace::ler(projeto) {
         task.projetos = w.projetos.into_iter().filter(|p| Path::new(&p.pasta).is_dir()).collect();
     }
-    armazem::gravar_spec(projeto, &id, &MODELO_SPEC.replace("{{titulo}}", titulo))?;
+    armazem::gravar_spec(projeto, &id, &modelo_da_spec(&task))?;
     armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// A spec em branco do tamanho da task.
+fn modelo_da_spec(task: &Task) -> String {
+    (if task.pequena { MODELO_SPEC_PEQUENA } else { MODELO_SPEC }).replace("{{titulo}}", &task.titulo)
+}
+
+/// Marca (ou desmarca) a task como pequena: spec curta e sem a etapa Planejar.
+/// Só no começo, porque depois a etapa que ela pula já passou (ou já faz falta).
+pub fn definir_pequena(projeto: &Path, id: &str, pequena: bool) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if task.etapa != Etapa::Especificar {
+        return Err(regra!("O tamanho da task só muda em Especificar: volte para lá."));
+    }
+    if task.pequena != pequena {
+        // Com a spec ainda em branco, o modelo acompanha; o que você escreveu fica.
+        let em_branco = armazem::ler_spec(projeto, id)?.trim() == modelo_da_spec(&task).trim();
+        task.pequena = pequena;
+        task.registrar(if pequena { "Task pequena: sem a etapa Planejar." } else { "Voltou a ser uma task completa, com a etapa Planejar." });
+        if em_branco {
+            armazem::gravar_spec(projeto, id, &modelo_da_spec(&task))?;
+        }
+        armazem::gravar_task(projeto, &task)?;
+    }
     visao(projeto, task)
 }
 
@@ -226,7 +266,7 @@ pub fn aprovar_plano(projeto: &Path, id: &str, aprovado: bool) -> Resultado<Visa
 /// no histórico: pular um gate é uma decisão sua, e fica registrada).
 pub fn avancar(projeto: &Path, id: &str, justificativa: &str) -> Resultado<VisaoTask> {
     let mut task = armazem::ler_task(projeto, id)?;
-    let proxima = task.etapa.proxima().ok_or_else(|| regra!("A task já está concluída."))?;
+    let proxima = task.proxima_etapa().ok_or_else(|| regra!("A task já está concluída."))?;
     let spec = spec::analisar(&armazem::ler_spec(projeto, id)?);
     let gate = avaliar_gate(projeto, &task, &spec, &armazem::ler_config(projeto))?;
 
@@ -251,12 +291,15 @@ pub fn avancar(projeto: &Path, id: &str, justificativa: &str) -> Resultado<Visao
     }
     task.etapa = proxima;
     armazem::gravar_task(projeto, &task)?;
+    if proxima == Etapa::Concluida {
+        voltar_atras::esquecer(projeto, id); // o código agora é com você e o Git
+    }
     visao(projeto, task)
 }
 
 pub fn voltar(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
     let mut task = armazem::ler_task(projeto, id)?;
-    let anterior = task.etapa.anterior().ok_or_else(|| regra!("A task já está na primeira etapa."))?;
+    let anterior = task.etapa_anterior().ok_or_else(|| regra!("A task já está na primeira etapa."))?;
     task.registrar(format!("Voltou de {} para {}.", task.etapa.nome(), anterior.nome()));
     task.proposta = None;
     task.etapa = anterior;
@@ -271,6 +314,9 @@ pub fn voltar_para(projeto: &Path, id: &str, etapa: Etapa) -> Resultado<VisaoTas
     let mut task = armazem::ler_task(projeto, id)?;
     if etapa >= task.etapa {
         return Err(regra!("Só dá para voltar para uma etapa anterior à atual ({}).", task.etapa.nome()));
+    }
+    if task.pequena && etapa == Etapa::Planejar {
+        return Err(regra!("Uma task pequena não tem a etapa Planejar. Volte para Especificar e desmarque \"Task pequena\"."));
     }
     task.registrar(format!("Voltou de {} para {}.", task.etapa.nome(), etapa.nome()));
     task.proposta = None;
@@ -361,6 +407,7 @@ pub fn executar(
     let bloco_no_ar = no_ar.as_ref().map(|n| rodando::bloco_para_prompt(n, navegador)).unwrap_or_default();
     // As regras de negócio mapeadas (no máximo 40 linhas: vão em toda execução).
     let regras = regras_de_negocio(&membros, 40);
+    let tipos_de_erro = if acao == Acao::Revisar { erros_repetidos::tipos_usados(projeto) } else { Vec::new() };
     let ctx = Contexto {
         task: &task,
         spec_md: &spec_md,
@@ -375,6 +422,7 @@ pub fn executar(
         regras_de_negocio: &regras,
         qa_rodando: &bloco_no_ar,
         scripts: &scripts,
+        tipos_de_erro: &tipos_de_erro,
     };
     // Bloqueios do CLI: os comandos de Git proibidos + o que a Constituição protege.
     let negar = equipe::PROIBIDOS
@@ -406,6 +454,16 @@ pub fn executar(
         diretorios_extras: multiprojeto::pastas_extras(&membros).into_iter().chain(workspace::do_projeto(projeto)).collect(),
         mcp: if navegador_do_app { Some(rodando::mcp_navegador(qa, &armazem::pasta_task(projeto, id)?.join("evidencias"))) } else { None },
         permitir_extra: if navegador_do_app { vec!["mcp__playwright".into()] } else { Vec::new() },
+    };
+    // O código como está agora, para dar para desfazer. Sem ele a execução segue.
+    let retrato = if perfil.edita_codigo {
+        let pastas: Vec<PathBuf> = membros.iter().filter(|m| !m.so_memoria).map(|m| m.pasta.clone()).collect();
+        voltar_atras::antes(projeto, id, &pastas).unwrap_or_else(|e| {
+            ao_progresso(format!("Não vai dar para desfazer esta execução: {e}"));
+            None
+        })
+    } else {
+        None
     };
     // Onde o chat do VS Code grava a resposta (as outras ferramentas não usam).
     let arquivo_resposta = armazem::pasta_task(projeto, id)?.join(format!(".resposta-{}.json", acao.id()));
@@ -443,12 +501,22 @@ pub fn executar(
         // Mesmo que falhe no meio, o Desenvolvedor pode ter mexido no código.
         task.codigo_alterado_em = Some(agora());
     }
+    let relato_antes = task.implementacao.clone();
+    // Vale também quando a execução falha ou é parada: ela pode ter mudado algo.
+    let guardar_retrato = |task: &Task| {
+        if let Some(r) = retrato {
+            if let Err(e) = r.guardar(projeto, id, acao.id(), relato_antes, task.implementacao.clone()) {
+                ao_progresso(format!("Não vai dar para desfazer esta execução: {e}"));
+            }
+        }
+    };
 
     let saida = match resultado {
         Ok(s) => s,
         Err(e) => {
             task.registrar(format!("{} não rodou: {e}", perfil.nome));
             armazem::gravar_task(projeto, &task)?;
+            guardar_retrato(&task);
             return Err(e);
         }
     };
@@ -494,10 +562,28 @@ pub fn executar(
     }
     task.execucoes.push(execucao);
     armazem::gravar_task(projeto, &task)?;
+    guardar_retrato(&task);
     match falha {
         Some(e) => Err(e),
         None => visao(projeto, task),
     }
+}
+
+/// Desfaz a última execução do Desenvolvedor (ou refaz a que foi desfeita): o código
+/// e o relato voltam. O gate pede para conferir de novo, porque o código é outro.
+pub fn desfazer_execucao(projeto: &Path, id: &str, refazer: bool) -> Resultado<VisaoTask> {
+    let etapa = armazem::ler_task(projeto, id)?.etapa;
+    if !(Etapa::Implementar..=Etapa::Qa).contains(&etapa) {
+        return Err(regra!("Só dá para desfazer de Implementar ao QA; a task está em {}.", etapa.nome()));
+    }
+    let ponto = voltar_atras::trocar(projeto, id, refazer)?;
+    let mut task = armazem::ler_task(projeto, id)?;
+    let n = ponto.resumo().total;
+    task.registrar(if refazer { format!("Última execução do Desenvolvedor refeita: {n} arquivo(s).") } else { format!("Última execução do Desenvolvedor desfeita: {n} arquivo(s) voltaram ao que eram.") });
+    task.implementacao = if refazer { ponto.relato_depois } else { ponto.relato_antes };
+    task.codigo_alterado_em = Some(agora());
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
 }
 
 /// O projeto no ar para o QA, se houver um comando configurado. Cai no `Drop`.
@@ -1176,6 +1262,8 @@ pub struct VisaoConstituicao {
     pub anexos: Vec<Anexo>,
     /// O que vem dos workspaces do projeto e também vale aqui (só leitura).
     pub herdados: Vec<ConstituicaoHerdada>,
+    /// Os erros que se repetiram em várias tasks e ainda não viraram regra.
+    pub erros_repetidos: Vec<ErroRepetido>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -1202,6 +1290,7 @@ pub fn ler_constituicao(projeto: &Path) -> VisaoConstituicao {
         artigos: c.artigos,
         protegidos: c.protegidos,
         anexos: anexos::listar(projeto),
+        erros_repetidos: erros_repetidos::repetidos(projeto),
         texto,
         existe,
     }
@@ -1212,6 +1301,21 @@ pub fn salvar_constituicao(projeto: &Path, texto: &str) -> Resultado<VisaoConsti
         return Err(regra!("Prepare o projeto antes."));
     }
     armazem::gravar(&armazem::arquivo_constituicao(projeto), texto)?;
+    Ok(ler_constituicao(projeto))
+}
+
+/// O que fazer com um erro que se repete: com `artigo`, ele entra na Constituição;
+/// vazio, não é uma regra. Nos dois casos, não é sugerido de novo.
+pub fn decidir_erro_repetido(projeto: &Path, tipo: &str, artigo: &str) -> Resultado<VisaoConstituicao> {
+    if !armazem::pasta_memoria(projeto).is_dir() {
+        return Err(regra!("Prepare o projeto antes."));
+    }
+    let artigo = artigo.split_whitespace().collect::<Vec<_>>().join(" ");
+    let atual = ler_constituicao(projeto);
+    if !artigo.is_empty() && !atual.artigos.contains(&artigo) {
+        salvar_constituicao(projeto, &spec::acrescentar_na_secao(&atual.texto, "Artigos", &[format!("- {artigo}")]))?;
+    }
+    erros_repetidos::decidir(projeto, tipo)?;
     Ok(ler_constituicao(projeto))
 }
 
@@ -1350,6 +1454,48 @@ mod testes {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn task_pequena_vai_de_especificar_direto_para_implementar() {
+        let p = ProjetoTeste::novo("pequena");
+        let id = criar_task(&p.0, "Trocar um texto").unwrap().task.id;
+        // Spec em branco: o modelo acompanha o tamanho, na ida e na volta.
+        assert!(!definir_pequena(&p.0, &id, true).unwrap().spec_md.contains("## Plano"));
+        assert!(definir_pequena(&p.0, &id, false).unwrap().spec_md.contains("## Plano"));
+        // Com texto seu, a spec não muda.
+        let texto = "# Trocar um texto\n\n## Objetivo\nO botão diz Salvar.\n\n## Critérios de aceite\n- CA-01: Dado o formulário, quando abre, então o botão mostra Salvar\n";
+        salvar_spec(&p.0, &id, texto).unwrap();
+        assert_eq!(definir_pequena(&p.0, &id, true).unwrap().spec_md, texto);
+
+        let v = avancar(&p.0, &id, "").unwrap();
+        assert_eq!(v.task.etapa, Etapa::Implementar);
+        assert!(definir_pequena(&p.0, &id, false).is_err(), "o tamanho só muda em Especificar");
+        assert!(voltar_para(&p.0, &id, Etapa::Planejar).is_err());
+        assert_eq!(voltar(&p.0, &id).unwrap().task.etapa, Etapa::Especificar);
+        definir_pequena(&p.0, &id, false).unwrap();
+        assert_eq!(avancar(&p.0, &id, "").unwrap().task.etapa, Etapa::Planejar);
+    }
+
+    #[test]
+    fn erro_repetido_vira_artigo_no_fim_da_secao_e_nao_volta() {
+        let p = ProjetoTeste::novo("repetido");
+        std::fs::remove_file(armazem::arquivo_constituicao(&p.0)).unwrap(); // vale também sem o arquivo
+        for n in 1..=3 {
+            let id = criar_task(&p.0, &format!("T{n}")).unwrap().task.id;
+            let mut task = armazem::ler_task(&p.0, &id).unwrap();
+            task.etapa = Etapa::Revisar;
+            let resposta = serde_json::json!({"nota": 8, "resumo": "", "achados": [{"severidade": "importante", "arquivo": "a.ts", "linha": 0, "problema": "p", "cenario": "c", "sugestao": "s", "regra": "", "tipo": "Erro engolido", "licao": "Todo erro é tratado."}]});
+            saidas::aplicar(Acao::Revisar, &resposta, &mut task, &spec::Spec::default()).unwrap();
+            armazem::gravar_task(&p.0, &task).unwrap();
+        }
+        let v = abrir_task(&p.0, "003-t3").unwrap();
+        assert_eq!((v.erros_repetidos.len(), v.erros_repetidos[0].tipo.as_str()), (1, "erro-engolido"));
+
+        let c = decidir_erro_repetido(&p.0, "erro-engolido", " Todo erro é tratado\n ou registrado. ").unwrap();
+        assert_eq!(c.artigos, ["Todo erro é tratado ou registrado."]);
+        assert!(c.texto.find("Todo erro é").unwrap() < c.texto.find("## Arquivos protegidos").unwrap());
+        assert!(c.erros_repetidos.is_empty() && abrir_task(&p.0, "003-t3").unwrap().erros_repetidos.is_empty());
     }
 
     #[test]
@@ -1752,7 +1898,7 @@ mod testes {
         let spec_md = armazem::ler_spec(&p.0, &id).unwrap();
         let s = spec::analisar(&spec_md);
         let config = ConfigProjeto::default();
-        let ctx = Contexto { task: &task, spec_md: &spec_md, spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "" };
+        let ctx = Contexto { task: &task, spec_md: &spec_md, spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
         let m = prompts::mensagem(Acao::Especificar, &ctx);
         assert!(m.contains("[N2] Use a lib de datas"));
 
@@ -1815,7 +1961,7 @@ mod testes {
         // O Desenvolvedor recebe o comando do script que reprova.
         let s = spec::analisar(&armazem::ler_spec(&p.0, &id).unwrap());
         let config = ConfigProjeto::default();
-        let ctx = Contexto { task: &t, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "" };
+        let ctx = Contexto { task: &t, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
         assert!(prompts::mensagem(Acao::CorrigirQa, &ctx).contains(&format!("`bash .memoria/tasks/{id}/testes/ca-01.sh`")));
 
         // Ainda com o defeito: outra rodada, e continua reprovado.
@@ -1935,6 +2081,56 @@ mod testes {
             assert!(u.ok);
             assert_eq!(sql(contar), "[('clientes', \"Relação d'água\", 50)]", "uma linha, mesmo rodando de novo");
         }
+    }
+
+    /// O Desenvolvedor muda o código de verdade, a execução é desfeita e refeita, e o
+    /// Revisor aponta um defeito plantado, com o tipo do erro.
+    /// `cargo test -- --ignored --nocapture desfaz_o_desenvolvedor_de_verdade`
+    #[test]
+    #[ignore]
+    fn desfaz_o_desenvolvedor_de_verdade() {
+        let p = ProjetoTeste::novo("desfaz-real");
+        let git = |args: &[&str]| assert!(std::process::Command::new("git").args(["-c", "user.name=T", "-c", "user.email=t@exemplo.com"]).args(args).current_dir(&p.0).status().unwrap().success());
+        let original = "export function frete(total) {\n  return total > 100 ? 0 : 15;\n}\n";
+        std::fs::write(p.0.join("package.json"), "{\"name\":\"loja\",\"type\":\"module\"}").unwrap();
+        std::fs::write(p.0.join("frete.js"), original).unwrap();
+        git(&["init", "-q", "-b", "main"]);
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", "1"]);
+        let mut config = armazem::ler_config(&p.0);
+        for papel in [Papel::Desenvolvedor, Papel::Revisor] {
+            config.equipe.insert(papel, crate::modelo::ConfigAgente { modelo: "haiku".into(), ..Default::default() });
+        }
+        armazem::gravar_config(&p.0, &config).unwrap();
+        let id = criar_task(&p.0, "Frete grátis").unwrap().task.id;
+        definir_pequena(&p.0, &id, true).unwrap();
+        salvar_spec(&p.0, &id, "# Frete grátis\n\n## Objetivo\nFrete grátis a partir de R$ 100, em frete.js. Crie também frete.test.js.\n\n## Critérios de aceite\n- CA-01: Dado um pedido de exatamente R$ 100, quando o frete é calculado, então ele é 0\n").unwrap();
+        let na_etapa = |etapa| {
+            let mut t = armazem::ler_task(&p.0, &id).unwrap();
+            t.etapa = etapa;
+            armazem::gravar_task(&p.0, &t).unwrap();
+        };
+        let ler = |f: &str| std::fs::read_to_string(p.0.join(f)).unwrap_or_default().replace("\r\n", "\n");
+
+        na_etapa(Etapa::Implementar);
+        let v = executar(&p.0, &p.0, &id, Acao::Implementar, "", |_| {}, || false, |l| println!("  {l}")).expect("o Desenvolvedor deveria responder");
+        let feito = ler("frete.js");
+        println!("{:#?}\n{feito}\ncusto: US$ {:.4}", v.voltar_atras, v.custo_usd);
+        assert!(feito != original && v.task.implementacao.is_some());
+        assert!(v.voltar_atras.unwrap().arquivos.contains(&"frete.js".to_string()));
+
+        let v = desfazer_execucao(&p.0, &id, false).unwrap();
+        assert_eq!((ler("frete.js").as_str(), v.task.implementacao.is_none(), v.diff_estatistica.trim()), (original, true, ""));
+        let v = desfazer_execucao(&p.0, &id, true).unwrap();
+        assert!(ler("frete.js") == feito && v.task.implementacao.is_some());
+
+        // Um defeito que ninguém deixaria passar.
+        std::fs::write(p.0.join("frete.js"), format!("{feito}\nexport function buscar(db, nome) {{\n  return db.query(\"SELECT * FROM pedidos WHERE nome = '\" + nome + \"'\");\n}}\n")).unwrap();
+        na_etapa(Etapa::Revisar);
+        let v = executar(&p.0, &p.0, &id, Acao::Revisar, "", |_| {}, || false, |l| println!("  {l}")).expect("o Revisor deveria responder");
+        let achados = &v.task.revisoes[0].achados;
+        println!("{achados:#?}\ncusto: US$ {:.4}", v.custo_usd);
+        assert!(!achados.is_empty() && achados.iter().all(|a| !a.tipo.is_empty()));
     }
 
     /// O QA escreve os scripts de verdade: um critério que vale e um com defeito.

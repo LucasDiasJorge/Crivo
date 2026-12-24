@@ -15,9 +15,11 @@
           "problema": { "type": "string" },
           "cenario": { "type": "string" },
           "sugestao": { "type": "string" },
-          "regra": { "type": "string" }
+          "regra": { "type": "string" },
+          "tipo": { "type": "string", "description": "O nome curto da classe do erro, em kebab-case e sem acento (ex.: entrada-sem-validacao). O mesmo nome para a mesma classe; vazio se o erro só faz sentido nesta task" },
+          "licao": { "type": "string", "description": "A regra geral, em uma frase, que evitaria essa classe de erro em qualquer task do projeto, sem citar arquivo nem task. Vazio se o tipo for vazio" }
         },
-        "required": ["severidade", "arquivo", "linha", "problema", "cenario", "sugestao", "regra"],
+        "required": ["severidade", "arquivo", "linha", "problema", "cenario", "sugestao", "regra", "tipo", "licao"],
         "additionalProperties": false
       }
     },

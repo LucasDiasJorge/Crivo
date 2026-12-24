@@ -1,8 +1,8 @@
-//! O resumo do projeto para os widgets: as tasks em andamento (com a etapa e o
+//! O resumo do projeto para o widget do PC e os do Android: as tasks em andamento (com a etapa e o
 //! gate de cada uma), o que está rodando e o histórico geral (todas as tasks).
 //!
-//! Um resumo só, em JSON, para os dois lados: os widgets do desktop (janelinhas
-//! do Tauri, `widgets.rs`) e os do Android (código nativo no app do celular,
+//! Um resumo só, em JSON, para os dois lados: o widget do desktop (uma janelinha
+//! do Tauri, `widget.rs`) e os do Android (código nativo no app do celular,
 //! que pede isto ao PC pelo Wi-Fi). Só leitura: nada aqui grava.
 
 use std::path::{Path, PathBuf};
@@ -41,6 +41,8 @@ pub struct TaskNoPainel {
     pub nome_etapa: String,
     /// 0 a 5 (Especificar a Concluída).
     pub indice: usize,
+    /// Sem a etapa Planejar.
+    pub pequena: bool,
     pub gate_passou: bool,
     /// Checagens que travam e ainda não passaram.
     pub pendentes: usize,
@@ -60,7 +62,7 @@ pub struct LinhaHistorico {
     pub tipo: String,
 }
 
-/// Por quanto tempo um resumo serve a outro widget que pergunte em seguida.
+/// Por quanto tempo um resumo serve a quem mais perguntar em seguida (o widget daqui e os do celular).
 /// Uma mudança feita pelo Crivo o invalida na hora (`armazem::versao`); o prazo é
 /// para o que muda por fora (você editando o código).
 const VALE_POR: Duration = Duration::from_secs(3);
@@ -74,7 +76,7 @@ struct Guardado {
 
 static GUARDADO: Mutex<Option<Guardado>> = Mutex::new(None);
 
-/// Como `resumo`, mas os widgets que perguntam juntos dividem a mesma leitura: a
+/// Como `resumo`, mas quem pergunta junto divide a mesma leitura: a
 /// trava fica presa enquanto o primeiro lê, e os outros recebem o que ele leu.
 pub fn resumo_dividido(projeto: &Path) -> Resultado<ResumoPainel> {
     let mut guardado = GUARDADO.lock().unwrap_or_else(|e| e.into_inner());
@@ -108,9 +110,10 @@ fn montar(projeto: &Path) -> Resultado<ResumoPainel> {
             etapa: t.etapa,
             nome_etapa: t.etapa.nome().to_string(),
             indice: t.etapa.indice(),
+            pequena: t.pequena,
             gate_passou: gate.passou,
             pendentes: gate.checagens.iter().filter(|c| !c.ok && c.nivel == crate::gates::Nivel::Bloqueia).count(),
-            proxima: t.etapa.proxima().map(|e| e.nome().to_string()),
+            proxima: t.proxima_etapa().map(|e| e.nome().to_string()),
             custo_usd: t.custo_total(),
             mexida_em: ultima_data(t),
         });

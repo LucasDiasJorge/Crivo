@@ -19,6 +19,7 @@ import { avisar, avisarErro } from "../componentes/avisos.js";
 import { icone } from "../componentes/icones.js";
 import { dataCurta, h, trocar } from "../dom.js";
 import { definir, estado, pastaAtual } from "../estado.js";
+import { temTodasAsPalavras } from "../texto.js";
 import type {
   ConfigProjeto,
   ItemDaEntrada,
@@ -339,12 +340,9 @@ export function secaoEntrada(): HTMLElement {
 /** O que está escrito na pesquisa da Entrada, se a lista está inteira, e de que projeto. (Só da tela.) */
 let pesquisa = { pasta: "", texto: "", todos: false };
 
-const semAcento = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
 /** O item tem todas as palavras da pesquisa, em qualquer ordem e em qualquer campo à vista? */
 function combina(i: ItemDaEntrada, texto: string): boolean {
-  const alvo = semAcento([i.origem, i.chave, i.titulo, i.estado, i.tipo, i.responsavel, ...i.etiquetas].join(" "));
-  return semAcento(texto).split(/\s+/).every((palavra) => alvo.includes(palavra));
+  return temTodasAsPalavras([i.origem, i.chave, i.titulo, i.estado, i.tipo, i.responsavel, ...i.etiquetas], texto);
 }
 
 /** O campo de pesquisa, a conta ao lado do título e a lista. Digitar troca só a lista e a conta. */

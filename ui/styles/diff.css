@@ -24,11 +24,6 @@
   right: calc(var(--e5) + var(--largura-diff));
 }
 
-.barra-titulo .botao-diff {
-  margin-left: auto;
-  margin-right: calc(-1 * var(--e3));
-}
-
 /* O conteúdo ao lado do painel: uma coluna só, como numa janela estreita. */
 .conteudo.estreito {
   .grade-task,

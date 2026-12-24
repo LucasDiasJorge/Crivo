@@ -9,6 +9,7 @@ import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { abrirDiff, podeVerDiff } from "../componentes/diff.js";
 import { cartaoGate } from "../componentes/gate.js";
+import { linhaVoltarAtras } from "../componentes/voltar-atras.js";
 import { dataCurta, duracao, h } from "../dom.js";
 import { estado, noWorkspace } from "../estado.js";
 import type { VisaoTask } from "../tipos.js";
@@ -27,7 +28,9 @@ export function desenharImplementar(v: VisaoTask): HTMLElement {
         papel: "desenvolvedor",
         acao: "implementar",
         rotulo: item.implementacao ? t("Implementar de novo") : t("Implementar"),
-        descricao: t("Segue a spec e o plano, escreve os testes dos critérios e roda o comando de teste. Nunca commita."),
+        descricao: v.task.pequena
+          ? t("Segue a spec, com a menor mudança possível, e roda o comando de teste. Nunca commita.")
+          : t("Segue a spec e o plano, escreve os testes dos critérios e roda o comando de teste. Nunca commita."),
         principal: !item.implementacao,
       }),
       item.implementacao ? cartaoRelato(v) : null,
@@ -126,5 +129,6 @@ export function cartaoMudancas(v: VisaoTask): HTMLElement {
     v.diff_estatistica.trim()
       ? h("pre", { class: "mono estatistica" }, v.diff_estatistica.trim())
       : h("p", { class: "vazio" }, t("Nenhuma mudança (ou a pasta não é um repositório Git).")),
+    linhaVoltarAtras(v),
   );
 }

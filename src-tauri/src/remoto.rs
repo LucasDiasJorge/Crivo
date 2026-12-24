@@ -392,6 +392,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
     let resposta = match comando {
         "projetos_recentes" => json_de(Ok(armazem::ler_recentes(&app.path().app_config_dir()?))),
         "listar_workspaces" => json_de(Ok(workspace::listar())),
+        "indice_da_busca" => json_de(Ok(projeto::indice(&app.path().app_config_dir()?))),
         // Criar e mudar workspaces dá acesso a pastas novas: só no próprio PC.
         "criar_workspace" | "salvar_workspace" | "apagar_workspace" | "importar_workspace" => {
             Err(regra!("Workspaces se criam e se mudam no próprio PC. Daqui dá para abrir e trabalhar neles."))
@@ -483,6 +484,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             json_de(Ok(crate::ferramentas::catalogo(&config.executavel_claude, &config.executavel_copilot)))
         }
         "salvar_constituicao" => json_de(fluxo::salvar_constituicao(&projeto_permitido(app, args)?, &arg::<String>(args, "texto")?)),
+        "decidir_erro_repetido" => json_de(fluxo::decidir_erro_repetido(&projeto_permitido(app, args)?, &arg::<String>(args, "tipo")?, &arg::<String>(args, "artigo")?)),
         "anexar_na_constituicao" => json_de(fluxo::anexar_na_constituicao(&projeto_permitido(app, args)?, &arg::<String>(args, "nome")?, &arg::<String>(args, "conteudo")?)),
         "descrever_anexo" => json_de(fluxo::descrever_anexo(&projeto_permitido(app, args)?, &arg::<String>(args, "nome")?, &arg::<String>(args, "descricao")?)),
         "remover_anexo" => json_de(fluxo::remover_anexo(&projeto_permitido(app, args)?, &arg::<String>(args, "nome")?)),
@@ -494,6 +496,8 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         "salvar_conceito" => json_de(fluxo::salvar_conceito(&app.path().app_config_dir()?, arg(args, "conceito")?)),
         "apagar_conceito" => json_de(fluxo::apagar_conceito(&app.path().app_config_dir()?, &arg::<String>(args, "id")?)),
         "adicionar_exemplo" => json_de(fluxo::adicionar_exemplo(&app.path().app_config_dir()?, &arg::<String>(args, "id")?)),
+        "voltar_atras" => json_de(comandos::desfazer_bloqueando(app, &projeto_permitido(app, args)?, &task_id, arg(args, "refazer")?)),
+        "definir_pequena" => json_de(fluxo::definir_pequena(&projeto_permitido(app, args)?, &task_id, arg(args, "pequena")?)),
         "definir_projetos_da_task" => json_de(fluxo::definir_projetos_da_task(&projeto_permitido(app, args)?, &task_id, arg(args, "projetos")?)),
         "ler_integracoes" => json_de(Ok(crate::integracoes::visao(&app.path().app_config_dir()?))),
         "salvar_integracoes" => {

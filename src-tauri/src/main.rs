@@ -30,6 +30,7 @@ mod aparelhos;
 mod aparencia;
 mod armazem;
 mod atualizacao;
+mod aviso_do_sistema;
 mod biblioteca;
 mod claude;
 mod comandos;
@@ -40,6 +41,7 @@ mod descanso;
 mod diff;
 mod equipe;
 mod erro;
+mod erros_repetidos;
 mod ferramentas;
 mod fluxo;
 mod gates;
@@ -66,7 +68,8 @@ mod scripts_qa;
 mod spec;
 mod usuario;
 mod verificacao;
-mod widgets;
+mod voltar_atras;
+mod widget;
 mod workspace;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -84,8 +87,8 @@ fn main() {
         .manage(remoto::Diario::default())
         // A Entrada: tasks do Jira e issues do GitHub do projeto aberto, ao vivo.
         .manage(entrada::Entrada::default())
-        // O projeto e a task da janela principal (os widgets mostram estes).
-        .manage(widgets::Contexto::default())
+        // O projeto e a task da janela principal (o widget mostra estes).
+        .manage(widget::Contexto::default())
         // A conexão com outro PC, quando este Crivo é o controle remoto.
         .manage(outro_pc::OutroPc::default())
         // A janela é criada aqui, e não no tauri.conf.json, por três motivos:
@@ -112,18 +115,18 @@ fn main() {
             let janela = construtor.build()?;
             aparencia::aplicar(&janela, &salva)?;
             entrada::iniciar(app.handle().clone());
-            // Os widgets que estavam abertos voltam onde estavam.
-            widgets::reabrir(app.handle());
+            // O widget, se estava aberto, volta onde estava.
+            widget::reabrir(app.handle());
             Ok(())
         })
         // Fechar a janela (pelo botão, Alt+F4 ou barra de tarefas) para o Claude
         // ou o teste em andamento: sem isso, o processo seguiria sozinho.
-        // Os widgets só lembram onde ficaram (e saem da lista se fechados à mão).
+        // O widget só lembra onde ficou (e não volta se foi fechado à mão).
         .on_window_event(|janela, evento| {
             if janela.label() != "main" {
                 match evento {
-                    WindowEvent::Moved(_) | WindowEvent::Resized(_) => widgets::mexeu(janela),
-                    WindowEvent::CloseRequested { .. } => widgets::esquecer(janela),
+                    WindowEvent::Moved(_) | WindowEvent::Resized(_) => widget::mexeu(janela),
+                    WindowEvent::CloseRequested { .. } => widget::fechado(janela),
                     _ => {}
                 }
                 return;
@@ -134,13 +137,14 @@ fn main() {
             if let WindowEvent::CloseRequested { .. } = evento {
                 janela.state::<processo::ProcessoAtual>().parar();
                 janela.state::<remoto::Remoto>().desligar();
-                widgets::fechar_todos(janela.app_handle());
+                widget::encerrar(janela.app_handle());
             }
         })
         // Todo comando chamável pelo front precisa estar nesta lista.
         .invoke_handler(tauri::generate_handler![
             comandos::escolher_pasta,
             comandos::projetos_recentes,
+            comandos::indice_da_busca,
             comandos::abrir_projeto,
             comandos::preparar_projeto,
             comandos::listar_workspaces,
@@ -169,7 +173,7 @@ fn main() {
             comandos::outro_pc_desconectar,
             comandos::outro_pc_chamar,
             comandos::outro_pc_progresso,
-            comandos::widgets_situacao,
+            comandos::widget_situacao,
             comandos::widget_alternar,
             comandos::widget_fixar,
             comandos::contexto_atual,
@@ -177,6 +181,7 @@ fn main() {
             comandos::painel_do_projeto,
             comandos::widget_avancar,
             comandos::widget_abrir_task,
+            comandos::avisar_no_sistema,
             comandos::vscode_situacao,
             comandos::vscode_reenviar,
             comandos::vscode_abrir,
@@ -186,6 +191,7 @@ fn main() {
             comandos::parar_execucao,
             comandos::rodar_verificacao,
             comandos::rodar_scripts_qa,
+            comandos::voltar_atras,
             comandos::rodar_script,
             comandos::situacao_das_principais,
             comandos::atualizar_com_a_principal,
@@ -198,6 +204,7 @@ fn main() {
             comandos::ler_constituicao,
             comandos::salvar_constituicao,
             comandos::anexar_na_constituicao,
+            comandos::decidir_erro_repetido,
             comandos::descrever_anexo,
             comandos::remover_anexo,
             comandos::ler_ambiente,
@@ -224,6 +231,7 @@ fn main() {
             comandos::atualizar_entrada,
             comandos::criar_task_de_item,
             comandos::definir_projetos_da_task,
+            comandos::definir_pequena,
             comandos::listar_biblioteca,
             comandos::salvar_conceito,
             comandos::apagar_conceito,

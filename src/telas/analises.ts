@@ -14,7 +14,8 @@
 
 import { abrirArquivo, abrirAgente, recarregarProjeto } from "../acoes.js";
 import { api } from "../api.js";
-import { avisar, avisarErro } from "../componentes/avisos.js";
+import { avisarNoSistema } from "../componentes/aviso-do-sistema.js";
+import { avisar, avisarErro, mensagemDoErro } from "../componentes/avisos.js";
 import { perguntar } from "../componentes/dialogo.js";
 import { abrirPainel, fecharPainel } from "../componentes/execucao.js";
 import { renderizarMarkdown } from "../markdown.js";
@@ -71,8 +72,10 @@ function conteudo(
     try {
       desenhar(await api.executarAnalise(pastaAtual(), analise, instrucao));
       avisar(t("{nome}: pronto.", { nome }));
+      avisarNoSistema(estado.projeto?.nome ?? "Crivo", t("{nome}: pronto.", { nome }));
     } catch (erro) {
       avisarErro(erro);
+      avisarNoSistema(estado.projeto?.nome ?? "Crivo", t("{titulo}: falhou. {erro}", { titulo: nome, erro: mensagemDoErro(erro) }));
     } finally {
       fecharPainel();
     }

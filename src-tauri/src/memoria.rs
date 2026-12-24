@@ -60,28 +60,8 @@ pub fn formatar_decisao(item: &ItemMemoria, task_id: &str, data: &str) -> String
 
 /// Põe as linhas no fim da seção `## Aprendizados` (criando a seção se faltar).
 pub fn acrescentar_aprendizados(claude_md: &str, linhas: &[String]) -> String {
-    let novas = linhas.join("\n");
-    let alvo = "aprendizados";
-    let todas: Vec<&str> = claude_md.lines().collect();
-    let inicio = todas.iter().position(|l| l.strip_prefix("## ").map(|n| spec::normalizar(n) == alvo).unwrap_or(false));
-
-    match inicio {
-        None => {
-            let base = if claude_md.trim().is_empty() { "# CLAUDE.md\n".to_string() } else { claude_md.trim_end().to_string() };
-            format!("{base}\n\n## Aprendizados\n\n{novas}\n")
-        }
-        Some(i) => {
-            let fim = todas[i + 1..].iter().position(|l| l.starts_with("## ")).map(|p| i + 1 + p).unwrap_or(todas.len());
-            let secao = todas[i..fim].join("\n");
-            let secao = format!("{}\n{novas}", secao.trim_end());
-            let mut partes = vec![todas[..i].join("\n"), secao];
-            if fim < todas.len() {
-                partes.push(String::new());
-                partes.push(todas[fim..].join("\n"));
-            }
-            format!("{}\n", partes.join("\n").trim_end())
-        }
-    }
+    let base = if claude_md.trim().is_empty() { "# CLAUDE.md\n" } else { claude_md };
+    spec::acrescentar_na_secao(base, "Aprendizados", linhas)
 }
 
 #[cfg(test)]

@@ -2,7 +2,8 @@
 //!
 //! Regra do app: **o Git é do dev**. O app lê (branch, diff) e não escreve: sem
 //! commit, sem checkout, sem stash. A exceção é o botão "Atualizar com a
-//! principal", que fica à parte, em `sincronizar.rs`. Aqui, a função `git()` só aceita os
+//! principal", que fica à parte, em `sincronizar.rs`. (O `voltar_atras.rs` usa o Git
+//! sobre um índice e objetos só do app: os do dev não mudam.) Aqui, a função `git()` só aceita os
 //! subcomandos de leitura da lista `LEITURA`; qualquer outro é recusado antes
 //! de rodar. Os agentes de IA também são proibidos de escrever no Git
 //! (veja `equipe::PROIBIDOS`).

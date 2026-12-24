@@ -114,6 +114,8 @@ pub struct Contexto<'a> {
     /// O bloco de scripts do QA (scripts_qa.rs) ou do Roteirista (scripts_da_task.rs);
     /// vazio para os outros.
     pub scripts: &'a str,
+    /// Os tipos de erro que o Revisor já usou neste projeto (erros_repetidos.rs).
+    pub tipos_de_erro: &'a [String],
 }
 
 /// As partes do prompt de sistema, na ordem de autoridade.
@@ -168,6 +170,9 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
                 bloco_proposta(&mut m, texto);
             }
             m.push_str("## Pedido\n\nReescreva a spec seguindo a sua skill.\n");
+            if ctx.task.pequena {
+                m.push_str("\nEsta é uma task pequena, um ajuste de poucas linhas. Vale acima da lista de seções da sua skill: escreva só `# <título>`, `## Objetivo` (uma ou duas frases) e `## Critérios de aceite` (um critério; no máximo três). Mantenha as outras seções só se já tiverem texto. Se o pedido não couber numa task pequena, diga isso em `mudancas`.\n");
+            }
         }
         Acao::Planejar => {
             bloco_decisoes(&mut m, ctx.decisoes);
@@ -180,7 +185,11 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
         }
         Acao::Implementar => {
             bloco_ambiente(&mut m, ctx, true);
-            m.push_str("## Pedido\n\nImplemente a task conforme a spec e o plano.\n");
+            m.push_str(if ctx.task.pequena {
+                "## Pedido\n\nImplemente a task conforme a spec. É uma task pequena, sem plano: faça a menor mudança que cumpre os critérios. Se o código mostrar que ela é maior do que isso, não amplie: faça a parte segura e diga o que falta em `pendencias`.\n"
+            } else {
+                "## Pedido\n\nImplemente a task conforme a spec e o plano.\n"
+            });
         }
         Acao::CorrigirVerificacao => {
             bloco_ambiente(&mut m, ctx, true);
@@ -228,6 +237,9 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
             bloco_decisoes(&mut m, ctx.decisoes);
             bloco_regras(&mut m, ctx.regras_de_negocio);
             bloco_rodadas_anteriores(&mut m, ctx.task);
+            if !ctx.tipos_de_erro.is_empty() {
+                m.push_str(&format!("## Tipos de erro já usados neste projeto\n\nUse o mesmo nome em `tipo` quando a classe for a mesma: {}.\n\n", ctx.tipos_de_erro.iter().map(|t| format!("`{t}`")).collect::<Vec<_>>().join(", ")));
+            }
             bloco_diff(&mut m, ctx.diff);
             m.push_str("## Pedido\n\nRevise o diff seguindo a sua skill.\n");
         }
@@ -485,6 +497,8 @@ mod testes {
             cenario: "c".into(),
             sugestao: "s".into(),
             regra: String::new(),
+            tipo: String::new(),
+            licao: String::new(),
             decisao,
             motivo_descarte: String::new(),
             orientacao: String::new(),
@@ -498,7 +512,7 @@ mod testes {
         });
         let s = spec::analisar("");
         let config = ConfigProjeto::default();
-        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "" };
+        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
         let m = mensagem(Acao::CorrigirRevisao, &ctx);
         assert!(m.contains("problema R1-01"));
         assert!(m.contains("a.rs:3"));
@@ -517,7 +531,7 @@ mod testes {
         task.perguntas[1].situacao = SituacaoPergunta::Delegada;
         let s = spec::analisar("");
         let config = ConfigProjeto::default();
-        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "" };
+        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
         for acao in [Acao::Perguntar, Acao::Especificar, Acao::Planejar, Acao::Implementar, Acao::Revisar, Acao::Qa] {
             let m = mensagem(acao, &ctx);
             assert!(m.contains("[Q1] (nova: ajuste o que ela muda no que já foi feito) Quem aprova? → Só o admin"), "{acao:?}: {m}");
@@ -542,7 +556,7 @@ mod testes {
         let config = ConfigProjeto::default();
         let nomes = vec!["BASE_URL".to_string(), "SENHA_QA".to_string()];
         let dados = vec![".memoria/dados/pedido.json".to_string()];
-        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &nomes, dados: &dados, projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "" };
+        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &nomes, dados: &dados, projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
         let m = mensagem(Acao::Qa, &ctx);
         assert!(m.contains("`$SENHA_QA`"));
         assert!(m.contains(".memoria/dados/pedido.json"));

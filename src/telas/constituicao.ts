@@ -11,6 +11,7 @@ import { abrirArquivo } from "../acoes.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { confirmar } from "../componentes/dialogo.js";
+import { cartaoErroRepetido } from "../componentes/erros-repetidos.js";
 import { editorMarkdown } from "../componentes/editor-markdown.js";
 import { h, trocar } from "../dom.js";
 import { estado, noWorkspace, pastaAtual, rotuloDoEscopo } from "../estado.js";
@@ -27,16 +28,20 @@ export function desenharConstituicao(): HTMLElement {
     trocar(pagina, h("p", { class: "vazio" }, t("Prepare o projeto primeiro (Visão do projeto).")));
     return pagina;
   }
+  // Um artigo novo (de um erro repetido) muda o texto do editor: redesenha tudo.
+  const desenhar = (c: VisaoConstituicao): void => trocar(pagina, ...conteudo(c, desenhar));
   api
     .lerConstituicao(pastaAtual())
-    .then((c) => trocar(pagina, ...conteudo(c)))
+    .then((c) => desenhar(c))
     .catch(avisarErro);
   return pagina;
 }
 
-function conteudo(c: VisaoConstituicao): HTMLElement[] {
+function conteudo(c: VisaoConstituicao, redesenhar: (c: VisaoConstituicao) => void): HTMLElement[] {
   const resumo = h("div", { class: "coluna" });
   const situacao = h("span", { class: "pequeno-texto" }, c.existe ? "" : t("ainda não existe: salve para criar"));
+
+  let mudou = false;
 
   const desenharResumo = (atual: VisaoConstituicao) => trocar(resumo, cartaoDoProjeto(atual), cartaoHerdados(atual));
   desenharResumo(c);
@@ -45,6 +50,7 @@ function conteudo(c: VisaoConstituicao): HTMLElement[] {
     try {
       const nova = await api.salvarConstituicao(pastaAtual(), editor.texto());
       desenharResumo(nova);
+      mudou = false;
       situacao.textContent = t("salvo");
       avisar(t("Constituição salva. Vale a partir da próxima execução."));
     } catch (erro) {
@@ -54,7 +60,10 @@ function conteudo(c: VisaoConstituicao): HTMLElement[] {
   const editor = editorMarkdown({
     texto: c.texto,
     rotulo: t("Constituição"),
-    aoMudar: () => (situacao.textContent = t("não salvo")),
+    aoMudar: () => {
+      mudou = true;
+      situacao.textContent = t("não salvo");
+    },
     aoSalvar: () => void salvar(),
   });
 
@@ -77,6 +86,13 @@ function conteudo(c: VisaoConstituicao): HTMLElement[] {
       h(
         "div",
         { class: "coluna" },
+        (c.erros_repetidos ?? []).map((e) =>
+          cartaoErroRepetido(e, {
+            // O que está no editor e ainda não foi salvo vai primeiro.
+            antes: async () => void (mudou && (await api.salvarConstituicao(pastaAtual(), editor.texto()))),
+            depois: redesenhar,
+          }),
+        ),
         cartaoFixos(c),
         h(
           "section",

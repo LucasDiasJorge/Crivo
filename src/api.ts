@@ -13,11 +13,11 @@ import type {
   ListaDiff,
   Etapa,
   EstadoDiario,
+  IndiceDaBusca,
   SituacaoOutroPc,
   ContextoAtual,
   ResumoPainel,
   SituacaoWidget,
-  TipoWidget,
   EsperaVsCode,
   Acao,
   Conceito,
@@ -74,7 +74,7 @@ async function invocar<T>(comando: string, argumentos: Record<string, unknown> =
 //
 // Conectado a outro PC, os comandos vão para lá (o Rust daqui faz o HTTP) e o
 // trabalho acontece lá. Ficam aqui só os que são desta máquina: a janela, a
-// aparência, os widgets, o acesso pelo celular deste PC e a própria conexão.
+// aparência, o widget, o acesso pelo celular deste PC e a própria conexão.
 
 const LOCAIS = new Set([
   "janela_minimizar",
@@ -88,10 +88,12 @@ const LOCAIS = new Set([
   "remoto_desligar",
   "aparelhos_listar",
   "aparelhos_esquecer",
-  "widgets_situacao",
+  "widget_situacao",
   "widget_alternar",
   "widget_fixar",
   "widget_abrir_task",
+  // O aviso aparece onde você está, mesmo com o trabalho no outro PC.
+  "avisar_no_sistema",
   "contexto_atual",
   "definir_contexto",
   "escolher_pasta",
@@ -165,6 +167,7 @@ export const api = {
   // Projeto
   escolherPasta: () => chamar<string | null>("escolher_pasta"),
   projetosRecentes: () => chamar<string[]>("projetos_recentes"),
+  indiceDaBusca: () => chamar<IndiceDaBusca>("indice_da_busca"),
   abrirProjeto: (pasta: string) =>
     chamar<ResumoProjeto>("abrir_projeto", { pasta }),
   prepararProjeto: (pasta: string, criar_claude_md: boolean) =>
@@ -209,10 +212,10 @@ export const api = {
     chamar<VisaoTask>("avancar", { pasta, task_id, justificativa }),
   voltar: (pasta: string, task_id: string) =>
     chamar<VisaoTask>("voltar", { pasta, task_id }),
-  // Widgets do desktop
-  widgetsSituacao: () => chamar<SituacaoWidget[]>("widgets_situacao"),
-  widgetAlternar: (tipo: TipoWidget) => chamar<boolean>("widget_alternar", { tipo }),
-  widgetFixar: (tipo: TipoWidget, sempre_na_frente: boolean) => chamar<void>("widget_fixar", { tipo, sempre_na_frente }),
+  // O widget do desktop
+  widgetSituacao: () => chamar<SituacaoWidget>("widget_situacao"),
+  widgetAlternar: () => chamar<boolean>("widget_alternar"),
+  widgetFixar: (sempre_na_frente: boolean) => chamar<void>("widget_fixar", { sempre_na_frente }),
   contextoAtual: () => chamar<ContextoAtual>("contexto_atual"),
   definirContexto: (pasta: string | null, task_id: string | null) => chamar<void>("definir_contexto", { pasta, task_id }),
   painelDoProjeto: (pasta: string) => chamar<ResumoPainel>("painel_do_projeto", { pasta }),
@@ -220,6 +223,7 @@ export const api = {
   widgetAvancar: async (pasta: string, task_id: string, justificativa: string) =>
     (await outroPcAtual()) ? chamar<VisaoTask>("avancar", { pasta, task_id, justificativa }) : chamar<VisaoTask>("widget_avancar", { pasta, task_id, justificativa }),
   widgetAbrirTask: (pasta: string, task_id: string) => chamar<void>("widget_abrir_task", { pasta, task_id }),
+  avisarNoSistema: (titulo: string, texto: string) => chamar<void>("avisar_no_sistema", { titulo, texto }),
   /** O pedido esperando o chat do VS Code, se houver. */
   vscodeSituacao: () => chamar<EsperaVsCode | null>("vscode_situacao"),
   vscodeReenviar: () => chamar<void>("vscode_reenviar"),
@@ -231,6 +235,9 @@ export const api = {
   /** A task vista numa etapa que já passou (nada é gravado). */
   verEtapa: (pasta: string, task_id: string, etapa: Etapa) =>
     chamar<VisaoTask>("ver_etapa", { pasta, task_id, etapa }),
+  /** Desfaz (ou refaz) o que a última execução do Desenvolvedor mudou no código. */
+  voltarAtras: (pasta: string, task_id: string, refazer: boolean) => chamar<VisaoTask>("voltar_atras", { pasta, task_id, refazer }),
+  definirPequena: (pasta: string, task_id: string, pequena: boolean) => chamar<VisaoTask>("definir_pequena", { pasta, task_id, pequena }),
   definirProjetosDaTask: (
     pasta: string,
     task_id: string,
@@ -308,6 +315,8 @@ export const api = {
   salvarConstituicao: (pasta: string, texto: string) =>
     chamar<VisaoConstituicao>("salvar_constituicao", { pasta, texto }),
   /** `conteudo`: o arquivo em base64. Mesmo nome = substitui. */
+  /** `artigo` vazio = não é uma regra. */
+  decidirErroRepetido: (pasta: string, tipo: string, artigo: string) => chamar<VisaoConstituicao>("decidir_erro_repetido", { pasta, tipo, artigo }),
   anexarNaConstituicao: (pasta: string, nome: string, conteudo: string) =>
     chamar<VisaoConstituicao>("anexar_na_constituicao", { pasta, nome, conteudo }),
   descreverAnexo: (pasta: string, nome: string, descricao: string) =>

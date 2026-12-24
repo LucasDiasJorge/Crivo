@@ -24,7 +24,7 @@ function aplicar(minimizar: boolean): void {
   botaoLateral.setAttribute("aria-expanded", String(!minimizar));
 }
 
-function alternar(): void {
+export function alternarLateral(): void {
   aplicar(!minimizada());
   try {
     localStorage.setItem(CHAVE, raiz.dataset.lateral ?? "");
@@ -34,7 +34,7 @@ function alternar(): void {
 }
 
 /** É um elemento só: a barra de título o reaproveita a cada redesenho. */
-export const botaoLateral = h("button", { class: "icone-botao botao-lateral", "aria-controls": "lateral", onclick: alternar }, icone("lateral"));
+export const botaoLateral = h("button", { class: "icone-botao botao-lateral", "aria-controls": "lateral", onclick: alternarLateral }, icone("lateral"));
 
 /** Chamado uma vez, no main.ts, antes do primeiro desenho. */
 export function iniciarLateral(): void {
@@ -52,6 +52,6 @@ export function iniciarLateral(): void {
     const alvo = e.target as HTMLElement;
     if (alvo.isContentEditable || alvo.matches("input, textarea, select") || document.querySelector("dialog[open]")) return;
     e.preventDefault();
-    alternar();
+    alternarLateral();
   });
 }

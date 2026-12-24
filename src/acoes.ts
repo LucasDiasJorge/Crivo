@@ -6,14 +6,15 @@
  */
 
 import { api } from "./api.js";
-import { avisar, avisarErro } from "./componentes/avisos.js";
+import { avisarNoSistema } from "./componentes/aviso-do-sistema.js";
+import { avisar, avisarErro, mensagemDoErro } from "./componentes/avisos.js";
 import { confirmar, perguntar, perguntarMais } from "./componentes/dialogo.js";
 import { salvarSpecPendente } from "./componentes/editor.js";
 import { abrirPainel, fecharPainel } from "./componentes/execucao.js";
 import { definir, estado, pastaAtual, type Tela, visaoAtual } from "./estado.js";
 import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, ProjetoAtualizado, RespostaPergunta, ScriptDaTask, TipoPendencia, VisaoTask } from "./tipos.js";
 import type { Etapa } from "./tipos.js";
-import { ETAPAS, indiceEtapa, nomeEtapa } from "./tipos.js";
+import { etapaVizinha, indiceEtapa, nomeEtapa } from "./tipos.js";
 import { esquecerTask } from "./navegacao.js";
 import { t } from "./i18n.js";
 
@@ -82,6 +83,13 @@ export async function novaTask(): Promise<void> {
     titulo: t("Nova task"),
     texto: t("Um título curto. Em seguida você rascunha a spec, e o Entrevistador pergunta o que falta decidir."),
     campo: t("Título"),
+    escolha: {
+      rotulo: t("Tamanho"),
+      opcoes: [
+        { valor: "completa", texto: t("Completa") },
+        { valor: "pequena", texto: t("Pequena, sem plano") },
+      ],
+    },
     marcar: projetos.map((p) => ({ texto: p.papel ? `${p.nome} · ${p.papel}` : p.nome, inicial: true })),
     rotuloMarcar: t("Projetos desta task"),
     confirmar: t("Criar"),
@@ -97,13 +105,28 @@ export async function novaTask(): Promise<void> {
     if (escolhidos.length && escolhidos.length < projetos.length) {
       visao = await api.definirProjetosDaTask(pastaAtual(), visao.task.id, escolhidos.map(({ pasta, papel }) => ({ pasta, papel })));
     }
+    if (resposta.escolha === "pequena") visao = await api.definirPequena(pastaAtual(), visao.task.id, true);
     mostrarTask(visao);
     await recarregarListaDeTasks();
   });
 }
 
+/** Troca o tamanho da task em Especificar: a pequena não tem a etapa Planejar. */
+export async function definirPequena(pequena: boolean): Promise<void> {
+  await tentar(async () => {
+    await salvarSpecPendente();
+    mostrarTask(await api.definirPequena(pastaAtual(), visaoAtual().task.id, pequena));
+  });
+}
+
 export async function abrirTask(id: string): Promise<void> {
   await tentar(async () => mostrarTask(await api.abrirTask(pastaAtual(), id)));
+}
+
+/** Abre uma task de qualquer projeto (o widget e o Ctrl+K). */
+export async function abrirTaskDe(pasta: string, id: string): Promise<void> {
+  if (estado.projeto?.pasta !== pasta) await abrirProjeto(pasta);
+  if (estado.projeto?.pasta === pasta) await abrirTask(id);
 }
 
 /** Exclui uma task da lista, depois de confirmar. */
@@ -143,6 +166,7 @@ function mostrarTask(visao: VisaoTask): void {
       item.etapa = visao.task.etapa;
       item.custo_usd = visao.custo_usd;
       item.perguntas = perguntasAbertas(visao);
+      item.pequena = visao.task.pequena;
     }
   }
   definir({ visao, tela: "task", etapaVista: null });
@@ -165,7 +189,7 @@ export async function verEtapa(etapa: Etapa): Promise<void> {
 
 /** Clique na barra de etapas: as feitas e a atual abrem; a próxima avança (com o gate). */
 export async function clicarEtapa(etapa: Etapa): Promise<void> {
-  if (indiceEtapa(etapa) === indiceEtapa(visaoAtual().task.etapa) + 1) {
+  if (etapaVizinha(visaoAtual().task, 1)?.id === etapa) {
     definir({ etapaVista: null });
     await avancar();
   } else {
@@ -237,11 +261,11 @@ const TITULOS: Record<Acao, string> = {
 /**
  * Roda algo demorado com o painel de progresso aberto e os botões travados.
  * Se falhar, recarrega a task: o Rust grava o que aconteceu (custo, histórico)
- * mesmo quando a execução não entrega. Devolve se deu certo. `aoTerminar` troca o
- * aviso de "Pronto".
+ * mesmo quando a execução não entrega. Devolve se deu certo. `resultado` troca o
+ * aviso de "Pronto". Se você estiver em outra janela, o Windows avisa também.
  */
-async function comPainel(titulo: string, fn: () => Promise<VisaoTask>, aoTerminar?: (v: VisaoTask) => void): Promise<boolean> {
-  const id = visaoAtual().task.id;
+async function comPainel(titulo: string, fn: () => Promise<VisaoTask>, resultado?: (v: VisaoTask) => { texto: string; erro: boolean }): Promise<boolean> {
+  const { id, titulo: task } = visaoAtual().task;
   definir({ executando: titulo });
   abrirPainel(titulo);
   try {
@@ -249,12 +273,14 @@ async function comPainel(titulo: string, fn: () => Promise<VisaoTask>, aoTermina
     definir({ executando: null }, false);
     mostrarTask(visao);
     const perguntas = perguntasAbertas(visao);
-    if (aoTerminar) aoTerminar(visao);
-    else avisar(perguntas ? t("Pronto. {perguntas} pergunta(s) esperando você.", { perguntas }) : t("Pronto."));
+    const r = resultado?.(visao) ?? { texto: perguntas ? t("Pronto. {perguntas} pergunta(s) esperando você.", { perguntas }) : t("Pronto."), erro: false };
+    avisar(r.texto, r.erro ? "erro" : "info");
+    avisarNoSistema(task, `${titulo}. ${r.texto}`);
     return true;
   } catch (erro) {
     definir({ executando: null }, false);
     avisarErro(erro);
+    avisarNoSistema(task, t("{titulo}: falhou. {erro}", { titulo, erro: mensagemDoErro(erro) }));
     await tentar(async () => mostrarTask(await api.abrirTask(pastaAtual(), id)));
     return false;
   } finally {
@@ -286,6 +312,32 @@ export async function rodarVerificacao(): Promise<void> {
   await comPainel(t("Rodando {v}", { v: visao.comando_teste || t("verificação") }), () => api.rodarVerificacao(pastaAtual(), visao.task.id));
 }
 
+/** Desfaz a última execução do Desenvolvedor, depois de confirmar; se ela já foi desfeita, refaz. */
+export async function voltarAtras(): Promise<void> {
+  const { task, voltar_atras: ultima } = visaoAtual();
+  if (!ultima) return;
+  const refazer = ultima.desfeito;
+  if (!refazer) {
+    const nomes = ultima.arquivos.join(", ") + (ultima.total > ultima.arquivos.length ? "…" : "");
+    const ok = await confirmar(
+      t("Desfazer a última execução?"),
+      t("{n} arquivo(s) voltam ao que eram antes dela ({nomes}), inclusive o que você tiver mudado neles enquanto ela rodava. Dá para refazer depois.", { n: ultima.total, nomes }),
+      t("Desfazer"),
+    );
+    if (!ok) return;
+  }
+  definir({ executando: refazer ? t("Refazendo") : t("Desfazendo") });
+  try {
+    const visao = await api.voltarAtras(pastaAtual(), task.id, refazer);
+    definir({ executando: null }, false);
+    mostrarTask(visao);
+    avisar(refazer ? t("Execução refeita.") : t("Execução desfeita."));
+  } catch (erro) {
+    definir({ executando: null });
+    avisarErro(erro);
+  }
+}
+
 /** Roda de novo os scripts do último QA: sem IA e sem custo. */
 export async function rodarScriptsQa(): Promise<void> {
   const visao = visaoAtual();
@@ -300,8 +352,10 @@ export async function atualizarComAPrincipal(repositorios: string[]): Promise<Pr
   abrirPainel(titulo);
   try {
     feitos = await api.atualizarComAPrincipal(pastaAtual(), repositorios);
+    avisarNoSistema(estado.projeto?.nome ?? "Crivo", t("{nome}: pronto.", { nome: titulo }));
   } catch (erro) {
     avisarErro(erro);
+    avisarNoSistema(estado.projeto?.nome ?? "Crivo", t("{titulo}: falhou. {erro}", { titulo, erro: mensagemDoErro(erro) }));
   } finally {
     definir({ executando: null });
     fecharPainel();
@@ -330,9 +384,9 @@ export async function rodarScript(s: ScriptDaTask, valores: Record<string, strin
   }
   await comPainel(simular ? t("Simulando {arquivo}", { arquivo: s.arquivo }) : t("Rodando {arquivo}", { arquivo: s.arquivo }), () => api.rodarScript(pastaAtual(), id, s.nome, valores, simular), (v) => {
     const u = v.task.scripts.find((x) => x.nome === s.nome)?.ultima;
-    if (u?.parada) avisar(t("Script parado no meio."), "erro");
-    else if (u?.ok) avisar(simular ? t("Simulado: nada mudou.") : t("O script rodou."));
-    else avisar(t("O script falhou: veja a saída."), "erro");
+    if (u?.parada) return { texto: t("Script parado no meio."), erro: true };
+    if (u?.ok) return { texto: simular ? t("Simulado: nada mudou.") : t("O script rodou."), erro: false };
+    return { texto: t("O script falhou: veja a saída."), erro: true };
   });
 }
 
@@ -517,12 +571,12 @@ export async function copiarEvidencias(): Promise<void> {
 
 /** Texto do botão "Avançar para …". */
 export function rotuloAvancar(visao: VisaoTask): string {
-  const proxima = ETAPAS[indiceEtapa(visao.task.etapa) + 1];
+  const proxima = etapaVizinha(visao.task, 1);
   return proxima ? t("Avançar para {nome}", { nome: proxima.nome }) : "";
 }
 
 /** Texto do botão "Voltar para …". */
 export function rotuloVoltar(visao: VisaoTask): string {
-  const anterior = ETAPAS[indiceEtapa(visao.task.etapa) - 1];
+  const anterior = etapaVizinha(visao.task, -1);
   return anterior ? t("Voltar para {nome}", { nome: anterior.nome }) : "";
 }

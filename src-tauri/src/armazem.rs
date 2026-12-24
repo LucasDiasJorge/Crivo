@@ -212,15 +212,20 @@ pub fn gravar_spec(projeto: &Path, id: &str, texto: &str) -> Resultado<()> {
 
 /// Todas as tasks do projeto, da mais nova para a mais antiga.
 pub fn listar_tasks(projeto: &Path) -> Vec<Task> {
+    listar_so(projeto)
+}
+
+/// Como `listar_tasks`, mas só com os campos que `T` tem: numa lista longa, o resto
+/// (histórico, evidências) nem vira objeto.
+pub fn listar_so<T: serde::de::DeserializeOwned>(projeto: &Path) -> Vec<T> {
     let Ok(entradas) = fs::read_dir(pasta_tasks(projeto)) else { return Vec::new() };
-    let mut tasks: Vec<Task> = entradas
+    let mut ids: Vec<String> = entradas
         .filter_map(|e| e.ok())
         .filter_map(|e| e.file_name().to_str().map(str::to_string))
         .filter(|nome| validar_id(nome).is_ok())
-        .filter_map(|id| ler_task(projeto, &id).ok())
         .collect();
-    tasks.sort_by(|a, b| b.id.cmp(&a.id));
-    tasks
+    ids.sort_by(|a, b| b.cmp(a));
+    ids.into_iter().filter_map(|id| serde_json::from_str(&ler_ou_vazio(&pasta_tasks(projeto).join(id).join("estado.json"))).ok()).collect()
 }
 
 /// Próximo número livre: maior `NNN` existente + 1.

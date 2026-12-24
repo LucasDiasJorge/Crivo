@@ -177,7 +177,7 @@ export function telaTask(): HTMLElement {
     "div",
     { class: "coluna" },
     // Os mesmos componentes do PC: barra de etapas, faixa de pendências e gate.
-    barraEtapas(v.task.etapa),
+    barraEtapas(v.task),
     h("p", { class: "pequeno-texto" }, `${v.task.id} · ${custo(v.custo_usd)}${v.task.origem ? ` · ${v.task.origem.chave}` : ""}`),
     faixaPendencias(v, acoesPendencias, estado.acompanhando),
     cartaoPerguntas(v, { responder: (r, continuar) => void responderPerguntas(r, continuar), nomeDoAgente: (papel) => NOME_DO_AGENTE[papel] ?? papel }, estado.acompanhando),

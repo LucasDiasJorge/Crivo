@@ -1,13 +1,16 @@
 /**
- * As branches principais: a etiqueta no alto da barra lateral, com a cor do pior
- * repositório, e o painel que ela abre, para atualizar um ou todos.
+ * As branches principais: o traço no meio da barra de título, com a cor do pior
+ * repositório, e o painel que ele abre, para atualizar um ou todos.
  *
  * Os repositórios são a pasta aberta e os que estão dentro dela ou, num workspace,
  * os de cada projeto. As regras (nunca envia, desfaz o merge com conflito, não toca
  * em mudanças sem commit) estão no Rust: sincronizar.rs.
  *
- * A etiqueta é um elemento só, que a lateral reaproveita: quando a resposta chega,
- * só ela muda. Redesenhar a tela apagaria o que está digitado e ainda não foi salvo.
+ * O traço é discreto de propósito: em repouso, só a cor e quantos precisam de você.
+ * O texto aparece com o mouse em cima ou com o foco do teclado.
+ *
+ * É um elemento só, que a barra de título reaproveita: quando a resposta chega,
+ * só ele muda. Redesenhar a tela apagaria o que está digitado e ainda não foi salvo.
  */
 
 import { atualizarComAPrincipal } from "../acoes.js";
@@ -22,7 +25,7 @@ const INTERVALO = 10 * 60 * 1000;
 /** Ao voltar para o app, relê o que há no disco (um commit seu no editor), sem ir ao remoto. */
 const RELER = 30 * 1000;
 
-export const etiquetaPrincipais = h("button", { class: "etiqueta-principais", hidden: true, onclick: () => abrirPrincipais() });
+export const tracoPrincipais = h("button", { class: "traco-principais", hidden: true, onclick: () => abrirPrincipais() });
 
 /** De que pasta é o que está na tela. */
 let pasta = "";
@@ -69,24 +72,24 @@ async function conferir(buscar: boolean): Promise<void> {
 
 const daCor = (cor: CorDoRepositorio) => repositorios.filter((r) => r.cor === cor);
 
-/** A cor e o texto da etiqueta: manda o que mais precisa de você. */
-function resumo(): [CorDoRepositorio, string] {
+/** A cor do traço, o texto e quantos são: manda o que mais precisa de você. */
+function resumo(): [CorDoRepositorio, string, number] {
   const [vermelhos, amarelos, verdes] = [daCor("vermelho").length, daCor("amarelo").length, daCor("verde").length];
-  if (vermelhos) return ["vermelho", t("{n} com problema", { n: vermelhos })];
-  if (amarelos) return ["amarelo", repositorios.length === 1 ? t("Atrás da principal") : t("{n} para atualizar", { n: amarelos })];
-  if (verdes) return ["verde", t("Principal em dia")];
-  return ["cinza", t("Sem remoto")];
+  if (vermelhos) return ["vermelho", t("{n} com problema", { n: vermelhos }), vermelhos];
+  if (amarelos) return ["amarelo", repositorios.length === 1 ? t("Atrás da principal") : t("{n} para atualizar", { n: amarelos }), amarelos];
+  if (verdes) return ["verde", t("Principal em dia"), 0];
+  return ["cinza", t("Sem remoto"), 0];
 }
 
 function desenhar(): void {
   // Uma pasta só, fora do Git: não há branch de que falar.
-  etiquetaPrincipais.hidden = !repositorios.some((r) => r.branch || r.cor !== "cinza");
-  const [cor, texto] = resumo();
-  etiquetaPrincipais.className = `etiqueta-principais ${cor}`;
-  // Com a barra lateral minimizada só o ponto aparece: o texto vem também na dica.
-  etiquetaPrincipais.title = `${texto}\n${t("As branches principais dos repositórios. Clique para ver e atualizar.")}`;
-  etiquetaPrincipais.setAttribute("aria-busy", String(conferindo));
-  trocar(etiquetaPrincipais, h("span", { class: "ponto" }), texto);
+  tracoPrincipais.hidden = !repositorios.some((r) => r.branch || r.cor !== "cinza");
+  const [cor, texto, quantos] = resumo();
+  tracoPrincipais.className = `traco-principais ${cor}`;
+  tracoPrincipais.title = t("As branches principais dos repositórios. Clique para ver e atualizar.");
+  tracoPrincipais.setAttribute("aria-label", texto);
+  tracoPrincipais.setAttribute("aria-busy", String(conferindo));
+  trocar(tracoPrincipais, h("span", { class: "traco" }), quantos ? h("span", { class: "quantos" }, quantos) : null, h("span", { class: "texto" }, texto));
   if (painel.isConnected && porId<HTMLDialogElement>("dialogo").open) desenharPainel();
 }
 

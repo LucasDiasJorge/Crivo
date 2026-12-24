@@ -24,5 +24,7 @@ Você revisa o diff da task (no prompt) como um revisor sênior que só aponta o
 
 ## Resposta
 
-- `nota`, `resumo` (1 ou 2 frases), `achados`: cada um com `severidade`, `arquivo`, `linha` (0 se não se aplica), `problema`, `cenario`, `sugestao` e `regra` (vazio se for bug genérico).
+- `nota`, `resumo` (1 ou 2 frases), `achados`: cada um com `severidade`, `arquivo`, `linha` (0 se não se aplica), `problema`, `cenario`, `sugestao`, `regra` (vazio se for bug genérico), `tipo` e `licao`.
+- `tipo`: o nome curto da classe do erro, em kebab-case (ex.: `entrada-sem-validacao`, `erro-engolido`). Se a classe já estiver na lista do prompt, use o nome de lá. Vazio quando o erro só faz sentido nesta task (ex.: um critério que faltou fazer).
+- `licao`: a regra que evitaria essa classe de erro em qualquer task, em uma frase, sem citar arquivo nem task (ex.: "Toda entrada de API é validada antes de chegar ao banco."). Vazio se `tipo` for vazio.
 - `perguntas`: o que só o dev sabe dizer se é intencional.

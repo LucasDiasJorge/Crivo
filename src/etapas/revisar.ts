@@ -6,9 +6,10 @@
  * Depois de corrigir, uma nova rodada confirma.
  */
 
-import { abrirArquivo, adiarChecagem, decidirAchado, executarAcao, orientar } from "../acoes.js";
+import { abrirArquivo, abrirTask, adiarChecagem, decidirAchado, executarAcao, orientar } from "../acoes.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
+import { cartaoErroRepetido } from "../componentes/erros-repetidos.js";
 import { cartaoGate } from "../componentes/gate.js";
 import { dataCurta, h } from "../dom.js";
 import { estado } from "../estado.js";
@@ -40,6 +41,7 @@ export function desenharRevisar(v: VisaoTask): HTMLElement {
         principal: !ultima || aceitos === 0,
       }),
       ultima ? cartaoRevisao(ultima, aceitos) : null,
+      (v.erros_repetidos ?? []).map((e) => cartaoErroRepetido(e, { depois: () => abrirTask(v.task.id) })),
       anteriores.length
         ? h(
             "details",

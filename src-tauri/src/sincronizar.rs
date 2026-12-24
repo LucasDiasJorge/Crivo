@@ -64,7 +64,7 @@ pub struct ProjetoAtualizado {
     pub arquivos: Vec<String>,
 }
 
-/// A cor da etiqueta na Visão geral.
+/// A cor do repositório no traço da barra de título e no painel.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Cor {
@@ -131,7 +131,7 @@ fn repositorios(aberta: &Path) -> Vec<Achado> {
 }
 
 /// Procura `.git` nas subpastas, nível por nível, sem seguir atalhos.
-fn repositorios_dentro(raiz: &Path) -> Vec<PathBuf> {
+pub(crate) fn repositorios_dentro(raiz: &Path) -> Vec<PathBuf> {
     let mut achados = Vec::new();
     let mut nivel = vec![raiz.to_path_buf()];
     let mut vistas = 0;

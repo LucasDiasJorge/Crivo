@@ -22,8 +22,8 @@ Na [última release](https://github.com/LucasDiasJorge/crivo/releases/latest):
 
 | Arquivo | Para | Observação |
 |---|---|---|
-| `Crivo_1.3.0_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
-| `Crivo_1.3.0_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
+| `Crivo_1.4.0_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
+| `Crivo_1.4.0_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
 
 No Windows, o Crivo **avisa quando sai uma versão nova**, no pé da barra lateral. **Atualizar** baixa o instalador da release, confere o hash com o `SHA256SUMS.txt`, fecha o app e abre a instalação; **Ver o que mudou** abre a página da release. Ele confere ao abrir e a cada hora, consultando a API pública do GitHub; clicar no **número da versão**, no mesmo pé, à direita, confere na hora e mostra o erro, se houver. O aviso vale para quem instalou uma versão que já o tem, e o app do Android não o mostra.
 
@@ -87,6 +87,8 @@ Especificar ──▶ Planejar ──▶ Implementar ──▶ Revisar ──▶
 | **QA** | QA | Todo critério testado · todos passaram · toda linha com evidência · QA mais novo que o código |
 | **Concluída** | Você | — O commit e o PR são seus. Aqui, e só aqui, a memória do projeto pode crescer |
 
+**Task pequena.** Para um ajuste de poucas linhas (um texto, uma cor, uma validação), escolha **Pequena** ao criar a task, ou marque **Task pequena** em Especificar (vale também para as que vêm da Entrada). A spec fica só com o objetivo e um critério de aceite, sem Entrevistador, e a task vai de Especificar direto para Implementar. O Desenvolvedor recebe a ordem de fazer a menor mudança possível. A revisão e o QA continuam iguais. Com mais de três critérios, o gate avisa que talvez ela precise de um plano; basta desmarcar.
+
 Em qualquer etapa, uma [pergunta de agente](#perguntas-sobre-o-escopo) sem resposta também trava o gate.
 
 Pular um gate é possível, com **justificativa escrita**, que fica no histórico da task.
@@ -98,6 +100,11 @@ Pular um gate é possível, com **justificativa escrita**, que fica no históric
 **Excluir uma task.** Na Visão geral, passe o mouse na task: a lixeira ao lado dela apaga, depois de confirmar e sem volta, a pasta da task (spec, histórico, evidências, scripts, dados) e as variáveis de ambiente só dela. O código, as decisões e os aprendizados já gravados ficam. Se ela nasceu de um item do Jira ou do GitHub, ele volta a ficar livre na Entrada. Com uma execução em andamento, é preciso esperar.
 
 **Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores); no QA, [os scripts](#os-scripts-do-qa) bastam.
+
+**Voltar atrás.** Em Implementar, Revisar e QA, a linha **Última execução** diz quantos arquivos o Desenvolvedor mudou da última vez, e **Desfazer…** devolve todos ao que eram antes, inclusive o que você tinha sem commit. O relato volta junto, e o gate pede para conferir de novo. **Refazer** traz a execução de volta.
+- **Se você editou um desses arquivos depois, nada é mudado**, e o app diz quais são. O mesmo vale se o projeto está em outra branch. O que você mudou em outros arquivos fica.
+- **Seu Git não é tocado**: nem índice, nem branches, nem histórico. O antes e o depois ficam em `.memoria/tasks/<id>/voltar/`, só da última execução, e são apagados quando a task chega à Concluída.
+- **Não volta** o que o Git ignora (`node_modules`, `.env`…), o que está em submódulos e projetos sem Git. Com mais de 300 MB de arquivos novos ou mudados fora de commit, o app avisa no progresso que aquela execução não vai poder ser desfeita.
 
 ## Perguntas sobre o escopo
 
@@ -291,7 +298,7 @@ O workspace se abre como um projeto e tem tudo o que um projeto tem: tasks, deci
 
 ## Atualizar com a branch principal
 
-No alto da **barra lateral**, logo abaixo do projeto, uma etiqueta resume como estão os repositórios em relação à branch principal do remoto. Vale a cor do que mais precisa de você:
+No meio da **barra de título**, um traço discreto resume como estão os repositórios em relação à branch principal do remoto. Ao lado dele, só o número dos que precisam de você; o texto aparece ao passar o mouse. Vale a cor do que mais precisa de você:
 
 - **verde**: todos têm tudo o que há na principal;
 - **amarelo**: há commits da principal para trazer;
@@ -300,7 +307,7 @@ No alto da **barra lateral**, logo abaixo do projeto, uma etiqueta resume como e
 
 Os repositórios são a pasta aberta **e os que estão dentro dela** (até 4 níveis; ficam de fora submódulos, pastas ocultas e as de dependências e build, como `node_modules`). Num workspace, os de cada projeto dele.
 
-O clique na etiqueta abre a lista: cada repositório com a sua cor, a branch, quantos commits faltam e o botão **Atualizar**, além do **Atualizar todos**. O app confere ao abrir o projeto e a cada 10 minutos, só com `git fetch`, que não toca nas suas branches nem nos seus arquivos.
+O clique no traço abre a lista: cada repositório com a sua cor, a branch, quantos commits faltam e o botão **Atualizar**, além do **Atualizar todos**. O app confere ao abrir o projeto e a cada 10 minutos, só com `git fetch`, que não toca nas suas branches nem nos seus arquivos.
 
 Em cada repositório que você manda atualizar, o app:
 
@@ -316,7 +323,7 @@ No fim, a mesma lista diz o que aconteceu em cada um: atualizado (e quantos comm
 - O diff que o Revisor recebe continua só com o que é da task, mesmo com a `main` do PC atrasada.
 - Se há task em andamento, rode a verificação de novo: o app não refaz a revisão nem o QA por causa do que veio da principal.
 
-O código está em `src-tauri/src/sincronizar.rs`, o único lugar que escreve no Git.
+O código está em `src-tauri/src/sincronizar.rs`, o único lugar que escreve no seu Git.
 
 ## A Constituição
 
@@ -327,6 +334,8 @@ As regras que todo agente cumpre, em toda task (**Ajustes do projeto** › **Con
 - **Anexos**: arquivos que explicam os artigos (o padrão de API do time, um guia de estilo, um contrato em PDF, um diagrama). Aceita texto, PDF e imagem, até 10 MB cada e 20 por projeto; um Word ou Excel, exporte antes para PDF ou CSV, porque os agentes não leem esses formatos. O app guarda uma cópia em `.memoria/anexos/`, e em cada anexo você diz **quando consultar** ("ao criar ou mudar um endpoint"). Um artigo pode citar o anexo pelo nome.
 
 **O conteúdo dos anexos não vai no prompt**, só a lista com o caminho e quando consultar: o agente abre o que tiver a ver com a task. Assim um PDF grande não gasta tokens em toda execução. O que precisa valer sempre deve ser um artigo.
+
+**Erro repetido vira regra.** O Revisor dá a cada achado o nome da classe do erro (`entrada-sem-validacao`) e a regra que o evitaria. Quando a mesma classe aparece em **três tasks**, o app sugere um artigo, na etapa Revisar e no alto da tela Constituição, com os casos. Você ajusta o texto e clica em **Virar artigo da Constituição**, ou em **Não é uma regra**; nos dois casos ela não é sugerida de novo. A contagem é do app e não gasta IA. Não contam os achados que você descartou nem as revisões feitas antes desta versão, que não têm o nome da classe.
 
 Cada regra é garantida em camadas, e não só pedida:
 
@@ -374,6 +383,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
     projeto.json             comando de teste, branch base, nota mínima, modelos
     decisoes.md              decisões do projeto, com o porquê
     constituicao.md          artigos do projeto e arquivos protegidos
+    erros-repetidos.json     as classes de erro que você já decidiu (viraram artigo ou não são regra)
     anexos/                  anexos da Constituição (anexos.json: quando consultar cada um)
     ambiente/                variáveis de teste (fora do Git: .gitignore com *)
     dados/                   dados de teste sem segredo
@@ -383,6 +393,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
       estado.json            etapa, QA, revisões, custo, histórico (do app)
       testes/                os scripts do QA, um por critério
       scripts/               os scripts que você pediu no fim da task
+      voltar/                o código antes e depois da última execução (para desfazer)
 ```
 
 - **A `.memoria/` nunca vai para o Git.** O app grava um `.memoria/.gitignore` com `*` ao preparar o projeto, ao abri-lo e em toda gravação lá dentro, sem mexer no `.gitignore` do projeto. Se a pasta já tinha arquivos commitados (de antes dessa regra), a Visão geral avisa e mostra o comando que os tira do Git sem apagar do disco (`git rm -r --cached .memoria`); o app não roda nada no Git, só lê. O `CLAUDE.md` fica na raiz e é versionado normalmente.
@@ -392,7 +403,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
 
 ## O histórico completo
 
-Na etapa **Concluída**, o histórico da task ocupa a largura toda: etapas, execuções de IA (custo, tokens, duração), rodadas de revisão e QA, pendências e intervenções, agrupados por dia. Filtros por tipo (com a contagem), ordem dos mais novos ou dos mais antigos e **Tela cheia**. O widget **Histórico geral** mostra o mesmo, de todas as tasks do projeto.
+Na etapa **Concluída**, o histórico da task é um cartão que começa fechado: etapas, execuções de IA, uma a uma (custo, tokens, duração), rodadas de revisão e QA, pendências e intervenções, agrupados por dia. Filtros por tipo (com a contagem), ordem dos mais novos ou dos mais antigos e **Tela cheia**.
 
 ## Editar a spec (sem ver a sintaxe)
 
@@ -450,17 +461,19 @@ npm run mobile:android
 
 O APK sai em `mobile/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk` (de depuração: instale permitindo "fontes desconhecidas"). Para testar a tela do celular no PC, sem Android: `npm run build:mobile`, sirva `mobile/ui/` num servidor local e abra no navegador (ele conversa com o PC por `fetch`).
 
-## Widgets no PC
+## Widget no PC
 
-No pé da barra lateral, **Widgets** abre três janelinhas que ficam na área de trabalho, com o projeto aberto no Crivo:
+O ícone de **Widget**, no pé da barra lateral, mostra ou esconde uma janelinha na área de trabalho com o projeto aberto no Crivo:
 
-| Widget | Mostra |
-|---|---|
-| **Progresso** | As tasks em andamento: etapa, gate e o que está rodando agora (com a última linha do progresso) |
-| **Etapas** | A barra de etapas da task aberta, com **Avançar** (quando o gate passou) e **Abrir no Crivo** |
-| **Histórico geral** | O que aconteceu em todas as tasks do projeto, dos mais novos |
+- a **task atual**: a aberta no Crivo, ou outra que você escolher ali;
+- a **etapa** e o gate dela, com **Avançar** (se o gate não passou, ele pede o motivo) e **Abrir no Crivo**;
+- o que está **rodando agora**, com a última linha do progresso.
 
-Cada um tem uma chave de ligar. Arraste pelo topo; os ligados podem ficar **na frente** das outras janelas. O app lembra quais estavam abertos e onde, e os reabre na próxima vez. Fechar o Crivo fecha os widgets.
+Arraste pelo topo; o alfinete deixa a janelinha **na frente** das outras. O app lembra onde ela estava e a reabre na próxima vez. Fechar o Crivo fecha o widget.
+
+## Avisos do Windows
+
+Quando um agente termina, falha ou faz uma pergunta e o Crivo **não está na frente**, o Windows avisa, com o nome da task. Clicar no aviso traz o Crivo de volta. Com a janela na frente, nada aparece além do aviso da própria tela. Para desligar, use **Configurações › Sistema › Notificações**, do Windows.
 
 ## Controlar outro PC
 
@@ -468,7 +481,7 @@ Um Crivo pode ser o controle remoto de outro, na mesma rede, do mesmo jeito que 
 
 ## Guia do Crivo (onboard)
 
-Na primeira vez que o app abre, um guia em passos apresenta o Crivo e tudo o que ele faz: o fluxo da task, as intervenções, a equipe, os ajustes do projeto, os workspaces, a memória, o celular e os widgets, e a aparência. O primeiro passo já deixa trocar o idioma. **Pular o guia** (ou `Esc`) fecha; depois, ele fica no **ícone de interrogação**, no pé da barra lateral.
+Na primeira vez que o app abre, um guia em passos apresenta o Crivo e tudo o que ele faz: o fluxo da task, as intervenções, a equipe, os ajustes do projeto, os workspaces, a memória, o celular e o widget, e a aparência. O primeiro passo já deixa trocar o idioma. **Pular o guia** (ou `Esc`) fecha; depois, ele fica no **ícone de interrogação**, no pé da barra lateral.
 
 **Toda funcionalidade nova entra no guia, na mesma entrega**: um item em `PASSOS` (`src/componentes/onboard.ts`). A regra também está no [`CLAUDE.md`](CLAUDE.md), para os agentes de IA.
 
@@ -481,7 +494,9 @@ A **barra lateral** mostra só o essencial:
 - **Visão geral**;
 - **Ajustes do projeto**, com as abas Equipe, Constituição, Ambiente e dados, Jira e GitHub, e Harness e regras;
 - as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
-- no pé, que fica à vista mesmo com muitas tasks: o aviso de versão nova, Biblioteca de conceitos, Celular, Widgets, Aparência, o Guia do Crivo e o número da versão. Sem projeto aberto, cada um aparece com o nome; com projeto, só o ícone.
+- no pé, que fica à vista mesmo com muitas tasks: o aviso de versão nova, Biblioteca de conceitos, Celular, Widget, Aparência, o Guia do Crivo e o número da versão. Sem projeto aberto, cada um aparece com o nome; com projeto, só o ícone.
+
+**Ctrl+K** (ou a lupa, no alto à direita) leva a qualquer lugar: escreva um pedaço do nome de uma task, de um projeto, de um workspace ou de uma ação, escolha com as setas e abra com Enter. Acentos, maiúsculas e a ordem das palavras não importam. Vazio, mostra as tasks em andamento de todos os projetos.
 
 A barra lateral também se **minimiza** (o botão ao lado de Crivo, no topo, ou `Ctrl+B`): vira uma coluna de ícones, com o nome de cada um na dica e o número de cada task. A escolha fica guardada.
 
@@ -500,7 +515,7 @@ Como funciona: o Rust guarda a escolha em `aparencia.json` (pasta de dados do ap
 
 ### Idioma
 
-Português, **English**, **Español** e **Deutsch**, no mesmo diálogo de Aparência. O idioma vale para a tela, os widgets e o celular, e também para as **respostas dos agentes** (uma linha no prompt pede que respondam nele). Datas, números e custos seguem o formato do idioma.
+Português, **English**, **Español** e **Deutsch**, no mesmo diálogo de Aparência. O idioma vale para a tela, o widget e o celular, e também para as **respostas dos agentes** (uma linha no prompt pede que respondam nele). Datas, números e custos seguem o formato do idioma.
 
 Como funciona:
 - O texto do código continua em português. Na tela, cada frase passa por `t("…")` (`src/i18n.ts`), que procura a tradução em `ui/i18n/<idioma>.json`. A chave é a própria frase em português, e `{nome}` marca o que muda.
@@ -525,12 +540,12 @@ Medido no teste de ponta a ponta: o Especificador (haiku) reescreveu uma spec po
 O Crivo fica aberto o dia todo: parado, não pode custar nada.
 
 - **O Git, uma vez por operação.** Abrir uma task faz a mesma pergunta ao Git para o gate, o diff e a tela; `git::sem_repetir` roda um processo só por pergunta. A memória vale só naquela operação, então nada aparece velho.
-- **Os widgets dividem a leitura.** Mudou algo no Crivo, eles se atualizam na hora; por fora (você editando o código), a cada 30 s. Um lê e os outros aproveitam (`painel::resumo_dividido`), e um widget escondido não lê nada.
+- **O widget só lê quando precisa.** Mudou algo no Crivo, ele se atualiza na hora; por fora (você editando o código), a cada 30 s; escondido, não lê nada. Se os do celular perguntam junto, a leitura é uma só (`painel::resumo_dividido`).
 - **Ninguém acorda à toa.** A thread da Entrada dorme até a hora da próxima busca.
 - **Animação só quando diz algo.** Uma animação sem fim redesenha a janela o tempo todo, e com `backdrop-filter` por perto isso pesa: o desfoque fica só onde o fundo é translúcido (tema Vidro) e não há nada girando.
 - **Minimizado, devolve memória.** O app pede ao WebView2 o nível baixo de memória (`descanso.rs`) e volta ao normal ao restaurar. As execuções continuam.
 
-Medido no Chromium, sem placa de vídeo, em % de um núcleo: com um agente rodando, de 57% para 6%; com a Entrada na tela, de 5,5% para 0%. Processos do Git: ao abrir uma task, de 23 para 9; a cada atualização dos widgets com 6 tasks, de 90 para 8.
+Medido no Chromium, sem placa de vídeo, em % de um núcleo: com um agente rodando, de 57% para 6%; com a Entrada na tela, de 5,5% para 0%. Processos do Git: ao abrir uma task, de 23 para 9; a cada atualização do widget com 6 tasks, de 90 para 8.
 
 ## Rodar
 
@@ -566,7 +581,7 @@ src/            TypeScript da tela (compilado para ui/js/ pelo tsc)
   dom.ts          h() para montar HTML e formatadores (datas e números no formato do idioma)
   i18n.ts         t() e traduzir(): a tela em inglês, espanhol e alemão
   navegacao.ts    o histórico de navegação (‹ › da barra de título)
-  widget.ts       a página dos widgets do PC (ui/widget.html)
+  widget.ts       a página do widget do PC (ui/widget.html)
   tema-inicial.ts aplica o tema e carrega o idioma antes da primeira pintura (script comum, não módulo)
   telas/          início, projeto, equipe, task, barra lateral
   etapas/         um painel por etapa da task
@@ -588,7 +603,7 @@ src-tauri/      backend em Rust
                   constituicao.rs + anexos.rs,
                   rodando.rs (o projeto no ar para o QA), sincronizar.rs (atualizar com a branch principal), scripts.rs (o motor dos scripts) + scripts_qa.rs (os testes do QA) + scripts_da_task.rs (os que você pede),
                   aparelhos.rs (manter conectado),
-                  widgets.rs + painel.rs (widgets), outro_pc.rs, i18n.rs,
+                  widget.rs + painel.rs (o widget), aviso_do_sistema.rs, outro_pc.rs, i18n.rs,
                   rede.rs (HTTPS com os certificados do sistema), usuario.rs (o nome na saudação), atualizacao.rs (avisa e instala a versão nova)
   icons/          icone.svg (a fonte de todos os ícones: `npx tauri icon`)
   skills/         o prompt de cada agente (+ regras comuns)
@@ -617,7 +632,8 @@ docs/analise.html  o mapa do projeto
 - **Novo comando pelo celular:** um braço em `remoto::despachar` (lista fechada) e a função em `mobile/src/api.ts`.
 - **Nova frase na tela:** em português, dentro de `t("…")`; depois `npm run i18n` e a tradução em `ui/i18n/en.json`, `es.json` e `de.json`.
 - **Novo idioma:** uma variante em `Idioma` (`src-tauri/src/i18n.rs`, com o dicionário no `include_str!`), em `IdiomaApp` (`src/tema-inicial.ts`) e em `IDIOMAS` (`src/componentes/aparencia.ts`), e o arquivo `ui/i18n/<código>.json`.
-- **Novo widget do PC:** variante em `TipoWidget` (`widgets.rs`), o desenho em `src/widget.ts` e o item em `src/componentes/widgets.ts`.
+- **Mais uma informação no widget do PC:** o dado em `painel.rs` (`ResumoPainel`) e o desenho em `src/widget.ts`.
+- **Mais uma ação no Ctrl+K:** uma linha em `acoes()` (`src/componentes/paleta.ts`).
 - **Trocar o ícone:** edite `src-tauri/icons/icone.svg` e rode `npx tauri icon src-tauri/icons/icone.svg -o src-tauri/icons`; no celular, `mobile/src-tauri/icons/icones.json` (o Android recorta o ícone: a frente vai menor, sobre fundo preto).
 - **Nova fonte de tasks (ex.: GitLab, Azure Boards):** uma função `buscar_<fonte>` em `integracoes.rs` que devolve `Vec<ItemExterno>`, uma variante em `OrigemExterna` (`modelo.rs`), os campos em `FontesDoProjeto` e a chamada em `entrada::buscar`.
 - **Nova análise do projeto:** variante em `Analise` (`analises.rs`), um `Perfil` em `EQUIPE` com skill e schema, e o que fazer com a resposta em `analises::executar`.

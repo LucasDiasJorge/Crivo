@@ -70,6 +70,12 @@ pub fn projetos_recentes(app: AppHandle) -> Resultado<Vec<String>> {
     Ok(armazem::ler_recentes(&dir_app(&app)?))
 }
 
+/// Os projetos, workspaces e tasks que o app conhece (o Ctrl+K procura aqui).
+#[tauri::command(async)]
+pub fn indice_da_busca(app: AppHandle) -> Resultado<projeto::Indice> {
+    Ok(projeto::indice(&dir_app(&app)?))
+}
+
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn abrir_projeto(app: AppHandle, pasta: String) -> Resultado<ResumoProjeto> {
     let p = armazem::validar_projeto(&pasta)?;
@@ -193,6 +199,11 @@ pub fn abrir_arquivo(app: AppHandle, pasta: String, relativo: String) -> Resulta
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn criar_task(pasta: String, titulo: String) -> Resultado<VisaoTask> {
     fluxo::criar_task(&armazem::validar_projeto(&pasta)?, &titulo)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn definir_pequena(pasta: String, task_id: String, pequena: bool) -> Resultado<VisaoTask> {
+    fluxo::definir_pequena(&armazem::validar_projeto(&pasta)?, &task_id, pequena)
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
@@ -356,6 +367,22 @@ pub fn scripts_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, origem
     resultado
 }
 
+/// Desfaz (ou refaz) a última execução do Desenvolvedor.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn voltar_atras(app: AppHandle, pasta: String, task_id: String, refazer: bool) -> Resultado<VisaoTask> {
+    let projeto = armazem::validar_projeto(&pasta)?;
+    tauri::async_runtime::spawn_blocking(move || desfazer_bloqueando(&app, &projeto, &task_id, refazer))
+        .await
+        .map_err(|e| regra!("Não consegui desfazer: {e}"))?
+}
+
+/// Ocupa a vaga dos agentes: ninguém mexe no código enquanto ele volta.
+pub fn desfazer_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, refazer: bool) -> Resultado<VisaoTask> {
+    let processos = app.state::<ProcessoAtual>();
+    let _reserva = processos.reservar("desfazer")?;
+    fluxo::desfazer_execucao(projeto, task_id, refazer)
+}
+
 /// Roda (ou simula) um script que você pediu no fim da task.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn rodar_script(app: AppHandle, pasta: String, task_id: String, nome: String, valores: BTreeMap<String, String>, simular: bool) -> Resultado<VisaoTask> {
@@ -515,6 +542,11 @@ pub fn salvar_constituicao(pasta: String, texto: String) -> Resultado<fluxo::Vis
 }
 
 /// `conteudo`: o arquivo em base64, lido pela tela.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn decidir_erro_repetido(pasta: String, tipo: String, artigo: String) -> Resultado<fluxo::VisaoConstituicao> {
+    fluxo::decidir_erro_repetido(&armazem::validar_projeto(&pasta)?, &tipo, &artigo)
+}
+
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn anexar_na_constituicao(pasta: String, nome: String, conteudo: String) -> Resultado<fluxo::VisaoConstituicao> {
     fluxo::anexar_na_constituicao(&armazem::validar_projeto(&pasta)?, &nome, &conteudo)
@@ -699,7 +731,7 @@ pub fn definir_aparencia(app: AppHandle, aparencia: Aparencia) -> Resultado<Apar
     if let Some(janela) = app.get_webview_window("main") {
         aparencia::aplicar(&janela, &aparencia)?;
     }
-    // Os widgets (outras janelas) trocam de tema junto.
+    // O widget (outra janela) troca de tema junto.
     let _ = app.emit(EVENTO_APARENCIA, &aparencia);
     Ok(aparencia)
 }
@@ -742,42 +774,42 @@ pub fn outro_pc_progresso(outro: State<'_, crate::outro_pc::OutroPc>, desde: usi
 /// Evento para todas as janelas quando este Crivo conecta ou desconecta de outro PC.
 pub const EVENTO_OUTRO_PC: &str = "outro-pc";
 
-/// Evento para as outras janelas (widgets) quando a aparência muda.
+/// Evento para a outra janela (o widget) quando a aparência muda.
 pub const EVENTO_APARENCIA: &str = "aparencia";
 
-// --- Widgets do desktop (widgets.rs) e o resumo que eles mostram (painel.rs) --
+// --- O widget do desktop (widget.rs) e o resumo que ele mostra (painel.rs) -----
 
 #[tauri::command(async)]
-pub fn widgets_situacao(app: AppHandle) -> Resultado<Vec<crate::widgets::SituacaoWidget>> {
-    crate::widgets::situacao(&app)
+pub fn widget_situacao(app: AppHandle) -> Resultado<crate::widget::EstadoWidget> {
+    crate::widget::situacao(&app)
 }
 
-/// Abre ou fecha um widget. Devolve se ficou aberto.
+/// Abre ou fecha o widget. Devolve se ficou aberto.
 #[tauri::command(async)]
-pub fn widget_alternar(app: AppHandle, tipo: crate::widgets::TipoWidget) -> Resultado<bool> {
-    crate::widgets::alternar(&app, tipo)
+pub fn widget_alternar(app: AppHandle) -> Resultado<bool> {
+    crate::widget::alternar(&app)
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
-pub fn widget_fixar(app: AppHandle, tipo: crate::widgets::TipoWidget, sempre_na_frente: bool) -> Resultado<()> {
-    crate::widgets::fixar(&app, tipo, sempre_na_frente)
+pub fn widget_fixar(app: AppHandle, sempre_na_frente: bool) -> Resultado<()> {
+    crate::widget::fixar(&app, sempre_na_frente)
 }
 
 /// O projeto e a task abertos na janela principal.
 #[tauri::command]
-pub fn contexto_atual(contexto: State<'_, crate::widgets::Contexto>) -> crate::widgets::ContextoAtual {
+pub fn contexto_atual(contexto: State<'_, crate::widget::Contexto>) -> crate::widget::ContextoAtual {
     contexto.ler()
 }
 
-/// A janela principal avisa o que está aberto; os widgets recebem o evento "contexto".
+/// A janela principal avisa o que está aberto; o widget recebe o evento "contexto".
 #[tauri::command(rename_all = "snake_case")]
-pub fn definir_contexto(app: AppHandle, contexto: State<'_, crate::widgets::Contexto>, pasta: Option<String>, task_id: Option<String>) {
-    let novo = crate::widgets::ContextoAtual { pasta, task_id };
+pub fn definir_contexto(app: AppHandle, contexto: State<'_, crate::widget::Contexto>, pasta: Option<String>, task_id: Option<String>) {
+    let novo = crate::widget::ContextoAtual { pasta, task_id };
     contexto.definir(novo.clone());
-    let _ = app.emit(crate::widgets::EVENTO_CONTEXTO, &novo);
+    let _ = app.emit(crate::widget::EVENTO_CONTEXTO, &novo);
 }
 
-/// O resumo do projeto para os widgets, com o que está rodando agora.
+/// O resumo do projeto para o widget (e os do Android), com o que está rodando agora.
 #[tauri::command(async)]
 pub fn painel_do_projeto(app: AppHandle, pasta: String) -> Resultado<crate::painel::ResumoPainel> {
     let mut resumo = crate::painel::resumo_dividido(&armazem::validar_projeto(&pasta)?)?;
@@ -796,12 +828,15 @@ pub fn widget_avancar(app: AppHandle, pasta: String, task_id: String, justificat
 /// "Abrir no Crivo": traz a janela principal para a frente, já na task.
 #[tauri::command(rename_all = "snake_case")]
 pub fn widget_abrir_task(app: AppHandle, pasta: String, task_id: String) -> Resultado<()> {
-    if let Some(janela) = app.get_webview_window("main") {
-        let _ = janela.unminimize();
-        let _ = janela.set_focus();
-    }
+    crate::aviso_do_sistema::trazer_para_a_frente(&app);
     let _ = app.emit("widget-abrir", serde_json::json!({ "pasta": pasta, "task_id": task_id }));
     Ok(())
+}
+
+/// O aviso do Windows de que um agente terminou, falhou ou perguntou algo.
+#[tauri::command(async)]
+pub fn avisar_no_sistema(app: AppHandle, titulo: String, texto: String) -> Resultado<()> {
+    crate::aviso_do_sistema::avisar(&app, &titulo, &texto)
 }
 
 // --- Janela (a barra de título é da tela) ----------------------------------

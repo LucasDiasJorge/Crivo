@@ -5,7 +5,7 @@
 
 import { executarAcao, gravarMemoria } from "../acoes.js";
 import { custo, duracao, h, tokens } from "../dom.js";
-import { cartaoHistoricoCompleto, nomeDaAcao } from "../componentes/historico.js";
+import { historicoRecolhido } from "../componentes/historico.js";
 import { estado, noWorkspace } from "../estado.js";
 import type { DestinoMemoria, ItemMemoria, TipoMemoria, VisaoTask } from "../tipos.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
@@ -50,43 +50,8 @@ export function desenharConcluida(v: VisaoTask): HTMLElement {
     ultimoQa ? tabelaEvidencias(v) : null,
     cartaoSpecLeitura(v),
     cartaoMemoria(v),
-    cartaoExecucoes(v),
-    // Tudo o que aconteceu na task, na largura toda (e em tela cheia, se quiser).
-    cartaoHistoricoCompleto(item),
-  );
-}
-
-function cartaoExecucoes(v: VisaoTask): HTMLElement {
-  return h(
-    "section",
-    { class: "cartao" },
-    h("span", { class: "rotulo" }, t("Execuções de IA")),
-    v.task.execucoes.length
-      ? h(
-          "div",
-          { class: "tabela-envoltorio" },
-          h(
-            "table",
-            { class: "tabela" },
-            h("thead", null, h("tr", null, h("th", null, t("Ação")), h("th", null, t("Modelo")), h("th", null, t("Custo")), h("th", null, t("Tokens")), h("th", null, ""))),
-            h(
-              "tbody",
-              null,
-              v.task.execucoes.map((e) =>
-                h(
-                  "tr",
-                  null,
-                  h("td", null, nomeDaAcao(e.acao)),
-                  h("td", { class: "mono" }, `${e.ferramenta === "copilot_cli" ? t("Copilot CLI") : e.ferramenta === "copilot_vscode" ? t("Copilot VS Code") : t("Claude")} · ${e.modelo || "—"}`),
-                  h("td", null, custo(e.custo_usd)),
-                  h("td", null, tokens(e.tokens_entrada + e.tokens_saida)),
-                  h("td", null, e.ok ? h("span", { class: "selo ok" }, t("ok")) : h("span", { class: "selo erro", title: e.erro }, t("falhou"))),
-                ),
-              ),
-            ),
-          ),
-        )
-      : h("p", { class: "vazio" }, t("Nenhuma execução de IA nesta task.")),
+    // Tudo o que aconteceu, com cada execução de IA: fechado, para não alongar a tela.
+    historicoRecolhido(item),
   );
 }
 

@@ -37,12 +37,9 @@ export type Acao =
   | "scripts";
 export type Severidade = "bloqueia" | "importante" | "sugestao";
 
-// --- Widgets (widgets.rs) e o resumo que eles mostram (painel.rs) -----------
-
-export type TipoWidget = "progresso" | "etapas" | "historico";
+// --- O widget (widget.rs) e o resumo que ele mostra (painel.rs) --------------
 
 export interface SituacaoWidget {
-  tipo: TipoWidget;
   aberto: boolean;
   sempre_na_frente: boolean;
 }
@@ -59,6 +56,7 @@ export interface TaskNoPainel {
   etapa: Etapa;
   nome_etapa: string;
   indice: number;
+  pequena: boolean;
   gate_passou: boolean;
   pendentes: number;
   proxima: string | null;
@@ -184,6 +182,9 @@ export interface Achado {
   cenario: string;
   sugestao: string;
   regra: string;
+  /** A classe do erro ("" se só faz sentido nesta task) e a regra que o evitaria. */
+  tipo: string;
+  licao: string;
   decisao: DecisaoAchado;
   motivo_descarte: string;
   /** Sua dica para a correção (vai para o Desenvolvedor). */
@@ -290,6 +291,8 @@ export interface Task {
   entendimento: string;
   /** Os scripts que você pediu no fim da task. */
   scripts: ScriptDaTask[];
+  /** Um ajuste de poucas linhas: spec curta e sem a etapa Planejar. */
+  pequena: boolean;
 }
 
 /** Um script que o Roteirista escreveu a seu pedido (scripts_da_task.rs). */
@@ -466,6 +469,7 @@ export interface TaskDeOutroProjeto {
   id: string;
   titulo: string;
   etapa: Etapa;
+  pequena: boolean;
   papel: string;
 }
 
@@ -506,6 +510,17 @@ export interface VisaoTask {
   projetos: VisaoProjetoDaTask[];
   /** Ausente ao controlar outro PC com um Crivo anterior aos workspaces. */
   destinos_da_memoria?: DestinoMemoria[];
+  /** Em Revisar: os erros desta task que já se repetiram em outras. */
+  erros_repetidos?: ErroRepetido[];
+  /** Do Implementar ao QA: a última execução que mudou o código (voltar_atras.rs). */
+  voltar_atras?: { acao: Acao; em: string; desfeito: boolean; total: number; arquivos: string[] } | null;
+}
+
+/** Um erro que já apareceu em várias tasks, com o artigo que o evitaria (erros_repetidos.rs). */
+export interface ErroRepetido {
+  tipo: string;
+  regra: string;
+  casos: { task: string; titulo: string; problema: string }[];
 }
 
 // --- Ferramentas de IA ------------------------------------------------------------
@@ -632,6 +647,7 @@ export interface VisaoConstituicao {
   anexos?: Anexo[];
   /** O que vem dos workspaces do projeto e também vale aqui. */
   herdados?: { workspace: string; artigos: string[]; protegidos: string[] }[];
+  erros_repetidos?: ErroRepetido[];
 }
 
 export interface ArquivoContexto {
@@ -649,6 +665,21 @@ export interface ItemTask {
   custo_usd: number;
   /** Perguntas dos agentes esperando a sua resposta. */
   perguntas: number;
+  /** Sem a etapa Planejar. */
+  pequena: boolean;
+}
+
+/** Um projeto ou workspace que o app conhece (projeto.rs › indice). */
+export interface ProjetoConhecido {
+  nome: string;
+  pasta: string;
+  workspace: boolean;
+}
+
+/** Tudo aonde o Ctrl+K leva. */
+export interface IndiceDaBusca {
+  projetos: ProjetoConhecido[];
+  tasks: { pasta: string; id: string; titulo: string; etapa: Etapa }[];
 }
 
 export interface ResumoProjeto {
@@ -730,6 +761,17 @@ export const ETAPAS: ReadonlyArray<{ id: Etapa; nome: string; quem: string }> =
     { id: "qa", nome: t("QA"), quem: t("QA") },
     { id: "concluida", nome: t("Concluída"), quem: t("Você") },
   ];
+
+/** As etapas de uma task: a pequena não tem Planejar. */
+export function etapasDa(task: { pequena: boolean }): typeof ETAPAS {
+  return task.pequena ? ETAPAS.filter((e) => e.id !== "planejar") : ETAPAS;
+}
+
+/** A etapa vizinha de uma task: 1 é a próxima, -1 a anterior. */
+export function etapaVizinha(task: { etapa: Etapa; pequena: boolean }, passo: 1 | -1): (typeof ETAPAS)[number] | undefined {
+  const etapas = etapasDa(task);
+  return etapas[etapas.findIndex((e) => e.id === task.etapa) + passo];
+}
 
 export function indiceEtapa(etapa: Etapa): number {
   return ETAPAS.findIndex((e) => e.id === etapa);

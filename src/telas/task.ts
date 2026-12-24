@@ -57,7 +57,7 @@ export function desenharTask(): HTMLElement {
         ),
       ),
     ),
-    barraEtapas(v.task.etapa, {
+    barraEtapas(v.task, {
       vista: vista?.task.etapa ?? null,
       // Rodando algo: a barra só mostra (nada de trocar de etapa no meio).
       aoClicar: estado.executando ? undefined : (etapa) => void clicarEtapa(etapa),

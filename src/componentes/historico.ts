@@ -7,9 +7,8 @@
  * - as rodadas de revisão e de QA;
  * - as pendências (criadas e resolvidas) e as intervenções.
  *
- * Agrupa por dia, filtra por tipo e abre em tela cheia. É uma função pura
- * (recebe a task, devolve o elemento): a Concluída usa, e o widget do
- * histórico também.
+ * Agrupa por dia, filtra por tipo e abre em tela cheia. Na Concluída ele começa
+ * fechado, num cartão só: é onde estão também as execuções de IA, uma a uma.
  */
 
 import { custo, duracao, h, tokens } from "../dom.js";
@@ -138,9 +137,28 @@ function lista(itens: Item[], filtro: Tipo | "tudo", maisNovosPrimeiro: boolean)
   return h("div", { class: "historico-lista" }, blocos);
 }
 
-/** O cartão do histórico completo, com filtros, ordem e tela cheia. */
-export function cartaoHistoricoCompleto(item: Task, emTelaCheia = false): HTMLElement {
+/** As tasks com o histórico aberto (a tela é redesenhada a cada mudança: isto lembra). */
+const abertos = new Set<string>();
+
+/** O histórico num cartão que começa fechado. A lista só é montada ao abrir. */
+export function historicoRecolhido(item: Task): HTMLElement {
   const itens = eventosDaTask(item);
+  const corpo = h("div");
+  const cartao = h("details", { class: "cartao", open: abertos.has(item.id) }, h("summary", null, t("Histórico completo · {n} evento(s)", { n: itens.length })), corpo);
+  const montar = () => {
+    if (cartao.open && !corpo.childElementCount) corpo.append(historico(item, itens, false));
+  };
+  cartao.addEventListener("toggle", () => {
+    if (cartao.open) abertos.add(item.id);
+    else abertos.delete(item.id);
+    montar();
+  });
+  montar();
+  return cartao;
+}
+
+/** Os filtros, a ordem e a lista; fora da tela cheia, também o botão para ela. */
+function historico(item: Task, itens: Item[], emTelaCheia: boolean): HTMLElement {
   let filtro: Tipo | "tudo" = "tudo";
   let maisNovosPrimeiro = true;
   const alvo = h("div");
@@ -172,31 +190,30 @@ export function cartaoHistoricoCompleto(item: Task, emTelaCheia = false): HTMLEl
   );
 
   return h(
-    "section",
-    { class: `cartao historico-completo${emTelaCheia ? " cheio" : ""}` },
+    "div",
+    { class: "coluna" },
     h(
       "div",
       { class: "cartao-topo" },
-      h("h2", null, t("Histórico completo")),
+      chips,
       h(
         "div",
         { class: "botoes" },
         ordem,
-        emTelaCheia ? null : h("button", { type: "button", class: "botao secundario pequeno", onclick: () => abrirTelaCheia(item) }, t("Tela cheia")),
+        emTelaCheia ? null : h("button", { type: "button", class: "botao secundario pequeno", onclick: () => abrirTelaCheia(item, itens) }, t("Tela cheia")),
       ),
     ),
-    chips,
     alvo,
   );
 }
 
 /** O mesmo histórico ocupando a janela inteira (Esc ou "Fechar" sai). */
-function abrirTelaCheia(item: Task): void {
+function abrirTelaCheia(item: Task, itens: Item[]): void {
   const dialogo = h(
     "dialog",
     { class: "dialogo tela-cheia" },
-    h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, item.titulo), h("button", { type: "button", class: "botao secundario pequeno", onclick: () => dialogo.close() }, t("Fechar"))),
-    cartaoHistoricoCompleto(item, true),
+    h("div", { class: "cartao-topo" }, h("h2", null, t("Histórico completo")), h("span", { class: "suave-texto" }, item.titulo), h("button", { type: "button", class: "botao secundario pequeno", onclick: () => dialogo.close() }, t("Fechar"))),
+    historico(item, itens, true),
   ) as HTMLDialogElement;
   dialogo.addEventListener("close", () => dialogo.remove());
   document.body.append(dialogo);

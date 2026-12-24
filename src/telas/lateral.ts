@@ -1,7 +1,7 @@
 /**
  * A barra lateral, enxuta de propósito: o projeto (que também troca de
- * projeto), a etiqueta das branches principais, dois destinos (Visão geral e Ajustes do projeto), as tasks em
- * andamento e, no rodapé, cinco ícones (biblioteca, celular, widgets, aparência e guia).
+ * projeto), dois destinos (Visão geral e Ajustes do projeto), as tasks em andamento e, no
+ * rodapé, cinco ícones (biblioteca, celular, widget, aparência e guia).
  *
  * Num workspace, a lista dos projetos dele entra no meio; num projeto que faz
  * parte de um, um link sobe para o workspace.
@@ -18,8 +18,7 @@ import { abrirAparencia } from "../componentes/aparencia.js";
 import { avisoDeVersao, versaoDoApp } from "../componentes/atualizacao.js";
 import { abrirCelular } from "../componentes/celular.js";
 import { abrirOnboard } from "../componentes/onboard.js";
-import { etiquetaPrincipais } from "../componentes/principais.js";
-import { abrirWidgets } from "../componentes/widgets.js";
+import { alternarWidget } from "../componentes/widget-do-pc.js";
 import { abrirListaDeWorkspaces } from "../componentes/workspaces.js";
 import { icone, type NomeIcone } from "../componentes/icones.js";
 import { type Filho, h, trocar } from "../dom.js";
@@ -37,7 +36,7 @@ export const ABAS_AJUSTES: { tela: Tela; rotulo: string }[] = [
 ];
 
 /** Num workspace não há código: as análises (Harness e regras) são de cada projeto. */
-function abasDaqui(): typeof ABAS_AJUSTES {
+export function abasDaqui(): typeof ABAS_AJUSTES {
   return noWorkspace() ? ABAS_AJUSTES.filter((a) => a.tela !== "analises") : ABAS_AJUSTES;
 }
 
@@ -85,7 +84,6 @@ function doProjeto(projeto: ResumoProjeto): Filho[] {
       h("span", { class: "duas-linhas" }, h("strong", null, projeto.nome), projeto.branch ? h("span", { class: "mono" }, projeto.branch) : null),
       icone("trocar", 16),
     ),
-    etiquetaPrincipais,
     h(
       "nav",
       { class: "lateral-grupo" },
@@ -170,7 +168,7 @@ function ferramentas(): HTMLElement {
   const lista: [NomeIcone, string, () => void, boolean][] = [
     ["biblioteca", t("Biblioteca de conceitos"), () => irPara("biblioteca"), estado.tela === "biblioteca"],
     ["celular", t("Celular"), abrirCelular, false],
-    ["widgets", t("Widgets"), abrirWidgets, false],
+    ["widget", t("Widget"), alternarWidget, false],
     ["aparencia", t("Aparência"), abrirAparencia, false],
     ["guia", t("Guia do Crivo"), abrirOnboard, false],
   ];
