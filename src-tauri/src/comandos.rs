@@ -761,10 +761,8 @@ pub fn definir_contexto(app: AppHandle, contexto: State<'_, crate::widgets::Cont
 /// O resumo do projeto para os widgets, com o que está rodando agora.
 #[tauri::command(async)]
 pub fn painel_do_projeto(app: AppHandle, pasta: String) -> Resultado<crate::painel::ResumoPainel> {
-    let mut resumo = crate::painel::resumo(&armazem::validar_projeto(&pasta)?)?;
-    let diario = app.state::<remoto::Diario>().ler(0);
-    resumo.executando = diario.executando;
-    resumo.ultima_linha = diario.linhas.last().cloned().unwrap_or_default();
+    let mut resumo = crate::painel::resumo_dividido(&armazem::validar_projeto(&pasta)?)?;
+    (resumo.executando, resumo.ultima_linha) = app.state::<Diario>().agora();
     Ok(resumo)
 }
 

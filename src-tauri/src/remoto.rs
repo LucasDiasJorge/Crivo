@@ -97,7 +97,19 @@ impl Diario {
     /// Só as linhas a partir de `desde` (o celular já tem as anteriores).
     pub fn ler(&self, desde: usize) -> EstadoDiario {
         let d = self.trava();
-        EstadoDiario { linhas: d.linhas.iter().skip(desde).cloned().collect(), ..d.clone() }
+        EstadoDiario {
+            executando: d.executando.clone(),
+            task_id: d.task_id.clone(),
+            linhas: d.linhas.iter().skip(desde).cloned().collect(),
+            erro: d.erro.clone(),
+            geracao: d.geracao,
+        }
+    }
+
+    /// O que está rodando e a última linha (para os widgets).
+    pub fn agora(&self) -> (Option<String>, String) {
+        let d = self.trava();
+        (d.executando.clone(), d.linhas.last().cloned().unwrap_or_default())
     }
 }
 
@@ -496,7 +508,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         }
         "aplicar_harness" => json_de(crate::analises::aplicar_harness(&projeto_permitido(app, args)?, &arg(args, "partes")?)),
         "painel_do_projeto" => {
-            let mut resumo = crate::painel::resumo(&projeto_permitido(app, args)?)?;
+            let mut resumo = crate::painel::resumo_dividido(&projeto_permitido(app, args)?)?;
             let diario = app.state::<Diario>().ler(0);
             resumo.executando = diario.executando;
             resumo.ultima_linha = diario.linhas.last().cloned().unwrap_or_default();

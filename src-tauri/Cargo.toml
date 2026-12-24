@@ -46,6 +46,12 @@ base64 = "0.22"
 # SHA-256: o PC guarda só o hash do token de "manter conectado" (aparelhos.rs).
 sha2 = "0.11"
 
+# Só no Windows: pedir ao WebView2 para soltar memória com a janela minimizada
+# (descanso.rs). As mesmas versões que o Tauri já usa.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+
 [profile.release]
 # Binário menor e mais rápido no release; o dev continua compilando rápido.
 codegen-units = 1

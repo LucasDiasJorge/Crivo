@@ -579,7 +579,6 @@ details > summary {
   display: flex;
   flex-direction: column;
   background: var(--superficie-flutuante);
-  backdrop-filter: blur(24px);
   border: 1px solid var(--borda);
   border-radius: var(--raio);
   box-shadow: var(--sombra);
@@ -672,7 +671,6 @@ dialog {
   padding: var(--e5);
   width: min(520px, 92vw);
   background: var(--superficie-flutuante);
-  backdrop-filter: blur(24px);
   color: var(--texto);
   box-shadow: var(--sombra);
 }
@@ -1247,13 +1245,14 @@ details.cartao[open] > summary {
   margin-bottom: var(--e3);
 }
 
-/* Ponto que pulsa: a Entrada se atualiza sozinha. */
+/* Ponto que pulsa: a Entrada acabou de se atualizar (o cartão é refeito a cada busca).
+   Só três vezes: uma animação sem fim redesenha a janela o tempo todo. */
 .ponto-vivo {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--ok);
-  animation: pulsar 2s ease-in-out infinite;
+  animation: pulsar 2s ease-in-out 3;
 }
 
 @keyframes pulsar {

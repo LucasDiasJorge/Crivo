@@ -7,7 +7,9 @@
 //! de rodar. Os agentes de IA também são proibidos de escrever no Git
 //! (veja `equipe::PROIBIDOS`).
 
-use std::path::Path;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde::Serialize;
@@ -31,12 +33,69 @@ pub struct Diff {
     pub truncado: bool,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Quantos processos do git esta thread abriu (os testes conferem que não repete).
+    pub static PROCESSOS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// O que o Git já respondeu nesta operação: (pasta, argumentos) → saída ou erro.
+type Lidos = HashMap<(PathBuf, Vec<String>), Result<String, String>>;
+
+thread_local! {
+    static LIDOS: RefCell<Option<Lidos>> = const { RefCell::new(None) };
+}
+
+/// Durante `ler`, a mesma pergunta ao Git roda um processo só (abrir uma task
+/// pergunta a mesma coisa para o gate, para o diff e para a tela). A memória
+/// vale só dentro de `ler`: a próxima operação pergunta tudo de novo, então
+/// nunca mostra um estado velho. Use só em volta de leituras.
+pub fn sem_repetir<T>(ler: impl FnOnce() -> T) -> T {
+    // Já dentro de outra: aproveita a de fora.
+    if LIDOS.with(|l| l.borrow().is_some()) {
+        return ler();
+    }
+    /// Esquece tudo no fim, mesmo se `ler` entrar em pânico.
+    struct Esquecer;
+    impl Drop for Esquecer {
+        fn drop(&mut self) {
+            LIDOS.with(|l| *l.borrow_mut() = None);
+        }
+    }
+    LIDOS.with(|l| *l.borrow_mut() = Some(Lidos::new()));
+    let _esquecer = Esquecer;
+    ler()
+}
+
 /// Roda `git <args>` na pasta e devolve a saída. Só subcomandos de leitura.
 fn git(pasta: &Path, args: &[&str]) -> Resultado<String> {
+    if LIDOS.with(|l| l.borrow().is_none()) {
+        return rodar(pasta, args);
+    }
+    let chave = (pasta.to_path_buf(), args.iter().map(|a| a.to_string()).collect::<Vec<_>>());
+    if let Some(lido) = LIDOS.with(|l| l.borrow().as_ref().and_then(|m| m.get(&chave).cloned())) {
+        return lido.map_err(|e| regra!("{e}"));
+    }
+    let resultado = rodar(pasta, args);
+    let guardar = match &resultado {
+        Ok(s) => Ok(s.clone()),
+        Err(e) => Err(e.to_string()),
+    };
+    LIDOS.with(|l| {
+        if let Some(m) = l.borrow_mut().as_mut() {
+            m.insert(chave, guardar);
+        }
+    });
+    resultado
+}
+
+fn rodar(pasta: &Path, args: &[&str]) -> Resultado<String> {
     let sub = args.first().copied().unwrap_or("");
     if !LEITURA.contains(&sub) {
         return Err(regra!("O app não roda `git {sub}`: o Git é do dev (só leitura)."));
     }
+    #[cfg(test)]
+    PROCESSOS.with(|n| n.set(n.get() + 1));
     let mut cmd = Command::new("git");
     cmd.args(args).current_dir(pasta);
     let saida = sem_janela(&mut cmd).output().map_err(|e| regra!("Não consegui rodar o git: {e}"))?;
@@ -103,7 +162,7 @@ fn ponto_de_partida(pasta: &Path, base: &str) -> String {
         .chain(remotas.lines())
         .filter_map(|b| git(pasta, &["merge-base", b, "HEAD"]).ok())
         .map(|s| s.trim().to_string())
-        .reduce(|a, b| if eh_ancestral(pasta, &a, &b) { b } else { a })
+        .reduce(|a, b| if a != b && eh_ancestral(pasta, &a, &b) { b } else { a })
         .unwrap_or_else(|| "HEAD".into())
 }
 

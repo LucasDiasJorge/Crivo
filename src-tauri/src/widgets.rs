@@ -17,9 +17,10 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, Window};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window};
 
 use crate::erro::Resultado;
 use crate::{aparencia, armazem};
@@ -222,9 +223,45 @@ pub fn reabrir(app: &AppHandle) {
     }
 }
 
-/// O widget foi movido ou redimensionado: guarda para a próxima vez.
-pub fn lembrar(janela: &Window) {
-    let Some(tipo) = TipoWidget::do_rotulo(janela.label()) else { return };
+/// Quanto o widget precisa ficar parado para a posição ser gravada.
+const PARADO: Duration = Duration::from_millis(400);
+
+/// O último movimento de um widget. `Some` = já há uma thread esperando ele parar.
+static MOVENDO: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// O widget foi movido ou redimensionado. O sistema avisa a cada pixel: em vez de
+/// gravar o arquivo dezenas de vezes por segundo, grava uma vez, quando parar.
+pub fn mexeu(janela: &Window) {
+    let movendo = || MOVENDO.lock().unwrap_or_else(|e| e.into_inner());
+    if movendo().replace(Instant::now()).is_some() {
+        return;
+    }
+    let app = janela.app_handle().clone();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(PARADO);
+            let mut ultimo = movendo();
+            if ultimo.map_or(true, |u| u.elapsed() >= PARADO) {
+                *ultimo = None;
+                break;
+            }
+        }
+        // Na thread da janela, como os outros eventos: nunca dois gravando juntos.
+        let app2 = app.clone();
+        let _ = app.run_on_main_thread(move || lembrar_todos(&app2));
+    });
+}
+
+fn lembrar_todos(app: &AppHandle) {
+    for tipo in TipoWidget::TODOS {
+        if let Some(janela) = app.get_webview_window(&tipo.rotulo()) {
+            lembrar(&janela, tipo);
+        }
+    }
+}
+
+/// Guarda onde o widget está, para a próxima vez.
+fn lembrar(janela: &WebviewWindow, tipo: TipoWidget) {
     let app = janela.app_handle();
     let (Ok(dir), Ok(escala)) = (dir_app(app), janela.scale_factor()) else { return };
     let mut config = ler(&dir);
@@ -257,6 +294,8 @@ pub fn esquecer(janela: &Window) {
 /// app continuaria aberto só com eles.
 pub fn fechar_todos(app: &AppHandle) {
     ENCERRANDO.store(true, Ordering::SeqCst);
+    // Se um deles acabou de ser movido, a gravação ainda não tinha acontecido.
+    lembrar_todos(app);
     for tipo in TipoWidget::TODOS {
         if let Some(janela) = app.get_webview_window(&tipo.rotulo()) {
             let _ = janela.close();

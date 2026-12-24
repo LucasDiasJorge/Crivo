@@ -508,6 +508,18 @@ Para uma frase nova: escreva em português dentro de `t("…")`, rode `npm run i
 
 Medido no teste de ponta a ponta: o Especificador (haiku) reescreveu uma spec por **US$ 0,0034** e ~20 mil tokens, quase todos de cache.
 
+## Por que gasta pouca CPU e memória
+
+O Crivo fica aberto o dia todo: parado, não pode custar nada.
+
+- **O Git, uma vez por operação.** Abrir uma task faz a mesma pergunta ao Git para o gate, o diff e a tela; `git::sem_repetir` roda um processo só por pergunta. A memória vale só naquela operação, então nada aparece velho.
+- **Os widgets dividem a leitura.** Mudou algo no Crivo, eles se atualizam na hora; por fora (você editando o código), a cada 30 s. Um lê e os outros aproveitam (`painel::resumo_dividido`), e um widget escondido não lê nada.
+- **Ninguém acorda à toa.** A thread da Entrada dorme até a hora da próxima busca.
+- **Animação só quando diz algo.** Uma animação sem fim redesenha a janela o tempo todo, e com `backdrop-filter` por perto isso pesa: o desfoque fica só onde o fundo é translúcido (tema Vidro) e não há nada girando.
+- **Minimizado, devolve memória.** O app pede ao WebView2 o nível baixo de memória (`descanso.rs`) e volta ao normal ao restaurar. As execuções continuam.
+
+Medido no Chromium, sem placa de vídeo, em % de um núcleo: com um agente rodando, de 57% para 6%; com a Entrada na tela, de 5,5% para 0%. Processos do Git: ao abrir uma task, de 23 para 9; a cada atualização dos widgets com 6 tasks, de 90 para 8.
+
 ## Rodar
 
 Requisitos: Windows 10/11 (testado), [Rust](https://rustup.rs) 1.80+, Node.js 20+, WebView2 (já vem no Windows 11) e o **Claude Code** instalado e logado (`claude` no PATH, ou o caminho em *Ajustes do projeto › Equipe*).

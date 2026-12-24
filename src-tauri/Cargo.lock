@@ -576,6 +576,8 @@ dependencies = [
  "tiny_http",
  "ureq",
  "webpki-roots 0.26.11",
+ "webview2-com",
+ "windows-core",
 ]
 
 [[package]]

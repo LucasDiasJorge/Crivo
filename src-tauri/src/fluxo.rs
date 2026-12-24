@@ -86,6 +86,10 @@ pub struct NomeVariavel {
 
 /// Monta a visão a partir da task (lê a spec e avalia o gate).
 fn visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
+    git::sem_repetir(|| montar_visao(projeto, task))
+}
+
+fn montar_visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
     let membros = multiprojeto::membros(projeto, &task);
     let config = multiprojeto::config_da_task(&membros);
     let spec_md = armazem::ler_spec(projeto, &task.id)?;
@@ -603,6 +607,7 @@ pub fn apagar_task(projeto: &Path, id: &str) -> Resultado<()> {
         std::fs::remove_dir_all(&saindo)?; // sobra de uma exclusão interrompida
     }
     std::fs::rename(&pasta, &saindo).map_err(|e| regra!("Não consegui excluir a task: feche os arquivos dela que estiverem abertos e tente de novo ({e})."))?;
+    armazem::mudou();
     let ambiente_dela = ambiente::arquivo(projeto, Some(id))?;
     if ambiente_dela.is_file() {
         std::fs::remove_file(ambiente_dela)?;

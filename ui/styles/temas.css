@@ -311,6 +311,18 @@
 }
 
 /* Fluent: títulos sem a "apertada" da serifa; botões e campos mais retos. */
+/* Só aqui as peças flutuantes são translúcidas. Nos outros temas o fundo é sólido:
+   o desfoque não apareceria e ainda custaria caro. */
+:root[data-tema="vidro"] dialog {
+  backdrop-filter: blur(24px);
+}
+
+/* O painel de execução tem um giro que não para, e cada quadro refaria o desfoque
+   (um núcleo inteiro, sem placa de vídeo). Ele já era quase opaco: aqui, é sólido. */
+:root[data-tema="vidro"] .execucao {
+  background: rgb(from var(--superficie-flutuante) r g b);
+}
+
 :root[data-tema="vidro"] h1,
 :root[data-tema="vidro"] h2,
 :root[data-tema="vidro"] h3 {

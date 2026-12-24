@@ -31,6 +31,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::erro::Resultado;
 use crate::modelo::{ConfigProjeto, Task};
@@ -135,6 +136,18 @@ pub fn garantir_fora_do_git(memoria: &Path) -> Resultado<bool> {
     Ok(true)
 }
 
+/// Conta as gravações do app, para quem guarda uma leitura saber se ela envelheceu.
+static VERSAO: AtomicU64 = AtomicU64::new(0);
+
+pub fn versao() -> u64 {
+    VERSAO.load(Ordering::SeqCst)
+}
+
+/// Algo mudou no disco sem passar por `gravar` (ex.: uma pasta apagada).
+pub fn mudou() {
+    VERSAO.fetch_add(1, Ordering::SeqCst);
+}
+
 /// Grava texto de forma atômica (arquivo temporário + rename).
 /// Dentro da `.memoria`, garante antes que ela esteja fora do Git.
 pub fn gravar(caminho: &Path, conteudo: &str) -> Resultado<()> {
@@ -155,6 +168,7 @@ pub fn gravar_bytes(caminho: &Path, conteudo: &[u8]) -> Resultado<()> {
     let tmp = caminho.with_file_name(nome_tmp);
     fs::write(&tmp, conteudo)?;
     fs::rename(&tmp, caminho)?;
+    mudou();
     Ok(())
 }
 

@@ -152,6 +152,10 @@ pub fn abrir(pasta: &Path) -> ResumoProjeto {
 
 /// Lê tudo o que a tela do projeto precisa.
 pub fn resumo(pasta: &Path) -> ResumoProjeto {
+    git::sem_repetir(|| montar_resumo(pasta))
+}
+
+fn montar_resumo(pasta: &Path) -> ResumoProjeto {
     let preparado = armazem::pasta_memoria(pasta).is_dir();
     let decisoes = armazem::ler_ou_vazio(&armazem::arquivo_decisoes(pasta)).lines().filter(|l| l.starts_with("## ")).count();
     let tasks = itens_das_tasks(pasta);
