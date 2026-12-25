@@ -496,6 +496,10 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         "salvar_conceito" => json_de(fluxo::salvar_conceito(&app.path().app_config_dir()?, arg(args, "conceito")?)),
         "apagar_conceito" => json_de(fluxo::apagar_conceito(&app.path().app_config_dir()?, &arg::<String>(args, "id")?)),
         "adicionar_exemplo" => json_de(fluxo::adicionar_exemplo(&app.path().app_config_dir()?, &arg::<String>(args, "id")?)),
+        "adicionar_pacote" => {
+            let projeto = if args["pasta"].is_null() { None } else { Some(projeto_permitido(app, args)?) };
+            json_de(fluxo::adicionar_pacote(&app.path().app_config_dir()?, projeto.as_deref()))
+        }
         "voltar_atras" => json_de(comandos::desfazer_bloqueando(app, &projeto_permitido(app, args)?, &task_id, arg(args, "refazer")?)),
         "definir_pequena" => json_de(fluxo::definir_pequena(&projeto_permitido(app, args)?, &task_id, arg(args, "pequena")?)),
         "definir_projetos_da_task" => json_de(fluxo::definir_projetos_da_task(&projeto_permitido(app, args)?, &task_id, arg(args, "projetos")?)),

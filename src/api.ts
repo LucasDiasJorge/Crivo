@@ -366,6 +366,9 @@ export const api = {
     chamar<VisaoBiblioteca>("apagar_conceito", { id }),
   adicionarExemplo: (id: string) =>
     chamar<VisaoBiblioteca>("adicionar_exemplo", { id }),
+  /** `pasta` nula = só a biblioteca; com ela, também dá os conceitos à equipe. */
+  adicionarPacote: (pasta: string | null) =>
+    chamar<VisaoBiblioteca>("adicionar_pacote", { pasta }),
   previaPrompt: (pasta: string, papel: Papel) =>
     chamar<PromptMontado>("previa_prompt", { pasta, papel }),
 

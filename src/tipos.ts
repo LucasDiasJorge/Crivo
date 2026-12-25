@@ -545,10 +545,20 @@ export interface Conceito {
   texto: string;
 }
 
+/** Os conceitos do pacote inicial que um agente recebe. */
+export interface ItemDoPacote {
+  papel: Papel;
+  nome: string;
+  /** Ids dos conceitos. */
+  conceitos: string[];
+}
+
 export interface VisaoBiblioteca {
   conceitos: Conceito[];
   /** Exemplos que ainda não estão na sua biblioteca. */
   exemplos: Conceito[];
+  /** O pacote inicial: que conceitos cada agente recebe. */
+  pacote: ItemDoPacote[];
 }
 
 export interface ParteDoPrompt {

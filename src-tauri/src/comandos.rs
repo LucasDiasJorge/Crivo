@@ -603,6 +603,13 @@ pub fn adicionar_exemplo(app: AppHandle, id: String) -> Resultado<fluxo::VisaoBi
     fluxo::adicionar_exemplo(&dir_app(&app)?, &id)
 }
 
+/// Sem `pasta`, só enche a biblioteca; com ela, também dá os conceitos à equipe.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn adicionar_pacote(app: AppHandle, pasta: Option<String>) -> Resultado<fluxo::VisaoBiblioteca> {
+    let projeto = pasta.map(|p| armazem::validar_projeto(&p)).transpose()?;
+    fluxo::adicionar_pacote(&dir_app(&app)?, projeto.as_deref())
+}
+
 /// O prompt de sistema que o agente vai receber, com o tamanho de cada parte.
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn previa_prompt(app: AppHandle, pasta: String, papel: Papel) -> Resultado<fluxo::PromptMontado> {

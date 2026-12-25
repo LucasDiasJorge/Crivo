@@ -20,7 +20,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::armazem;
+use crate::equipe;
 use crate::erro::Resultado;
+use crate::modelo::{ConfigProjeto, Papel};
 use crate::regra;
 
 /// Um conceito. O `id` é o nome do arquivo (sem `.md`).
@@ -41,7 +43,46 @@ const EXEMPLOS: &[(&str, &str)] = &[
     ("valores-limite", include_str!("../modelos/conceitos/valores-limite.md")),
     ("caracterizacao", include_str!("../modelos/conceitos/caracterizacao.md")),
     ("revisao-risco", include_str!("../modelos/conceitos/revisao-risco.md")),
+    ("exemplos-concretos", include_str!("../modelos/conceitos/exemplos-concretos.md")),
+    ("linguagem-do-negocio", include_str!("../modelos/conceitos/linguagem-do-negocio.md")),
+    ("projetar-duas-vezes", include_str!("../modelos/conceitos/projetar-duas-vezes.md")),
+    ("mudanca-em-fases", include_str!("../modelos/conceitos/mudanca-em-fases.md")),
+    ("falha-externa", include_str!("../modelos/conceitos/falha-externa.md")),
+    ("testes-de-comportamento", include_str!("../modelos/conceitos/testes-de-comportamento.md")),
+    ("tratamento-de-erros", include_str!("../modelos/conceitos/tratamento-de-erros.md")),
+    ("depurar-por-hipotese", include_str!("../modelos/conceitos/depurar-por-hipotese.md")),
+    ("concorrencia-dados", include_str!("../modelos/conceitos/concorrencia-dados.md")),
+    ("seguranca-fronteiras", include_str!("../modelos/conceitos/seguranca-fronteiras.md")),
+    ("corrigir-dado", include_str!("../modelos/conceitos/corrigir-dado.md")),
+    ("decisao-registrada", include_str!("../modelos/conceitos/decisao-registrada.md")),
+    ("regra-que-evita-erro", include_str!("../modelos/conceitos/regra-que-evita-erro.md")),
 ];
+
+/// O pacote inicial: que exemplos cada agente recebe. No máximo três por agente,
+/// porque tudo vai no prompt dele em toda execução. TDD, AAA e caracterização
+/// ficam só como exemplo: mudam o jeito de trabalhar, então a escolha é do dev.
+const PACOTE: &[(Papel, &[&str])] = &[
+    (Papel::Entrevistador, &["exemplos-concretos"]),
+    (Papel::Especificador, &["exemplos-concretos", "linguagem-do-negocio"]),
+    (Papel::Planejador, &["projetar-duas-vezes", "mudanca-em-fases", "falha-externa"]),
+    (Papel::Desenvolvedor, &["tratamento-de-erros", "testes-de-comportamento", "depurar-por-hipotese"]),
+    (Papel::Revisor, &["revisao-risco", "concorrencia-dados", "seguranca-fronteiras"]),
+    (Papel::Qa, &["valores-limite"]),
+    (Papel::Arquivista, &["decisao-registrada"]),
+    (Papel::Roteirista, &["corrigir-dado"]),
+    (Papel::Harness, &["regra-que-evita-erro"]),
+    (Papel::Analista, &["linguagem-do-negocio"]),
+];
+
+/// O que um agente recebe do pacote inicial.
+#[derive(Serialize, Clone, Debug)]
+pub struct ItemDoPacote {
+    pub papel: Papel,
+    /// O nome do agente (a tela mostra mesmo sem projeto aberto).
+    pub nome: String,
+    /// Ids dos conceitos.
+    pub conceitos: Vec<String>,
+}
 
 pub fn pasta(dir_app: &Path) -> PathBuf {
     dir_app.join("biblioteca")
@@ -168,6 +209,40 @@ pub fn adicionar_exemplo(dir_app: &Path, id: &str) -> Resultado<Conceito> {
     Ok(c)
 }
 
+pub fn pacote() -> Vec<ItemDoPacote> {
+    PACOTE
+        .iter()
+        .map(|(papel, ids)| ItemDoPacote { papel: *papel, nome: equipe::perfil(*papel).nome.into(), conceitos: ids.iter().map(|i| i.to_string()).collect() })
+        .collect()
+}
+
+/// Copia para a biblioteca os conceitos do pacote que faltam nela. O que já
+/// existe (talvez editado por você) fica como está.
+pub fn adicionar_pacote(dir_app: &Path) -> Resultado<()> {
+    let do_pacote = |id: &str| PACOTE.iter().any(|(_, ids)| ids.contains(&id));
+    for c in exemplos().iter().filter(|c| do_pacote(&c.id)) {
+        let caminho = pasta(dir_app).join(format!("{}.md", c.id));
+        if !caminho.exists() {
+            armazem::gravar(&caminho, &formatar(c))?;
+        }
+    }
+    Ok(())
+}
+
+/// Dá a cada agente os conceitos do pacote que ele ainda não tem. Só acrescenta:
+/// modelo, artigos e os conceitos que você escolheu continuam iguais.
+pub fn dar_pacote_a_equipe(config: &mut ConfigProjeto) {
+    for (papel, ids) in PACOTE {
+        let mut ajustes = equipe::config_de(*papel, config);
+        for id in *ids {
+            if !ajustes.conceitos.iter().any(|c| c == id) {
+                ajustes.conceitos.push(id.to_string());
+            }
+        }
+        config.equipe.insert(*papel, ajustes);
+    }
+}
+
 /// O bloco do prompt de sistema com os conceitos do agente.
 pub fn texto_para_prompt(conceitos: &[Conceito]) -> String {
     if conceitos.is_empty() {
@@ -221,6 +296,47 @@ mod testes {
         assert!(adicionar_exemplo(&dir, "tdd").is_ok());
         assert!(adicionar_exemplo(&dir, "tdd").is_err(), "não sobrescreve");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn pacote_so_cita_exemplos_que_existem_e_cabe_no_prompt() {
+        let exemplos = exemplos();
+        for (i, item) in pacote().iter().enumerate() {
+            assert!(!item.conceitos.is_empty() && item.conceitos.len() <= 3, "{}", item.nome);
+            assert!(PACOTE[..i].iter().all(|(p, _)| *p != item.papel), "{} aparece duas vezes", item.nome);
+            for id in &item.conceitos {
+                assert!(exemplos.iter().any(|c| &c.id == id), "{id} não é um exemplo");
+            }
+        }
+    }
+
+    #[test]
+    fn pacote_nao_sobrescreve_conceito_editado() {
+        let dir = std::env::temp_dir().join(format!("tfl-pacote-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        salvar(&dir, Conceito { id: "revisao-risco".into(), titulo: "Meu".into(), texto: "do meu jeito".into(), ..Default::default() }).unwrap();
+        adicionar_pacote(&dir).unwrap();
+        adicionar_pacote(&dir).unwrap();
+        let ids: Vec<String> = pacote().into_iter().flat_map(|i| i.conceitos).collect();
+        let (achados, faltando) = buscar(&dir, &ids);
+        assert!(faltando.is_empty(), "{faltando:?}");
+        assert_eq!(achados.iter().find(|c| c.id == "revisao-risco").unwrap().texto, "do meu jeito");
+        assert!(!listar(&dir).iter().any(|c| c.id == "tdd"), "TDD é escolha do dev");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn dar_o_pacote_so_acrescenta() {
+        let mut config = ConfigProjeto::default();
+        let meu = crate::modelo::ConfigAgente { modelo: "haiku".into(), artigos: vec!["Regra minha.".into()], conceitos: vec!["tdd".into(), "revisao-risco".into()], ..Default::default() };
+        config.equipe.insert(Papel::Revisor, meu);
+        dar_pacote_a_equipe(&mut config);
+        dar_pacote_a_equipe(&mut config);
+        let r = &config.equipe[&Papel::Revisor];
+        assert_eq!((r.modelo.as_str(), r.artigos.len()), ("haiku", 1));
+        assert_eq!(r.conceitos, ["tdd", "revisao-risco", "concorrencia-dados", "seguranca-fronteiras"]);
+        // Agente sem ajuste próprio continua no modelo padrão dele.
+        assert_eq!(config.equipe[&Papel::Planejador].modelo, equipe::perfil(Papel::Planejador).modelo_padrao);
     }
 
     #[test]
