@@ -122,32 +122,30 @@ fn prompt_completo(p: &Pedido, entrega: &str) -> String {
     )
 }
 
-/// Acha o JSON da resposta num texto: o último bloco ```json, ou o último `{…}` que fecha.
+/// Acha o JSON da resposta num texto: o do último bloco ```json, ou o último objeto
+/// solto. Sempre o objeto **inteiro**, nunca um que está dentro de outro.
 pub fn extrair_json(texto: &str) -> Option<Value> {
-    // 1. O último bloco ```json … ```
-    let mut resto = texto;
+    ultimo_objeto(texto, "```json").or_else(|| ultimo_objeto(texto, "{"))
+}
+
+/// Tenta ler um objeto a partir de cada `marca`, da esquerda para a direita. O que está
+/// dentro de um objeto já lido é pulado: pode haver `{` e até ```json nos textos dele.
+fn ultimo_objeto(texto: &str, marca: &str) -> Option<Value> {
     let mut ultimo = None;
-    while let Some(i) = resto.find("```json") {
-        let depois = &resto[i + 7..];
-        if let Some(f) = depois.find("```") {
-            ultimo = Some(depois[..f].trim().to_string());
-            resto = &depois[f + 3..];
-        } else {
-            break;
-        }
+    let mut de = 0;
+    while let Some(i) = texto[de..].find(marca) {
+        let marca_em = de + i;
+        let inicio = if marca == "{" { marca_em } else { marca_em + marca.len() };
+        let mut leitor = serde_json::Deserializer::from_str(&texto[inicio..]).into_iter::<Value>();
+        de = match leitor.next() {
+            Some(Ok(v @ Value::Object(_))) => {
+                ultimo = Some(v);
+                inicio + leitor.byte_offset()
+            }
+            _ => marca_em + marca.len(),
+        };
     }
-    if let Some(bloco) = ultimo.and_then(|b| serde_json::from_str::<Value>(&b).ok()) {
-        return Some(bloco);
-    }
-    // 2. O último objeto { … } que o serde consegue ler.
-    let inicios: Vec<usize> = texto.match_indices('{').map(|(i, _)| i).collect();
-    for &i in inicios.iter().rev() {
-        let mut leitor = serde_json::Deserializer::from_str(&texto[i..]).into_iter::<Value>();
-        if let Some(Ok(v @ Value::Object(_))) = leitor.next() {
-            return Some(v);
-        }
-    }
-    None
+    ultimo
 }
 
 /// "Bash(git commit:*)" → "shell(git commit)" (a sintaxe de permissão do Copilot CLI).
@@ -501,6 +499,21 @@ mod testes {
         assert_eq!(extrair_json(t).unwrap()["a"], 2);
         assert_eq!(extrair_json("fim: {\"ok\": true} pronto").unwrap()["ok"], true);
         assert!(extrair_json("nada aqui").is_none());
+    }
+
+    /// Sem o bloco ```json, vinha só o último achado, e a nota se perdia.
+    #[test]
+    fn json_vem_inteiro_mesmo_com_objetos_dentro() {
+        let v = serde_json::json!({ "nota": 6.5, "achados": [{ "arquivo": "a.rs" }, { "arquivo": "b.rs" }] });
+        assert_eq!(extrair_json(&v.to_string()).unwrap(), v);
+        assert_eq!(extrair_json(&format!("Pronto:\n{v:#}\n")).unwrap(), v);
+    }
+
+    #[test]
+    fn bloco_de_codigo_dentro_de_um_texto_do_json_nao_atrapalha() {
+        let v = serde_json::json!({ "spec": "Exemplo:\n```json\n{ \"x\": 1 }\n```\nfim", "ok": true });
+        assert_eq!(extrair_json(&format!("```json\n{v}\n```")).unwrap(), v);
+        assert_eq!(extrair_json(&v.to_string()).unwrap(), v);
     }
 
     #[test]
