@@ -236,6 +236,7 @@ fn main() {
             comandos::salvar_conceito,
             comandos::apagar_conceito,
             comandos::adicionar_exemplo,
+            comandos::adicionar_pacote,
             comandos::previa_prompt,
             comandos::remoto_situacao,
             comandos::remoto_ligar,

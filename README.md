@@ -352,6 +352,20 @@ Além da Constituição do projeto, cada agente pode ter regras e conhecimentos 
 
 - **Artigos próprios** (DEV1, QA1, REV1…): regras que só ele cumpre. Ex.: "Escreva o teste antes do código e mostre-o falhando" para o Desenvolvedor, "Teste sempre os valores-limite" para o QA. Ficam em `.memoria/projeto.json` › `equipe`, por projeto.
 - **Conceitos** da sua **biblioteca pessoal** (ícone de livro, no pé da barra lateral): o que você estuda em livros e cursos, escrito como instrução curta (TDD, testes Arrange-Act-Assert, valores-limite, testes de caracterização, revisão por risco…). A biblioteca vale para todos os projetos e fica na pasta de dados do app (`%APPDATA%\dev.crivo\biblioteca\<id>.md`). Há exemplos para começar, escritos para o app: adicione e reescreva com as suas leituras.
+- **Pacote inicial**, na mesma tela: um botão põe os conceitos sugeridos na biblioteca e dá a cada agente do projeto aberto os que servem para o papel dele, no máximo três. Só acrescenta: não muda o que você já escreveu, nem o modelo, nem os conceitos que você escolheu. TDD, AAA e caracterização ficam fora, como exemplos, porque mudam o jeito de trabalhar.
+
+  | Agente | Conceitos |
+  |---|---|
+  | Entrevistador | requisito por exemplos |
+  | Especificador | requisito por exemplos; um termo, um significado |
+  | Planejador | projetar duas vezes; mudar contrato sem quebrar quem usa; quando o outro lado falha |
+  | Desenvolvedor | cada erro, uma reação; teste o resultado, não o caminho; depurar é reduzir a busca |
+  | Revisor | revisão orientada a risco; duas execuções ao mesmo tempo; segurança nas fronteiras |
+  | QA | partição de equivalência e valores-limite |
+  | Arquivista | decisão que ainda faz sentido em um ano |
+  | Roteirista | corrigir dado com volta |
+  | Engenheiro de harness | instrução para IA: só a que evita um erro |
+  | Analista de negócio | um termo, um significado |
 
 O prompt de sistema de cada agente é montado nesta ordem de autoridade (em conflito, vale o que vem antes):
 
@@ -625,7 +639,7 @@ docs/analise.html  o mapa do projeto
 - **Novo comando do backend:** função em `fluxo.rs` → `#[tauri::command]` em `comandos.rs` → registrar em `main.rs` → função em `src/api.ts`.
 - **Nova linguagem de script:** um item em `TIPOS` (`src-tauri/src/scripts.rs`) e no `enum` de `schemas/qa.json` e `schemas/scripts.json` (um teste confere).
 - **Novo artigo fixo da Constituição:** um item em `ARTIGOS_FIXOS` (`src-tauri/src/constituicao.rs`). Se o app puder garantir, a garantia vai em `regras_de_bloqueio` ou em `gates::gate_constituicao`.
-- **Novo conceito ou artigo de agente:** pela tela (Biblioteca de conceitos; Equipe › Abrir). Para um exemplo novo que venha com o app: um `.md` em `src-tauri/modelos/conceitos/` e um item em `EXEMPLOS` (`src-tauri/src/biblioteca.rs`).
+- **Novo conceito ou artigo de agente:** pela tela (Biblioteca de conceitos; Equipe › Abrir). Para um exemplo novo que venha com o app: um `.md` em `src-tauri/modelos/conceitos/` e um item em `EXEMPLOS` (`src-tauri/src/biblioteca.rs`). Para um agente recebê-lo no pacote inicial, ponha o id também em `PACOTE`, no mesmo arquivo.
 - **Novo tema:** um bloco por modo em `ui/styles/temas.css`, a variante em `Tema` (`aparencia.rs`) e em `TemaApp` (`src/tema-inicial.ts`), e um item em `TEMAS` (`src/componentes/aparencia.ts`).
 - **Nova ferramenta de IA:** variante em `Ferramenta` (`modelo.rs`), item em `catalogo` e braço em `executar` (`ferramentas.rs`); o módulo dela segue o formato de `copilot.rs`.
 - **Algo que o workspace passa para os projetos dele:** parta de `workspace::do_projeto` (`src-tauri/src/workspace.rs`), que diz de quais workspaces um projeto faz parte. O que olha o código numa task passa por `multiprojeto::com_codigo`, que pula a pasta do workspace.

@@ -4,17 +4,17 @@
  * os projetos (fica na pasta de dados do app, não na .memoria).
  *
  * Aqui você cria, edita e apaga conceitos, e adiciona os exemplos. Quem usa cada
- * um se escolhe na tela de cada agente.
+ * um se escolhe na tela de cada agente, ou de uma vez pelo pacote inicial.
  */
 
-import { abrirAgente } from "../acoes.js";
+import { abrirAgente, recarregarProjeto } from "../acoes.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { confirmar } from "../componentes/dialogo.js";
 import { h, trocar } from "../dom.js";
-import { estado } from "../estado.js";
-import type { Conceito, Papel, VisaoBiblioteca } from "../tipos.js";
-import { t } from "../i18n.js";
+import { estado, pastaAtual } from "../estado.js";
+import type { Conceito, ItemDoPacote, Papel, VisaoBiblioteca } from "../tipos.js";
+import { t, traduzir } from "../i18n.js";
 
 export function desenharBiblioteca(): HTMLElement {
   const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Carregando…")));
@@ -41,6 +41,17 @@ function montar(pagina: HTMLElement, b: VisaoBiblioteca, editando: Conceito | nu
     try {
       redesenhar(await api.adicionarExemplo(id));
       avisar(t("Adicionado à sua biblioteca. Edite à vontade: agora é seu."));
+    } catch (erro) {
+      avisarErro(erro);
+    }
+  };
+
+  const usarPacote = async (naEquipe: boolean) => {
+    try {
+      const nova = await api.adicionarPacote(naEquipe ? pastaAtual() : null);
+      if (naEquipe) await recarregarProjeto(); // redesenha a tela, já com quem usa cada um
+      else redesenhar(nova);
+      avisar(naEquipe ? t("Pacote na biblioteca e na equipe deste projeto.") : t("Pacote na sua biblioteca. Edite à vontade: agora é seu."));
     } catch (erro) {
       avisarErro(erro);
     }
@@ -74,16 +85,21 @@ function montar(pagina: HTMLElement, b: VisaoBiblioteca, editando: Conceito | nu
         "div",
         { class: "coluna" },
         editando ? editor(editando, (nova) => redesenhar(nova), () => redesenhar(b)) : null,
-        b.exemplos.length ? cartaoExemplos(b.exemplos, adicionarExemplo) : null,
+        cartaoPacote(b, usarPacote),
+        b.exemplos.length ? cartaoExemplos(b, adicionarExemplo) : null,
       ),
     ),
   );
 }
 
-/** Quem usa o conceito no projeto aberto (pelos ids em projeto.json › equipe). */
+/** Os ids que o agente aplica no projeto aberto (projeto.json › equipe). */
+function conceitosDe(papel: Papel): string[] {
+  return estado.projeto?.config.equipe[papel]?.conceitos ?? estado.equipe.find((f) => f.papel === papel)?.config.conceitos ?? [];
+}
+
+/** Quem usa o conceito no projeto aberto. */
 function usadoPor(id: string): { papel: Papel; nome: string }[] {
-  const equipe = estado.projeto?.config.equipe ?? {};
-  return estado.equipe.filter((f) => (equipe[f.papel]?.conceitos ?? f.config.conceitos).includes(id)).map((f) => ({ papel: f.papel, nome: f.nome }));
+  return estado.equipe.filter((f) => conceitosDe(f.papel).includes(id)).map((f) => ({ papel: f.papel, nome: f.nome }));
 }
 
 function tokens(texto: string): number {
@@ -152,7 +168,41 @@ function editor(c: Conceito, salvo: (b: VisaoBiblioteca) => void, cancelar: () =
   );
 }
 
-function cartaoExemplos(exemplos: Conceito[], adicionar: (id: string) => void): HTMLElement {
+/** O pacote inicial: o que cada agente recebe. Some quando não falta nada. */
+function cartaoPacote(b: VisaoBiblioteca, usar: (naEquipe: boolean) => void): HTMLElement | null {
+  const falta = (id: string) => !b.conceitos.some((c) => c.id === id);
+  const faltaNaBiblioteca = b.pacote.some((p) => p.conceitos.some(falta));
+  // Só em projeto preparado: antes disso, a .memoria ainda não existe (nem o .gitignore dela).
+  const faltaNaEquipe = !!estado.projeto?.preparado && b.pacote.some((p) => p.conceitos.some((id) => !conceitosDe(p.papel).includes(id)));
+  if (!faltaNaBiblioteca && !faltaNaEquipe) return null;
+
+  const conceito = (id: string) => [...b.conceitos, ...b.exemplos].find((c) => c.id === id);
+  const linha = (p: ItemDoPacote) => {
+    const seus = p.conceitos.map(conceito).filter((c): c is Conceito => !!c);
+    return h(
+      "li",
+      null,
+      h("div", null, h("strong", null, traduzir(p.nome)), h("div", { class: "pequeno-texto" }, seus.map((c) => c.titulo).join(" · "))),
+      h("span", { class: "pequeno-texto", style: "white-space:nowrap" }, t("~{tokens} tokens", { tokens: seus.reduce((soma, c) => soma + tokens(c.texto), 0) })),
+    );
+  };
+  return h(
+    "section",
+    { class: "cartao destaque" },
+    h("span", { class: "rotulo" }, t("Pacote inicial")),
+    h("p", { class: "pequeno-texto" }, t("Até três conceitos por agente, escolhidos para o que cada um faz. Só acrescenta: o que você já escreveu ou escolheu fica como está, e dá para tirar na tela de cada agente.")),
+    h(
+      "div",
+      { class: "botoes" },
+      faltaNaEquipe ? h("button", { class: "botao primario", onclick: () => usar(true) }, t("Dar aos agentes deste projeto")) : null,
+      faltaNaBiblioteca ? h("button", { class: `botao ${faltaNaEquipe ? "secundario" : "primario"}`, onclick: () => usar(false) }, t("Pôr na biblioteca")) : null,
+    ),
+    h("ul", { class: "lista" }, b.pacote.map(linha)),
+  );
+}
+
+function cartaoExemplos({ exemplos, pacote }: VisaoBiblioteca, adicionar: (id: string) => void): HTMLElement {
+  const para = (id: string) => pacote.filter((p) => p.conceitos.includes(id)).map((p) => traduzir(p.nome)).join(", ");
   return h(
     "section",
     { class: "cartao suave" },
@@ -165,7 +215,7 @@ function cartaoExemplos(exemplos: Conceito[], adicionar: (id: string) => void): 
         h(
           "li",
           null,
-          h("div", null, h("strong", null, e.titulo), h("div", { class: "pequeno-texto" }, e.fonte)),
+          h("div", null, h("strong", null, e.titulo), h("div", { class: "pequeno-texto" }, e.fonte), para(e.id) ? h("div", { class: "pequeno-texto" }, t("Sugerido para: {v}", { v: para(e.id) })) : null),
           h("button", { class: "botao secundario pequeno", onclick: () => adicionar(e.id) }, t("Adicionar")),
         ),
       ),

@@ -780,12 +780,14 @@ pub struct VisaoBiblioteca {
     pub conceitos: Vec<Conceito>,
     /// Os exemplos que ainda não estão na sua biblioteca.
     pub exemplos: Vec<Conceito>,
+    /// O pacote inicial: que conceitos cada agente recebe.
+    pub pacote: Vec<biblioteca::ItemDoPacote>,
 }
 
 pub fn listar_biblioteca(dir_app: &Path) -> VisaoBiblioteca {
     let conceitos = biblioteca::listar(dir_app);
     let exemplos = biblioteca::exemplos().into_iter().filter(|e| !conceitos.iter().any(|c| c.id == e.id)).collect();
-    VisaoBiblioteca { conceitos, exemplos }
+    VisaoBiblioteca { conceitos, exemplos, pacote: biblioteca::pacote() }
 }
 
 pub fn salvar_conceito(dir_app: &Path, conceito: Conceito) -> Resultado<VisaoBiblioteca> {
@@ -800,6 +802,22 @@ pub fn apagar_conceito(dir_app: &Path, id: &str) -> Resultado<VisaoBiblioteca> {
 
 pub fn adicionar_exemplo(dir_app: &Path, id: &str) -> Resultado<VisaoBiblioteca> {
     biblioteca::adicionar_exemplo(dir_app, id)?;
+    Ok(listar_biblioteca(dir_app))
+}
+
+/// Põe o pacote inicial na biblioteca e, com um projeto, dá a cada agente dele os
+/// conceitos sugeridos.
+pub fn adicionar_pacote(dir_app: &Path, projeto: Option<&Path>) -> Resultado<VisaoBiblioteca> {
+    // Sem a .memoria preparada, gravar aqui a criaria sem o .gitignore dela.
+    if projeto.is_some_and(|p| !armazem::pasta_memoria(p).is_dir()) {
+        return Err(regra!("Prepare o projeto antes de dar o pacote à equipe."));
+    }
+    biblioteca::adicionar_pacote(dir_app)?;
+    if let Some(projeto) = projeto {
+        let mut config = armazem::ler_config(projeto);
+        biblioteca::dar_pacote_a_equipe(&mut config);
+        armazem::gravar_config(projeto, &config)?;
+    }
     Ok(listar_biblioteca(dir_app))
 }
 
@@ -1667,6 +1685,22 @@ mod testes {
         assert!(!estado.contains(SEGREDO), "o segredo vazou para o estado.json");
         assert!(!linhas.iter().any(|l| l.contains(SEGREDO)), "o segredo vazou no progresso");
         assert_eq!(v.task.qa.len(), 1);
+    }
+
+    #[test]
+    fn pacote_inicial_chega_ao_prompt_dos_agentes() {
+        let p = ProjetoTeste::novo("pacote");
+        let dir_app = p.0.join("app");
+        let v = adicionar_pacote(&dir_app, Some(&p.0)).unwrap();
+        for item in &v.pacote {
+            let previa = previa_prompt(&p.0, &dir_app, item.papel);
+            assert!(previa.conceitos_faltando.is_empty(), "{}", item.nome);
+            assert!(previa.partes.iter().any(|x| x.nome == "Conceitos"), "{}", item.nome);
+        }
+        let solto = p.0.join("sem-preparar");
+        std::fs::create_dir_all(&solto).unwrap();
+        assert!(adicionar_pacote(&dir_app, Some(&solto)).is_err());
+        assert!(!armazem::pasta_memoria(&solto).exists());
     }
 
     #[test]

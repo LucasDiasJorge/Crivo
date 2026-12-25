@@ -79,6 +79,7 @@ const PASSOS: ReadonlyArray<Passo> = [
       { nome: t("Anexos da Constituição"), texto: t("Em Constituição, anexe texto, PDF ou imagem (um padrão de API, um guia). Cada agente lê o que tiver a ver com a task.") },
       { nome: t("Regras de cada agente"), texto: t("Em Equipe, Abrir mostra os artigos e os conceitos só dele, a skill e a prévia do prompt.") },
       { nome: t("Biblioteca de conceitos"), texto: t("O que você estuda, escrito como instrução curta, para dar a qualquer agente. É o ícone de livro, no pé da barra lateral.") },
+      { nome: t("Pacote inicial de conceitos"), texto: t("Na Biblioteca, um botão dá a cada agente até três conceitos prontos para o papel dele, como concorrência para o Revisor. Você edita ou tira quando quiser.") },
     ],
   },
   {
