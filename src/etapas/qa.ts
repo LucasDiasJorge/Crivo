@@ -14,6 +14,7 @@ import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";
 import { linhaVoltarAtras } from "../componentes/voltar-atras.js";
+import { lugarDaVerificacao } from "./implementar.js";
 import { dataCurta, h } from "../dom.js";
 import { estado } from "../estado.js";
 import type { ResultadoCriterio, RodadaQa, StatusCriterio, VisaoTask } from "../tipos.js";
@@ -26,8 +27,7 @@ export function precisaCorrecao(r: ResultadoCriterio): boolean {
 
 /** O QA tem scripts e o código mudou depois dele: basta rodar os scripts. */
 function scriptsVelhos(v: VisaoTask): boolean {
-  const ultima = v.task.qa[v.task.qa.length - 1];
-  return Boolean(v.task.codigo_alterado_em && ultima?.resultados.some((r) => r.script) && v.task.codigo_alterado_em > ultima.em);
+  return v.gate.qa_velho && Boolean(v.task.qa[v.task.qa.length - 1]?.resultados.some((r) => r.script));
 }
 
 const STATUS: Record<StatusCriterio, { texto: string; classe: string }> = {
@@ -51,13 +51,18 @@ export function desenharQa(v: VisaoTask): HTMLElement {
     h(
       "div",
       { class: "grade-task" },
-      cartaoAgente({
-        papel: "qa",
-        acao: "qa",
-        rotulo: ultima ? t("Testar de novo (rodada {v})", { v: rodadas.length + 1 }) : t("Testar os critérios"),
-        descricao: t("Escreve um script de teste para cada critério, sem alterar o projeto. O app roda cada um duas vezes, e quem decide é o resultado do script. O que não der para provar volta como \"não testado\"."),
-        principal: !ultima || (falhas === 0 && !scriptsVelhos(v)),
-      }),
+      h(
+        "div",
+        { class: "coluna" },
+        lugarDaVerificacao(v),
+        cartaoAgente({
+          papel: "qa",
+          acao: "qa",
+          rotulo: ultima ? t("Testar de novo (rodada {v})", { v: rodadas.length + 1 }) : t("Testar os critérios"),
+          descricao: t("Escreve um script de teste para cada critério, sem alterar o projeto. O app roda cada um duas vezes, e quem decide é o resultado do script. O que não der para provar volta como \"não testado\"."),
+          principal: (!ultima || (falhas === 0 && !scriptsVelhos(v))) && !v.gate.falta_verificar,
+        }),
+      ),
       h("div", { class: "coluna" }, cartaoGate(v.gate, adiarChecagem), linhaVoltarAtras(v), cartaoAmbienteTask(v)),
     ),
     rodadas.length ? tabelaEvidencias(v, falhas) : null,
@@ -74,6 +79,8 @@ export function tabelaEvidencias(v: VisaoTask, falhas = 0, comAcoes = true): HTM
   const ehUltima = rodada.rodada === rodadas.length;
   const comScript = rodada.resultados.some((r) => r.script);
   const velhos = scriptsVelhos(v);
+  // Com os testes do projeto faltando ou falhando, o próximo passo é a verificação.
+  const passo = (sim: boolean) => (sim && !v.gate.falta_verificar ? "primario" : "secundario");
 
   const seletor =
     rodadas.length > 1
@@ -99,16 +106,16 @@ export function tabelaEvidencias(v: VisaoTask, falhas = 0, comAcoes = true): HTM
       h("span", { class: "rotulo" }, t("Evidências dos testes · rodada {rodada} · {v}", { rodada: rodada.rodada, v: dataCurta(rodada.em) })),
       seletor,
     ),
-    comAcoes && ehUltima && velhos ? h("p", { class: "suave-texto" }, t("O código mudou depois desta rodada. Rode os scripts de novo para conferir a correção, sem gastar tokens.")) : null,
+    h("p", { class: "suave-texto", id: "aviso-evidencias", hidden: !(comAcoes && ehUltima && velhos) }, t("O código mudou depois desta rodada. Rode os scripts de novo para conferir a correção, sem gastar tokens.")),
     tabela(v.task.id, rodada, comAcoes && ehUltima && !ocupado, ehUltima),
     comAcoes
       ? h(
           "div",
-          { class: "botoes" },
+          { class: "botoes", id: "botoes-evidencias" },
           ehUltima && comScript
             ? h(
                 "button",
-                { class: `botao ${velhos ? "primario" : "secundario"}`, disabled: ocupado, onclick: rodarScriptsQa, title: t("Os mesmos scripts, sem IA e sem custo") },
+                { class: `botao ${passo(velhos)}`, disabled: ocupado, onclick: rodarScriptsQa, title: t("Os mesmos scripts, sem IA e sem custo") },
                 t("Rodar os scripts de novo"),
               )
             : null,
@@ -116,7 +123,7 @@ export function tabelaEvidencias(v: VisaoTask, falhas = 0, comAcoes = true): HTM
           ehUltima && falhas > 0
             ? h(
                 "button",
-                { class: `botao ${velhos ? "secundario" : "primario"}`, disabled: ocupado, onclick: () => executarAcao("corrigir_qa") },
+                { class: `botao ${passo(!velhos)}`, disabled: ocupado, onclick: () => executarAcao("corrigir_qa") },
                 t("Corrigir {falhas} critério{v} com o Desenvolvedor", { falhas, v: falhas === 1 ? "" : "s" }),
               )
             : null,

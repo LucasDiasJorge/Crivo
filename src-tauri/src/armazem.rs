@@ -19,6 +19,7 @@
 //!     tasks/<NNN-slug>/
 //!       spec.md                   a spec SDD: é do dev, editável
 //!       estado.json               o que o app controla: etapa, QA, revisões, custo
+//!       conferido.json            o código que a verificação, a revisão e o QA viram
 //! ```
 //!
 //! Três proteções:

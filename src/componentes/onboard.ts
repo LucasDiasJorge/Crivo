@@ -47,6 +47,7 @@ const PASSOS: ReadonlyArray<Passo> = [
       { nome: t("Perguntas sobre o escopo"), texto: t("Em Especificar, o Entrevistador pergunta o que falta decidir antes da spec. Os outros agentes também perguntam em vez de supor: escolha uma resposta, escreva a sua ou deixe com o agente, no cartão logo abaixo das etapas.") },
       { nome: t("Task pequena"), texto: t("Para um ajuste de poucas linhas, escolha Pequena ao criar a task, ou marque Task pequena em Especificar: um critério basta e ela pula o Planejar. A revisão e o QA continuam.") },
       { nome: t("Gates"), texto: t("Checagens locais, que não gastam token. Dá para pular um gate, mas com uma justificativa, que fica no histórico.") },
+      { nome: t("Testes sempre em dia"), texto: t("O app roda os testes do projeto depois de cada trabalho do Desenvolvedor, sem gastar tokens. Se o código mudar depois, o gate diz quais arquivos e pede para rodar de novo, no cartão Verificação.") },
       { nome: t("Spec sem sintaxe"), texto: t("Escreva direto no documento formatado, sem lidar com a sintaxe do Markdown. + Critério e + Pergunta põem o item no lugar certo, e tudo salva sozinho.") },
       { nome: t("Correção em um botão"), texto: t("Teste falhou, achado aceito ou critério reprovado: o Desenvolvedor recebe só o que precisa corrigir.") },
       { nome: t("Voltar atrás"), texto: t("Não gostou do que o Desenvolvedor fez? Em Implementar, Revisar e QA, Desfazer devolve os arquivos ao que eram antes da última execução, sem mexer no seu Git. Se você editou algum deles depois, nada muda. Dá para refazer.") },

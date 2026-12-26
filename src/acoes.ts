@@ -11,6 +11,7 @@ import { avisar, avisarErro, mensagemDoErro } from "./componentes/avisos.js";
 import { confirmar, perguntar, perguntarMais } from "./componentes/dialogo.js";
 import { salvarSpecPendente } from "./componentes/editor.js";
 import { abrirPainel, fecharPainel } from "./componentes/execucao.js";
+import { avisoDosTestes } from "./componentes/verificacao.js";
 import { definir, estado, pastaAtual, type Tela, visaoAtual } from "./estado.js";
 import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, ProjetoAtualizado, RespostaPergunta, ScriptDaTask, TipoPendencia, VisaoTask } from "./tipos.js";
 import type { Etapa } from "./tipos.js";
@@ -230,7 +231,13 @@ export async function avancar(): Promise<void> {
     if (!motivo) return;
     justificativa = motivo;
   }
-  await tentar(async () => mostrarTask(await api.avancar(pastaAtual(), visao.task.id, justificativa)));
+  try {
+    mostrarTask(await api.avancar(pastaAtual(), visao.task.id, justificativa));
+  } catch (erro) {
+    avisarErro(erro);
+    // O código pode ter mudado com a tela aberta: relê, e o gate mostra o que falta.
+    await abrirTask(visao.task.id);
+  }
 }
 
 export async function voltar(): Promise<void> {
@@ -261,11 +268,13 @@ const TITULOS: Record<Acao, string> = {
 /**
  * Roda algo demorado com o painel de progresso aberto e os botões travados.
  * Se falhar, recarrega a task: o Rust grava o que aconteceu (custo, histórico)
- * mesmo quando a execução não entrega. Devolve se deu certo. `resultado` troca o
- * aviso de "Pronto". Se você estiver em outra janela, o Windows avisa também.
+ * mesmo quando a execução não entrega. Devolve se deu certo. O aviso no fim é o de
+ * `resultado`, as perguntas que esperam você, como foram os testes do projeto ou
+ * "Pronto". Se você estiver em outra janela, o Windows avisa também.
  */
 async function comPainel(titulo: string, fn: () => Promise<VisaoTask>, resultado?: (v: VisaoTask) => { texto: string; erro: boolean }): Promise<boolean> {
-  const { id, titulo: task } = visaoAtual().task;
+  const antes = visaoAtual();
+  const { id, titulo: task } = antes.task;
   definir({ executando: titulo });
   abrirPainel(titulo);
   try {
@@ -273,7 +282,8 @@ async function comPainel(titulo: string, fn: () => Promise<VisaoTask>, resultado
     definir({ executando: null }, false);
     mostrarTask(visao);
     const perguntas = perguntasAbertas(visao);
-    const r = resultado?.(visao) ?? { texto: perguntas ? t("Pronto. {perguntas} pergunta(s) esperando você.", { perguntas }) : t("Pronto."), erro: false };
+    const esperando = perguntas ? { texto: t("Pronto. {perguntas} pergunta(s) esperando você.", { perguntas }), erro: false } : null;
+    const r = resultado?.(visao) ?? esperando ?? avisoDosTestes(antes, visao) ?? { texto: t("Pronto."), erro: false };
     avisar(r.texto, r.erro ? "erro" : "info");
     avisarNoSistema(task, `${titulo}. ${r.texto}`);
     return true;
@@ -361,6 +371,8 @@ export async function atualizarComAPrincipal(repositorios: string[]): Promise<Pr
     fecharPainel();
   }
   await recarregarProjeto();
+  // O código mudou embaixo da task aberta: o gate dela mostra o que rodar de novo.
+  if (estado.tela === "task" && estado.visao) await abrirTask(estado.visao.task.id);
   return feitos;
 }
 

@@ -15,7 +15,7 @@ import { dataCurta, h } from "../dom.js";
 import { estado } from "../estado.js";
 import type { Achado, Revisao, Severidade, VisaoTask } from "../tipos.js";
 import { NOME_SEVERIDADE } from "../tipos.js";
-import { cartaoMudancas } from "./implementar.js";
+import { cartaoMudancas, lugarDaVerificacao } from "./implementar.js";
 import { numero, t } from "../i18n.js";
 
 const ORDEM: Severidade[] = ["bloqueia", "importante", "sugestao"];
@@ -33,12 +33,13 @@ export function desenharRevisar(v: VisaoTask): HTMLElement {
       "div",
       { class: "coluna" },
       cartaoSpecLeitura(v),
+      lugarDaVerificacao(v),
       cartaoAgente({
         papel: "revisor",
         acao: "revisar",
         rotulo: ultima ? t("Revisar de novo (rodada {v})", { v: revisoes.length + 1 }) : t("Revisar"),
         descricao: t("Lê o diff (montado pelo app) e aponta só o que tem cenário de falha: critério não atendido, bug, regra do CLAUDE.md ou decisão violada."),
-        principal: !ultima || aceitos === 0,
+        principal: (!ultima || aceitos === 0) && !v.gate.falta_verificar,
       }),
       ultima ? cartaoRevisao(ultima, aceitos) : null,
       (v.erros_repetidos ?? []).map((e) => cartaoErroRepetido(e, { depois: () => abrirTask(v.task.id) })),
