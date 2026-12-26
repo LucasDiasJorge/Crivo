@@ -7,13 +7,14 @@
  * `case` aqui (e a etapa no enum `Etapa` do Rust).
  */
 
+import { api } from "../api.js";
 import { avancar, clicarEtapa, desativarNota, intervir, novaPendencia, resolverPendencia, responderPerguntas, rotuloAvancar, rotuloVoltar, voltar, voltarPara } from "../acoes.js";
 import { barraEtapas } from "../componentes/etapas.js";
 import { faixaPendencias } from "../componentes/pendencias.js";
 import { cartaoPerguntas } from "../componentes/perguntas.js";
 import { barraProjetos } from "../componentes/projetos-task.js";
 import { custo, h, tokens } from "../dom.js";
-import { definir, estado } from "../estado.js";
+import { definir, estado, pastaAtual } from "../estado.js";
 import { desenharConcluida } from "../etapas/concluida.js";
 import { desenharEspecificar } from "../etapas/especificar.js";
 import { desenharImplementar } from "../etapas/implementar.js";
@@ -71,6 +72,31 @@ export function desenharTask(): HTMLElement {
       : painelDaEtapa(v),
     vista ? rodapeDaEtapaVista(v, vista) : rodape(v),
   );
+}
+
+/** O que muda na tela quando o código muda. Existem sempre na etapa deles, às vezes escondidos. */
+const DEPENDEM_DO_CODIGO = ["#cartao-gate", "#cartao-verificacao", "#cartao-mudancas", "#aviso-evidencias", "#botoes-evidencias", ".rodape-etapa"];
+
+/** Você mudou o código em outro programa: na volta para a janela, o gate já mostra o que mudou. */
+export function iniciarGateEmDia(): void {
+  // A espera deixa terminar o clique que trouxe a janela para a frente.
+  window.addEventListener("focus", () => setTimeout(() => void porGateEmDia(), 300));
+}
+
+async function porGateEmDia(): Promise<void> {
+  const v = estado.visao;
+  const naMesma = () => estado.tela === "task" && estado.visao === v && !estado.etapaVista && !estado.executando;
+  if (!v || !naMesma() || !["implementar", "revisar", "qa"].includes(v.task.etapa)) return;
+  const nova = await api.abrirTask(pastaAtual(), v.task.id).catch(() => null);
+  if (!nova || !naMesma()) return;
+  if (JSON.stringify(nova.gate) === JSON.stringify(v.gate) && nova.diff_estatistica === v.diff_estatistica) return;
+  // Troca só os pedaços que dependem disso: o que você estiver escrevendo continua lá.
+  definir({ visao: nova }, false);
+  const tela = desenharTask();
+  for (const pedaco of DEPENDEM_DO_CODIGO) {
+    const novo = tela.querySelector(pedaco);
+    if (novo) document.querySelector(pedaco)?.replaceWith(novo);
+  }
 }
 
 /** A barra de baixo enquanto uma etapa passada está aberta para ver. */

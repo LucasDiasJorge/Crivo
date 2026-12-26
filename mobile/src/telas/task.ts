@@ -14,7 +14,8 @@ import { barraEtapas } from "../../../src/componentes/etapas.js";
 import { cartaoGate } from "../../../src/componentes/gate.js";
 import { faixaPendencias } from "../../../src/componentes/pendencias.js";
 import { cartaoPerguntas } from "../../../src/componentes/perguntas.js";
-import { custo, dataCurta, h } from "../../../src/dom.js";
+import { avisoDosTestes, cartaoVerificacao } from "../../../src/componentes/verificacao.js";
+import { custo, h } from "../../../src/dom.js";
 import { renderizarMarkdown } from "../../../src/markdown.js";
 import type { Acao, Achado, AjusteCriterio, Pergunta, ResultadoCriterio, RespostaPergunta, TipoPendencia, VisaoTask } from "../../../src/tipos.js";
 import { ETAPAS, indiceEtapa, NOME_SEVERIDADE } from "../../../src/tipos.js";
@@ -48,9 +49,12 @@ async function trocarTask(fn: () => Promise<VisaoTask>, aviso = ""): Promise<voi
   }
 }
 
-async function recarregar(): Promise<void> {
-  const id = estado.visao?.task.id;
-  if (id) await trocarTask(() => pc.abrirTask(pasta(), id));
+/** Relê a task. Devolve como foram os testes do projeto, se rodaram desde a última leitura. */
+async function recarregar(): Promise<ReturnType<typeof avisoDosTestes>> {
+  const antes = estado.visao;
+  if (!antes) return null;
+  await trocarTask(() => pc.abrirTask(pasta(), antes.task.id));
+  return estado.visao ? avisoDosTestes(antes, estado.visao) : null;
 }
 
 /** A última execução pedida (para "Intervir" rodar de novo a mesma coisa). */
@@ -246,11 +250,11 @@ function painelDaEtapa(v: VisaoTask): HTMLElement | null {
     case "planejar":
       return h("div", { class: "coluna" }, cartaoAprovar(v), cartaoSpec(v));
     case "implementar":
-      return cartaoImplementacao(v);
+      return h("div", { class: "coluna" }, cartaoRelato(v), testesDoProjeto(v));
     case "revisar":
-      return cartaoRevisao(v);
+      return h("div", { class: "coluna" }, v.gate.falta_verificar ? testesDoProjeto(v) : null, cartaoRevisao(v));
     case "qa":
-      return cartaoQa(v);
+      return h("div", { class: "coluna" }, v.gate.falta_verificar ? testesDoProjeto(v) : null, cartaoQa(v));
     case "concluida":
       return cartaoConcluida(v);
   }
@@ -289,36 +293,28 @@ function cartaoAprovar(v: VisaoTask): HTMLElement {
   return h("label", { class: "cartao marcar" }, caixa, t("Li o plano e aprovo"));
 }
 
-function cartaoImplementacao(v: VisaoTask): HTMLElement {
+/** O que o Desenvolvedor disse que fez. */
+function cartaoRelato(v: VisaoTask): HTMLElement | null {
   const r = v.task.implementacao;
-  const ver = v.task.verificacao;
+  if (!r) return null;
   return h(
-    "div",
-    { class: "coluna" },
-    r
-      ? h(
-          "section",
-          { class: "cartao" },
-          h("span", { class: "rotulo" }, r.correcao ? t("Última correção") : t("Última implementação")),
-          h("p", null, r.resumo),
-          r.arquivos_alterados.length ? h("p", { class: "pequeno-texto mono" }, r.arquivos_alterados.join(" · ")) : null,
-          r.pendencias.length ? h("ul", null, r.pendencias.map((p) => h("li", null, p))) : null,
-        )
-      : null,
-    h(
-      "section",
-      { class: "cartao" },
-      h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, t("Verificação")), ver ? h("span", { class: `selo ${ver.ok ? "ok" : "erro"}` }, ver.ok ? t("passou") : t("falhou")) : null),
-      v.comando_teste ? h("p", { class: "pequeno-texto mono" }, v.comando_teste) : h("p", { class: "vazio" }, t("Sem comando de teste (configure no PC).")),
-      ver ? h("details", { open: !ver.ok }, h("summary", null, t("Saída · {v}", { v: dataCurta(ver.em) })), h("pre", { class: "saida" }, ver.saida || t("(sem saída)"))) : null,
-      h(
-        "div",
-        { class: "botoes" },
-        h("button", { class: "botao secundario", disabled: estado.acompanhando || !v.comando_teste, onclick: verificar }, t("Rodar verificação")),
-        ver && !ver.ok ? h("button", { class: "botao primario", disabled: estado.acompanhando, onclick: () => rodar("corrigir_verificacao", t("Corrigindo a verificação")) }, t("Corrigir")) : null,
-      ),
-    ),
+    "section",
+    { class: "cartao" },
+    h("span", { class: "rotulo" }, r.correcao ? t("Última correção") : t("Última implementação")),
+    h("p", null, r.resumo),
+    r.arquivos_alterados.length ? h("p", { class: "pequeno-texto mono" }, r.arquivos_alterados.join(" · ")) : null,
+    r.pendencias.length ? h("ul", null, r.pendencias.map((p) => h("li", null, p))) : null,
   );
+}
+
+/** O mesmo cartão do PC. Em Revisar e no QA, só quando o gate pede os testes de novo. */
+function testesDoProjeto(v: VisaoTask): HTMLElement {
+  return cartaoVerificacao(v, {
+    rodar: () => void verificar(),
+    corrigir: () => void rodar("corrigir_verificacao", t("Corrigindo a verificação")),
+    semComando: t("Sem comando de teste (configure no PC)."),
+    ocupado: estado.acompanhando,
+  });
 }
 
 function cartaoRevisao(v: VisaoTask): HTMLElement {
@@ -482,7 +478,12 @@ function rodape(v: VisaoTask): HTMLElement {
       if (!motivo) return;
       justificativa = motivo;
     }
-    await trocarTask(() => pc.avancar(pasta(), v.task.id, justificativa));
+    try {
+      definir({ visao: await pc.avancar(pasta(), v.task.id, justificativa) });
+    } catch (erro) {
+      avisarErro(erro);
+      await recarregar(); // o código pode ter mudado no PC: o gate mostra o que falta
+    }
   };
   return h(
     "div",

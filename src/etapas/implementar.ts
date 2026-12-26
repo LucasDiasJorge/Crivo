@@ -1,6 +1,7 @@
 /**
  * Etapa 3 · Implementar: o Desenvolvedor implementa (ou você mesmo), e o app
- * roda o comando de teste do projeto. A verificação é o gate: local e sem IA.
+ * roda o comando de teste do projeto. A verificação é o gate, local e sem IA, daqui
+ * até o QA.
  */
 
 import { adiarChecagem, executarAcao, irPara, rodarVerificacao } from "../acoes.js";
@@ -9,8 +10,9 @@ import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { abrirDiff, podeVerDiff } from "../componentes/diff.js";
 import { cartaoGate } from "../componentes/gate.js";
+import { cartaoVerificacao } from "../componentes/verificacao.js";
 import { linhaVoltarAtras } from "../componentes/voltar-atras.js";
-import { dataCurta, duracao, h } from "../dom.js";
+import { dataCurta, h } from "../dom.js";
 import { estado, noWorkspace } from "../estado.js";
 import type { VisaoTask } from "../tipos.js";
 import { t } from "../i18n.js";
@@ -34,7 +36,7 @@ export function desenharImplementar(v: VisaoTask): HTMLElement {
         principal: !item.implementacao,
       }),
       item.implementacao ? cartaoRelato(v) : null,
-      cartaoVerificacao(v),
+      lugarDaVerificacao(v),
       cartaoMudancas(v),
     ),
     h("aside", { class: "coluna coluna-lateral" }, cartaoGate(v.gate, adiarChecagem), cartaoAmbienteTask(v)),
@@ -72,54 +74,24 @@ export function cartaoRelato(v: VisaoTask): HTMLElement {
   );
 }
 
-function cartaoVerificacao(v: VisaoTask): HTMLElement {
-  const ver = v.task.verificacao;
-  const ocupado = estado.executando !== null;
-  const semComando = !v.comando_teste.trim();
-
-  return h(
-    "section",
-    { class: "cartao" },
-    h(
-      "div",
-      { class: "cartao-topo" },
-      h("span", { class: "rotulo" }, t("Verificação")),
-      ver ? h("span", { class: `selo ${ver.ok ? "ok" : "erro"}` }, ver.ok ? t("passou") : t("falhou (código {v})", { v: ver.codigo_saida ?? "?" })) : null,
-    ),
-    semComando && noWorkspace()
-      ? h("p", { class: "suave-texto" }, t("Nenhum projeto do workspace tem comando de teste: configure nos Ajustes de cada um."))
-      : semComando
-      ? h(
-          "p",
-          { class: "suave-texto" },
-          t("Sem comando de teste configurado. "),
-          h("a", { href: "#", onclick: (e: Event) => (e.preventDefault(), irPara("equipe")) }, t("Configurar")),
-        )
-      : h("p", { class: "suave-texto" }, t("Roda "), h("code", null, v.comando_teste), t(" na pasta do projeto. Sem IA, sem custo.")),
-    ver
-      ? h(
-          "details",
-          { open: !ver.ok },
-          h("summary", null, t("Saída · {v} · {v2}", { v: dataCurta(ver.em), v2: duracao(ver.duracao_ms) })),
-          h("pre", { class: "saida", style: "margin-top:8px" }, ver.saida || t("(sem saída)")),
-        )
-      : null,
-    h(
-      "div",
-      { class: "botoes" },
-      h("button", { class: "botao secundario", disabled: ocupado || semComando, onclick: rodarVerificacao }, t("Rodar verificação")),
-      ver && !ver.ok
-        ? h("button", { class: "botao primario", disabled: ocupado, onclick: () => executarAcao("corrigir_verificacao") }, t("Corrigir com o Desenvolvedor"))
-        : null,
-    ),
-  );
+/** A verificação. Em Revisar e no QA, só aparece quando o gate pede os testes de novo. */
+export function lugarDaVerificacao(v: VisaoTask): HTMLElement {
+  if (v.task.etapa !== "implementar" && !v.gate.falta_verificar) return h("div", { id: "cartao-verificacao", hidden: true });
+  return cartaoVerificacao(v, {
+    rodar: () => void rodarVerificacao(),
+    corrigir: () => void executarAcao("corrigir_verificacao"),
+    semComando: noWorkspace()
+      ? t("Nenhum projeto do workspace tem comando de teste: configure nos Ajustes de cada um.")
+      : [t("Sem comando de teste configurado. "), h("a", { href: "#", onclick: (e: Event) => (e.preventDefault(), irPara("equipe")) }, t("Configurar"))],
+    ocupado: estado.executando !== null,
+  });
 }
 
 /** `git diff --stat` da task. */
 export function cartaoMudancas(v: VisaoTask): HTMLElement {
   return h(
     "section",
-    { class: "cartao suave" },
+    { class: "cartao suave", id: "cartao-mudancas" },
     h(
       "div",
       { class: "cartao-topo" },

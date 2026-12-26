@@ -65,6 +65,12 @@ impl Acao {
         }
     }
 
+    /// A ação pode rodar nesta etapa? Os testes do projeto podem falhar depois de uma
+    /// correção em Revisar ou no QA: corrigir não obriga a voltar para Implementar.
+    pub fn vale_em(self, etapa: Etapa) -> bool {
+        etapa == self.etapa() || (self == Acao::CorrigirVerificacao && (Etapa::Implementar..=Etapa::Qa).contains(&etapa))
+    }
+
     /// Identificador gravado no registro de execuções.
     pub fn id(self) -> &'static str {
         match self {
@@ -575,6 +581,9 @@ mod testes {
     #[test]
     fn memoria_so_na_etapa_concluida() {
         assert_eq!(Acao::Memoria.etapa(), Etapa::Concluida);
+        // Os testes do projeto podem quebrar numa correção em Revisar ou no QA.
+        assert!([Etapa::Implementar, Etapa::Revisar, Etapa::Qa].into_iter().all(|e| Acao::CorrigirVerificacao.vale_em(e)));
+        assert!(!Acao::CorrigirVerificacao.vale_em(Etapa::Concluida) && !Acao::Implementar.vale_em(Etapa::Revisar) && Acao::Qa.vale_em(Etapa::Qa));
         assert_eq!(Acao::CorrigirQa.papel(), Papel::Desenvolvedor);
         assert_eq!((Acao::Perguntar.papel(), Acao::Perguntar.etapa()), (Papel::Entrevistador, Etapa::Especificar));
     }

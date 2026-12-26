@@ -1,7 +1,8 @@
 //! Roda o comando de teste do projeto (`cargo test`, `npm test`…).
 //!
-//! É o gate da etapa Implementar: prova local, sem IA e sem custo, de que o
-//! código compila e os testes passam.
+//! É a prova local, sem IA e sem custo, de que o código compila e os testes passam.
+//! O app roda depois de cada trabalho do Desenvolvedor, e o gate cobra do Implementar
+//! ao QA (`gates::gate_verificacao`).
 
 use std::path::Path;
 use std::process::{Command, Stdio};

@@ -39,7 +39,7 @@ import { desenharAgente } from "./telas/agente.js";
 import { desenharInicio } from "./telas/inicio.js";
 import { abasAjustes, desenharLateral } from "./telas/lateral.js";
 import { desenharProjeto } from "./telas/projeto.js";
-import { desenharTask } from "./telas/task.js";
+import { desenharTask, iniciarGateEmDia } from "./telas/task.js";
 
 const lateral = porId("lateral");
 const conteudo = porId("conteudo");
@@ -103,6 +103,7 @@ iniciarNavegacao();
 iniciarPrincipais();
 iniciarLateral();
 iniciarDiff();
+iniciarGateEmDia();
 // Conectado a outro PC? A barra de título e o Início mostram; conectar ou
 // desconectar recarrega a página (tudo passa a vir do outro lado).
 void outroPcAtual().then((s) => definir({ outroPc: s }));

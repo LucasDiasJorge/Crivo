@@ -115,12 +115,11 @@ fn do_projeto(m: &Membro, lista: &mut ListaDiff) -> Resultado<()> {
         };
         arquivos.push((caminho.to_string(), situacao));
     }
-    let novos = git(&m.pasta, &["ls-files", "--others", "--exclude-standard", "-z", "--", ".", fora])?;
-    for novo in novos.split('\0').filter(|n| !n.is_empty()) {
-        match arquivos.iter_mut().find(|(caminho, _)| caminho == novo) {
+    for novo in git::arquivos_novos(&m.pasta)? {
+        match arquivos.iter_mut().find(|(caminho, _)| *caminho == novo) {
             // Saiu do Git, mas continua na pasta: mudou, não foi apagado.
             Some(ja) => ja.1 = Situacao::Alterado,
-            None => arquivos.push((novo.to_string(), Situacao::Novo)),
+            None => arquivos.push((novo, Situacao::Novo)),
         }
     }
     arquivos.sort_by(|a, b| a.0.cmp(&b.0));
@@ -144,7 +143,7 @@ pub fn ler(pasta: &Path, task_id: Option<&str>, projeto: &str, caminho: &str) ->
     let alvo = PathBuf::from(projeto);
     let membro = projetos(pasta, task_id)?.into_iter().find(|m| m.pasta == alvo).ok_or_else(|| regra!("Este projeto não faz parte do que está aberto."))?;
     // Só o que está na lista: um caminho vindo da tela não pode ler outro arquivo do PC.
-    if !git::arquivos_do_diff(&membro.pasta, &membro.config.branch_base).iter().any(|a| a == caminho) {
+    if !git::arquivos_alterados(&membro.pasta, &membro.config.branch_base).iter().any(|a| a == caminho) {
         return Err(regra!("Este arquivo não tem mais mudanças: atualize o diff."));
     }
     let ponto = git::ponto_de_partida(&membro.pasta, &membro.config.branch_base);

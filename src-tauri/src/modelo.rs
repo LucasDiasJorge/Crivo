@@ -467,7 +467,8 @@ pub struct Pendencia {
     /// O que ela deixa de travar: um achado (`R1-03`), um critério (`CA-02`)
     /// ou uma checagem do gate (`gate:<descrição>`). Vazio = só um registro.
     pub refere: String,
-    /// Em que etapa foi criada (uma checagem do gate só vale na etapa dela).
+    /// Em que etapa foi criada. Uma checagem do gate só deixa de travar nessa etapa;
+    /// a dos testes do projeto, até o QA.
     pub etapa: Etapa,
     pub criada_em: String,
     pub resolvida_em: Option<String>,

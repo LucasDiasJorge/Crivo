@@ -117,7 +117,7 @@ function desenharPainel(): void {
     h("p", { class: "pequeno-texto" }, t("Atualizar busca a principal no remoto e junta na branch em que o repositório está, o que pode criar um commit de merge. Se der conflito, desfaz e avisa. Nada é enviado ao remoto.")),
     h("ul", { class: "lista" }, repositorios.map((r) => linha(r, travado))),
     [...resultados.values()].some((r) => r.situacao === "atualizado")
-      ? h("p", { class: "pequeno-texto" }, t("O código mudou. Se há task em andamento, rode a verificação de novo."))
+      ? h("p", { class: "pequeno-texto" }, t("O código mudou. Se há task em andamento, o gate dela diz o que rodar de novo."))
       : null,
     travado ? h("p", { class: "pequeno-texto" }, t("Espere a execução terminar para atualizar")) : null,
     h(

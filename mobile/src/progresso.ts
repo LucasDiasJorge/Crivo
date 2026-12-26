@@ -22,9 +22,9 @@ const ESPERA_INICIO_MS = 10_000;
 /**
  * Pede uma execução e acompanha até o fim.
  * `pedir` faz a chamada que começa (executar / rodar_verificacao).
- * `aoTerminar` recarrega a task.
+ * `aoTerminar` recarrega a task e, se houver o que contar, troca o aviso de "Pronto".
  */
-export async function acompanhar(titulo: string, pedir: () => Promise<unknown>, aoTerminar: () => Promise<void>, aoIntervir?: () => void): Promise<void> {
+export async function acompanhar(titulo: string, pedir: () => Promise<unknown>, aoTerminar: () => Promise<{ texto: string; erro: boolean } | null>, aoIntervir?: () => void): Promise<void> {
   const antes = (await progresso(0)).geracao;
   await pedir(); // erro aqui (ex.: já há execução) sobe para quem chamou
   definir({ acompanhando: true });
@@ -52,6 +52,7 @@ export async function acompanhar(titulo: string, pedir: () => Promise<unknown>, 
   const inicio = Date.now();
   let linhas = 0;
   let comecou = false;
+  let fim: { erro: string | null } | null = null;
   try {
     for (;;) {
       await new Promise((r) => setTimeout(r, INTERVALO_MS));
@@ -69,14 +70,15 @@ export async function acompanhar(titulo: string, pedir: () => Promise<unknown>, 
       linhas += d.linhas.length;
       log.scrollTop = log.scrollHeight;
       if (d.executando === null) {
-        if (d.erro) avisar(d.erro, "erro");
-        else avisar(t("Pronto."));
+        fim = d;
         break;
       }
     }
   } finally {
     folha.hidden = true;
     definir({ acompanhando: false });
-    await aoTerminar();
+    const aviso = await aoTerminar();
+    if (fim?.erro) avisar(traduzir(fim.erro), "erro");
+    else if (fim) avisar(aviso?.texto ?? t("Pronto."), aviso?.erro ? "erro" : "info");
   }
 }

@@ -10,9 +10,11 @@
 //! Para criar uma checagem nova: escreva-a na função `gate_<etapa>` e um teste
 //! no fim do arquivo. Não precisa mexer em mais nada: o front mostra a lista.
 
-use serde::Serialize;
+use std::collections::BTreeMap;
 
-use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ResultadoCriterio, Severidade, StatusCriterio, Task};
+use serde::{Deserialize, Serialize};
+
+use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, Pendencia, ResultadoCriterio, Severidade, StatusCriterio, Task};
 use crate::spec::{self, Spec};
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +41,13 @@ pub struct Gate {
     /// `true` quando nenhuma checagem `Bloqueia` falhou.
     pub passou: bool,
     pub checagens: Vec<Checagem>,
+    /// Os testes do projeto travam: não rodaram, falharam ou são de antes da última
+    /// mudança. A tela oferece rodar (e corrigir) em qualquer etapa, do Implementar ao QA.
+    pub falta_verificar: bool,
+    /// O código mudou depois da última verificação, tenha ela passado ou não.
+    pub verificacao_velha: bool,
+    /// O código mudou depois do último QA: os scripts dele precisam rodar de novo.
+    pub qa_velho: bool,
 }
 
 /// Palavras que deixam um critério impossível de testar. Use números e fatos.
@@ -46,6 +55,25 @@ pub const TERMOS_VAGOS: &[&str] = &[
     "rapido", "facil", "intuitivo", "adequado", "amigavel", "otimizado", "melhor",
     "bonito", "simples", "etc", "e afins", "user-friendly", "eficiente", "robusto",
 ];
+
+/// O que o gate pede de novo quando o código muda.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub enum Conferencia {
+    /// Os testes do projeto (`verificacao.rs`).
+    Verificacao,
+    Revisao,
+    Qa,
+}
+
+/// Os arquivos que mudaram desde uma conferência (`conferido.rs` explica).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Mudancas {
+    /// Depois dela: ela não vale para o código de agora.
+    pub depois: Vec<String>,
+    /// Enquanto ela rodava: pode ter sido você, ou os próprios testes.
+    pub durante: Vec<String>,
+}
 
 /// O que o app observou fora da task (no Git e no ambiente) e o gate precisa
 /// saber. Quem monta é `fluxo::avaliar_gate`; aqui só se lê, e o gate segue puro.
@@ -57,18 +85,28 @@ pub struct Fatos {
     pub segredos_no_codigo: Vec<String>,
     /// Projetos da task que o plano não cita (task com mais de um projeto).
     pub projetos_fora_do_plano: Vec<String>,
+    /// O que mudou desde cada conferência, pelo conteúdo dos arquivos. A que não
+    /// está aqui não tem com o que comparar: vale a data (`Task::codigo_alterado_em`).
+    pub mudancas: BTreeMap<Conferencia, Mudancas>,
 }
+
+/// A checagem dos testes do projeto. É a mesma do Implementar ao QA.
+const VERIFICACAO: &str = "Verificação passou";
 
 /// Avalia o gate da etapa em que a task está.
 pub fn avaliar(task: &Task, spec: &Spec, config: &ConfigProjeto, fatos: &Fatos) -> Gate {
-    let mut checagens = match task.etapa {
+    // Do Implementar ao QA há código mudando.
+    let mexe_no_codigo = (Etapa::Implementar..=Etapa::Qa).contains(&task.etapa);
+    // Uma correção em Revisar ou no QA também pode quebrar os testes do projeto.
+    let mut checagens = if mexe_no_codigo { gate_verificacao(task, config, fatos) } else { Vec::new() };
+    checagens.extend(match task.etapa {
         Etapa::Especificar => gate_especificar(spec, task.pequena),
         Etapa::Planejar => gate_planejar(task, spec, fatos),
         Etapa::Implementar => gate_implementar(task, config),
-        Etapa::Revisar => gate_revisar(task, config),
-        Etapa::Qa => gate_qa(task, spec),
+        Etapa::Revisar => gate_revisar(task, config, fatos),
+        Etapa::Qa => gate_qa(task, spec, fatos),
         Etapa::Concluida => Vec::new(),
-    };
+    });
     // Em qualquer etapa: um agente perguntou e está esperando você.
     if !task.perguntas.is_empty() && task.etapa != Etapa::Concluida {
         let abertas = task.perguntas_abertas();
@@ -78,21 +116,27 @@ pub fn avaliar(task: &Task, spec: &Spec, config: &ConfigProjeto, fatos: &Fatos) 
             format!("{abertas} pergunta(s) esperando você. Responda no cartão de perguntas ou deixe o agente decidir."),
         ));
     }
-    // Do Implementar ao QA, onde há código mudando, a Constituição é conferida.
-    if (Etapa::Implementar..=Etapa::Qa).contains(&task.etapa) {
+    if mexe_no_codigo {
         checagens.extend(gate_constituicao(fatos));
     }
     // Uma checagem que você deixou como pendência (depende de fora) não trava:
     // vira aviso, com a pendência à vista.
     for c in checagens.iter_mut().filter(|c| !c.ok && c.nivel == Nivel::Bloqueia) {
-        if let Some(p) = task.pendencias.iter().find(|p| p.aberta() && p.etapa == task.etapa && p.refere == referencia_checagem(&c.descricao)) {
+        // Vale na etapa em que você a deixou. A dos testes, até o QA: a checagem é a mesma.
+        let vale_aqui = |p: &Pendencia| p.etapa == task.etapa || (mexe_no_codigo && c.descricao == VERIFICACAO);
+        if let Some(p) = task.pendencias.iter().find(|p| p.aberta() && vale_aqui(p) && p.refere == referencia_checagem(&c.descricao)) {
             c.nivel = Nivel::Aviso;
             c.detalhe = format!("Pendência {}: {}", p.id, p.texto);
             c.pendencia = Some(p.id.clone());
         }
     }
     let passou = checagens.iter().all(|c| c.ok || c.nivel == Nivel::Aviso);
-    Gate { etapa: task.etapa, passou, checagens }
+    // Depois das pendências: o que você adiou não é mais o próximo passo.
+    let falta_verificar = checagens.iter().any(|c| c.descricao == VERIFICACAO && !c.ok && c.nivel == Nivel::Bloqueia);
+    let velha = |qual: Conferencia, em: &str| mudou_depois(qual, em, task, fatos).is_some();
+    let verificacao_velha = mexe_no_codigo && task.verificacao.as_ref().is_some_and(|v| velha(Conferencia::Verificacao, &v.em));
+    let qa_velho = task.etapa == Etapa::Qa && task.qa.last().is_some_and(|q| velha(Conferencia::Qa, &q.em));
+    Gate { etapa: task.etapa, passou, checagens, falta_verificar, verificacao_velha, qa_velho }
 }
 
 // Atalhos para montar checagens sem repetir os campos.
@@ -238,7 +282,59 @@ fn gate_planejar(task: &Task, spec: &Spec, fatos: &Fatos) -> Vec<Checagem> {
 }
 
 // ---------------------------------------------------------------------------
-// Implementar: o código existe e o comando de teste passa?
+// Do Implementar ao QA: o que já foi conferido vale para o código de agora?
+// ---------------------------------------------------------------------------
+
+/// O que mudou no código depois de uma conferência feita em `em`. `None` = nada:
+/// ela vale. Vem vazio quando só se sabe, pela data, que o Desenvolvedor mexeu.
+fn mudou_depois(qual: Conferencia, em: &str, task: &Task, fatos: &Fatos) -> Option<String> {
+    match fatos.mudancas.get(&qual) {
+        Some(m) => (!m.depois.is_empty()).then(|| alguns(&m.depois)),
+        None => task.codigo_alterado_em.as_ref().is_some_and(|alterado| em < alterado.as_str()).then(String::new),
+    }
+}
+
+/// O que mudou enquanto a conferência rodava e pode ter sido você.
+fn mudou_durante(qual: Conferencia, fatos: &Fatos) -> Option<String> {
+    fatos.mudancas.get(&qual).filter(|m| !m.durante.is_empty()).map(|m| alguns(&m.durante))
+}
+
+/// Os primeiros nomes da lista, para caber numa linha.
+fn alguns(nomes: &[String]) -> String {
+    const CABEM: usize = 3;
+    let mostrados = nomes[..nomes.len().min(CABEM)].join(", ");
+    match nomes.len().saturating_sub(CABEM) {
+        0 => mostrados,
+        resto => format!("{} (+{})", mostrados, resto),
+    }
+}
+
+/// Os testes do projeto passaram, e no código de agora?
+fn gate_verificacao(task: &Task, config: &ConfigProjeto, fatos: &Fatos) -> Vec<Checagem> {
+    if config.comando_teste.trim().is_empty() {
+        return Vec::new();
+    }
+    let Some(v) = &task.verificacao else {
+        return vec![bloqueia(VERIFICACAO, false, "Clique em \"Rodar verificação\".")];
+    };
+    let problema = match mudou_depois(Conferencia::Verificacao, &v.em, task, fatos) {
+        Some(arquivos) if arquivos.is_empty() => "O código mudou depois da verificação: rode de novo.".to_string(),
+        Some(arquivos) => format!("Mudou depois da verificação: {arquivos}. Rode de novo."),
+        None if !v.ok => {
+            let codigo = v.codigo_saida.map_or_else(|| "?".to_string(), |c| c.to_string());
+            format!("`{}` falhou (código de saída: {codigo}).", v.comando)
+        }
+        None => String::new(),
+    };
+    let mut c = vec![bloqueia(VERIFICACAO, problema.is_empty(), problema)];
+    if let (true, Some(arquivos)) = (c[0].ok, mudou_durante(Conferencia::Verificacao, fatos)) {
+        c.push(aviso("Nada mudou durante a verificação", false, format!("Mudou enquanto ela rodava: {arquivos}. Se foi você, rode de novo.")));
+    }
+    c
+}
+
+// ---------------------------------------------------------------------------
+// Implementar: o código existe? (Se os testes passam, `gate_verificacao` diz.)
 // ---------------------------------------------------------------------------
 
 fn gate_implementar(task: &Task, config: &ConfigProjeto) -> Vec<Checagem> {
@@ -246,21 +342,6 @@ fn gate_implementar(task: &Task, config: &ConfigProjeto) -> Vec<Checagem> {
 
     if config.comando_teste.trim().is_empty() {
         c.push(aviso("Comando de teste configurado", false, "Sem comando de teste, nada prova que o código compila. Configure em Projeto."));
-    } else {
-        let passou = task.verificacao.as_ref().map(|v| v.ok).unwrap_or(false);
-        let detalhe = match &task.verificacao {
-            None => "Clique em \"Rodar verificação\".".to_string(),
-            Some(v) => format!("`{}` saiu com código {:?}.", v.comando, v.codigo_saida),
-        };
-        c.push(bloqueia("Verificação passou", passou, detalhe));
-
-        // A verificação só vale se for mais nova que a última mudança de código.
-        let em_dia = match (&task.verificacao, &task.codigo_alterado_em) {
-            (Some(v), Some(alterado)) => v.em >= *alterado,
-            (Some(_), None) => true,
-            (None, _) => false,
-        };
-        c.push(bloqueia("Verificação depois da última mudança", em_dia, "O código mudou depois da verificação: rode de novo."));
     }
 
     c.push(aviso(
@@ -275,7 +356,7 @@ fn gate_implementar(task: &Task, config: &ConfigProjeto) -> Vec<Checagem> {
 // Revisar: o code review limpo e com nota mínima?
 // ---------------------------------------------------------------------------
 
-fn gate_revisar(task: &Task, config: &ConfigProjeto) -> Vec<Checagem> {
+fn gate_revisar(task: &Task, config: &ConfigProjeto, fatos: &Fatos) -> Vec<Checagem> {
     let Some(ultima) = task.revisoes.last() else {
         return vec![bloqueia("Code review feito", false, "Peça a revisão ao Revisor.")];
     };
@@ -310,11 +391,17 @@ fn gate_revisar(task: &Task, config: &ConfigProjeto) -> Vec<Checagem> {
     let pendentes = ultima.achados.iter().filter(|a| a.decisao == DecisaoAchado::Pendente && a.severidade != Severidade::Bloqueia).count();
     c.push(aviso("Todo achado decidido", pendentes == 0, format!("{pendentes} achado(s) sem decisão (aceitar ou descartar).")));
 
-    let em_dia = match &task.codigo_alterado_em {
-        Some(alterado) => ultima.em >= *alterado,
-        None => true,
-    };
-    c.push(bloqueia("Revisão depois da última mudança", em_dia, "O código mudou depois da revisão: revise de novo."));
+    // O que o Desenvolvedor mudou pede outra revisão. O que você mudou à mão só avisa:
+    // corrigir um achado à mão é uma saída que este mesmo gate oferece, e exigir outra
+    // revisão a cada ajuste seu custaria uma execução de IA.
+    let pelo_agente = task.codigo_alterado_em.as_ref().is_some_and(|alterado| ultima.em < *alterado);
+    const EM_DIA: &str = "Revisão depois da última mudança";
+    c.push(match mudou_depois(Conferencia::Revisao, &ultima.em, task, fatos) {
+        None => bloqueia(EM_DIA, true, ""),
+        Some(arquivos) if arquivos.is_empty() => bloqueia(EM_DIA, false, "O código mudou depois da revisão: revise de novo."),
+        Some(arquivos) if pelo_agente => bloqueia(EM_DIA, false, format!("Mudou depois da revisão: {arquivos}. Revise de novo.")),
+        Some(arquivos) => aviso(EM_DIA, false, format!("Você mudou depois da revisão: {arquivos}. Se foi mais que um ajuste, revise de novo.")),
+    });
     c
 }
 
@@ -322,7 +409,7 @@ fn gate_revisar(task: &Task, config: &ConfigProjeto) -> Vec<Checagem> {
 // QA: todo critério testado e aprovado, no código atual?
 // ---------------------------------------------------------------------------
 
-fn gate_qa(task: &Task, spec: &Spec) -> Vec<Checagem> {
+fn gate_qa(task: &Task, spec: &Spec, fatos: &Fatos) -> Vec<Checagem> {
     let Some(ultima) = task.qa.last() else {
         return vec![bloqueia("QA rodou", false, "Peça ao QA para testar os critérios.")];
     };
@@ -365,20 +452,31 @@ fn gate_qa(task: &Task, spec: &Spec) -> Vec<Checagem> {
         .collect();
     c.push(bloqueia("Toda linha tem evidência", sem_prova.is_empty(), format!("Sem evidência: {}.", sem_prova.join(", "))));
 
-    let em_dia = match &task.codigo_alterado_em {
-        Some(alterado) => ultima.em >= *alterado,
-        None => true,
-    };
-    c.push(bloqueia("QA depois da última mudança", em_dia, "O código mudou depois do QA: rode o QA de novo."));
+    let mudou = mudou_depois(Conferencia::Qa, &ultima.em, task, fatos);
+    c.push(bloqueia(
+        "QA depois da última mudança",
+        mudou.is_none(),
+        match &mudou {
+            Some(arquivos) if !arquivos.is_empty() => format!("Mudou depois do QA: {arquivos}. Rode o QA de novo."),
+            _ => "O código mudou depois do QA: rode o QA de novo.".to_string(),
+        },
+    ));
+    if let (None, Some(arquivos)) = (mudou, mudou_durante(Conferencia::Qa, fatos)) {
+        c.push(aviso("Nada mudou durante o QA", false, format!("Mudou enquanto ele rodava: {arquivos}. Se foi você, rode o QA de novo.")));
+    }
 
     let abertas: Vec<&str> = task.pendencias.iter().filter(|p| p.aberta()).map(|p| p.id.as_str()).collect();
     c.push(aviso("Sem pendências em aberto", abertas.is_empty(), format!("{}: seguem na descrição do PR.", abertas.join(", "))));
 
-    let revisao_em_dia = match (task.revisoes.last(), &task.codigo_alterado_em) {
-        (Some(r), Some(alterado)) => r.em >= *alterado,
-        _ => true,
-    };
-    c.push(aviso("Revisão ainda vale", revisao_em_dia, "Houve correção depois do code review. Considere revisar de novo."));
+    let mudou = task.revisoes.last().and_then(|r| mudou_depois(Conferencia::Revisao, &r.em, task, fatos));
+    c.push(aviso(
+        "Revisão ainda vale",
+        mudou.is_none(),
+        match &mudou {
+            Some(arquivos) if !arquivos.is_empty() => format!("Mudou depois do code review: {arquivos}. Considere revisar de novo."),
+            _ => "Houve correção depois do code review. Considere revisar de novo.".to_string(),
+        },
+    ));
     c
 }
 
@@ -583,11 +681,104 @@ mod testes {
         let c = g.checagens.iter().find(|c| c.descricao == "Verificação passou").unwrap();
         assert_eq!(c.nivel, Nivel::Aviso);
         assert_eq!(c.pendencia.as_deref(), Some(id.as_str()));
-        assert!(g.passou, "{:?}", g.checagens);
-        // A mesma pendência não vale em outra etapa.
+        assert!(g.passou && !g.falta_verificar, "{:?}", g.checagens);
+        // A checagem dos testes é a mesma até o QA, e a pendência vale nas três.
         t.etapa = Etapa::Revisar;
-        t.verificacao = None;
-        assert!(avaliar(&t, &spec_boa(), &config, &Fatos::default()).checagens.iter().all(|c| c.pendencia.is_none()));
+        let com_pendencia = |t: &Task| -> Vec<String> { avaliar(t, &spec_boa(), &config, &Fatos::default()).checagens.into_iter().filter(|c| c.pendencia.is_some()).map(|c| c.descricao).collect() };
+        assert_eq!(com_pendencia(&t), ["Verificação passou"]);
+        // A de outra checagem só vale na etapa em que foi criada.
+        t.pendencias.clear();
+        t.nova_pendencia(crate::modelo::TipoPendencia::Externa, "Sem Revisor hoje", &referencia_checagem("Code review feito"));
+        assert_eq!(com_pendencia(&t), ["Code review feito"]);
+        t.pendencias[0].etapa = Etapa::Implementar;
+        assert!(com_pendencia(&t).is_empty());
+    }
+
+    /// Uma task conferida em tudo às 10h, com o código mudado às 9h.
+    fn task_conferida(etapa: Etapa) -> Task {
+        let em = || "2026-01-01T10:00:00-03:00".to_string();
+        let mut t = task_em(etapa);
+        t.codigo_alterado_em = Some("2026-01-01T09:00:00-03:00".into());
+        t.verificacao = Some(Verificacao { comando: "cargo test".into(), ok: true, codigo_saida: Some(0), em: em(), ..Default::default() });
+        t.revisoes.push(Revisao { rodada: 1, em: em(), nota: 9.0, resumo: String::new(), achados: vec![] });
+        t.qa.push(RodadaQa { rodada: 1, em: em(), resultados: vec![] });
+        t
+    }
+
+    const DO_CODIGO: [Etapa; 3] = [Etapa::Implementar, Etapa::Revisar, Etapa::Qa];
+
+    fn com_testes(t: &Task, fatos: &Fatos) -> Gate {
+        let config = ConfigProjeto { comando_teste: "cargo test".into(), ..Default::default() };
+        avaliar(t, &spec::analisar("# T\n"), &config, fatos)
+    }
+
+    fn mudou(qual: Conferencia, depois: &[&str], durante: &[&str]) -> (Conferencia, Mudancas) {
+        let lista = |l: &[&str]| l.iter().map(|a| a.to_string()).collect();
+        (qual, Mudancas { depois: lista(depois), durante: lista(durante) })
+    }
+
+    fn checagem<'a>(g: &'a Gate, descricao: &str) -> &'a Checagem {
+        g.checagens.iter().find(|c| c.descricao == descricao).unwrap_or_else(|| panic!("sem \"{descricao}\": {:?}", g.checagens))
+    }
+
+    #[test]
+    fn testes_do_projeto_valem_do_implementar_ao_qa() {
+        for etapa in DO_CODIGO {
+            let mut t = task_conferida(etapa);
+            let g = com_testes(&t, &Fatos::default());
+            assert!(g.passou && !g.falta_verificar, "{etapa:?}: {:?}", g.checagens);
+            // Uma correção quebrou os testes.
+            t.verificacao.as_mut().unwrap().ok = false;
+            t.verificacao.as_mut().unwrap().codigo_saida = Some(101);
+            let g = com_testes(&t, &Fatos::default());
+            assert!(!g.passou && g.falta_verificar, "{etapa:?}");
+            assert_eq!(checagem(&g, VERIFICACAO).detalhe, "`cargo test` falhou (código de saída: 101).");
+            // Ou ninguém rodou os testes depois dela.
+            t.verificacao.as_mut().unwrap().ok = true;
+            t.codigo_alterado_em = Some("2026-01-01T11:00:00-03:00".into());
+            assert!(com_testes(&t, &Fatos::default()).falta_verificar);
+            t.verificacao = None;
+            assert!(com_testes(&t, &Fatos::default()).falta_verificar);
+            // Sem comando de teste não há o que cobrar.
+            let g = avaliar(&t, &spec_boa(), &ConfigProjeto::default(), &Fatos::default());
+            assert!(!g.falta_verificar && g.checagens.iter().all(|c| c.descricao != VERIFICACAO));
+        }
+    }
+
+    #[test]
+    fn mudanca_a_mao_derruba_os_testes_e_o_qa_e_so_avisa_da_revisao() {
+        let fatos = |arquivos: &[&str]| Fatos { mudancas: [Conferencia::Verificacao, Conferencia::Revisao, Conferencia::Qa].map(|q| mudou(q, arquivos, &[])).into(), ..Default::default() };
+        let mudaram = fatos(&["a.rs", "b.rs", "c.rs", "d.rs", "e.rs"]);
+        for etapa in DO_CODIGO {
+            let g = com_testes(&task_conferida(etapa), &mudaram);
+            assert!(!g.passou && g.falta_verificar, "{etapa:?}");
+            assert_eq!(checagem(&g, VERIFICACAO).detalhe, "Mudou depois da verificação: a.rs, b.rs, c.rs (+2). Rode de novo.");
+            assert_eq!((g.verificacao_velha, g.qa_velho), (true, etapa == Etapa::Qa));
+        }
+        // Em Revisar: a mudança sua avisa; a do Desenvolvedor pede outra revisão.
+        let mut t = task_conferida(Etapa::Revisar);
+        let revisao = |t: &Task, f: &Fatos| checagem(&com_testes(t, f), "Revisão depois da última mudança").clone();
+        assert_eq!((revisao(&t, &mudaram).ok, revisao(&t, &mudaram).nivel), (false, Nivel::Aviso));
+        t.codigo_alterado_em = Some("2026-01-01T11:00:00-03:00".into());
+        assert_eq!((revisao(&t, &mudaram).ok, revisao(&t, &mudaram).nivel), (false, Nivel::Bloqueia));
+        // Pelo conteúdo, nada mudou (a correção foi desfeita): a data não importa.
+        assert!(revisao(&t, &fatos(&[])).ok && !com_testes(&t, &fatos(&[])).falta_verificar);
+        // No QA: trava, e a revisão antiga aparece como aviso.
+        let g = com_testes(&task_conferida(Etapa::Qa), &mudaram);
+        let qa = checagem(&g, "QA depois da última mudança");
+        assert_eq!((qa.ok, qa.nivel, qa.detalhe.as_str()), (false, Nivel::Bloqueia, "Mudou depois do QA: a.rs, b.rs, c.rs (+2). Rode o QA de novo."));
+        assert_eq!(checagem(&g, "Revisão ainda vale").nivel, Nivel::Aviso);
+    }
+
+    #[test]
+    fn mudanca_durante_a_conferencia_so_avisa() {
+        let fatos = Fatos { mudancas: [mudou(Conferencia::Verificacao, &[], &["a.rs"]), mudou(Conferencia::Qa, &[], &["b.rs"])].into(), ..Default::default() };
+        let g = com_testes(&task_conferida(Etapa::Qa), &fatos);
+        assert!(g.passou && !g.falta_verificar && !g.verificacao_velha && !g.qa_velho, "{:?}", g.checagens);
+        assert!(checagem(&g, "Nada mudou durante a verificação").detalhe.contains("a.rs"));
+        assert!(checagem(&g, "Nada mudou durante o QA").detalhe.contains("b.rs"));
+        // Sem nada para avisar, a linha nem aparece.
+        assert!(com_testes(&task_conferida(Etapa::Qa), &Fatos::default()).checagens.iter().all(|c| !c.descricao.starts_with("Nada mudou")));
     }
 }
 

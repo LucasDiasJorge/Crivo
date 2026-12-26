@@ -1,6 +1,6 @@
 {
   "name": "crivo",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "private": true,
   "description": "Crivo: entregas padronizadas com SDD, gates de qualidade, QA e code review por IA. Tauri + Rust + HTML/CSS/TS puros.",
   "license": "MIT",

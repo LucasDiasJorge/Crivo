@@ -16,12 +16,13 @@ use crate::anexos::{self, Anexo};
 use crate::armazem;
 use crate::biblioteca::{self, Conceito};
 use crate::claude;
-use crate::ferramentas;
+use crate::conferido;
 use crate::constituicao::{self, Constituicao};
+use crate::ferramentas;
 use crate::equipe::{self, VisaoAgente};
 use crate::erro::{Erro, Resultado};
 use crate::erros_repetidos::{self, ErroRepetido};
-use crate::gates::{self, Fatos, Gate, Nivel};
+use crate::gates::{self, Conferencia, Fatos, Gate, Nivel};
 use crate::git;
 use crate::memoria;
 use crate::multiprojeto::{self, Membro};
@@ -161,15 +162,15 @@ fn montar_visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
     })
 }
 
-/// Avalia o gate com os fatos que só o disco sabe: arquivos protegidos alterados
-/// e segredos no código (em todos os projetos da task, do Implementar ao QA), e
-/// os projetos que o plano não cita (no Planejar).
+/// Avalia o gate com os fatos que só o disco sabe: arquivos protegidos alterados,
+/// segredos no código e o que mudou desde cada conferência (em todos os projetos da
+/// task, do Implementar ao QA), e os projetos que o plano não cita (no Planejar).
 pub(crate) fn avaliar_gate(projeto: &Path, task: &Task, spec: &spec::Spec, config: &ConfigProjeto) -> Resultado<Gate> {
     let membros = multiprojeto::membros(projeto, task);
     // Num workspace, o comando de teste é o dos projetos.
     let config = if membros[0].so_memoria { &multiprojeto::config_da_task(&membros) } else { config };
     let mut fatos = if (Etapa::Implementar..=Etapa::Qa).contains(&task.etapa) {
-        multiprojeto::fatos(&membros, &ambiente::carregar(projeto, &task.id)?)
+        Fatos { mudancas: conferido::mudancas(&membros, task), ..multiprojeto::fatos(&membros, &ambiente::carregar(projeto, &task.id)?) }
     } else {
         Fatos::default()
     };
@@ -359,7 +360,7 @@ pub fn executar(
     ao_progresso: impl FnMut(String),
 ) -> Resultado<VisaoTask> {
     let task = armazem::ler_task(projeto, id)?;
-    if task.etapa != acao.etapa() {
+    if !acao.vale_em(task.etapa) {
         return Err(regra!("Esta ação é da etapa {}; a task está em {}.", acao.etapa().nome(), task.etapa.nome()));
     }
     let membros = multiprojeto::membros(projeto, &task);
@@ -374,6 +375,12 @@ pub fn executar(
         return Err(regra!("Nenhuma pasta dos projetos desta task existe neste PC: confira em Projetos › Gerenciar."));
     }
 
+    // O código que o Revisor e o QA vão ver: é para ele que o resultado vale.
+    let conferencia = match acao {
+        Acao::Revisar => Some((Conferencia::Revisao, conferido::antes(&membros))),
+        Acao::Qa | Acao::RetestarQa => Some((Conferencia::Qa, conferido::antes(&membros))),
+        _ => None,
+    };
     let diff = if acao.precisa_diff() { Some(multiprojeto::diff_combinado(&membros, config.limite_diff)?) } else { None };
     if acao == Acao::Revisar && diff.as_ref().map(|d| d.texto.trim().is_empty() && d.novos.is_empty()).unwrap_or(true) {
         return Err(regra!("Não há mudanças para revisar (diff vazio contra `{}`).", config.branch_base));
@@ -502,6 +509,7 @@ pub fn executar(
         task.codigo_alterado_em = Some(agora());
     }
     let relato_antes = task.implementacao.clone();
+    let perguntas_antes = task.perguntas.len();
     // Vale também quando a execução falha ou é parada: ela pode ter mudado algo.
     let guardar_retrato = |task: &Task| {
         if let Some(r) = retrato {
@@ -561,12 +569,49 @@ pub fn executar(
         }
     }
     task.execucoes.push(execucao);
+    if let (Some((qual, antes)), None) = (conferencia, &falha) {
+        antes.guardar(&membros, &task, qual);
+    }
     armazem::gravar_task(projeto, &task)?;
     guardar_retrato(&task);
-    match falha {
-        Some(e) => Err(e),
-        None => visao(projeto, task),
+    if let Some(e) = falha {
+        return Err(e);
     }
+    // Se ele parou para perguntar, a pergunta não espera os testes.
+    let perguntou = task.perguntas.len() > perguntas_antes;
+    if perfil.edita_codigo && !perguntou && !config.comando_teste.trim().is_empty() {
+        task = conferir_o_desenvolvedor(projeto, task, &config.comando_teste, &vars, &ao_iniciar, &deve_parar, &mut ao_progresso)?;
+    }
+    visao(projeto, task)
+}
+
+/// O Desenvolvedor mudou o código: o app roda os testes do projeto na hora, sem IA,
+/// em vez de acreditar que ele rodou. O que ele fez já está gravado: se os testes não
+/// rodarem, ou se você parar, o gate pede para rodar de novo.
+fn conferir_o_desenvolvedor(
+    projeto: &Path,
+    task: Task,
+    comando: &str,
+    vars: &[Variavel],
+    ao_iniciar: &impl Fn(u32),
+    deve_parar: &impl Fn() -> bool,
+    ao_progresso: &mut impl FnMut(String),
+) -> Resultado<Task> {
+    if deve_parar() {
+        return Ok(task);
+    }
+    ao_progresso(format!("Rodando os testes do projeto: `{comando}`"));
+    match verificar(projeto, &task.id, vars, ao_iniciar, deve_parar) {
+        Ok(Some(conferida)) => {
+            let passou = conferida.verificacao.as_ref().is_some_and(|v| v.ok);
+            ao_progresso(if passou { "Os testes do projeto passaram." } else { "Os testes do projeto falharam." }.into());
+            return Ok(conferida);
+        }
+        Ok(None) => ao_progresso("Você parou os testes do projeto: o gate vai pedir para rodar de novo.".into()),
+        Err(e) => ao_progresso(format!("Os testes do projeto não rodaram: {e}")),
+    }
+    // Relê: durante os testes, você pode ter mudado algo na task.
+    armazem::ler_task(projeto, &task.id)
 }
 
 /// Desfaz a última execução do Desenvolvedor (ou refaz a que foi desfeita): o código
@@ -603,9 +648,11 @@ pub fn rodar_scripts_qa(projeto: &Path, id: &str, ao_iniciar: impl Fn(u32), deve
     }
     let anterior = task.qa.last().filter(|r| r.resultados.iter().any(|x| !x.script.is_empty())).ok_or_else(|| regra!("Nenhum critério do último QA tem script."))?;
     let spec = spec::analisar(&armazem::ler_spec(projeto, id)?);
-    let config = multiprojeto::config_da_task(&multiprojeto::membros(projeto, &task));
+    let membros = multiprojeto::membros(projeto, &task);
+    let config = multiprojeto::config_da_task(&membros);
     let vars = ambiente::carregar(projeto, id)?;
-    let codigo_mudou = task.codigo_alterado_em.as_ref().is_some_and(|c| *c > anterior.em);
+    let codigo_mudou = avaliar_gate(projeto, &task, &spec, &config)?.qa_velho;
+    let antes = conferido::antes(&membros);
 
     let no_ar = subir_para_o_qa(projeto, &config, &vars, &deve_parar, &mut ao_progresso)?;
     let rodador = Rodador { projeto, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
@@ -621,6 +668,7 @@ pub fn rodar_scripts_qa(projeto: &Path, id: &str, ao_iniciar: impl Fn(u32), deve
     let passaram = resultados.iter().filter(|r| r.status == StatusCriterio::Passou).count();
     task.registrar(format!("Scripts do QA de novo, rodada {rodada}: {passaram} de {} critério(s) passaram.", resultados.len()));
     task.qa.push(RodadaQa { rodada, em: agora(), resultados });
+    antes.guardar(&membros, &task, Conferencia::Qa);
     armazem::gravar_task(projeto, &task)?;
     visao(projeto, task)
 }
@@ -858,18 +906,33 @@ fn minificar(schema: &str) -> Resultado<String> {
     Ok(serde_json::to_string(&serde_json::from_str::<serde_json::Value>(schema)?)?)
 }
 
-/// Roda o comando de teste do projeto (gate da etapa Implementar).
+/// Roda o comando de teste do projeto, que o gate cobra do Implementar ao QA.
 /// Com mais de um projeto, roda o comando de teste de cada um (multiprojeto.rs).
-pub fn rodar_verificacao(projeto: &Path, id: &str, ao_iniciar: impl Fn(u32)) -> Resultado<VisaoTask> {
+pub fn rodar_verificacao(projeto: &Path, id: &str, ao_iniciar: impl Fn(u32), deve_parar: impl Fn() -> bool) -> Resultado<VisaoTask> {
     let vars = ambiente::carregar(projeto, id)?;
-    let membros: Vec<Membro> = multiprojeto::membros(projeto, &armazem::ler_task(projeto, id)?);
-    let mut resultado = multiprojeto::verificar_todos(&membros, &pares(&vars), ao_iniciar)?;
-    resultado.saida = ambiente::mascarar(&resultado.saida, &vars);
+    match verificar(projeto, id, &vars, &ao_iniciar, &deve_parar)? {
+        Some(task) => visao(projeto, task),
+        None => Err(regra!("Você parou a verificação: a anterior continua como estava.")),
+    }
+}
+
+/// Roda os testes do projeto e grava o resultado, com o código que eles viram.
+/// `None`: você parou no meio, e nada muda.
+fn verificar(projeto: &Path, id: &str, vars: &[Variavel], ao_iniciar: &impl Fn(u32), deve_parar: &impl Fn() -> bool) -> Resultado<Option<Task>> {
+    let membros = multiprojeto::membros(projeto, &armazem::ler_task(projeto, id)?);
+    let antes = conferido::antes(&membros);
+    let mut resultado = multiprojeto::verificar_todos(&membros, &pares(vars), ao_iniciar, deve_parar)?;
+    // Parar mata o comando, e ele sai com erro: sem conferir, pareceria um teste quebrado.
+    if deve_parar() {
+        return Ok(None);
+    }
+    resultado.saida = ambiente::mascarar(&resultado.saida, vars);
     let mut task = armazem::ler_task(projeto, id)?;
     task.registrar(format!("Verificação `{}`: {}.", resultado.comando, if resultado.ok { "passou" } else { "falhou" }));
     task.verificacao = Some(resultado);
+    antes.guardar(&membros, &task, Conferencia::Verificacao);
     armazem::gravar_task(projeto, &task)?;
-    visao(projeto, task)
+    Ok(Some(task))
 }
 
 /// Cria uma task a partir de uma task do Jira ou de uma issue do GitHub: o
@@ -1790,7 +1853,7 @@ mod testes {
         assert!(multiprojeto::diff_combinado(&membros, 1000).is_err_and(|e| e.to_string().contains("Nenhum projeto da task")));
 
         // A verificação roda o teste de cada projeto.
-        let v = rodar_verificacao(&w.0, &id, |_| {}).unwrap();
+        let v = rodar_verificacao(&w.0, &id, |_| {}, || false).unwrap();
         let r = v.task.verificacao.unwrap();
         assert!(!r.ok && r.saida.contains("ws-api") && r.saida.contains("ws-app"), "{}", r.saida);
 
@@ -2012,6 +2075,150 @@ mod testes {
         // Parar não deixa uma rodada pela metade.
         assert!(rodar_scripts_qa(&p.0, &id, |_| {}, || true, |_| {}).is_err());
         assert_eq!(armazem::ler_task(&p.0, &id).unwrap().qa.len(), 3);
+    }
+
+    /// Um projeto no Git com um teste de verdade (passa enquanto soma.txt disser
+    /// "certo") e uma task em Implementar. O `claude` dele é de mentira: veja `agente`.
+    #[cfg(not(windows))]
+    fn projeto_com_teste(nome: &str) -> (ProjetoTeste, String) {
+        let p = ProjetoTeste::novo(nome);
+        let rodar = |programa: &str, args: &[&str]| assert!(std::process::Command::new(programa).args(args).current_dir(&p.0).status().unwrap().success(), "{programa} {args:?}");
+        std::fs::write(p.0.join("soma.txt"), "certo\n").unwrap();
+        rodar("git", &["init", "-q", "-b", "main"]);
+        rodar("git", &["add", "soma.txt"]);
+        rodar("git", &["-c", "user.name=T", "-c", "user.email=t@exemplo.com", "commit", "-q", "-m", "1"]);
+        // Quem grava o executável é outro processo: aberto para escrita aqui, ele não rodaria.
+        std::fs::write(p.0.join(".memoria/molde.sh"), "#!/bin/sh\ncat > /dev/null\n. ./.memoria/roteiro.sh\n").unwrap();
+        rodar("install", &["-m", "755", ".memoria/molde.sh", ".memoria/claude"]);
+        let mut config = armazem::ler_config(&p.0);
+        config.comando_teste = "grep certo soma.txt".into();
+        config.executavel_claude = p.0.join(".memoria/claude").display().to_string();
+        armazem::gravar_config(&p.0, &config).unwrap();
+
+        let id = criar_task(&p.0, "Soma").unwrap().task.id;
+        salvar_spec(&p.0, &id, "# Soma\n\n## Objetivo\nSomar.\n\n## Critérios de aceite\n- CA-01: Dado dois números, quando soma, então mostra o total\n").unwrap();
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.etapa = Etapa::Implementar;
+        armazem::gravar_task(&p.0, &t).unwrap();
+        (p, id)
+    }
+
+    /// Prepara a próxima execução: o agente roda `faz` na pasta do projeto e responde.
+    #[cfg(not(windows))]
+    fn roteiro(p: &ProjetoTeste, faz: &str, resposta: serde_json::Value) {
+        let evento = serde_json::json!({"type": "result", "is_error": false, "structured_output": resposta, "total_cost_usd": 0, "duration_ms": 1, "usage": {}});
+        std::fs::write(p.0.join(".memoria/roteiro.sh"), format!("{faz}\ncat <<'FIM'\n{evento}\nFIM\n")).unwrap();
+    }
+
+    #[cfg(not(windows))]
+    fn agente(p: &ProjetoTeste, id: &str, acao: Acao, faz: &str, resposta: serde_json::Value) -> VisaoTask {
+        roteiro(p, faz, resposta);
+        executar(&p.0, &p.0, id, acao, "", |_| {}, || false, |_| {}).unwrap_or_else(|e| panic!("{}: {e}", acao.id()))
+    }
+
+    #[cfg(not(windows))]
+    fn relato() -> serde_json::Value {
+        serde_json::json!({"resumo": "Feito.", "arquivos_alterados": ["soma.txt"], "testes_rodados": "", "pendencias": [], "perguntas": []})
+    }
+
+    /// Uma correção em Revisar ou no QA quebra os testes do projeto: o app roda os testes
+    /// sozinho, e a task não termina sem eles.
+    #[cfg(not(windows))]
+    #[test]
+    fn correcao_que_quebra_os_testes_trava_em_revisar_e_no_qa() {
+        let (p, id) = projeto_com_teste("quebra");
+        let passaram = |v: &VisaoTask| v.task.verificacao.as_ref().map(|x| x.ok);
+        let valida = |v: &VisaoTask, descricao: &str| v.gate.checagens.iter().any(|c| c.descricao == descricao && c.ok);
+        let revisao = |achados: serde_json::Value| serde_json::json!({"nota": 9, "resumo": "", "achados": achados, "perguntas": []});
+
+        // Os testes rodam depois do Desenvolvedor: a etapa já sai liberada.
+        let v = agente(&p, &id, Acao::Implementar, "echo 'certo, com a mudança' > soma.txt", relato());
+        assert!(v.gate.passou && passaram(&v) == Some(true), "{:?}", v.gate.checagens);
+        avancar(&p.0, &id, "").unwrap();
+
+        // Revisar: a correção de um achado quebra os testes. (As datas têm segundos: `sleep`.)
+        let achado = serde_json::json!([{"severidade": "importante", "arquivo": "soma.txt", "linha": 1, "problema": "p", "cenario": "c", "sugestao": "s", "regra": "", "tipo": "", "licao": ""}]);
+        agente(&p, &id, Acao::Revisar, "", revisao(achado));
+        decidir_achado(&p.0, &id, "R1-01", DecisaoAchado::Aceito, "", TipoPendencia::Externa).unwrap();
+        let v = agente(&p, &id, Acao::CorrigirRevisao, "sleep 1.1; echo errado > soma.txt", relato());
+        assert!(passaram(&v) == Some(false) && v.gate.falta_verificar && !valida(&v, "Revisão depois da última mudança"), "{:?}", v.gate.checagens);
+        // Desfeita, o código volta a ser o que o Revisor viu; os testes é que rodaram no outro.
+        let v = desfazer_execucao(&p.0, &id, false).unwrap();
+        assert!(v.gate.falta_verificar && valida(&v, "Revisão depois da última mudança"), "{:?}", v.gate.checagens);
+        desfazer_execucao(&p.0, &id, true).unwrap();
+        // Uma revisão sem achados não esconde os testes quebrados.
+        let v = agente(&p, &id, Acao::Revisar, "", revisao(serde_json::json!([])));
+        assert!(v.gate.falta_verificar && avancar(&p.0, &id, "").is_err(), "{:?}", v.gate.checagens);
+        // Corrigir os testes não obriga a voltar para Implementar.
+        let v = agente(&p, &id, Acao::CorrigirVerificacao, "sleep 1.1; echo 'certo de novo' > soma.txt", relato());
+        assert!(passaram(&v) == Some(true) && !v.gate.falta_verificar && !v.gate.passou, "{:?}", v.gate.checagens);
+        assert!(agente(&p, &id, Acao::Revisar, "", revisao(serde_json::json!([]))).gate.passou);
+        avancar(&p.0, &id, "").unwrap();
+
+        // QA: o mesmo com a correção de um critério.
+        let script = serde_json::json!({"tipo": "sh", "conteudo": "grep total soma.txt"});
+        let v = agente(&p, &id, Acao::Qa, "", serde_json::json!({"resultados": [{"id": "CA-01", "status": "passou", "como": "c", "evidencia": "e", "observacao": "", "script": script}], "perguntas": []}));
+        assert!(v.task.qa[0].resultados[0].status == StatusCriterio::Falhou && !v.gate.falta_verificar && !v.gate.qa_velho);
+        let v = agente(&p, &id, Acao::CorrigirQa, "sleep 1.1; echo 'errado, com o total' > soma.txt", relato());
+        assert!(v.gate.falta_verificar && v.gate.qa_velho, "{:?}", v.gate.checagens);
+        let v = rodar_scripts_qa(&p.0, &id, |_| {}, || false, |_| {}).unwrap();
+        assert!(v.task.qa[1].resultados[0].status == StatusCriterio::Passou && !v.gate.qa_velho && avancar(&p.0, &id, "").is_err(), "{:?}", v.gate.checagens);
+        let v = agente(&p, &id, Acao::CorrigirVerificacao, "echo 'certo, com o total' > soma.txt", relato());
+        assert!(!v.gate.falta_verificar && v.gate.qa_velho, "{:?}", v.gate.checagens);
+        assert!(rodar_scripts_qa(&p.0, &id, |_| {}, || false, |_| {}).unwrap().gate.passou);
+        assert_eq!(avancar(&p.0, &id, "").unwrap().task.etapa, Etapa::Concluida);
+    }
+
+    /// Você muda o código fora do app: o gate percebe pelo conteúdo e diz o arquivo.
+    #[cfg(not(windows))]
+    #[test]
+    fn mudanca_a_mao_trava_ate_rodar_de_novo() {
+        let (p, id) = projeto_com_teste("a-mao");
+        let soma = |texto: &str| std::fs::write(p.0.join("soma.txt"), texto).unwrap();
+        let gate = || abrir_task(&p.0, &id).unwrap().gate;
+        assert!(rodar_verificacao(&p.0, &id, |_| {}, || false).unwrap().gate.passou);
+
+        soma("errado\n");
+        let g = gate();
+        assert_eq!(g.checagens.iter().find(|c| !c.ok).unwrap().detalhe, "Mudou depois da verificação: soma.txt. Rode de novo.");
+        assert!(!g.passou && g.falta_verificar && avancar(&p.0, &id, "").is_err());
+        soma("certo\n");
+        assert!(gate().passou, "de volta ao que os testes viram, sem rodar nada");
+        // Parar os testes não vale como rodar, nem apaga o resultado anterior.
+        soma("certo, de outro jeito\n");
+        assert!(rodar_verificacao(&p.0, &id, |_| {}, || true).is_err_and(|e| e.to_string().contains("continua como estava")));
+        assert!(!gate().passou && armazem::ler_task(&p.0, &id).unwrap().verificacao.is_some_and(|v| v.ok));
+        assert!(rodar_verificacao(&p.0, &id, |_| {}, || false).unwrap().gate.passou);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn parar_os_testes_nao_perde_o_trabalho_do_desenvolvedor() {
+        let (p, id) = projeto_com_teste("parar");
+        roteiro(&p, "echo 'certo, com a mudança' > soma.txt", relato());
+        let parou = std::cell::Cell::new(false);
+        let mut linhas = Vec::new();
+        let v = executar(&p.0, &p.0, &id, Acao::Implementar, "", |_| {}, || parou.get(), |l| {
+            parou.set(parou.get() || l.starts_with("Rodando os testes do projeto"));
+            linhas.push(l);
+        })
+        .unwrap();
+        assert!(v.task.implementacao.is_some() && v.task.execucoes[0].ok && v.voltar_atras.is_some());
+        assert!(v.task.verificacao.is_none() && v.gate.falta_verificar);
+        assert!(linhas.last().unwrap().starts_with("Você parou os testes do projeto"), "{linhas:?}");
+
+        // Ele parou para perguntar: você vê a pergunta na hora, e o gate cobra os testes.
+        let mut pergunta = relato();
+        pergunta["perguntas"] = serde_json::json!([{"texto": "Arredonda como?", "motivo": "", "opcoes": []}]);
+        let v = agente(&p, &id, Acao::Implementar, "", pergunta);
+        assert!(v.task.perguntas_abertas() == 1 && v.task.verificacao.is_none() && v.gate.falta_verificar);
+
+        // Sem comando de teste, não há o que rodar nem o que cobrar.
+        let mut config = armazem::ler_config(&p.0);
+        config.comando_teste.clear();
+        armazem::gravar_config(&p.0, &config).unwrap();
+        let v = agente(&p, &id, Acao::Implementar, "", relato());
+        assert!(v.task.verificacao.is_none() && !v.gate.falta_verificar);
     }
 
     /// Uma task já concluída, para os testes dos scripts pedidos.

@@ -33,6 +33,7 @@
     "../src/componentes/gate.ts",
     "../src/componentes/etapas.ts",
     "../src/componentes/pendencias.ts",
-    "../src/componentes/perguntas.ts"
+    "../src/componentes/perguntas.ts",
+    "../src/componentes/verificacao.ts"
   ]
 }

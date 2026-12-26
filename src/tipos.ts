@@ -493,6 +493,12 @@ export interface Gate {
   etapa: Etapa;
   passou: boolean;
   checagens: Checagem[];
+  /** Os testes do projeto travam: não rodaram, falharam ou são de antes da última mudança. */
+  falta_verificar: boolean;
+  /** O código mudou depois da última verificação, tenha ela passado ou não. */
+  verificacao_velha: boolean;
+  /** O código mudou depois do último QA. */
+  qa_velho: boolean;
 }
 
 export interface VisaoTask {

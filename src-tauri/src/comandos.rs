@@ -340,7 +340,7 @@ pub fn verificar_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, orig
     let processos = app.state::<ProcessoAtual>();
     let reserva = processos.reservar("verificação")?;
     comecar(app, "Verificação", task_id, origem);
-    let resultado = fluxo::rodar_verificacao(projeto, task_id, |pid| reserva.definir_pid(pid));
+    let resultado = fluxo::rodar_verificacao(projeto, task_id, |pid| reserva.definir_pid(pid), || reserva.cancelado());
     terminar(app, task_id, origem, &resultado);
     resultado
 }

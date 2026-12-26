@@ -22,8 +22,8 @@ Na [última release](https://github.com/LucasDiasJorge/crivo/releases/latest):
 
 | Arquivo | Para | Observação |
 |---|---|---|
-| `Crivo_1.4.1_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
-| `Crivo_1.4.1_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
+| `Crivo_1.5.0_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
+| `Crivo_1.5.0_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
 
 No Windows, o Crivo **avisa quando sai uma versão nova**, no pé da barra lateral. **Atualizar** baixa o instalador da release, confere o hash com o `SHA256SUMS.txt`, fecha o app e abre a instalação; **Ver o que mudou** abre a página da release. Ele confere ao abrir e a cada hora, consultando a API pública do GitHub; clicar no **número da versão**, no mesmo pé, à direita, confere na hora e mostra o erro, se houver. O aviso vale para quem instalou uma versão que já o tem, e o app do Android não o mostra.
 
@@ -82,9 +82,9 @@ Especificar ──▶ Planejar ──▶ Implementar ──▶ Revisar ──▶
 |---|---|---|
 | **Especificar** | Entrevistador + você + Especificador | Objetivo escrito · ≥ 1 critério `CA-xx` · todo critério com texto · ids únicos · nenhuma pergunta em aberto · *(aviso)* termos vagos ("rápido", "fácil"…) e "então…" ausente · *(aviso)* fora do escopo vazio |
 | **Planejar** | Planejador + você | Plano escrito · todo critério citado no plano (como será testado) · **você aprovou** (o aprovo cai sozinho se o plano mudar) |
-| **Implementar** | Desenvolvedor (ou você) | O comando de teste do projeto passou, rodado pelo app, **depois** da última mudança de código |
-| **Revisar** | Revisor | Revisão feita · nenhum achado `bloqueia` em aberto · achados aceitos já corrigidos (rodada nova) · nota mínima · revisão mais nova que o código |
-| **QA** | QA | Todo critério testado · todos passaram · toda linha com evidência · QA mais novo que o código |
+| **Implementar** | Desenvolvedor (ou você) | O comando de teste do projeto passou, rodado pelo app, **no código de agora** |
+| **Revisar** | Revisor | **Os testes do projeto continuam passando** · revisão feita · nenhum achado `bloqueia` em aberto · achados aceitos já corrigidos (rodada nova) · nota mínima · revisão mais nova que a última correção · *(aviso)* o que você mudou depois dela |
+| **QA** | QA | **Os testes do projeto continuam passando** · todo critério testado · todos passaram · toda linha com evidência · QA feito no código de agora |
 | **Concluída** | Você | — O commit e o PR são seus. Aqui, e só aqui, a memória do projeto pode crescer |
 
 **Task pequena.** Para um ajuste de poucas linhas (um texto, uma cor, uma validação), escolha **Pequena** ao criar a task, ou marque **Task pequena** em Especificar (vale também para as que vêm da Entrada). A spec fica só com o objetivo e um critério de aceite, sem Entrevistador, e a task vai de Especificar direto para Implementar. O Desenvolvedor recebe a ordem de fazer a menor mudança possível. A revisão e o QA continuam iguais. Com mais de três critérios, o gate avisa que talvez ela precise de um plano; basta desmarcar.
@@ -93,13 +93,20 @@ Em qualquer etapa, uma [pergunta de agente](#perguntas-sobre-o-escopo) sem respo
 
 Pular um gate é possível, com **justificativa escrita**, que fica no histórico da task.
 
+**O código mudou, o gate percebe.** Depois de cada trabalho do Desenvolvedor, o app roda os testes do projeto sozinho, sem IA (menos quando ele parou para perguntar algo), e o gate cobra que eles passem do Implementar ao QA. O app também guarda um resumo dos arquivos que a verificação, a revisão e o QA viram: se algo mudar depois, por você ou por outro programa, o gate diz quais arquivos e pede para rodar de novo. Se você desfizer a mudança ou só commitar, o resultado continua valendo.
+- **Um merge da principal** também conta para os testes e o QA: o código que eles viram mudou. A revisão continua valendo, porque o Revisor só lê o que é da task.
+- **Depois da revisão**, o que você muda à mão é só um aviso: quem decide se precisa de outra revisão é você. O que o Desenvolvedor muda pede uma rodada nova.
+- **O que muda enquanto os testes rodam** também é só um aviso, porque pode ser um arquivo que eles geram. Se ele mudar de novo na vez seguinte, o app entende que é dos testes e para de avisar.
+- **Um arquivo gerado que vive mudando** fora dos testes deve ir para o `.gitignore`.
+- **Sem Git**, o app não tem como comparar: vale a data do último trabalho do Desenvolvedor.
+
 **Navegar sem perder o lugar.** A barra de título tem **‹ ›** (voltar e avançar, como num navegador; também `Alt+←`/`Alt+→` e os botões laterais do mouse), e clicar em **Crivo**, no canto, leva ao Início. E as etapas da barra são clicáveis:
 - uma etapa **passada** abre só para ler (o gate e o painel dela, com os campos travados) e oferece **Trazer a task de volta para…**, que pula direto para ela (fica uma linha no histórico);
 - a etapa **seguinte** avança (com o gate, como o botão do rodapé).
 
 **Excluir uma task.** Na Visão geral, passe o mouse na task: a lixeira ao lado dela apaga, depois de confirmar e sem volta, a pasta da task (spec, histórico, evidências, scripts, dados) e as variáveis de ambiente só dela. O código, as decisões e os aprendizados já gravados ficam. Se ela nasceu de um item do Jira ou do GitHub, ele volta a ficar livre na Entrada. Com uma execução em andamento, é preciso esperar.
 
-**Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores); no QA, [os scripts](#os-scripts-do-qa) bastam.
+**Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Se uma correção quebrar os testes do projeto, o cartão **Verificação** aparece ali mesmo, em Revisar ou no QA, com o erro e o botão para corrigir. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores); no QA, [os scripts](#os-scripts-do-qa) bastam.
 
 **Voltar atrás.** Em Implementar, Revisar e QA, a linha **Última execução** diz quantos arquivos o Desenvolvedor mudou da última vez, e **Desfazer…** devolve todos ao que eram antes, inclusive o que você tinha sem commit. O relato volta junto, e o gate pede para conferir de novo. **Refazer** traz a execução de volta.
 - **Se você editou um desses arquivos depois, nada é mudado**, e o app diz quais são. O mesmo vale se o projeto está em outra branch. O que você mudou em outros arquivos fica.
@@ -130,7 +137,7 @@ A faixa **Pendências e intervenções** fica no topo de toda task.
 - **Adiar…** num achado da revisão ou num critério do QA;
 - **Não travar…** numa checagem do gate.
 
-A checagem presa a uma pendência vira **aviso** (com o selo P1, P2…), na etapa em que foi criada. As pendências em aberto vão na tabela de evidências, para a descrição do PR, e os agentes são avisados para não tentar resolvê-las nem apontá-las como erro. **Resolver** fecha a pendência, e o que ela segurava volta a valer (e a travar, se ainda não passou).
+A checagem presa a uma pendência vira **aviso** (com o selo P1, P2…), na etapa em que foi criada; a dos testes do projeto, até o QA. As pendências em aberto vão na tabela de evidências, para a descrição do PR, e os agentes são avisados para não tentar resolvê-las nem apontá-las como erro. **Resolver** fecha a pendência, e o que ela segurava volta a valer (e a travar, se ainda não passou).
 
 **Rejeições da revisão**, achado por achado:
 - **Aceitar**, com uma dica opcional para a correção, que vai junto para o Desenvolvedor;
@@ -321,7 +328,7 @@ No fim, a mesma lista diz o que aconteceu em cada um: atualizado (e quantos comm
 - **Mudanças sem commit** nunca são tocadas. Se elas atrapalham, ou se seria preciso um merge com elas no meio, o app não mexe no projeto e avisa.
 - **Nunca** faz push, rebase, stash, reset nem troca de branch, e não roda enquanto um agente trabalha.
 - O diff que o Revisor recebe continua só com o que é da task, mesmo com a `main` do PC atrasada.
-- Se há task em andamento, rode a verificação de novo: o app não refaz a revisão nem o QA por causa do que veio da principal.
+- Se há task em andamento e veio código da principal, o gate dela pede os testes e o QA de novo. A revisão continua valendo.
 
 O código está em `src-tauri/src/sincronizar.rs`, o único lugar que escreve no seu Git.
 
@@ -405,6 +412,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
     tasks/<NNN-slug>/
       spec.md                a spec da task: sua, editável
       estado.json            etapa, QA, revisões, custo, histórico (do app)
+      conferido.json         o resumo dos arquivos que a verificação, a revisão e o QA viram
       testes/                os scripts do QA, um por critério
       scripts/               os scripts que você pediu no fim da task
       voltar/                o código antes e depois da última execução (para desfazer)
@@ -599,7 +607,7 @@ src/            TypeScript da tela (compilado para ui/js/ pelo tsc)
   tema-inicial.ts aplica o tema e carrega o idioma antes da primeira pintura (script comum, não módulo)
   telas/          início, projeto, equipe, task, barra lateral
   etapas/         um painel por etapa da task
-  componentes/    peças reutilizáveis (gate, editor, painel de execução…) e o guia (onboard.ts)
+  componentes/    peças reutilizáveis (gate, verificação, editor, painel de execução…) e o guia (onboard.ts)
   markdown.ts     o leitor de Markdown (spec formatada), usado também pelo celular
   markdown-escrever.ts  o caminho de volta: do documento editado na tela para o .md
 ui/             o que a janela carrega: index.html, widget.html, styles/ (tokens, temas…),
@@ -611,6 +619,7 @@ mobile/         o app Android (Tauri mobile): controle remoto do PC pelo Wi-Fi
   plugins/widgets/  os widgets da tela inicial do Android (Kotlin) e a ponte com o Rust
 src-tauri/      backend em Rust
   src/            main, comandos (ponte), fluxo (casos de uso), regras e infraestrutura;
+                  gates.rs (as checagens) + conferido.rs (o código que cada conferência viu),
                   remoto.rs (servidor do celular), ferramentas.rs + copilot.rs,
                   multiprojeto.rs + workspace.rs (vários projetos),
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,

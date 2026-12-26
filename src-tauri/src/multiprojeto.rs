@@ -248,8 +248,9 @@ pub fn fatos(membros: &[Membro], vars: &[Variavel]) -> Fatos {
 }
 
 /// Roda o comando de teste de cada projeto (um depois do outro) e junta numa
-/// verificação só: passa se todos passarem.
-pub fn verificar_todos(membros: &[Membro], ambiente: &[(String, String)], ao_iniciar: impl Fn(u32)) -> Resultado<Verificacao> {
+/// verificação só: passa se todos passarem. Se `deve_parar`, os que faltam não
+/// rodam, e o resultado não vale.
+pub fn verificar_todos(membros: &[Membro], ambiente: &[(String, String)], ao_iniciar: impl Fn(u32), deve_parar: impl Fn() -> bool) -> Resultado<Verificacao> {
     let com_teste: Vec<&Membro> = membros.iter().filter(|m| !m.config.comando_teste.trim().is_empty()).collect();
     if com_teste.len() <= 1 {
         let m = com_teste.first().copied().unwrap_or(&membros[0]);
@@ -258,6 +259,9 @@ pub fn verificar_todos(membros: &[Membro], ambiente: &[(String, String)], ao_ini
     let mut juntos = Verificacao { ok: true, em: agora(), ..Default::default() };
     let mut comandos = Vec::new();
     for m in com_teste {
+        if deve_parar() {
+            break;
+        }
         let v = verificacao::rodar(&m.pasta, &m.config.comando_teste, ambiente, &ao_iniciar)?;
         comandos.push(format!("{}: {}", m.nome, v.comando));
         juntos.ok &= v.ok;
