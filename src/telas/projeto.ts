@@ -18,6 +18,7 @@ import {
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { cartaoConfigIlegivel } from "../componentes/config-ilegivel.js";
 import { icone } from "../componentes/icones.js";
+import { secaoCopias } from "../componentes/copias.js";
 import { menuDoWorkspace, secaoProjetos } from "../componentes/workspaces.js";
 import { custo, dataCurta, h } from "../dom.js";
 import { definir, estado } from "../estado.js";
@@ -65,6 +66,8 @@ export function desenharProjeto(): HTMLElement {
     p.preparado ? secaoEntrada() : null,
     w ? secaoProjetos(p, w) : null,
     secaoContexto(p),
+    // A cópia é do disco do PC onde o projeto está.
+    p.preparado && !estado.outroPc ? secaoCopias(p.pasta) : null,
   );
 }
 

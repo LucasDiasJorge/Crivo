@@ -24,6 +24,7 @@ import { temTodasAsPalavras } from "../texto.js";
 import type {
   ConfigProjeto,
   ItemDaEntrada,
+  VisaoAvisos,
   VisaoEntrada,
   VisaoIntegracoes,
 } from "../tipos.js";
@@ -47,10 +48,10 @@ export function desenharIntegracoes(): HTMLElement {
     { class: "pagina" },
     h("p", { class: "vazio" }, t("Carregando…")),
   );
-  api
-    .lerIntegracoes()
+  // Os avisos são do PC em que o Crivo roda: ao controlar outro, o cartão não aparece.
+  Promise.all([api.lerIntegracoes(), estado.outroPc ? null : api.lerAvisos()])
     // Outra tela já entrou no lugar: não leva para esta o que está em edição lá.
-    .then((v) => pagina.isConnected && trocar(pagina, ...conteudo(v)))
+    .then(([v, avisos]) => pagina.isConnected && trocar(pagina, ...conteudo(v, avisos)))
     .catch(avisarErro);
   return pagina;
 }
@@ -188,7 +189,7 @@ function cartaoConta(v: VisaoIntegracoes): HTMLElement {
   return cartao;
 }
 
-function conteudo(v: VisaoIntegracoes): HTMLElement[] {
+function conteudo(v: VisaoIntegracoes, avisos: VisaoAvisos | null): HTMLElement[] {
   return [
     h(
       "header",
@@ -212,8 +213,65 @@ function conteudo(v: VisaoIntegracoes): HTMLElement[] {
             { class: "vazio" },
             t("Abra (e prepare) um projeto para escolher de onde vêm as tasks dele."),
           ),
+      avisos ? cartaoAvisos(avisos) : null,
     ),
   ];
+}
+
+/** Um aviso no Slack ou no Teams quando algo espera você. */
+function cartaoAvisos(v: VisaoAvisos): HTMLElement {
+  const chave = "integracoes/avisos";
+  const emEdicao = guardado<HTMLElement>(chave);
+  if (emEdicao) return emEdicao;
+  const form = formulario(chave);
+  const c = { ...v.config };
+  const endereco = h("input", {
+    type: "password",
+    placeholder: v.canal ? t("•••••• guardado no cofre do Windows") : t("cole o endereço do webhook"),
+    autocomplete: "off",
+  });
+  const marca = (rotulo: string, qual: keyof typeof c) =>
+    h("label", { class: "opcao" }, h("input", { type: "checkbox", checked: c[qual], onchange: (e: Event) => (c[qual] = (e.target as HTMLInputElement).checked) }), h("span", null, rotulo));
+  const fazer = async (acao: () => Promise<unknown>, pronto: string) => {
+    try {
+      await acao();
+      avisar(pronto);
+    } catch (erro) {
+      avisarErro(erro);
+    }
+    redesenhar();
+  };
+  const salvar = () =>
+    fazer(
+      () =>
+        form.gravar(async () => {
+          if (endereco.value.trim()) await api.guardarWebhook(endereco.value);
+          await api.salvarAvisos(c);
+        }),
+      t("Avisos salvos."),
+    );
+  const cartao = h(
+    "section",
+    { class: "cartao", oninput: form.mudou },
+    h("div", { class: "cartao-topo" }, h("h2", null, t("Avisos no Slack ou no Teams")), v.canal ? h("span", { class: "selo ok" }, v.canal) : h("span", { class: "selo" }, t("desligado"))),
+    h("p", { class: "suave-texto" }, t("Uma mensagem no canal quando um agente pergunta, falha ou termina. Vão só o nome do projeto, o título da task e o que aconteceu: nem código, nem spec.")),
+    campo(t("Endereço do webhook"), endereco, t("No Slack, crie um Incoming Webhook. No Teams, um fluxo que publica no canal quando recebe um webhook. O endereço fica no cofre do Windows.")),
+    marca(t("Quando um agente pergunta algo"), "perguntas"),
+    marca(t("Quando uma execução falha"), "falhas"),
+    marca(t("Quando uma execução termina"), "fins"),
+    marca(t("Só quando o Crivo não está na frente"), "so_longe"),
+    v.ultimo_erro ? h("p", { class: "aviso-script erro" }, t("O último aviso não chegou: {erro}", { erro: traduzir(v.ultimo_erro) })) : null,
+    h(
+      "div",
+      { class: "botoes" },
+      h("button", { class: "botao primario", onclick: () => void salvar() }, t("Salvar")),
+      v.canal ? h("button", { class: "botao secundario", onclick: () => void fazer(() => api.testarAviso(), t("Mensagem de teste enviada.")) }, t("Testar")) : null,
+      v.canal ? h("button", { class: "botao fantasma", onclick: () => void fazer(() => api.esquecerWebhook(), t("Endereço apagado do cofre.")) }, t("Apagar o endereço")) : null,
+      form.situacao,
+    ),
+  );
+  form.prender(cartao, cartao);
+  return cartao;
 }
 
 type ConfigIntegracoesAuth = "bearer" | "basico";

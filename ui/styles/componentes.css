@@ -1775,3 +1775,52 @@ dialog.paleta {
   cursor: default;
   color: var(--texto-3);
 }
+
+/* Um critério por linha: o texto ocupa o que sobra, e o botão fica no alto. */
+.lista-criterios li {
+  align-items: flex-start;
+}
+
+.lista-criterios li > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Os testes e cada checagem, com o resultado (componentes/verificacao.ts). */
+.partes-verificacao {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2) var(--e4);
+}
+
+.partes-verificacao li {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+}
+
+/* Uma checagem do projeto em Equipe: nome, comando, tirar. */
+.linha-checagem {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 3fr) auto;
+  gap: var(--e2);
+  align-items: center;
+}
+
+/* O modelo e o esforço de cada ação, no cartão do agente. */
+.por-acao {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--e2);
+  align-items: center;
+  margin-top: var(--e2);
+  font-size: var(--tamanho-p);
+}
+
+.por-acao :is(input, select) {
+  width: 100%;
+}

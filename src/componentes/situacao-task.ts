@@ -1,0 +1,81 @@
+/**
+ * O que está segurando a task, logo abaixo das etapas, só quando há algo:
+ * - ela gastou o que o teto deixa: "Liberar mais…";
+ * - a última execução parou no meio: "Continuar" ou "Começar do zero";
+ * - ela é parte de uma task dividida: a que vem antes e as que vêm depois.
+ *
+ * Quem usa diz o que cada botão faz, para servir ao PC e ao celular.
+ */
+
+import { custo, dataCurta, h } from "../dom.js";
+import type { Acao, VisaoTask } from "../tipos.js";
+import { nomeEtapa } from "../tipos.js";
+import { t, traduzir } from "../i18n.js";
+import { nomeDaAcao } from "./historico.js";
+
+export interface AcoesSituacao {
+  liberarTeto: () => void;
+  continuar: (acao: Acao) => void;
+  esquecer: () => void;
+  abrir: (taskId: string) => void;
+}
+
+/** A task já gastou o que o teto deixa? Então nenhum agente roda até você liberar. */
+export const noTeto = (v: VisaoTask): boolean => Boolean(v.teto_usd) && v.custo_usd >= (v.teto_usd ?? 0);
+
+export function situacaoDaTask(v: VisaoTask, a: AcoesSituacao, ocupado: boolean): HTMLElement | null {
+  const { interrompida: i, depende_de: antes, etapa } = v.task;
+  const seguintes = v.partes_seguintes ?? [];
+  const linhas = [
+    noTeto(v) && etapa !== "concluida"
+      ? h(
+          "li",
+          null,
+          h("span", { class: "selo aviso" }, t("teto")),
+          h("span", { class: "texto" }, t("A task gastou {custo}, e o teto dela é {teto}. Os agentes esperam você liberar mais.", { custo: custo(v.custo_usd), teto: custo(v.teto_usd ?? 0) })),
+          h("div", { class: "botoes" }, h("button", { class: "botao secundario pequeno", disabled: ocupado, onclick: a.liberarTeto }, t("Liberar mais…"))),
+        )
+      : null,
+    i && !ocupado
+      ? h(
+          "li",
+          null,
+          h("span", { class: "selo aviso" }, t("parou no meio")),
+          h(
+            "span",
+            { class: "texto quebra" },
+            t("{acao}, em {quando}: {motivo}.", { acao: nomeDaAcao(i.acao), quando: dataCurta(i.em), motivo: traduzir(i.motivo).replace(/\.$/, "") }),
+            " ",
+            h("span", { class: "pequeno-texto" }, i.arquivos.length ? t("Já tinha mudado {n} arquivo(s).", { n: i.arquivos.length }) : t("Ainda não tinha mudado arquivos.")),
+          ),
+          h(
+            "div",
+            { class: "botoes" },
+            h("button", { class: "botao secundario pequeno", onclick: () => a.continuar(i.acao), title: t("O agente recebe até onde a outra foi e segue dali") }, t("Continuar")),
+            h("button", { class: "botao fantasma pequeno", onclick: a.esquecer, title: t("A próxima execução não fica sabendo desta. O código continua como está.") }, t("Começar do zero")),
+          ),
+        )
+      : null,
+    antes
+      ? h(
+          "li",
+          null,
+          h("span", { class: "selo" }, t("parte")),
+          h("span", { class: "texto" }, t("Vem depois de {id}: só vai para o código quando ela terminar.", { id: antes })),
+          h("div", { class: "botoes" }, h("button", { class: "botao fantasma pequeno", disabled: ocupado, onclick: () => a.abrir(antes) }, t("Abrir"))),
+        )
+      : null,
+    seguintes.map((s) =>
+      h(
+        "li",
+        null,
+        h("span", { class: "selo" }, t("depois")),
+        h("span", { class: "texto" }, s.titulo, " ", h("span", { class: "pequeno-texto" }, nomeEtapa(s.etapa))),
+        h("div", { class: "botoes" }, h("button", { class: "botao fantasma pequeno", disabled: ocupado, onclick: () => a.abrir(s.id) }, t("Abrir"))),
+      ),
+    ),
+  ]
+    .flat()
+    .filter((l) => l !== null);
+  return linhas.length ? h("section", { class: "faixa-pendencias", id: "situacao-task" }, h("ul", { class: "lista-pendencias" }, linhas)) : null;
+}

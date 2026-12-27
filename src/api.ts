@@ -51,6 +51,14 @@ import type {
   VisaoTask,
   WorkspaceImportado,
   NovaVersao,
+  ConfigAvisos,
+  ConfigCopia,
+  CriterioEmCampos,
+  Exportados,
+  ParteDaTask,
+  TipoDaTask,
+  VisaoAvisos,
+  VisaoCopias,
 } from "./tipos.js";
 import { t } from "./i18n.js";
 
@@ -238,6 +246,18 @@ export const api = {
   /** Desfaz (ou refaz) o que a última execução do Desenvolvedor mudou no código. */
   voltarAtras: (pasta: string, task_id: string, refazer: boolean) => chamar<VisaoTask>("voltar_atras", { pasta, task_id, refazer }),
   definirPequena: (pasta: string, task_id: string, pequena: boolean) => chamar<VisaoTask>("definir_pequena", { pasta, task_id, pequena }),
+  definirTipo: (pasta: string, task_id: string, tipo: TipoDaTask) => chamar<VisaoTask>("definir_tipo", { pasta, task_id, tipo }),
+  /** `texto`: a spec como está no editor. `criterio_id` vazio = um critério novo. */
+  gravarCriterio: (pasta: string, task_id: string, texto: string, criterio_id: string, campos: CriterioEmCampos) =>
+    chamar<VisaoTask>("gravar_criterio", { pasta, task_id, texto, criterio_id, campos }),
+  dividirTask: (pasta: string, task_id: string, partes: ParteDaTask[]) => chamar<VisaoTask>("dividir_task", { pasta, task_id, partes }),
+  liberarTeto: (pasta: string, task_id: string, teto_usd: number) => chamar<VisaoTask>("liberar_teto", { pasta, task_id, teto_usd }),
+  esquecerInterrompida: (pasta: string, task_id: string) => chamar<VisaoTask>("esquecer_interrompida", { pasta, task_id }),
+  // A branch e a cópia do código são do PC onde o código está (outro PC recusa).
+  criarBranch: (pasta: string, task_id: string, nome: string, da_principal: boolean) => chamar<VisaoTask>("criar_branch", { pasta, task_id, nome, da_principal }),
+  criarCopia: (pasta: string, task_id: string, nome: string) => chamar<VisaoTask>("criar_copia", { pasta, task_id, nome }),
+  tirarCopia: (pasta: string, task_id: string) => chamar<VisaoTask>("tirar_copia", { pasta, task_id }),
+  exportarScripts: (pasta: string, task_id: string, destino: string) => chamar<Exportados>("exportar_scripts", { pasta, task_id, destino }),
   definirProjetosDaTask: (
     pasta: string,
     task_id: string,
@@ -248,6 +268,9 @@ export const api = {
   // Agentes e verificação
   executar: (pasta: string, task_id: string, acao: Acao, instrucao: string) =>
     executarLongo("executar", { pasta, task_id, acao, instrucao }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
+  /** O piloto automático: segue enquanto os gates passam. */
+  seguirSozinho: (pasta: string, task_id: string) =>
+    executarLongo("seguir_sozinho", { pasta, task_id }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
   pararExecucao: () => chamar<boolean>("parar_execucao"),
   rodarVerificacao: (pasta: string, task_id: string) =>
     executarLongo("rodar_verificacao", { pasta, task_id }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
@@ -348,6 +371,17 @@ export const api = {
   esquecerTokenJira: () => chamar<VisaoIntegracoes>("esquecer_token_jira"),
   /** Sem `pasta`: a do projeto aberto aqui. Com: a desse projeto (usado no outro PC). */
   lerEntrada: (pasta?: string) => chamar<VisaoEntrada>("ler_entrada", pasta ? { pasta } : {}),
+  // Avisos no Slack ou no Teams (deste PC)
+  lerAvisos: () => chamar<VisaoAvisos>("ler_avisos"),
+  salvarAvisos: (config: ConfigAvisos) => chamar<VisaoAvisos>("salvar_avisos", { config }),
+  guardarWebhook: (endereco: string) => chamar<VisaoAvisos>("guardar_webhook", { endereco }),
+  esquecerWebhook: () => chamar<VisaoAvisos>("esquecer_webhook"),
+  testarAviso: () => chamar<VisaoAvisos>("testar_aviso"),
+  // Cópia de segurança da .memoria (deste PC)
+  lerCopias: (pasta: string) => chamar<VisaoCopias>("ler_copias", { pasta }),
+  salvarCopias: (pasta: string, config: ConfigCopia) => chamar<VisaoCopias>("salvar_copias", { pasta, config }),
+  copiarMemoria: (pasta: string) => chamar<VisaoCopias>("copiar_memoria", { pasta }),
+  restaurarMemoria: (pasta: string, arquivo: string) => chamar<VisaoCopias>("restaurar_memoria", { pasta, arquivo }),
   outroPcConectar: (endereco: string, codigo: string) => chamar<SituacaoOutroPc>("outro_pc_conectar", { endereco, codigo }),
   outroPcDesconectar: () => chamar<void>("outro_pc_desconectar"),
   atualizarEntrada: () => chamar<void>("atualizar_entrada"),

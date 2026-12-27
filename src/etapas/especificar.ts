@@ -4,13 +4,15 @@
  * gate confere objetivo, critérios e perguntas sem resposta.
  */
 
-import { adiarChecagem, definirPequena } from "../acoes.js";
-import { cartaoCriterios, editorSpec } from "../componentes/editor.js";
+import { adiarChecagem, definirPequena, definirTipo } from "../acoes.js";
+import { cartaoCriterios } from "../componentes/criterios.js";
+import { editorSpec } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";
 import { cartaoProposta } from "../componentes/proposta.js";
 import { h } from "../dom.js";
-import type { VisaoTask } from "../tipos.js";
+import type { TipoDaTask, VisaoTask } from "../tipos.js";
+import { NOME_TIPO } from "../tipos.js";
 import { t } from "../i18n.js";
 
 export function desenharEspecificar(v: VisaoTask): HTMLElement {
@@ -25,6 +27,19 @@ export function desenharEspecificar(v: VisaoTask): HTMLElement {
       "aside",
       { class: "coluna coluna-lateral" },
       cartaoGate(v.gate, adiarChecagem),
+      // Um PC com um Crivo anterior ainda não tem os tipos.
+      v.task.tipo
+        ? h(
+            "label",
+            { class: "campo", title: t("Muda as seções da spec e o que o Especificador cobra") },
+            h("span", null, t("Tipo da task")),
+            h(
+              "select",
+              { onchange: (e: Event) => void definirTipo((e.target as HTMLSelectElement).value as TipoDaTask) },
+              Object.entries(NOME_TIPO).map(([valor, nome]) => h("option", { value: valor, selected: valor === v.task.tipo }, nome)),
+            ),
+          )
+        : null,
       h(
         "label",
         { class: "opcao", title: t("Para um ajuste de poucas linhas. O código passa pela revisão e pelo QA do mesmo jeito.") },

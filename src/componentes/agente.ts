@@ -1,6 +1,6 @@
 /**
  * O cartão de chamar um agente de IA: quem é, com que modelo, um campo
- * opcional de instrução e o botão. (Não há teto de gasto: o custo aparece depois.)
+ * opcional de instrução e o botão. (O custo aparece depois; no teto da task, se houver um, o Rust recusa.)
  */
 
 import { executarAcao } from "../acoes.js";

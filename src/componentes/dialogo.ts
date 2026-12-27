@@ -26,6 +26,8 @@ interface OpcoesPergunta {
 /** Para `perguntarMais`: uma escolha entre opções e caixas de marcar. */
 interface OpcoesMais extends OpcoesPergunta {
   escolha?: { rotulo: string; opcoes: { valor: string; texto: string }[]; inicial?: string };
+  /** Uma escolha entre muitas opções: um <select>, com a primeira já escolhida. */
+  lista?: { rotulo: string; opcoes: { valor: string; texto: string }[] };
   marcar?: { texto: string; inicial?: boolean }[];
   /** Um título acima das caixas de marcar. */
   rotuloMarcar?: string;
@@ -34,6 +36,7 @@ interface OpcoesMais extends OpcoesPergunta {
 export interface RespostaMais {
   texto: string;
   escolha: string;
+  lista: string;
   marcados: boolean[];
 }
 
@@ -80,6 +83,13 @@ export function perguntarMais(opcoes: OpcoesMais): Promise<RespostaMais | null> 
           ),
         )
       : null;
+    const lista = opcoes.lista
+      ? h(
+          "select",
+          null,
+          opcoes.lista.opcoes.map((o) => h("option", { value: o.valor }, o.texto)),
+        )
+      : null;
     const caixas = (opcoes.marcar ?? []).map((m) => h("input", { type: "checkbox", checked: m.inicial ?? false }));
 
     const cancelar = h("button", { type: "button", class: "botao secundario" }, t("Cancelar"));
@@ -91,6 +101,7 @@ export function perguntarMais(opcoes: OpcoesMais): Promise<RespostaMais | null> 
       h("h2", null, opcoes.titulo),
       opcoes.texto ? h("p", { class: "suave-texto" }, opcoes.texto) : null,
       entrada ? h("label", { class: "campo" }, h("span", null, opcoes.campo), entrada) : null,
+      lista ? h("label", { class: "campo" }, h("span", null, opcoes.lista?.rotulo), lista) : null,
       escolha,
       opcoes.rotuloMarcar && caixas.length ? h("span", { class: "rotulo" }, opcoes.rotuloMarcar) : null,
       (opcoes.marcar ?? []).map((m, i) => h("label", { class: "opcao" }, caixas[i], h("span", null, m.texto))),
@@ -102,7 +113,7 @@ export function perguntarMais(opcoes: OpcoesMais): Promise<RespostaMais | null> 
       if (respondeu) return;
       respondeu = true;
       dialogo.close();
-      resolver(valor === null ? null : { texto: valor, escolha: escolhida, marcados: caixas.map((c) => c.checked) });
+      resolver(valor === null ? null : { texto: valor, escolha: escolhida, lista: lista?.value ?? "", marcados: caixas.map((c) => c.checked) });
     };
 
     formulario.addEventListener("submit", (evento) => {

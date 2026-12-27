@@ -8,9 +8,10 @@ import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { cartaoConfigIlegivel } from "../componentes/config-ilegivel.js";
 import { aplicarMudancas, formulario, guardado, redesenhar } from "../componentes/nao-salvo.js";
-import { h } from "../dom.js";
+import { h, trocar } from "../dom.js";
 import { estado, noWorkspace, pastaAtual } from "../estado.js";
-import type { ConfigProjeto, Ferramenta, InfoFerramenta, Papel, VisaoAgente } from "../tipos.js";
+import { nomeDaAcao } from "../componentes/historico.js";
+import type { Acao, ConfigAgente, ConfigProjeto, Ferramenta, InfoFerramenta, ModeloDaAcao, Papel, VisaoAgente } from "../tipos.js";
 import { t, traduzir } from "../i18n.js";
 
 /** As ferramentas e os modelos de cada uma (vêm do Rust: ferramentas.rs). */
@@ -39,6 +40,12 @@ interface Edicao {
 function novaEdicao(projeto: ConfigProjeto): Edicao {
   const config = structuredClone(projeto);
   // Garante uma entrada editável para cada papel.
+  // E os campos que um PC com um Crivo anterior não manda.
+  config.checagens ??= [];
+  config.contrato_api ??= "";
+  config.teto_usd ??= 0;
+  config.tentativas ??= 2;
+  config.comando_copia ??= "";
   for (const f of estado.equipe) (config.equipe[f.papel] ??= { ...f.config }).ferramenta ??= "claude_code";
   return { antes: structuredClone(config), config, escolha: { ferramenta: "claude_code", modelo: "", esforco: "manter" } };
 }
@@ -118,10 +125,15 @@ export function desenharEquipe(): HTMLElement {
             campoTexto(t("Branch base (diff do Revisor)"), config.branch_base, (v) => (config.branch_base = v), "main"),
             campoNumero(t("Nota mínima da revisão (0–10)"), config.nota_minima, "0.5", (v) => (config.nota_minima = v)),
             campoNumero(t("Limite do diff (caracteres)"), config.limite_diff, "1000", (v) => (config.limite_diff = v)),
+            campoTexto(t("Contrato da API (arquivo OpenAPI)"), config.contrato_api, (v) => (config.contrato_api = v), "docs/openapi.yaml"),
+            campoTexto(t("Preparar a cópia do código de uma task"), config.comando_copia, (v) => (config.comando_copia = v), "npm ci"),
             campoTexto(t("Executável do claude (vazio = PATH)"), config.executavel_claude, (v) => (config.executavel_claude = v)),
             campoTexto(t("Executável do copilot (vazio = PATH)"), config.executavel_copilot, (v) => (config.executavel_copilot = v)),
           ),
+          h("p", { class: "pequeno-texto" }, t("Com o contrato da API preenchido, o gate compara o de antes e o de agora e trava se a mudança quebrar quem usa a API.")),
         ),
+    noWorkspace() ? null : cartaoChecagens(config, form.mudou),
+    cartaoGastoEQuedas(config),
     cartaoQaRodando(config),
     h("h2", { style: "margin-bottom:12px" }, t("Equipe")),
     cartaoEquipeToda(edicao, salvar),
@@ -185,6 +197,7 @@ function cartaoEquipeToda({ config, escolha }: Edicao, salvar: () => Promise<voi
     const modeloFinal = escolha.ferramenta === "copilot_vscode" ? "" : escolha.modelo.trim() || (info()?.modelos[0]?.[0] ?? "");
     for (const f of estado.equipe) {
       const ajuste = (config.equipe[f.papel] ??= { ...f.config });
+      if (ajuste.ferramenta !== escolha.ferramenta) esquecerModelosPorAcao(ajuste);
       ajuste.ferramenta = escolha.ferramenta;
       ajuste.modelo = modeloFinal;
       if (escolha.esforco !== "manter") ajuste.esforco = escolha.esforco;
@@ -232,6 +245,7 @@ function cartaoMembro(f: VisaoAgente, config: ConfigProjeto): HTMLElement {
         ajuste.ferramenta = (e.target as HTMLSelectElement).value as Ferramenta;
         // Modelo de uma ferramenta não serve na outra: sugere o primeiro da nova.
         ajuste.modelo = catalogo.find((c) => c.id === ajuste.ferramenta)?.modelos[0]?.[0] ?? "";
+        esquecerModelosPorAcao(ajuste);
         (e.target as HTMLElement).closest(".cartao")?.replaceWith(cartaoMembro(f, config));
       },
     },
@@ -269,6 +283,7 @@ function cartaoMembro(f: VisaoAgente, config: ConfigProjeto): HTMLElement {
       h("label", { class: "campo" }, h("span", null, t("Modelo")), modelo),
       h("label", { class: "campo" }, h("span", null, t("Esforço")), esforco),
     ),
+    modelosPorAcao(f.papel, ajuste, idLista),
     h("datalist", { id: idLista }, (info?.modelos ?? []).map(([id, rotulo]) => h("option", { value: id }, traduzir(rotulo)))),
     info?.limites ? h("p", { class: "pequeno-texto", style: "color:var(--aviso)" }, traduzir(info.limites)) : null,
     h(
@@ -282,6 +297,95 @@ function cartaoMembro(f: VisaoAgente, config: ConfigProjeto): HTMLElement {
         f.skill_personalizada ? h("button", { class: "botao fantasma pequeno", onclick: () => void restaurar(f.papel).then(redesenhar) }, t("Voltar ao padrão")) : null,
       ),
     ),
+  );
+}
+
+// --- Um modelo por ação ------------------------------------------------------------
+
+/** Quem faz mais de um trabalho: corrigir um teste não pede o mesmo modelo que implementar. */
+const ACOES_DO_PAPEL: Partial<Record<Papel, Acao[]>> = {
+  desenvolvedor: ["implementar", "corrigir_verificacao", "corrigir_revisao", "corrigir_qa"],
+  qa: ["qa", "retestar_qa"],
+};
+
+/** O modelo de uma ferramenta não serve na outra. Fica vazio, e não apagado: vazio = o do agente. */
+function esquecerModelosPorAcao(ajuste: ConfigAgente): void {
+  for (const a of Object.values(ajuste.por_acao ?? {})) a.modelo = "";
+}
+
+function modelosPorAcao(papel: Papel, ajuste: ConfigAgente, idLista: string): HTMLElement | null {
+  const acoes = ACOES_DO_PAPEL[papel];
+  if (!acoes || ajuste.ferramenta === "copilot_vscode") return null; // lá, o modelo é o do chat
+  const da = (acao: Acao) => ajuste.por_acao?.[acao];
+  const mudar = (acao: Acao, mudanca: Partial<ModeloDaAcao>) => {
+    ajuste.por_acao = { ...ajuste.por_acao, [acao]: { ...(da(acao) ?? { modelo: "", esforco: "" }), ...mudanca } };
+  };
+  const proprios = acoes.filter((a) => da(a)?.modelo || da(a)?.esforco).length;
+  return h(
+    "details",
+    null,
+    h("summary", null, proprios ? t("Outro modelo em {n} trabalho(s)", { n: proprios }) : t("Outro modelo em cada trabalho")),
+    h("p", { class: "pequeno-texto", style: "margin-top:8px" }, t("Um modelo menor costuma bastar para corrigir ou testar de novo. Vazio = o do agente.")),
+    h(
+      "div",
+      { class: "por-acao" },
+      acoes.map((acao) => [
+        h("span", null, nomeDaAcao(acao)),
+        h("input", { type: "text", list: idLista, "aria-label": t("Modelo para {acao}", { acao: nomeDaAcao(acao) }), value: da(acao)?.modelo ?? "", placeholder: ajuste.modelo || t("o do agente"), oninput: (e: Event) => mudar(acao, { modelo: (e.target as HTMLInputElement).value }) }),
+        h(
+          "select",
+          { "aria-label": t("Esforço para {acao}", { acao: nomeDaAcao(acao) }), onchange: (e: Event) => mudar(acao, { esforco: (e.target as HTMLSelectElement).value }) },
+          ESFORCOS.map(([valor, rotulo]) => h("option", { value: valor, selected: (da(acao)?.esforco ?? "") === valor }, valor ? rotulo : t("o do agente"))),
+        ),
+      ]),
+    ),
+  );
+}
+
+// --- Checagens, gasto e quedas -----------------------------------------------------
+
+/** Lint, tipos e formatação: rodam com os testes, antes de o Revisor gastar tokens. */
+function cartaoChecagens(config: ConfigProjeto, mudou: () => void): HTMLElement {
+  const lista = h("div", { class: "coluna" });
+  const desenhar = () =>
+    trocar(
+      lista,
+      config.checagens.map((c, i) =>
+        h(
+          "div",
+          { class: "linha-checagem" },
+          h("input", { type: "text", "aria-label": t("Nome da checagem"), value: c.nome, placeholder: t("Lint"), oninput: (e: Event) => (c.nome = (e.target as HTMLInputElement).value) }),
+          h("input", { type: "text", class: "mono", "aria-label": t("Comando"), value: c.comando, placeholder: "npm run lint", oninput: (e: Event) => (c.comando = (e.target as HTMLInputElement).value) }),
+          h("button", { type: "button", class: "botao fantasma pequeno", onclick: () => (config.checagens.splice(i, 1), mudou(), desenhar()) }, t("Tirar")),
+        ),
+      ),
+    );
+  desenhar();
+  return h(
+    "section",
+    { class: "cartao", style: "margin-bottom:24px" },
+    h("h2", null, t("Checagens antes do Revisor")),
+    h("p", { class: "suave-texto" }, t("Lint, tipos, formatação: comandos que rodam junto dos testes. O que eles pegam, o Desenvolvedor corrige antes, e o Revisor não gasta tokens com isso.")),
+    lista,
+    h("div", { class: "botoes" }, h("button", { type: "button", class: "botao secundario pequeno", onclick: () => (config.checagens.push({ nome: "", comando: "" }), mudou(), desenhar()) }, t("+ Checagem"))),
+  );
+}
+
+/** O teto por task e o que fazer quando a conexão ou o limite de uso caem. */
+function cartaoGastoEQuedas(config: ConfigProjeto): HTMLElement {
+  const numero = (rotulo: string, valor: number, atributos: Record<string, string>, aoMudar: (v: number) => void) =>
+    h("label", { class: "campo" }, h("span", null, rotulo), h("input", { type: "number", min: "0", ...atributos, value: String(valor), oninput: (e: Event) => aoMudar(Number((e.target as HTMLInputElement).value)) }));
+  return h(
+    "section",
+    { class: "cartao", style: "margin-bottom:24px" },
+    h("h2", null, t("Gasto e quedas")),
+    h(
+      "div",
+      { class: "campos" },
+      numero(t("Teto de gasto por task, em dólares (0 = sem teto)"), config.teto_usd, { step: "0.5" }, (v) => (config.teto_usd = v)),
+      numero(t("Tentar de novo quando a rede ou o limite caem (vezes)"), config.tentativas, { step: "1", max: "5" }, (v) => (config.tentativas = v)),
+    ),
+    h("p", { class: "pequeno-texto" }, t("No teto, os agentes param entre uma execução e outra, e a task pergunta se você libera mais. Uma execução que já começou vai até o fim. O Copilot não informa o custo: com ele, o teto não conta.")),
   );
 }
 
