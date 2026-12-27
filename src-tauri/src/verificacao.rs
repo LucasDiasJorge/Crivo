@@ -9,6 +9,7 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use crate::andamento::Andamento;
 use crate::erro::Resultado;
 use crate::modelo::{agora, Verificacao};
 use crate::processo::{ler_tudo, matar_arvore, sem_janela};
@@ -19,7 +20,7 @@ const MAX_SAIDA: usize = 6_000;
 
 /// Roda `comando` no shell do sistema, dentro da pasta do projeto.
 /// `ambiente`: as variáveis do `.memoria/ambiente` (os testes podem precisar de `$BASE_URL`).
-pub fn rodar(pasta: &Path, comando: &str, ambiente: &[(String, String)], ao_iniciar: impl FnOnce(u32)) -> Resultado<Verificacao> {
+pub fn rodar(pasta: &Path, comando: &str, ambiente: &[(String, String)], andamento: &dyn Andamento) -> Resultado<Verificacao> {
     if comando.trim().is_empty() {
         return Err(regra!("Configure o comando de teste do projeto primeiro."));
     }
@@ -34,16 +35,16 @@ pub fn rodar(pasta: &Path, comando: &str, ambiente: &[(String, String)], ao_inic
         c
     };
     cmd.current_dir(pasta).envs(ambiente.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-    rodar_processo(cmd, comando, None, ao_iniciar)
+    rodar_processo(cmd, comando, None, andamento)
 }
 
 /// Roda um processo até o fim e junta a saída. `nome`: como ele aparece para o dev.
 /// `limite`: passou disso, é encerrado (fica sem código de saída, e a saída diz por quê).
-pub fn rodar_processo(mut cmd: Command, nome: &str, limite: Option<Duration>, ao_iniciar: impl FnOnce(u32)) -> Resultado<Verificacao> {
+pub fn rodar_processo(mut cmd: Command, nome: &str, limite: Option<Duration>, andamento: &dyn Andamento) -> Resultado<Verificacao> {
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let inicio = Instant::now();
     let mut filho = sem_janela(&mut cmd).spawn().map_err(|e| regra!("Não consegui rodar `{nome}`: {e}"))?;
-    ao_iniciar(filho.id());
+    andamento.iniciou(filho.id());
 
     // Lê stdout e stderr em paralelo (mesmo motivo de claude.rs: não travar).
     let leitor = |fluxo: Option<Box<dyn std::io::Read + Send>>| {
@@ -100,13 +101,14 @@ pub fn final_do_texto(texto: &str, max: usize) -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+    use crate::andamento::Mudo;
 
     #[test]
     fn comando_que_passa_e_que_falha() {
-        let ok = rodar(Path::new("."), "echo tudo certo", &[], |_| {}).unwrap();
+        let ok = rodar(Path::new("."), "echo tudo certo", &[], &Mudo).unwrap();
         assert!(ok.ok);
         assert!(ok.saida.contains("tudo certo"));
-        let falha = rodar(Path::new("."), "exit 3", &[], |_| {}).unwrap();
+        let falha = rodar(Path::new("."), "exit 3", &[], &Mudo).unwrap();
         assert!(!falha.ok);
         assert_eq!(falha.codigo_saida, Some(3));
     }
@@ -114,7 +116,7 @@ mod testes {
     #[cfg(not(windows))]
     #[test]
     fn erro_que_nao_e_utf8_aparece_na_saida() {
-        let falha = rodar(Path::new("."), r"printf 'n\343o achei\nteste quebrou\n' >&2; exit 1", &[], |_| {}).unwrap();
+        let falha = rodar(Path::new("."), r"printf 'n\343o achei\nteste quebrou\n' >&2; exit 1", &[], &Mudo).unwrap();
         assert!(falha.saida.contains("n\u{FFFD}o achei\nteste quebrou"), "{}", falha.saida);
     }
 
@@ -123,7 +125,7 @@ mod testes {
     fn processo_que_passa_do_limite_e_encerrado() {
         let mut cmd = Command::new("sh");
         cmd.args(["-c", "echo comecou; sleep 30"]);
-        let v = rodar_processo(cmd, "lento", Some(Duration::from_millis(300)), |_| {}).unwrap();
+        let v = rodar_processo(cmd, "lento", Some(Duration::from_millis(300)), &Mudo).unwrap();
         assert!(!v.ok && v.codigo_saida.is_none() && v.duracao_ms < 10_000);
         assert!(v.saida.contains("foi encerrado"), "{}", v.saida);
     }

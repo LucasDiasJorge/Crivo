@@ -8,7 +8,7 @@ import { perguntar } from "../../../src/componentes/dialogo.js";
 import { filtroDeTags } from "../../../src/componentes/tags.js";
 import { dataCurta, h } from "../../../src/dom.js";
 import type { ItemDaEntrada, ResumoProjeto, VisaoAnalises } from "../../../src/tipos.js";
-import { nomeEtapa } from "../../../src/tipos.js";
+import { nomeEtapa } from "../../../src/nomes.js";
 import { avisosDoCelular, conectar, pc, type SituacaoAvisos } from "../api.js";
 import { sincronizarAparencia } from "../aparencia.js";
 import { definir, estado, pasta } from "../estado.js";
@@ -145,7 +145,6 @@ function mostrarAvisos(alvo: HTMLElement, s: SituacaoAvisos | null): void {
 
 /** Os workspaces do PC (criar e mudar é lá; daqui, abrir e trabalhar neles). */
 async function desenharWorkspaces(alvo: HTMLElement): Promise<void> {
-  // Um PC com o Crivo de antes dos workspaces não conhece o comando: nada a mostrar.
   const itens = await pc.listarWorkspaces().catch(() => []);
   if (!itens.length) {
     alvo.remove();
@@ -271,7 +270,7 @@ export function telaTasks(): HTMLElement {
 function cartaoEscopo(projeto: ResumoProjeto): HTMLElement | null {
   const itens = projeto.workspace
     ? projeto.workspace.projetos.filter((m) => m.existe).map((m) => linhaDeAbrir(m.pasta, m.nome, m.papel))
-    : (projeto.workspaces ?? []).map((w) => linhaDeAbrir(w.pasta, w.nome, ""));
+    : projeto.workspaces.map((w) => linhaDeAbrir(w.pasta, w.nome, ""));
   if (!itens.length) return null;
   return h(
     "section",
@@ -329,7 +328,7 @@ async function desenharEntrada(alvo: HTMLElement, projeto: ResumoProjeto): Promi
       ),
     );
   } catch {
-    // Sem Entrada (ou PC antigo): nada a mostrar.
+    // Sem Entrada: nada a mostrar.
   }
 }
 

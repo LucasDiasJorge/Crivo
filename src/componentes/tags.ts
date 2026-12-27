@@ -9,14 +9,13 @@ import { semAcento } from "../texto.js";
 import { t } from "../i18n.js";
 
 interface ComTags {
-  /** Ausente num PC com um Crivo anterior. */
-  tags?: string[];
+  tags: string[];
 }
 
 /** As categorias em uso, com quantas tasks cada uma tem, da maior para a menor. */
 function categorias(tasks: ComTags[]): { chave: string; nome: string; n: number }[] {
   const todas = new Map<string, { chave: string; nome: string; n: number }>();
-  for (const nome of tasks.flatMap((x) => x.tags ?? [])) {
+  for (const nome of tasks.flatMap((x) => x.tags)) {
     // Num workspace, cada projeto pode escrever de um jeito: é a mesma categoria.
     const chave = semAcento(nome);
     const c = todas.get(chave) ?? { chave, nome, n: 0 };

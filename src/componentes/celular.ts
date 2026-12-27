@@ -8,8 +8,9 @@
  * O servidor em si é do Rust (src-tauri/src/remoto.rs).
  */
 
-import { abrirTask, aoSairTask, recarregarProjeto } from "../acoes.js";
-import { aoEventoRemoto, api } from "../api.js";
+import { recarregarProjeto } from "../acoes/projeto.js";
+import { abrirTask, aoSairTask, intervir } from "../acoes/task.js";
+import { api, ouvir } from "../api.js";
 import { dataCurta, h, porId, trocar } from "../dom.js";
 import { definir, estado } from "../estado.js";
 import type { AparelhoConectado, EventoRemoto, SituacaoRemoto } from "../tipos.js";
@@ -22,7 +23,7 @@ let atualizarDialogo: (() => void) | null = null;
 
 /** Liga a escuta dos eventos do celular (uma vez, em main.ts). */
 export async function iniciarCelular(): Promise<void> {
-  await aoEventoRemoto((e) => void reagir(e));
+  await ouvir<EventoRemoto>("remoto", (e) => void reagir(e));
 }
 
 async function reagir(e: EventoRemoto): Promise<void> {
@@ -30,7 +31,7 @@ async function reagir(e: EventoRemoto): Promise<void> {
   switch (e.tipo) {
     case "inicio":
       definir({ executando: t("{titulo} (pelo celular)", { titulo: traduzir(e.titulo ?? "") }) });
-      abrirPainel(t("{titulo} · pelo celular", { titulo: traduzir(e.titulo ?? "") }));
+      abrirPainel(t("{titulo} · pelo celular", { titulo: traduzir(e.titulo ?? "") }), estado.visao ? intervir : undefined);
       break;
     case "fim":
       fecharPainel();

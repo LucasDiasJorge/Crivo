@@ -148,7 +148,7 @@ pub fn do_projeto(projeto: &Path) -> Vec<PathBuf> {
 pub fn constituicoes_do_projeto(projeto: &Path) -> Vec<(String, Constituicao)> {
     do_projeto(projeto)
         .into_iter()
-        .map(|w| (nome(&w), constituicao::analisar(&armazem::ler_ou_vazio(&armazem::arquivo_constituicao(&w)))))
+        .map(|w| (nome(&w), constituicao::do_projeto(&w)))
         .filter(|(_, c)| !c.artigos.is_empty() || !c.protegidos.is_empty())
         .collect()
 }
@@ -442,7 +442,7 @@ mod testes {
         assert!(listar().iter().any(|i| i.nome == "Loja de Criar" && i.projetos == ["api", "app"]));
 
         // Mesmo nome: outra pasta. Tirar um projeto: ele deixa de ver o workspace.
-        let w2 = c.workspace("Loja de Criar", &[api.clone()]);
+        let w2 = c.workspace("Loja de Criar", std::slice::from_ref(&api));
         assert_ne!(w, w2);
         salvar(&w, "Loja", &[api]).unwrap();
         assert!(do_projeto(Path::new(&app.pasta)).is_empty());
@@ -454,10 +454,10 @@ mod testes {
     fn recusa_o_que_nao_serve_e_so_apaga_workspace() {
         let mut c = Cenario::novo("recusa");
         let api = c.projeto("api");
-        assert!(criar("", &[api.clone()]).is_err());
+        assert!(criar("", std::slice::from_ref(&api)).is_err());
         assert!(criar("X", &[]).is_err());
         assert!(criar("X", &[ProjetoDaTask { pasta: "Z:/nao/existe".into(), papel: String::new() }]).is_err());
-        let w = c.workspace("Recusa", &[api.clone()]);
+        let w = c.workspace("Recusa", std::slice::from_ref(&api));
         assert!(criar("Y", &[ProjetoDaTask { pasta: w.display().to_string(), papel: String::new() }]).is_err(), "workspace dentro de workspace");
         // Um projeto que tenha um workspace.json não vira workspace (nem pode ser apagado).
         armazem::gravar(&arquivo(Path::new(&api.pasta)), "{}").unwrap();

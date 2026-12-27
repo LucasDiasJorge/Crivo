@@ -7,7 +7,7 @@
  * projeto). O texto dos conceitos fica na biblioteca pessoal (tela Biblioteca).
  */
 
-import { irPara, recarregarProjeto } from "../acoes.js";
+import { irPara, recarregarProjeto } from "../acoes/projeto.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { formulario, guardado, redesenhar } from "../componentes/nao-salvo.js";

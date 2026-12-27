@@ -4,7 +4,7 @@
  * diálogo; a apresentação do app fica no guia (componentes/onboard.ts).
  */
 
-import { abrirProjeto, escolherProjeto } from "../acoes.js";
+import { abrirProjeto, escolherProjeto } from "../acoes/projeto.js";
 import { api } from "../api.js";
 import { avisarErro } from "../componentes/avisos.js";
 import { linhaAbrir, nomeDaPasta } from "../componentes/lista-projetos.js";

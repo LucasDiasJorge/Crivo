@@ -3,7 +3,7 @@
  * projeto: um workspace usa os dos projetos dele) e, para cada agente, a ferramenta, o modelo, o esforço e a skill.
  */
 
-import { abrirAgente, recarregarProjeto } from "../acoes.js";
+import { abrirAgente, recarregarProjeto } from "../acoes/projeto.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { cartaoConfigIlegivel } from "../componentes/config-ilegivel.js";
@@ -40,13 +40,7 @@ interface Edicao {
 function novaEdicao(projeto: ConfigProjeto): Edicao {
   const config = structuredClone(projeto);
   // Garante uma entrada editável para cada papel.
-  // E os campos que um PC com um Crivo anterior não manda.
-  config.checagens ??= [];
-  config.contrato_api ??= "";
-  config.teto_usd ??= 0;
-  config.tentativas ??= 2;
-  config.comando_copia ??= "";
-  for (const f of estado.equipe) (config.equipe[f.papel] ??= { ...f.config }).ferramenta ??= "claude_code";
+  for (const f of estado.equipe) config.equipe[f.papel] ??= { ...f.config };
   return { antes: structuredClone(config), config, escolha: { ferramenta: "claude_code", modelo: "", esforco: "manter" } };
 }
 
@@ -226,7 +220,6 @@ function cartaoMembro(f: VisaoAgente, config: ConfigProjeto): HTMLElement {
   // Garante uma entrada editável para este papel na cópia da config.
   const ajuste = (config.equipe[f.papel] ??= { ...f.config });
 
-  ajuste.ferramenta ??= "claude_code";
   const info = catalogo.find((c) => c.id === ajuste.ferramenta);
   // Cada cartão tem a sua lista de sugestões (depende da ferramenta escolhida nele).
   const idLista = `modelos-${f.papel}`;

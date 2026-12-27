@@ -7,7 +7,9 @@
  * contrato que todo script cumpre).
  */
 
-import { abrirArquivo, apagarScript, executarAcao, rodarScript } from "../acoes.js";
+import { apagarScript, rodarScript } from "../acoes/codigo.js";
+import { abrirArquivo } from "../acoes/projeto.js";
+import { executar } from "../acoes/task.js";
 import { dataCurta, duracao, h } from "../dom.js";
 import { definir, estado } from "../estado.js";
 import type { ArgumentoScript, ExecucaoScript, ScriptDaTask, VisaoTask } from "../tipos.js";
@@ -38,7 +40,7 @@ export function cartaoScripts(v: VisaoTask): HTMLElement {
     const texto = pedido.value.trim();
     // Sai antes: a tela se redesenha assim que o script chega. Falhou? O pedido volta.
     pedidos.delete(id);
-    if (await executarAcao("scripts", texto)) return;
+    if (await executar("scripts", texto)) return;
     pedidos.set(id, texto);
     definir({});
   };
@@ -47,7 +49,7 @@ export function cartaoScripts(v: VisaoTask): HTMLElement {
     { class: "cartao" },
     h("div", { class: "cartao-topo" }, h("h2", null, t("Scripts da task")), h("span", { class: "selo" }, t("opcional"))),
     h("p", { class: "suave-texto" }, t("Falta um insert, uma carga, um ajuste no banco? Peça ao Roteirista. Ele escreve e não roda nada: quem roda é você, com os argumentos que escolher.")),
-    (v.task.scripts ?? []).map((s) => cartaoScript(v, s, ocupado)),
+    v.task.scripts.map((s) => cartaoScript(v, s, ocupado)),
     h("form", { class: "coluna", onsubmit: pedir }, pedido, h("div", { class: "botoes" }, criar)),
   );
 }
@@ -62,7 +64,7 @@ function cartaoScript(v: VisaoTask, s: ScriptDaTask, ocupado: boolean): HTMLElem
   const mudar = async () => {
     const texto = await perguntar({ titulo: t("O que mudar em {titulo}?", { titulo: s.titulo }), texto: t("O Roteirista lê o script como está agora e, se a última vez falhou, a saída dela."), campo: t("Mudança"), multilinha: true, confirmar: t("Pedir") });
     // O nome entre colchetes diz qual script é (veja skills/scripts.md).
-    if (texto) await executarAcao("scripts", `[${s.nome}] ${texto}`);
+    if (texto) await executar("scripts", `[${s.nome}] ${texto}`);
   };
   const form = h(
     "form",

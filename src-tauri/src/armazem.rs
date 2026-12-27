@@ -52,6 +52,14 @@ pub fn pasta_memoria(projeto: &Path) -> PathBuf {
     projeto.join(PASTA_MEMORIA)
 }
 
+/// Para o que grava na `.memoria`: sem ela preparada, gravar a criaria sem o `.gitignore`.
+pub fn exigir_preparado(projeto: &Path) -> Resultado<()> {
+    if pasta_memoria(projeto).is_dir() {
+        return Ok(());
+    }
+    Err(regra!("Prepare o projeto antes."))
+}
+
 pub fn arquivo_config(projeto: &Path) -> PathBuf {
     pasta_memoria(projeto).join("projeto.json")
 }

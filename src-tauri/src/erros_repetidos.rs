@@ -116,6 +116,11 @@ pub fn repetidos(projeto: &Path) -> Vec<ErroRepetido> {
     por_tipo(projeto).into_iter().filter(|e| e.casos.len() >= MINIMO_DE_TASKS && !decididos.contains(&e.tipo)).collect()
 }
 
+/// Os que apareceram nesta task e também em outras.
+pub fn da_task(projeto: &Path, id: &str) -> Vec<ErroRepetido> {
+    repetidos(projeto).into_iter().filter(|e| e.casos.iter().any(|c| c.task == id)).collect()
+}
+
 /// Os nomes já usados neste projeto, os mais comuns primeiro.
 pub fn tipos_usados(projeto: &Path) -> Vec<String> {
     por_tipo(projeto).into_iter().take(TIPOS_NO_PROMPT).map(|e| e.tipo).collect()

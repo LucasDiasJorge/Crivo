@@ -13,7 +13,7 @@
  * O "roteamento" é só o campo `estado.tela`: sem URL, sem biblioteca.
  */
 
-import { aoEventoCom, aoProgresso, outroPcAtual } from "./api.js";
+import { api, ouvir } from "./api.js";
 import { iniciarAparencia } from "./componentes/aparencia.js";
 import { iniciarAtualizacao } from "./componentes/atualizacao.js";
 import { desenharBarraTitulo, iniciarBarraTitulo } from "./componentes/barra-titulo.js";
@@ -29,7 +29,7 @@ import { aoMudar, definir, estado } from "./estado.js";
 import { anotarLugar, iniciarNavegacao } from "./navegacao.js";
 import { iniciarContextoDoWidget } from "./componentes/widget-do-pc.js";
 import { iniciarPaleta } from "./componentes/paleta.js";
-import { abrirTaskDe } from "./acoes.js";
+import { abrirTaskDe } from "./acoes/task.js";
 import { desenharAmbiente } from "./telas/ambiente.js";
 import { desenharBiblioteca } from "./telas/biblioteca.js";
 import { desenharConstituicao } from "./telas/constituicao.js";
@@ -109,12 +109,12 @@ iniciarDiff();
 iniciarGateEmDia();
 // Conectado a outro PC? A barra de título e o Início mostram; conectar ou
 // desconectar recarrega a página (tudo passa a vir do outro lado).
-void outroPcAtual().then((s) => definir({ outroPc: s }));
-void aoEventoCom("outro-pc", () => location.reload());
+api.outroPcSituacao().then((outroPc) => definir({ outroPc }), () => {});
+void ouvir("outro-pc", () => location.reload());
 // O widget mostra o projeto e a task daqui; o "Abrir no Crivo" dele abre a task aqui.
 void iniciarContextoDoWidget(abrirTaskDe);
 iniciarPaleta();
-void aoProgresso(adicionarLinha);
+void ouvir<{ linha: string }>("progresso", (p) => adicionarLinha(p.linha));
 void iniciarAparencia();
 void iniciarCelular();
 void iniciarEntrada();

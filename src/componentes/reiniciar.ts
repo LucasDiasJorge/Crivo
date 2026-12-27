@@ -9,7 +9,7 @@
 import { h, porId, trocar } from "../dom.js";
 import { t } from "../i18n.js";
 import type { Etapa, VisaoTask } from "../tipos.js";
-import { etapasDa, indiceEtapa } from "../tipos.js";
+import { etapasDa, indiceEtapa } from "../nomes.js";
 
 export interface PedidoDeReinicio {
   etapa: Etapa;
@@ -31,9 +31,6 @@ const reiniciaveis = (v: VisaoTask) =>
   etapasDa(v.task)
     .filter((e) => e.id !== "concluida" && indiceEtapa(e.id) <= indiceEtapa(v.task.etapa))
     .reverse();
-
-/** O PC já sabe reiniciar? (Pode ser outro PC, ou o do celular, com um Crivo anterior.) */
-export const podeReiniciar = (v: VisaoTask): boolean => v.comandos_qa !== undefined;
 
 /** Pergunta e reinicia. `reiniciar` diz se deu certo: num erro, o diálogo continua aberto. */
 export function abrirReiniciar(v: VisaoTask, reiniciar: (pedido: PedidoDeReinicio) => Promise<boolean>): void {

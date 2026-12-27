@@ -146,9 +146,6 @@ pub fn fixar(app: &AppHandle, sempre_na_frente: bool) -> Resultado<()> {
     Ok(())
 }
 
-pub fn situacao(app: &AppHandle) -> Resultado<EstadoWidget> {
-    Ok(ler(&dir_app(app)?))
-}
 
 /// Na abertura do app: reabre o widget, se ele estava aberto.
 pub fn reabrir(app: &AppHandle) {
@@ -179,7 +176,7 @@ pub fn mexeu(janela: &Window) {
         loop {
             std::thread::sleep(PARADO);
             let mut ultimo = movendo();
-            if ultimo.map_or(true, |u| u.elapsed() >= PARADO) {
+            if ultimo.is_none_or(|u| u.elapsed() >= PARADO) {
                 *ultimo = None;
                 break;
             }

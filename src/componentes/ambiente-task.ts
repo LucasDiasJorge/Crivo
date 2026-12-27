@@ -4,7 +4,8 @@
  * de teste. Dá para editar as variáveis só desta task (valem por cima do comum).
  */
 
-import { abrirTask, irPara } from "../acoes.js";
+import { irPara } from "../acoes/projeto.js";
+import { abrirTask } from "../acoes/task.js";
 import { api } from "../api.js";
 import { h } from "../dom.js";
 import { pastaAtual } from "../estado.js";

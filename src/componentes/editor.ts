@@ -8,7 +8,7 @@
  * cursor não pula).
  */
 
-import { adiarChecagem } from "../acoes.js";
+import { adiarChecagem } from "../acoes/task.js";
 import { api } from "../api.js";
 import { h } from "../dom.js";
 import { definir, estado, pastaAtual } from "../estado.js";
@@ -16,7 +16,7 @@ import type { VisaoTask } from "../tipos.js";
 import { avisarErro } from "./avisos.js";
 import { renderizarMarkdown } from "../markdown.js";
 import { editorMarkdown } from "./editor-markdown.js";
-import { atalhosDaSpec } from "./editor-visual.js";
+import { atalhosDaSpec } from "./editor-visual/secoes.js";
 import { cartaoCriterios } from "./criterios.js";
 import { cartaoGate } from "./gate.js";
 import { t } from "../i18n.js";

@@ -9,8 +9,8 @@
  * cuja geração é maior que a de antes do pedido (e não uma anterior).
  */
 
-import { avisar } from "../../src/componentes/avisos.js";
-import { linhaDaExecucao } from "../../src/componentes/pensamento.js";
+import { type Aviso, avisar } from "../../src/componentes/avisos.js";
+import { linhaDaExecucao, topoDaExecucao } from "../../src/componentes/pensamento.js";
 import { h, porId, trocar } from "../../src/dom.js";
 import { avisosDoCelular, pc, progresso } from "./api.js";
 import { definir } from "./estado.js";
@@ -21,11 +21,10 @@ const INTERVALO_MS = 1500;
 const ESPERA_INICIO_MS = 10_000;
 
 /**
- * Pede uma execução e acompanha até o fim.
- * `pedir` faz a chamada que começa (executar / rodar_verificacao).
- * `aoTerminar` recarrega a task e, se houver o que contar, troca o aviso de "Pronto".
+ * Pede uma execução e acompanha até o fim. `pedir` faz a chamada que começa; `aoTerminar`
+ * recarrega a task e, se houver o que contar, troca o aviso de "Pronto". Devolve se deu certo.
  */
-export async function acompanhar(titulo: string, pedir: () => Promise<unknown>, aoTerminar: () => Promise<{ texto: string; erro: boolean } | null>, aoIntervir?: () => void): Promise<void> {
+export async function acompanhar(titulo: string, pedir: () => Promise<unknown>, aoTerminar: () => Promise<Aviso | null>, intervir?: () => void): Promise<boolean> {
   const antes = (await progresso(0)).geracao;
   await pedir(); // erro aqui (ex.: já há execução) sobe para quem chamou
   definir({ acompanhando: true });
@@ -35,53 +34,38 @@ export async function acompanhar(titulo: string, pedir: () => Promise<unknown>, 
   const folha = porId("progresso");
   const log = h("ol", { class: "execucao-log" });
   const tempo = h("span", { class: "pequeno-texto" }, t("0s"));
-  trocar(
-    folha,
-    h(
-      "div",
-      { class: "execucao-topo" },
-      h("div", { class: "botoes" }, h("span", { class: "giro" }), h("strong", null, titulo), tempo),
-      h(
-        "div",
-        { class: "botoes" },
-        aoIntervir ? h("button", { class: "botao secundario pequeno", onclick: aoIntervir }, t("Intervir")) : null,
-        h("button", { class: "botao perigo pequeno", onclick: () => void pc.pararExecucao().then(() => avisar(t("Pedido de parar enviado."))) }, t("Parar")),
-      ),
-    ),
-    log,
-  );
+  const parar = () => void pc.pararExecucao().then(() => avisar(t("Pedido de parar enviado.")));
+  trocar(folha, topoDaExecucao(titulo, tempo, parar, intervir), log);
   folha.hidden = false;
 
-  const inicio = Date.now();
-  let linhas = 0;
-  let comecou = false;
-  let fim: { erro: string | null } | null = null;
+  let fim: string | null = null;
   try {
-    for (;;) {
-      await new Promise((r) => setTimeout(r, INTERVALO_MS));
-      tempo.textContent = `${Math.round((Date.now() - inicio) / 1000)}s`;
-      const d = await progresso(comecou ? linhas : 0);
-      if (d.geracao <= antes) {
-        if (Date.now() - inicio > ESPERA_INICIO_MS) throw new Error(t("A execução não começou no PC."));
-        continue;
-      }
-      if (!comecou) {
-        comecou = true;
-        linhas = 0;
-      }
-      log.append(...d.linhas.map(linhaDaExecucao));
-      linhas += d.linhas.length;
-      log.scrollTop = log.scrollHeight;
-      if (d.executando === null) {
-        fim = d;
-        break;
-      }
-    }
+    fim = await ateOFim(antes, log, tempo);
   } finally {
     folha.hidden = true;
     definir({ acompanhando: false });
     const aviso = await aoTerminar();
-    if (fim?.erro) avisar(traduzir(fim.erro), "erro");
-    else if (fim) avisar(aviso?.texto ?? t("Pronto."), aviso?.erro ? "erro" : "info");
+    if (fim) avisar(traduzir(fim), "erro");
+    else if (fim === "") avisar(aviso?.texto ?? t("Pronto."), aviso?.erro ? "erro" : "info");
+  }
+  return !fim;
+}
+
+/** Escreve as linhas que chegam até o PC dizer que terminou. Devolve o erro da execução ("" se deu certo). */
+async function ateOFim(antes: number, log: HTMLElement, tempo: HTMLElement): Promise<string> {
+  const inicio = Date.now();
+  let linhas = 0;
+  for (;;) {
+    await new Promise((r) => setTimeout(r, INTERVALO_MS));
+    tempo.textContent = `${Math.round((Date.now() - inicio) / 1000)}s`;
+    const d = await progresso(linhas);
+    if (d.geracao <= antes) {
+      if (Date.now() - inicio > ESPERA_INICIO_MS) throw new Error(t("A execução não começou no PC."));
+      continue;
+    }
+    log.append(...d.linhas.map(linhaDaExecucao));
+    linhas += d.linhas.length;
+    log.scrollTop = log.scrollHeight;
+    if (d.executando === null) return d.erro;
   }
 }

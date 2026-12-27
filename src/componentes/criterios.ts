@@ -5,11 +5,11 @@
  * Tudo vira texto no spec.md (o Rust escreve a linha): a spec continua sendo o arquivo.
  */
 
-import { dividirTask, gravarCriterio } from "../acoes.js";
+import { dividirTask, gravarCriterio } from "../acoes/task.js";
 import { h, porId, trocar } from "../dom.js";
 import { estado } from "../estado.js";
 import type { Criterio, CriterioEmCampos, ParteDaTask, Prova, VisaoTask } from "../tipos.js";
-import { NOME_PROVA } from "../tipos.js";
+import { NOME_PROVA } from "../nomes.js";
 import { avisar } from "./avisos.js";
 import { t } from "../i18n.js";
 
@@ -35,7 +35,7 @@ export function cartaoCriterios(v: VisaoTask): HTMLElement {
                 null,
                 h("strong", null, c.id),
                 " ",
-                c.prova && c.prova !== "livre" ? [h("span", { class: "selo destaque" }, NOME_PROVA[c.prova]), " "] : null,
+                c.prova !== "livre" ? [h("span", { class: "selo destaque" }, NOME_PROVA[c.prova]), " "] : null,
                 c.texto || h("span", { class: "vazio" }, t("sem texto")),
               ),
               editavel ? h("button", { class: "botao fantasma pequeno", "aria-label": t("Editar {id} em campos", { id: c.id }), onclick: () => abrirCampos(c) }, t("Editar")) : null,

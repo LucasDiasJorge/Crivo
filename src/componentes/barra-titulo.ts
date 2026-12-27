@@ -11,8 +11,8 @@
  *   o evento "tauri://resize" avisa quando isso muda por fora (Win+↑, duplo clique).
  */
 
-import { irPara } from "../acoes.js";
-import { aoEvento, api } from "../api.js";
+import { irPara } from "../acoes/projeto.js";
+import { api, ouvir } from "../api.js";
 import { h, porId, trocar } from "../dom.js";
 import { estado } from "../estado.js";
 import { avancarNoHistorico, podeAvancar, podeVoltar, voltarNoHistorico } from "../navegacao.js";
@@ -60,7 +60,7 @@ export async function iniciarBarraTitulo(): Promise<void> {
       // Fora do app (navegador comum) não há janela para perguntar.
     }
   };
-  await aoEvento("tauri://resize", () => void atualizar());
+  await ouvir("tauri://resize", () => void atualizar());
   await atualizar();
 }
 

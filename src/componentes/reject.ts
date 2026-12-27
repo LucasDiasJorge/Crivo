@@ -91,7 +91,7 @@ export function abrirReject(v: VisaoTask, registrar: (reject: NovoReject, corrig
 
 /** Embaixo do critério, os rejects que ele já teve. Na rodada do próprio reject, o relato é a evidência. */
 export function rejectsDoCriterio(task: Task, rodada: RodadaQa, r: ResultadoCriterio): HTMLElement[] {
-  return (task.rejects ?? [])
+  return task.rejects
     .filter((j) => j.criterio === r.id && j.rodada <= rodada.rodada && !r.evidencia.includes(j.texto))
     .map((j) => h("div", { class: "pequeno-texto", style: "margin-top:4px" }, h("strong", null, j.id), ` ${j.texto}`));
 }

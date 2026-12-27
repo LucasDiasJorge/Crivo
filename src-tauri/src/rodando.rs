@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
+use crate::andamento::Andamento;
 use crate::erro::Resultado;
 use crate::modelo::{Ferramenta, QaRodando};
 use crate::processo::{ler_linhas, matar_arvore, sem_janela};
@@ -43,17 +44,15 @@ impl Drop for ProjetoNoAr {
     }
 }
 
-/// Sobe o projeto e espera ele responder. `ao_progresso` recebe o que está
-/// acontecendo; `deve_parar` interrompe a espera (botão Parar).
+/// Sobe o projeto e espera ele responder.
 pub fn subir(
     pasta: &Path,
     cfg: &QaRodando,
     ambiente: &[(String, String)],
-    deve_parar: &dyn Fn() -> bool,
-    ao_progresso: &mut dyn FnMut(String),
+    andamento: &dyn Andamento,
 ) -> Resultado<ProjetoNoAr> {
     let comando = cfg.comando.trim();
-    ao_progresso(format!("Subindo o projeto: {comando}"));
+    andamento.conta(format!("Subindo o projeto: {comando}"));
     #[cfg(windows)]
     let mut cmd = {
         let mut c = Command::new("cmd");
@@ -106,7 +105,7 @@ pub fn subir(
     let agente = ureq::AgentBuilder::new().timeout(Duration::from_secs(3)).build();
     let mut no_ar = no_ar;
     loop {
-        if deve_parar() {
+        if andamento.parou() {
             return Err(regra!("Interrompido enquanto o projeto subia."));
         }
         if let Ok(Some(status)) = no_ar.filho.try_wait() {
@@ -118,7 +117,7 @@ pub fn subir(
         // Qualquer resposta HTTP (até 404) quer dizer que o servidor está no ar.
         match agente.get(&no_ar.url).call() {
             Ok(_) | Err(ureq::Error::Status(..)) => {
-                ao_progresso(format!("Projeto no ar em {} ({}s)", no_ar.url, inicio.elapsed().as_secs()));
+                andamento.conta(format!("Projeto no ar em {} ({}s)", no_ar.url, inicio.elapsed().as_secs()));
                 return Ok(no_ar);
             }
             Err(_) => {}
@@ -189,6 +188,7 @@ pub fn mcp_navegador(cfg: &QaRodando, pasta_evidencias: &Path) -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+    use crate::andamento::{Gravador, Mudo};
 
     #[test]
     fn navegador_sempre_isolado_e_invisivel_por_padrao() {
@@ -219,7 +219,7 @@ mod testes {
         #[cfg(not(windows))]
         let comando = "echo porta ocupada; exit 3";
         let cfg = QaRodando { comando: comando.into(), url: "http://127.0.0.1:9".into(), espera_segundos: 20, ..Default::default() };
-        let erro = subir(&dir, &cfg, &[], &|| false, &mut |_| {}).err().expect("deveria falhar");
+        let erro = subir(&dir, &cfg, &[], &Mudo).err().expect("deveria falhar");
         let texto = erro.to_string();
         assert!(texto.contains("parou antes de responder"), "{texto}");
         assert!(texto.contains("porta ocupada"), "{texto}");
@@ -232,7 +232,7 @@ mod testes {
         // O `sleep` herda a saída e a segura aberta depois que o projeto cai.
         let cfg = QaRodando { comando: "sleep 20 & echo porta ocupada; exit 3".into(), url: "http://127.0.0.1:9".into(), espera_segundos: 20, ..Default::default() };
         let inicio = Instant::now();
-        let erro = subir(&std::env::temp_dir(), &cfg, &[], &|| false, &mut |_| {}).err().expect("deveria falhar");
+        let erro = subir(&std::env::temp_dir(), &cfg, &[], &Mudo).err().expect("deveria falhar");
         assert!(inicio.elapsed() < Duration::from_secs(15), "esperou o processo que ficou para trás: {:?}", inicio.elapsed());
         assert!(erro.to_string().contains("porta ocupada"), "{erro}");
     }
@@ -244,7 +244,7 @@ mod testes {
     fn saida_que_nao_e_utf8_nao_esconde_o_resto() {
         let comando = r"printf 'n\343o achei\nporta ocupada\n'; exit 3";
         let cfg = QaRodando { comando: comando.into(), url: "http://127.0.0.1:9".into(), espera_segundos: 20, ..Default::default() };
-        let erro = subir(&std::env::temp_dir(), &cfg, &[], &|| false, &mut |_| {}).err().expect("deveria falhar");
+        let erro = subir(&std::env::temp_dir(), &cfg, &[], &Mudo).err().expect("deveria falhar");
         let texto = erro.to_string();
         assert!(texto.contains("n\u{FFFD}o achei\nporta ocupada"), "{texto}");
     }
@@ -279,16 +279,16 @@ mod testes {
         #[cfg(not(windows))]
         let comando = "sleep 30";
         let cfg = QaRodando { comando: comando.into(), url: format!("http://127.0.0.1:{porta}"), espera_segundos: 20, ..Default::default() };
-        let mut linhas = Vec::new();
-        let no_ar = subir(&std::env::temp_dir(), &cfg, &[], &|| false, &mut |l| linhas.push(l)).expect("deveria subir");
-        assert!(linhas.last().unwrap().contains("Projeto no ar"));
+        let andamento = Gravador::default();
+        let no_ar = subir(&std::env::temp_dir(), &cfg, &[], &andamento).expect("deveria subir");
+        assert!(andamento.linhas.borrow().last().unwrap().contains("Projeto no ar"));
         let pid = no_ar.filho.id();
+        let vivo = || match cfg!(windows) {
+            true => String::from_utf8_lossy(&Command::new("tasklist").args(["/FI", &format!("PID eq {pid}")]).output().unwrap().stdout).contains(&pid.to_string()),
+            false => Path::new(&format!("/proc/{pid}")).exists(),
+        };
+        assert!(vivo());
         drop(no_ar);
-        // Depois do drop, o processo não existe mais.
-        #[cfg(windows)]
-        {
-            let lista = Command::new("tasklist").args(["/FI", &format!("PID eq {pid}")]).output().unwrap();
-            assert!(!String::from_utf8_lossy(&lista.stdout).contains(&pid.to_string()));
-        }
+        assert!(!vivo(), "o projeto não fica rodando sozinho");
     }
 }

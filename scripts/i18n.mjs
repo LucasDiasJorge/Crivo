@@ -10,7 +10,7 @@
 // Uso:
 //   npm run i18n                       resumo do que falta e do que sobra
 //   node scripts/i18n.mjs --listar     todas as frases, uma por linha (JSON)
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 
@@ -48,8 +48,8 @@ function frasesDoTypeScript() {
 
 // --- Rust: as mensagens que chegam à tela ------------------------------------------
 
-/** Arquivos cujo texto vai para os agentes de IA (não para a tela): ficam de fora. */
-const RUST_DE_FORA = new Set(["prompts.rs", "relatorio.rs", "i18n.rs"]);
+/** Arquivos cujo texto não vai para a tela (é dos agentes de IA ou dos testes): ficam de fora. */
+const RUST_DE_FORA = /[\\/](prompts[\\/]\w+|relatorio|i18n|apoio|testes|de_verdade)\.rs$/;
 
 /** Modelos sem letras que a tela precisa (só traduzem as partes: "QA → Concluída."). */
 const EXTRAS = ["{0} → {1}."];
@@ -78,7 +78,7 @@ function normalizarFormato(s) {
 function frasesDoRust() {
   const frases = new Set(EXTRAS);
   for (const arquivo of listar(path.join(raiz, "src-tauri", "src"), ".rs")) {
-    if (RUST_DE_FORA.has(path.basename(arquivo))) continue;
+    if (RUST_DE_FORA.test(arquivo)) continue;
     let texto = readFileSync(arquivo, "utf8");
     const testes = texto.search(/#\[cfg\(test\)\]\r?\nmod /);
     if (testes >= 0) texto = texto.slice(0, testes);
@@ -100,7 +100,7 @@ function frasesDoRust() {
 
 const todas = new Set([...frasesDoTypeScript(), ...frasesDoRust()]);
 if (process.argv.includes("--listar")) {
-  console.log(JSON.stringify([...todas].sort((a, b) => a.localeCompare(b, "pt")), null, 1));
+  writeFileSync(1, JSON.stringify([...todas].sort((a, b) => a.localeCompare(b, "pt")), null, 1) + "\n");
   process.exit(0);
 }
 let problemas = 0;

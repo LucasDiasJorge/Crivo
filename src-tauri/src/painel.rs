@@ -98,14 +98,13 @@ pub fn resumo(projeto: &Path) -> Resultado<ResumoPainel> {
 }
 
 fn montar(projeto: &Path) -> Resultado<ResumoPainel> {
-    let config = armazem::ler_config(projeto);
     let todas = armazem::listar_tasks(projeto);
     let concluidas = todas.iter().filter(|t| t.etapa == Etapa::Concluida).count();
 
     let mut tasks = Vec::new();
     for t in todas.iter().filter(|t| t.etapa != Etapa::Concluida) {
         let spec = spec::analisar(&armazem::ler_spec(projeto, &t.id).unwrap_or_default());
-        let gate = fluxo::avaliar_gate(projeto, t, &spec, &config)?;
+        let gate = fluxo::avaliar_gate(projeto, t, &spec)?;
         tasks.push(TaskNoPainel {
             id: t.id.clone(),
             titulo: t.titulo.clone(),
@@ -245,7 +244,7 @@ mod testes {
             f();
             crate::git::PROCESSOS.with(|n| n.get()) - antes
         };
-        let abrir_task = processos(&|| assert!(fluxo::abrir_task(&dir, &ids[0]).unwrap().diff_estatistica.contains("a.txt")));
+        let abrir_task = processos(&|| assert!(fluxo::abrir_task(&dir, &ids[0]).unwrap().mudancas.arquivos.iter().any(|a| a.caminho == "a.txt")));
         let abrir_projeto = processos(&|| assert_eq!(crate::projeto::resumo(&dir).branch.as_deref(), Some("tarefa")));
         let widgets = processos(&|| assert_eq!(resumo(&dir).unwrap().tasks.len(), 6));
         println!("processos do git: abrir a task {abrir_task}, abrir o projeto {abrir_projeto}, widgets com 6 tasks {widgets}");
@@ -259,7 +258,7 @@ mod testes {
         assert_eq!(resumo_dividido(&dir).unwrap().tasks.len(), 5);
         // E o que muda por fora aparece na operação seguinte (nada fica na memória).
         std::fs::write(dir.join("b.txt"), "novo\n").unwrap();
-        assert!(fluxo::abrir_task(&dir, &ids[1]).unwrap().diff_estatistica.contains("b.txt"));
+        assert!(fluxo::abrir_task(&dir, &ids[1]).unwrap().mudancas.arquivos.iter().any(|a| a.caminho == "b.txt"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

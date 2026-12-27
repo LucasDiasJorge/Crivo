@@ -4,7 +4,8 @@
  * até o QA.
  */
 
-import { adiarChecagem, executarAcao, irPara, rodarVerificacao } from "../acoes.js";
+import { irPara } from "../acoes/projeto.js";
+import { adiarChecagem, executar, rodarVerificacao } from "../acoes/task.js";
 import { cartaoAmbienteTask } from "../componentes/ambiente-task.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
@@ -78,7 +79,7 @@ export function lugarDaVerificacao(v: VisaoTask): HTMLElement {
   if (v.task.etapa !== "implementar" && !v.gate.falta_verificar) return h("div", { id: "cartao-verificacao", hidden: true });
   return cartaoVerificacao(v, {
     rodar: () => void rodarVerificacao(),
-    corrigir: () => void executarAcao("corrigir_verificacao"),
+    corrigir: () => void executar("corrigir_verificacao"),
     semComando: noWorkspace()
       ? t("Nenhum projeto do workspace tem comando de teste: configure nos Ajustes de cada um.")
       : [t("Sem comando de teste configurado. "), h("a", { href: "#", onclick: (e: Event) => (e.preventDefault(), irPara("equipe")) }, t("Configurar"))],

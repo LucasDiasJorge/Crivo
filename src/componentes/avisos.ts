@@ -5,6 +5,12 @@
 import { h, porId } from "../dom.js";
 import { traduzir } from "../i18n.js";
 
+/** O que dizer no fim de um trabalho. */
+export interface Aviso {
+  texto: string;
+  erro: boolean;
+}
+
 export function avisar(mensagem: string, tipo: "info" | "erro" = "info"): void {
   const caixa = porId("avisos");
   const aviso = h("div", { class: `aviso-toast ${tipo === "erro" ? "erro" : ""}`, role: "status" }, mensagem);
@@ -21,4 +27,14 @@ export function mensagemDoErro(erro: unknown): string {
 export function avisarErro(erro: unknown): void {
   avisar(mensagemDoErro(erro), "erro");
   console.error(erro);
+}
+
+/** Roda `fn` e mostra o erro, se houver. Devolve `undefined` em caso de erro. */
+export async function tentar<T>(fn: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await fn();
+  } catch (erro) {
+    avisarErro(erro);
+    return undefined;
+  }
 }

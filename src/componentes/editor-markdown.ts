@@ -6,7 +6,8 @@
 
 import { h } from "../dom.js";
 import { t } from "../i18n.js";
-import { type AtalhoDeSecao, editorVisual } from "./editor-visual.js";
+import { editorVisual } from "./editor-visual.js";
+import type { AtalhoDeSecao } from "./editor-visual/secoes.js";
 
 export type ModoEditor = "visual" | "markdown";
 

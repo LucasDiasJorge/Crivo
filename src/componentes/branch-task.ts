@@ -6,21 +6,21 @@
  * só com um clique seu. Commit, push e PR continuam com você. O lado do Rust: copia.rs.
  */
 
-import { criarBranch, criarCopia, tirarCopia } from "../acoes.js";
+import { criarBranch, criarCopia, tirarCopia } from "../acoes/codigo.js";
 import { h, porId, trocar } from "../dom.js";
 import { estado } from "../estado.js";
-import type { VisaoTask } from "../tipos.js";
+import type { CopiaDoCodigo, VisaoTask } from "../tipos.js";
 import { t } from "../i18n.js";
 
 /** Os selos e o botão do cabeçalho da task. */
 export function codigoDaTask(v: VisaoTask): HTMLElement[] {
-  const copia = v.task.copias?.[0];
+  const copia = v.task.copias[0];
   const temGit = v.branch !== null || v.projetos.some((p) => p.branch);
   // Na concluída, só resta tirar a cópia. Em outro PC, o Git é de lá.
-  const mexe = temGit && !estado.outroPc && v.branch_sugerida !== undefined && (v.task.etapa !== "concluida" || copia);
+  const mexe = temGit && !estado.outroPc && (v.task.etapa !== "concluida" || copia);
   return [
     v.branch ? h("span", null, t("branch {branch}", { branch: v.branch })) : null,
-    copia ? h("span", { class: "selo destaque", title: v.task.copias?.map((c) => c.pasta).join("\n") }, t("cópia do código")) : null,
+    copia ? h("span", { class: "selo destaque", title: v.task.copias.map((c) => c.pasta).join("\n") }, t("cópia do código")) : null,
     mexe ? h("button", { class: "botao fantasma pequeno", disabled: estado.executando !== null, onclick: () => abrir(v) }, copia ? t("Cópia do código…") : t("Criar branch…")) : null,
   ].filter((e) => e !== null);
 }
@@ -28,12 +28,12 @@ export function codigoDaTask(v: VisaoTask): HTMLElement[] {
 function abrir(v: VisaoTask): void {
   const dialogo = porId<HTMLDialogElement>("dialogo");
   const fechar = h("button", { type: "button", class: "botao secundario", onclick: () => dialogo.close() }, t("Cancelar"));
-  const copias = v.task.copias ?? [];
+  const copias = v.task.copias;
   trocar(dialogo, copias.length ? jaTemCopia(dialogo, copias, fechar) : novaBranch(dialogo, v, fechar));
   dialogo.showModal();
 }
 
-function jaTemCopia(dialogo: HTMLDialogElement, copias: NonNullable<VisaoTask["task"]["copias"]>, fechar: HTMLElement): HTMLElement {
+function jaTemCopia(dialogo: HTMLDialogElement, copias: CopiaDoCodigo[], fechar: HTMLElement): HTMLElement {
   return h(
     "div",
     { class: "coluna" },
@@ -52,7 +52,7 @@ function jaTemCopia(dialogo: HTMLDialogElement, copias: NonNullable<VisaoTask["t
 
 function novaBranch(dialogo: HTMLDialogElement, v: VisaoTask, fechar: HTMLElement): HTMLElement {
   const base = v.branch_base || "main";
-  const nome = h("input", { type: "text", value: v.branch_sugerida ?? "", required: true, spellcheck: "false" });
+  const nome = h("input", { type: "text", value: v.branch_sugerida, required: true, spellcheck: "false" });
   let onde: "aqui" | "copia" = "aqui";
   const daPrincipal = h("input", { type: "checkbox", checked: v.branch !== base });
   const linhaPrincipal = h("label", { class: "opcao" }, daPrincipal, h("span", null, t("Partir da {base}, e não da branch de agora", { base })));

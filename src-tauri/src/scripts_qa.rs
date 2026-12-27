@@ -57,8 +57,8 @@ impl Rodador<'_> {
         for _ in 0..2 {
             // Parar mata o script, e no Windows ele sai com código 1: sem conferir,
             // pareceria um critério reprovado.
-            let v = if (self.deve_parar)() { None } else { Some(self.uma_vez(PASTA, arquivo, tipo, &programa, &[], Some(LIMITE))) };
-            if (self.deve_parar)() {
+            let v = if self.andamento.parou() { None } else { Some(self.uma_vez(PASTA, arquivo, tipo, &programa, &[], Some(LIMITE))) };
+            if self.andamento.parou() {
                 return nao_testado(evidencia, "Você parou antes de o script terminar.".into());
             }
             match v {
@@ -90,10 +90,10 @@ impl Rodador<'_> {
     }
 
     /// Julga e conta no progresso.
-    fn julgar_contando(&self, arquivo: &str, ao_progresso: &mut dyn FnMut(String)) -> Veredito {
-        ao_progresso(format!("Rodando o script {arquivo} (2 vezes)"));
+    fn julgar_contando(&self, arquivo: &str) -> Veredito {
+        self.andamento.conta(format!("Rodando o script {arquivo} (2 vezes)"));
         let v = self.julgar(arquivo);
-        ao_progresso(match v.status {
+        self.andamento.conta(match v.status {
             StatusCriterio::Passou => format!("{arquivo}: passou"),
             StatusCriterio::Falhou => format!("{arquivo}: falhou"),
             StatusCriterio::NaoTestado => format!("{arquivo}: não testou. {}", v.aviso),
@@ -105,7 +105,7 @@ impl Rodador<'_> {
     /// script de cada critério e troca, no JSON, o que o QA disse pelo que o
     /// script mostrou. No reteste (`retestando`), os critérios que ficaram de fora
     /// e têm script rodam de novo: a correção pode ter quebrado o que passava.
-    pub fn conferir_resposta(&self, valor: &mut Value, spec: &Spec, anterior: Option<&RodadaQa>, retestando: bool, ao_progresso: &mut dyn FnMut(String)) {
+    pub fn conferir_resposta(&self, valor: &mut Value, spec: &Spec, anterior: Option<&RodadaQa>, retestando: bool) {
         let Some(resultados) = valor.get_mut("resultados").and_then(Value::as_array_mut) else { return };
         let mut testados = Vec::new();
         for r in resultados.iter_mut().filter(|r| r.is_object()) {
@@ -131,7 +131,7 @@ impl Rodador<'_> {
                 }
             };
             let mesmo = conteudo.trim().is_empty() || conteudo_antes.as_deref() == Some(conteudo.as_str());
-            let mut v = self.julgar_contando(&arquivo, ao_progresso);
+            let mut v = self.julgar_contando(&arquivo);
             if v.status == StatusCriterio::Passou && texto(r, "status") == "falhou" {
                 // O QA viu a falha, mas o script dele não a pega: não serve de prova.
                 r["observacao"] = json!(juntar(&texto(r, "observacao"), &format!("O script {arquivo} passou, então não mostra esta falha: vale o que o QA viu.")));
@@ -147,21 +147,21 @@ impl Rodador<'_> {
         }
         let Some(anterior) = anterior.filter(|_| retestando) else { return };
         for r in anterior.resultados.iter().filter(|r| !testados.contains(&r.id) && !r.script.is_empty() && r.ajuste == AjusteCriterio::Nenhum) {
-            let r = self.repetir(r, anterior, spec, ao_progresso);
+            let r = self.repetir(r, anterior, spec);
             resultados.push(json!({ "id": r.id, "status": r.status, "como": r.como, "evidencia": r.evidencia, "observacao": r.observacao, "ressalva": r.ressalva, "arquivo_script": r.script }));
         }
     }
 
     /// Roda de novo o script de um critério que já tinha resultado. A sua marca sai: quem
     /// decide agora é o script. A ressalva fica, se ele passar.
-    pub fn repetir(&self, r: &ResultadoCriterio, anterior: &RodadaQa, spec: &Spec, ao_progresso: &mut dyn FnMut(String)) -> ResultadoCriterio {
+    pub fn repetir(&self, r: &ResultadoCriterio, anterior: &RodadaQa, spec: &Spec) -> ResultadoCriterio {
         let original = r.antes_da_marca.as_deref().unwrap_or(r);
         let mut novo = ResultadoCriterio { como: original.como.clone(), ajuste: AjusteCriterio::Nenhum, nota_ajuste: String::new(), antes_da_marca: None, ..r.clone() };
         let mudou = spec.criterios.iter().find(|k| k.id == r.id).is_some_and(|k| k.texto != r.criterio);
         let v = if mudou {
             Veredito { status: StatusCriterio::NaoTestado, evidencia: String::new(), aviso: "O critério mudou depois do script: peça ao QA para testar de novo.".into() }
         } else {
-            self.julgar_contando(&r.script, ao_progresso)
+            self.julgar_contando(&r.script)
         };
         novo.observacao = juntar(&v.aviso, &provou_a_correcao(anterior, r, v.status));
         novo.status = v.status;
@@ -175,7 +175,7 @@ impl Rodador<'_> {
     /// Uma rodada inteira só com os scripts, sem IA. Critério sem script vem da
     /// rodada anterior, a não ser que o código tenha mudado: aí a prova dele, que
     /// foi tirada à mão, não vale mais.
-    pub fn repetir_rodada(&self, anterior: &RodadaQa, spec: &Spec, codigo_mudou: bool, ao_progresso: &mut dyn FnMut(String)) -> Vec<ResultadoCriterio> {
+    pub fn repetir_rodada(&self, anterior: &RodadaQa, spec: &Spec, codigo_mudou: bool) -> Vec<ResultadoCriterio> {
         anterior
             .resultados
             .iter()
@@ -184,7 +184,7 @@ impl Rodador<'_> {
                     return saidas::copiar_da_rodada(r, anterior.rodada);
                 }
                 if !r.script.is_empty() {
-                    return self.repetir(r, anterior, spec, ao_progresso);
+                    return self.repetir(r, anterior, spec);
                 }
                 if codigo_mudou { sem_prova(r, anterior.rodada) } else { saidas::copiar_da_rodada(r, anterior.rodada) }
             })
@@ -234,6 +234,7 @@ mod testes {
     #[cfg(not(windows))]
     mod rodando {
         use super::super::*;
+        use crate::andamento::{Gravador, Mudo};
         use std::path::PathBuf;
         use crate::ambiente::Variavel;
         use crate::modelo::Task;
@@ -268,8 +269,8 @@ mod testes {
 
         /// Confere a resposta e aplica, como o `fluxo::executar`.
         fn rodada(c: &Cenario, task: &mut Task, acao: crate::prompts::Acao, mut valor: Value, vars: &[Variavel]) {
-            let r = Rodador { projeto: &c.0, codigo: &c.0, playwright: None, task_id: "001-x", vars, ao_iniciar: &|_| {}, deve_parar: &|| false };
-            r.conferir_resposta(&mut valor, &spec(), task.qa.last(), acao == crate::prompts::Acao::RetestarQa, &mut |_| {});
+            let r = Rodador { projeto: &c.0, codigo: &c.0, playwright: None, task_id: "001-x", vars, andamento: &Mudo };
+            r.conferir_resposta(&mut valor, &spec(), task.qa.last(), acao == crate::prompts::Acao::RetestarQa);
             saidas::aplicar(acao, &valor, task, &spec()).unwrap();
         }
 
@@ -295,12 +296,12 @@ mod testes {
             let c = Cenario::novo("playwright");
             let mut membros = crate::multiprojeto::membros(&c.0, &Task::default());
             membros[0].casa = pasta;
-            let r = Rodador { projeto: &c.0, codigo: &c.0, playwright: Playwright::achar(&c.0, &membros, ""), task_id: "001-x", vars: &[], ao_iniciar: &|_| {}, deve_parar: &|| false };
+            let r = Rodador { projeto: &c.0, codigo: &c.0, playwright: Playwright::achar(&c.0, &membros, ""), task_id: "001-x", vars: &[], andamento: &Mudo };
             assert!(r.playwright.is_some());
             let teste = |texto: &str| format!("import {{ test, expect }} from '@playwright/test';\ntest('t', async ({{ page }}) => {{\n  await page.setContent('<p id=x>vazio</p>');\n  await expect(page.locator('#x')).toHaveText('{texto}', {{ timeout: 1000 }});\n}});\n");
             let item = |id: &str, texto: String| json!({"id": id, "status": "passou", "como": "tela", "evidencia": "", "observacao": "", "script": {"tipo": "playwright", "conteudo": texto}});
             let mut valor = json!({ "resultados": [item("CA-01", teste("vazio")), item("CA-02", teste("cheio"))], "perguntas": [] });
-            r.conferir_resposta(&mut valor, &spec(), None, false, &mut |_| {});
+            r.conferir_resposta(&mut valor, &spec(), None, false);
             let mut t = Task { id: "001-x".into(), ..Default::default() };
             saidas::aplicar(crate::prompts::Acao::Qa, &valor, &mut t, &spec()).unwrap();
             let q = &t.qa[0].resultados;
@@ -309,7 +310,7 @@ mod testes {
             assert_eq!(q[1].status, StatusCriterio::Falhou, "o QA disse que passou; o teste não");
             // Um arquivo quebrado não reprova o critério.
             let mut valor = json!({ "resultados": [item("CA-01", "import { test } from '@playwright/test'; test('t', (".into())], "perguntas": [] });
-            r.conferir_resposta(&mut valor, &spec(), None, false, &mut |_| {});
+            r.conferir_resposta(&mut valor, &spec(), None, false);
             assert_eq!(valor["resultados"][0]["status"], "nao_testado", "{valor}");
         }
 
@@ -325,7 +326,7 @@ mod testes {
             assert_eq!(r[1].status, StatusCriterio::NaoTestado);
             assert!(r[1].observacao.contains("código de saída: 2"), "{}", r[1].observacao);
 
-            let parado = Rodador { projeto: &c.0, codigo: &c.0, playwright: None, task_id: "001-x", vars: &[], ao_iniciar: &|_| {}, deve_parar: &|| true };
+            let parado = Rodador { projeto: &c.0, codigo: &c.0, playwright: None, task_id: "001-x", vars: &[], andamento: &Gravador::parado() };
             let v = parado.julgar("ca-02.sh");
             assert!(v.status == StatusCriterio::NaoTestado && v.aviso.contains("parou"));
         }
@@ -368,14 +369,14 @@ mod testes {
             let c = Cenario::novo("semia");
             let mut t = Task { id: "001-x".into(), ..Default::default() };
             rodada(&c, &mut t, crate::prompts::Acao::Qa, resposta(&[("CA-01", "passou", "exit 0"), ("CA-02", "passou", "")]), &[]);
-            let r = Rodador { projeto: &c.0, codigo: &c.0, playwright: None, task_id: "001-x", vars: &[], ao_iniciar: &|_| {}, deve_parar: &|| false };
-            let igual = r.repetir_rodada(&t.qa[0], &spec(), false, &mut |_| {});
+            let r = Rodador { projeto: &c.0, codigo: &c.0, playwright: None, task_id: "001-x", vars: &[], andamento: &Mudo };
+            let igual = r.repetir_rodada(&t.qa[0], &spec(), false);
             assert!(igual.iter().all(|r| r.status == StatusCriterio::Passou));
-            let mudou = r.repetir_rodada(&t.qa[0], &spec(), true, &mut |_| {});
+            let mudou = r.repetir_rodada(&t.qa[0], &spec(), true);
             assert_eq!((mudou[0].status, mudou[1].status), (StatusCriterio::Passou, StatusCriterio::NaoTestado));
             // O critério foi reescrito: o script prova o texto antigo.
             let outra = crate::spec::analisar("# T\n\n## Critérios de aceite\n- CA-01: Outra coisa\n");
-            assert_eq!(r.repetir_rodada(&t.qa[0], &outra, false, &mut |_| {})[0].status, StatusCriterio::NaoTestado);
+            assert_eq!(r.repetir_rodada(&t.qa[0], &outra, false)[0].status, StatusCriterio::NaoTestado);
         }
 
         #[test]

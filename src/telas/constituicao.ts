@@ -7,7 +7,7 @@
  * entendeu (artigos A1, A2… e padrões protegidos). Salvar devolve o resumo novo.
  */
 
-import { abrirArquivo } from "../acoes.js";
+import { abrirArquivo } from "../acoes/projeto.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { confirmar } from "../componentes/dialogo.js";
@@ -128,7 +128,7 @@ function conteudo(c: VisaoConstituicao, redesenhar: (c: VisaoConstituicao) => vo
       h(
         "div",
         { class: "coluna" },
-        (c.erros_repetidos ?? []).map((e) =>
+        c.erros_repetidos.map((e) =>
           cartaoErroRepetido(e, {
             // O que está no editor e ainda não foi salvo vai primeiro.
             antes: salvarSeMudou,
@@ -137,7 +137,7 @@ function conteudo(c: VisaoConstituicao, redesenhar: (c: VisaoConstituicao) => vo
         ),
         cartaoFixos(c),
         secao,
-        cartaoAnexos(c.anexos ?? []),
+        cartaoAnexos(c.anexos),
       ),
       h("aside", { class: "coluna coluna-lateral" }, resumo),
     ),
@@ -146,14 +146,13 @@ function conteudo(c: VisaoConstituicao, redesenhar: (c: VisaoConstituicao) => vo
 
 /** O que vem dos workspaces do projeto (só leitura: muda-se lá). `null` se não há. */
 function cartaoHerdados(c: VisaoConstituicao): HTMLElement | null {
-  const herdados = c.herdados ?? [];
-  if (!herdados.length) return null;
+  if (!c.herdados.length) return null;
   // A mesma numeração do prompt: W1, W2… seguindo de um workspace para o outro.
   let numero = 0;
   return h(
     "section",
     { class: "cartao" },
-    herdados.map((w) => [
+    c.herdados.map((w) => [
       h("span", { class: "rotulo" }, t("Do workspace {nome}", { nome: w.workspace })),
       h(
         "ul",
@@ -195,7 +194,7 @@ function cartaoAnexos(iniciais: Anexo[]): HTMLElement {
   let anexos = iniciais;
 
   const atualizar = (c: VisaoConstituicao) => {
-    anexos = c.anexos ?? [];
+    anexos = c.anexos;
     desenhar();
   };
 
@@ -218,7 +217,7 @@ function cartaoAnexos(iniciais: Anexo[]): HTMLElement {
     try {
       const c = await api.descreverAnexo(pastaAtual(), anexo.nome, campo.value);
       // Sem redesenhar: o foco já pode estar em outro campo.
-      anexos = c.anexos ?? [];
+      anexos = c.anexos;
       campo.value = anexos.find((a) => a.nome === anexo.nome)?.descricao ?? "";
     } catch (erro) {
       avisarErro(erro);

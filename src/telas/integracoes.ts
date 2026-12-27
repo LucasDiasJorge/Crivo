@@ -13,8 +13,9 @@
  * O lado do Rust: integracoes.rs (buscar) e entrada.rs (ao vivo).
  */
 
-import { abrirTask, recarregarProjeto } from "../acoes.js";
-import { aoEventoEntrada, api } from "../api.js";
+import { recarregarProjeto } from "../acoes/projeto.js";
+import { abrirTask } from "../acoes/task.js";
+import { api, ouvir } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { icone } from "../componentes/icones.js";
 import { aplicarMudancas, formulario, guardado, redesenhar } from "../componentes/nao-salvo.js";
@@ -32,7 +33,7 @@ import { t, traduzir } from "../i18n.js";
 
 /** Liga o evento da Entrada (uma vez, em main.ts). */
 export async function iniciarEntrada(): Promise<void> {
-  await aoEventoEntrada((v) => {
+  await ouvir<VisaoEntrada>("entrada", (v) => {
     // Sem redesenhar a tela (o editor da spec perderia o cursor): só a seção.
     definir({ entrada: v }, false);
     document.getElementById("secao-entrada")?.replaceWith(secaoEntrada());

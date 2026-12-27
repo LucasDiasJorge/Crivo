@@ -11,7 +11,7 @@
 
 import { h } from "../dom.js";
 import type { Etapa } from "../tipos.js";
-import { etapasDa } from "../tipos.js";
+import { etapasDa } from "../nomes.js";
 import { t } from "../i18n.js";
 
 export interface OpcoesBarraEtapas {

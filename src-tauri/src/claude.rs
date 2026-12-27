@@ -18,50 +18,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 
+use crate::andamento::Andamento;
 use crate::erro::Resultado;
+use crate::ferramentas::{Pedido, Saida};
 use crate::processo::{ler_linhas, ler_tudo, sem_janela};
 use crate::regra;
-
-#[derive(Clone)]
-/// O pedido de uma execução. Montado em `fluxo.rs` a partir do perfil do agente.
-pub struct Pedido {
-    pub pasta: PathBuf,
-    /// Caminho do executável escolhido pelo dev (vazio = procurar no PATH).
-    pub executavel: String,
-    pub modelo: String,
-    pub esforco: String,
-    pub sistema: String,
-    pub mensagem: String,
-    pub ferramentas: Vec<String>,
-    pub negar: Vec<String>,
-    /// Pode editar arquivos sem pedir permissão?
-    pub edita: bool,
-    /// JSON Schema da resposta (uma linha).
-    pub schema: String,
-    /// Variáveis de ambiente do processo (do `.memoria/ambiente`). Os comandos que
-    /// a IA roda no terminal as herdam; o prompt só leva os nomes.
-    pub ambiente: Vec<(String, String)>,
-    /// Outros projetos da task (`--add-dir`): a IA pode ler e editar neles também.
-    pub diretorios_extras: Vec<PathBuf>,
-    /// Servidores MCP só desta execução (JSON do `--mcp-config`), ex.: o
-    /// navegador do QA. `None` = nenhum MCP do app (o padrão: menos tokens).
-    pub mcp: Option<String>,
-    /// Ferramentas a mais já liberadas (ex.: `mcp__playwright`).
-    pub permitir_extra: Vec<String>,
-}
-
-/// O que voltou da execução.
-#[derive(Debug, Clone, Default)]
-pub struct Saida {
-    pub ok: bool,
-    pub estruturado: Option<Value>,
-    pub texto: String,
-    pub custo_usd: f64,
-    pub tokens_entrada: u64,
-    pub tokens_saida: u64,
-    pub duracao_ms: u64,
-    pub erro: String,
-}
 
 /// Acha o executável do Claude Code.
 ///
@@ -152,12 +113,8 @@ pub fn argumentos(p: &Pedido, arquivo_sistema: &Path) -> Vec<String> {
 
 /// Roda o Claude e espera terminar.
 ///
-/// - `ao_iniciar(pid)` é chamado assim que o processo nasce (para o "Parar").
-/// - `ao_progresso(linha)` recebe uma frase curta por evento (ferramenta usada, texto).
-///
-/// `impl FnOnce` / `impl FnMut`: a função aceita qualquer closure com essa forma.
-/// `FnOnce` pode ser chamada uma vez; `FnMut` várias, podendo mudar o que captura.
-pub fn executar(p: Pedido, ao_iniciar: impl FnOnce(u32), mut ao_progresso: impl FnMut(String)) -> Resultado<Saida> {
+/// O andamento recebe uma frase curta por evento (ferramenta usada, texto).
+pub fn executar(p: Pedido, andamento: &dyn Andamento) -> Resultado<Saida> {
     let exe = localizar(&p.executavel)?;
     let arquivo_sistema = arquivo_temporario("sistema")?;
     std::fs::write(&arquivo_sistema, &p.sistema)?;
@@ -174,7 +131,7 @@ pub fn executar(p: Pedido, ao_iniciar: impl FnOnce(u32), mut ao_progresso: impl 
         cmd.env("CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD", "1");
     }
     let mut filho = sem_janela(&mut cmd).spawn().map_err(|e| regra!("Não consegui iniciar o Claude ({}): {e}", exe.display()))?;
-    ao_iniciar(filho.id());
+    andamento.iniciou(filho.id());
 
     // Manda o prompt pela entrada padrão e fecha (o `drop` fecha o pipe).
     if let Some(mut entrada) = filho.stdin.take() {
@@ -193,7 +150,7 @@ pub fn executar(p: Pedido, ao_iniciar: impl FnOnce(u32), mut ao_progresso: impl 
             if let Some(s) = ler_resultado(&evento) {
                 saida = Some(s);
             } else {
-                descrever_evento(&evento).into_iter().for_each(&mut ao_progresso);
+                descrever_evento(&evento).into_iter().for_each(|l| andamento.conta(l));
             }
         })?;
     }

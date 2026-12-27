@@ -6,7 +6,9 @@
  * Depois de corrigir, uma nova rodada confirma.
  */
 
-import { abrirArquivo, abrirTask, adiarChecagem, decidirAchado, executarAcao } from "../acoes.js";
+import { abrirArquivo } from "../acoes/projeto.js";
+import { abrirTask, adiarChecagem, decidirAchado, dicaPara, executar } from "../acoes/task.js";
+import { aceitarTodos, botoesDoAchado, classeDoAchado, seloDaDecisao, seloDaSeveridade } from "../componentes/achado.js";
 import { campoDica } from "../componentes/dica.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
@@ -16,7 +18,6 @@ import { cartaoMudancas } from "../componentes/mudancas.js";
 import { dataCurta, h } from "../dom.js";
 import { estado } from "../estado.js";
 import type { Achado, Revisao, Severidade, VisaoTask } from "../tipos.js";
-import { NOME_SEVERIDADE } from "../tipos.js";
 import { lugarDaVerificacao } from "./implementar.js";
 import { numero, t } from "../i18n.js";
 
@@ -44,7 +45,7 @@ export function desenharRevisar(v: VisaoTask): HTMLElement {
         principal: (!ultima || aceitos === 0) && !v.gate.falta_verificar,
       }),
       ultima ? cartaoRevisao(ultima, aceitos) : null,
-      (v.erros_repetidos ?? []).map((e) => cartaoErroRepetido(e, { depois: () => abrirTask(v.task.id) })),
+      v.erros_repetidos.map((e) => cartaoErroRepetido(e, { depois: () => abrirTask(v.task.id) })),
       cartaoMudancas(v),
       anteriores.length
         ? h(
@@ -76,27 +77,14 @@ function cartaoRevisao(r: Revisao, aceitos: number, antiga = false): HTMLElement
     ordenados.length
       ? h("div", { class: "coluna" }, ordenados.map((a) => cartaoAchado(a, antiga)))
       : h("p", { class: "suave-texto" }, t("Nenhum achado. ✓")),
-    !antiga && ordenados.filter((a) => a.decisao === "pendente").length > 1
-      ? h(
-          "button",
-          {
-            class: "botao fantasma pequeno",
-            style: "align-self:flex-start",
-            disabled: ocupado,
-            onclick: async () => {
-              for (const a of ordenados.filter((x) => x.decisao === "pendente")) await decidirAchado(a.id, "aceito");
-            },
-          },
-          t("Aceitar os {length} sem decisão", { length: ordenados.filter((a) => a.decisao === "pendente").length }),
-        )
-      : null,
+    antiga ? null : aceitarTodos(ordenados, decidirAchado, { class: "botao fantasma pequeno", style: "align-self:flex-start", disabled: ocupado }),
     !antiga && aceitos > 0
       ? h(
           "div",
           { class: "botoes" },
           h(
             "button",
-            { class: "botao primario", disabled: ocupado, onclick: () => executarAcao("corrigir_revisao") },
+            { class: "botao primario", disabled: ocupado, onclick: () => executar("corrigir_revisao") },
             t("Corrigir {aceitos} aceito{v} com o Desenvolvedor", { aceitos, v: aceitos === 1 ? "" : "s" }),
           ),
         )
@@ -105,55 +93,24 @@ function cartaoRevisao(r: Revisao, aceitos: number, antiga = false): HTMLElement
 }
 
 function cartaoAchado(a: Achado, antiga: boolean): HTMLElement {
-  const ocupado = estado.executando !== null;
-  const onde = a.linha ? `${a.arquivo}:${a.linha}` : a.arquivo;
-  const ROTULO: Record<string, string> = {
-    aceito: t("aceito · vai para correção"),
-    corrigido: t("corrigido à mão"),
-    descartado: t("não procede: {motivo_descarte}", { motivo_descarte: a.motivo_descarte }),
-    adiado: t("adiado (pendência): {motivo_descarte}", { motivo_descarte: a.motivo_descarte }),
-  };
-  const decisao = a.decisao === "pendente" ? null : h("span", { class: `selo ${a.decisao === "aceito" ? "destaque" : a.decisao === "corrigido" ? "ok" : ""}` }, ROTULO[a.decisao]);
-
-  const botao = (rotulo: string, d: Achado["decisao"], classe = "fantasma") =>
-    h("button", { class: `botao ${classe} pequeno`, disabled: ocupado, onclick: () => decidirAchado(a.id, d) }, rotulo);
-  const botoes = antiga
-    ? null
-    : a.decisao === "pendente"
-      ? h(
-          "div",
-          { class: "botoes" },
-          botao(t("Aceitar"), "aceito", "secundario"),
-          botao(t("Já corrigi"), "corrigido"),
-          botao(t("Não procede…"), "descartado"),
-          botao(t("Adiar…"), "adiado"),
-        )
-      : h("div", { class: "botoes" }, a.decisao === "aceito" ? botao(t("Já corrigi"), "corrigido") : null, botao(t("Desfazer"), "pendente"));
-  // Aceito: a sua dica vai junto para o Desenvolvedor.
-  const dica =
-    !antiga && a.decisao === "aceito"
-      ? campoDica(a.id, a.orientacao, t("Dica para a correção (opcional): ex. \"use o validador que já existe em util/\""))
-      : null;
-
   return h(
     "article",
-    { class: `achado ${a.severidade} ${["descartado", "corrigido", "adiado"].includes(a.decisao) ? "descartado" : ""}` },
+    { class: classeDoAchado(a) },
     h(
       "div",
       { class: "linha-topo" },
-      h("span", { class: `selo ${a.severidade === "bloqueia" ? "erro" : a.severidade === "importante" ? "aviso" : ""}` }, NOME_SEVERIDADE[a.severidade]),
+      seloDaSeveridade(a),
       h("span", { class: "pequeno-texto mono" }, a.id),
-      h(
-        "a",
-        { href: "#", class: "mono pequeno-texto", onclick: (e: Event) => (e.preventDefault(), abrirArquivo(a.arquivo)) },
-        onde,
-      ),
+      h("a", { href: "#", class: "mono pequeno-texto", onclick: (e: Event) => (e.preventDefault(), abrirArquivo(a.arquivo)) }, a.linha ? `${a.arquivo}:${a.linha}` : a.arquivo),
       a.regra ? h("span", { class: "selo" }, a.regra) : null,
-      decisao,
+      seloDaDecisao(a),
     ),
     h("strong", null, a.problema),
     h("dl", null, h("dt", null, t("Cenário")), h("dd", null, a.cenario), h("dt", null, t("Sugestão")), h("dd", null, a.sugestao)),
-    dica,
-    botoes,
+    // Aceito: a sua dica vai junto para o Desenvolvedor.
+    !antiga && a.decisao === "aceito"
+      ? campoDica({ salva: a.orientacao, placeholder: t("Dica para a correção (opcional): ex. \"use o validador que já existe em util/\""), ...dicaPara(a.id) })
+      : null,
+    antiga ? null : botoesDoAchado(a, decidirAchado, estado.executando !== null),
   );
 }

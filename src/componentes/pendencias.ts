@@ -15,10 +15,10 @@ import { t } from "../i18n.js";
 
 /** O que cada botão faz. Parâmetro para servir ao PC (acoes.ts) e ao celular. */
 export interface AcoesPendencias {
-  intervir: () => void;
-  novaPendencia: () => void;
-  resolver: (id: string) => void;
-  tirarNota: (id: string) => void;
+  intervir: () => unknown;
+  novaPendencia: () => unknown;
+  resolver: (id: string) => unknown;
+  tirarNota: (id: string) => unknown;
 }
 
 /** `executando`: há um agente rodando (o botão vira "Intervir agora"). */

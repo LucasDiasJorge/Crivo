@@ -12,7 +12,7 @@
  * As execuções usam o mesmo painel de progresso (e o mesmo "Parar") das tasks.
  */
 
-import { abrirArquivo, abrirAgente, recarregarProjeto } from "../acoes.js";
+import { abrirAgente, abrirArquivo, recarregarProjeto } from "../acoes/projeto.js";
 import { api } from "../api.js";
 import { avisarNoSistema } from "../componentes/aviso-do-sistema.js";
 import { avisar, avisarErro, mensagemDoErro } from "../componentes/avisos.js";

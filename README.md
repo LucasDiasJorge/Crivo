@@ -647,7 +647,7 @@ Medido no Chromium, sem placa de vídeo, em % de um núcleo: com um agente rodan
 
 ## Rodar
 
-Requisitos: Windows 10/11 (testado), [Rust](https://rustup.rs) 1.80+, Node.js 20+, WebView2 (já vem no Windows 11) e o **Claude Code** instalado e logado (`claude` no PATH, ou o caminho em *Ajustes do projeto › Equipe*).
+Requisitos: Windows 10/11 (testado), [Rust](https://rustup.rs) 1.82+, Node.js 20+, WebView2 (já vem no Windows 11) e o **Claude Code** instalado e logado (`claude` no PATH, ou o caminho em *Ajustes do projeto › Equipe*).
 
 ```powershell
 npm install          # TypeScript e o CLI do Tauri (só ferramentas de desenvolvimento)

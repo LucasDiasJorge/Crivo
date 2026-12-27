@@ -4,7 +4,7 @@ version = "1.7.0"
 description = "Crivo para celular: controle remoto do Crivo do PC, pelo Wi-Fi"
 edition = "2021"
 license = "MIT"
-rust-version = "1.80"
+rust-version = "1.82"
 
 # No Android o app é uma biblioteca nativa (cdylib) carregada pela parte Java
 # que o Tauri gera; no PC (para testar), `src/main.rs` chama a mesma `run()`.

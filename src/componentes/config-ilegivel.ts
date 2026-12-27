@@ -4,7 +4,7 @@
  * do Rust, que guarda uma cópia antes de gravar por cima: armazem.rs › gravar_config.
  */
 
-import { abrirArquivo, recarregarProjeto } from "../acoes.js";
+import { abrirArquivo, recarregarProjeto } from "../acoes/projeto.js";
 import { h } from "../dom.js";
 import { t } from "../i18n.js";
 import type { ConfigIlegivel } from "../tipos.js";

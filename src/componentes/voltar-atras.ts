@@ -3,7 +3,7 @@
  * mudou no código. O Rust confere tudo antes de tocar em algo (voltar_atras.rs).
  */
 
-import { voltarAtras } from "../acoes.js";
+import { voltarAtras } from "../acoes/codigo.js";
 import { dataCurta, h } from "../dom.js";
 import { estado } from "../estado.js";
 import type { VisaoTask } from "../tipos.js";

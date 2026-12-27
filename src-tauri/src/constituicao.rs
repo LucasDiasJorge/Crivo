@@ -23,7 +23,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::spec;
+use crate::{armazem, spec};
 
 /// Os artigos fixos: (id, texto, garantido pelo app?).
 pub const ARTIGOS_FIXOS: &[(&str, &str, bool)] = &[
@@ -107,6 +107,11 @@ pub fn texto_para_prompt(c: &Constituicao, workspaces: &[(String, Constituicao)]
     }
     t.push_str("\nSe algo no pedido contrariar a Constituição, não faça: diga na resposta qual artigo impede.\n");
     t
+}
+
+/// A Constituição de um projeto (vazia se o arquivo não existe).
+pub fn do_projeto(projeto: &Path) -> Constituicao {
+    analisar(&armazem::ler_ou_vazio(&armazem::arquivo_constituicao(projeto)))
 }
 
 /// As regras de `--disallowedTools` que impedem editar os protegidos (e a `.memoria`).

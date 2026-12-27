@@ -7,7 +7,7 @@
  * que `estado.projeto.workspace` diz que é um.
  */
 
-import { abrirProjeto } from "../acoes.js";
+import { abrirProjeto } from "../acoes/projeto.js";
 import { api } from "../api.js";
 import { h, porId, trocar } from "../dom.js";
 import { definir, estado } from "../estado.js";
@@ -27,7 +27,6 @@ export async function abrirListaDeWorkspaces(): Promise<void> {
   try {
     lista = await api.listarWorkspaces();
   } catch (erro) {
-    // Ex.: um outro PC com o Crivo de antes dos workspaces.
     avisarErro(erro);
     return;
   }

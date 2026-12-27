@@ -26,7 +26,7 @@ function recolhivel(chave: string, classe: string, titulo: Filho, ...corpo: Filh
 export function cartaoRaciocinio(task: Task): HTMLElement | null {
   // Na Concluída, a task inteira, do começo ao fim; nas outras, a última execução e as anteriores.
   const noFim = task.etapa === "concluida";
-  const todos = task.raciocinios ?? [];
+  const todos = task.raciocinios;
   const daqui = noFim ? todos : todos.filter((r) => r.etapa === task.etapa).reverse();
   if (!daqui.length) return null;
   const naFrente = noFim ? 0 : 1;

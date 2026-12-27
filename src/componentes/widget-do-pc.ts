@@ -8,7 +8,7 @@
  * task abertos (`iniciarContextoDoWidget`).
  */
 
-import { aoEventoCom, api } from "../api.js";
+import { api, ouvir } from "../api.js";
 import { aoMudar, estado } from "../estado.js";
 import { avisarErro } from "./avisos.js";
 
@@ -33,5 +33,5 @@ export async function iniciarContextoDoWidget(abrir: (pasta: string, taskId: str
     ultimo = agora;
     api.definirContexto(pasta, taskId).catch(() => {});
   });
-  await aoEventoCom<{ pasta: string; task_id: string }>("widget-abrir", (e) => void abrir(e.pasta, e.task_id));
+  await ouvir<{ pasta: string; task_id: string }>("widget-abrir", (e) => void abrir(e.pasta, e.task_id));
 }

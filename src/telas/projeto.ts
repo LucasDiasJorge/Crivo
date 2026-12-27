@@ -7,14 +7,8 @@
  * O visual está em ui/styles/visao.css.
  */
 
-import {
-  abrirArquivo,
-  abrirProjeto,
-  abrirTask,
-  apagarTask,
-  novaTask,
-  prepararProjeto,
-} from "../acoes.js";
+import { abrirArquivo, abrirProjeto, prepararProjeto } from "../acoes/projeto.js";
+import { abrirTask, apagarTask, novaTask } from "../acoes/task.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { cartaoConfigIlegivel } from "../componentes/config-ilegivel.js";
 import { icone } from "../componentes/icones.js";
@@ -24,7 +18,7 @@ import { menuDoWorkspace, secaoProjetos } from "../componentes/workspaces.js";
 import { custoDaTask, dataCurta, dicaDoCusto, h } from "../dom.js";
 import { definir, estado } from "../estado.js";
 import type { Etapa, ItemTask, ResumoProjeto } from "../tipos.js";
-import { ETAPAS, etapasDa, nomeEtapa } from "../tipos.js";
+import { ETAPAS, etapasDa, nomeEtapa } from "../nomes.js";
 import { secaoEntrada } from "./integracoes.js";
 import { t, traduzir } from "../i18n.js";
 
@@ -75,16 +69,7 @@ export function desenharProjeto(): HTMLElement {
 // --- As tasks ---------------------------------------------------------------------
 
 /** Uma task na lista: as daqui e as de outros lugares que têm a ver com este projeto. */
-interface TaskNaLista {
-  id: string;
-  titulo: string;
-  etapa: Etapa;
-  pequena: boolean;
-  perguntas: number;
-  criada_em?: string;
-  custo_usd?: number;
-  custo_incompleto?: boolean;
-  tags?: string[];
+interface TaskNaLista extends ItemTask {
   /** Onde ela mora, se não for aqui. */
   de?: { nome: string; pasta: string; dica: string };
 }
@@ -94,27 +79,18 @@ interface TaskNaLista {
  * outros projetos que também mexem neste (task com vários projetos).
  */
 function juntarTasks(p: ResumoProjeto): TaskNaLista[] {
-  const daqui = p.tasks.map((i: ItemTask): TaskNaLista => ({ ...i }));
   const dosProjetos = (p.workspace?.projetos ?? []).flatMap((m) =>
     m.tasks.map((i): TaskNaLista => ({ ...i, de: { nome: m.nome, pasta: m.pasta, dica: t("Mora só neste projeto do workspace.") } })),
   );
   const deFora = p.tasks_de_outros.map((i): TaskNaLista => ({
-    id: i.id,
-    titulo: i.titulo,
-    etapa: i.etapa,
-    pequena: i.pequena,
-    tags: i.tags,
-    perguntas: i.perguntas ?? 0,
-    criada_em: i.criada_em,
-    custo_usd: i.custo_usd,
-    custo_incompleto: i.custo_incompleto,
+    ...i,
     de: {
       nome: `${i.projeto_nome}${i.papel ? t(" · aqui: {papel}", { papel: i.papel }) : ""}`,
       pasta: i.projeto_pasta,
       dica: t("Mora em outro projeto, ou em um workspace, e também mexe neste. A spec, o plano e os contratos dela estão lá."),
     },
   }));
-  return [...daqui, ...dosProjetos, ...deFora];
+  return [...p.tasks, ...dosProjetos, ...deFora];
 }
 
 /** O resumo no topo, sobre as mesmas tasks da lista. */
@@ -131,7 +107,7 @@ function numeros(p: ResumoProjeto, tasks: TaskNaLista[]): HTMLElement {
     um(concluidas, t("Concluídas")),
     um(p.decisoes, t("Decisões na memória")),
     um(
-      custoDaTask(tasks.reduce((soma, i) => soma + (i.custo_usd ?? 0), 0), incompleto),
+      custoDaTask(tasks.reduce((soma, i) => soma + i.custo_usd, 0), incompleto),
       t("Custo somado das tasks"),
       "",
       incompleto ? t("A soma de todas as tasks da lista. O Copilot não informa quanto custou, então falta a parte dele.") : t("A soma de todas as tasks da lista. O de cada uma está na linha dela."),

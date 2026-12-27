@@ -4,6 +4,12 @@
 
 use std::time::{Duration, Instant};
 
+use crate::andamento::{Andamento, Passos};
+use crate::erro::Resultado;
+use crate::ferramentas::{Pedido, Saida};
+use crate::modelo::Interrompida;
+use crate::prompts::{self, Acao};
+
 /// Mais que isto, não vale segurar o app: quem decide é você.
 const ESPERA_MAXIMA: Duration = Duration::from_secs(60 * 60);
 
@@ -12,7 +18,7 @@ pub const MAXIMO: u32 = 5;
 
 /// Por que vale tentar de novo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Motivo {
+enum Motivo {
     Rede,
     Sobrecarga,
     /// O limite de uso, com a hora em que ele volta (segundos desde 1970), se a
@@ -21,7 +27,7 @@ pub enum Motivo {
 }
 
 impl Motivo {
-    pub fn texto(self) -> &'static str {
+    fn texto(self) -> &'static str {
         match self {
             Motivo::Rede => "A conexão caiu",
             Motivo::Sobrecarga => "O serviço está sobrecarregado",
@@ -38,7 +44,7 @@ const SOBRECARGA: &[&str] = &["overloaded", "api error: 529", "api error: 503", 
 const LIMITE: &[&str] = &["usage limit", "rate limit", "rate_limit", "api error: 429", "too many requests", "hit your limit", "limit reached"];
 
 /// O erro passa com o tempo? `None` = não adianta tentar de novo.
-pub fn motivo(erro: &str) -> Option<Motivo> {
+fn motivo(erro: &str) -> Option<Motivo> {
     let e = erro.to_lowercase();
     let tem = |lista: &[&str]| lista.iter().any(|t| e.contains(t));
     if tem(LIMITE) {
@@ -57,9 +63,58 @@ fn volta_em(erro: &str) -> Option<i64> {
     (digitos.len() == 10).then(|| digitos.parse().ok()).flatten()
 }
 
+/// Até onde insistir num pedido.
+pub struct Politica<'a> {
+    pub vezes: u32,
+    pub passou_do_teto: &'a dyn Fn(f64) -> bool,
+    /// A ação, se o agente mexe no código e a próxima tentativa deve continuar dali.
+    pub retomar: Option<Acao>,
+}
+
+/// Roda o pedido e, se ele cair por algo que passa com o tempo, espera e tenta de novo.
+/// O que as tentativas que falharam gastaram entra na conta.
+pub fn repetir(politica: &Politica, pedido: Pedido, passos: &Passos, rodar: impl Fn(Pedido) -> Resultado<Saida>) -> Resultado<Saida> {
+    let mut perdido = Saida::default();
+    let mut n = 0;
+    loop {
+        let mut desta_vez = pedido.clone();
+        if let (Some(acao), 1..) = (politica.retomar, n) {
+            let i = Interrompida { acao: acao.id().into(), motivo: "a conexão com o serviço caiu".into(), passos: passos.ultimos(), ..Default::default() };
+            desta_vez.mensagem.push_str(&format!("\n{}", prompts::bloco_interrompida(&i)));
+        }
+        let resultado = rodar(desta_vez).map(|s| s.somada_a(&perdido));
+        let erro = match &resultado {
+            Ok(s) if s.ok => return resultado,
+            Ok(s) => format!("{}\n{}", s.erro, s.texto),
+            Err(e) => e.to_string(),
+        };
+        let Some(motivo) = motivo(&erro) else { return resultado };
+        n += 1;
+        if n > politica.vezes.min(MAXIMO) || passos.parou() {
+            return resultado;
+        }
+        if let Ok(s) = &resultado {
+            perdido = s.clone();
+        }
+        if (politica.passou_do_teto)(perdido.custo_usd) {
+            return resultado;
+        }
+        let Some(quanto) = espera(motivo, n, chrono::Local::now().timestamp()) else {
+            passos.so_mostra(format!("{}. Falta mais de uma hora para voltar: peça de novo depois.", motivo.texto()));
+            return resultado;
+        };
+        passos.so_mostra(format!("{}. Tento de novo em {} ({n} de {}).", motivo.texto(), por_extenso(quanto), politica.vezes));
+        // Os testes não esperam de verdade.
+        if !esperar(if cfg!(test) { Duration::from_millis(1) } else { quanto }, passos) {
+            return resultado;
+        }
+        passos.so_mostra("Tentando de novo.".into());
+    }
+}
+
 /// Quanto esperar antes da tentativa `n` (a partir de 1), com o relógio em `agora`
 /// (segundos desde 1970). `None` = falta demais: melhor parar e avisar.
-pub fn espera(motivo: Motivo, n: u32, agora: i64) -> Option<Duration> {
+fn espera(motivo: Motivo, n: u32, agora: i64) -> Option<Duration> {
     let segundos: u64 = match motivo {
         Motivo::Rede => 15 * 4u64.pow(n.min(4) - 1),
         Motivo::Sobrecarga => 30 * 3u64.pow(n.min(4) - 1),
@@ -72,19 +127,19 @@ pub fn espera(motivo: Motivo, n: u32, agora: i64) -> Option<Duration> {
 }
 
 /// Espera, a não ser que você pare. Devolve se esperou até o fim.
-pub fn esperar(quanto: Duration, deve_parar: &dyn Fn() -> bool) -> bool {
+fn esperar(quanto: Duration, andamento: &dyn Andamento) -> bool {
     let inicio = Instant::now();
     while inicio.elapsed() < quanto {
-        if deve_parar() {
+        if andamento.parou() {
             return false;
         }
         std::thread::sleep(Duration::from_millis(200).min(quanto));
     }
-    !deve_parar()
+    !andamento.parou()
 }
 
 /// "45 s", "5 min".
-pub fn por_extenso(d: Duration) -> String {
+fn por_extenso(d: Duration) -> String {
     let s = d.as_secs();
     if s < 90 {
         format!("{s} s")
@@ -96,6 +151,7 @@ pub fn por_extenso(d: Duration) -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+    use crate::andamento::Gravador;
 
     #[test]
     fn so_repete_o_que_passa_com_o_tempo() {
@@ -122,7 +178,7 @@ mod testes {
 
     #[test]
     fn parar_interrompe_a_espera() {
-        assert!(!esperar(Duration::from_secs(60), &|| true));
-        assert!(esperar(Duration::from_millis(1), &|| false));
+        assert!(esperar(Duration::from_millis(1), &Gravador::default()));
+        assert!(!esperar(Duration::from_secs(60), &Gravador::parado()));
     }
 }

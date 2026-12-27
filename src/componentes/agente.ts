@@ -3,7 +3,7 @@
  * opcional de instrução e o botão. (O custo aparece depois; no teto da task, se houver um, o Rust recusa.)
  */
 
-import { executarAcao } from "../acoes.js";
+import { executar } from "../acoes/task.js";
 import { h } from "../dom.js";
 import { definir, estado, pastaAtual, visaoAtual } from "../estado.js";
 import type { Acao, Papel } from "../tipos.js";
@@ -38,7 +38,7 @@ export function cartaoAgente(o: Opcoes): HTMLElement {
     const texto = instrucao.value;
     // Sai antes: a tela se redesenha assim que a resposta chega. Falhou ou parou? A instrução volta.
     instrucoes.delete(chave);
-    if ((await executarAcao(o.acao, texto)) || !texto || instrucoes.has(chave)) return;
+    if ((await executar(o.acao, texto)) || !texto || instrucoes.has(chave)) return;
     instrucoes.set(chave, texto);
     definir({});
   };

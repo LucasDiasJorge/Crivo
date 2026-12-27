@@ -7,7 +7,8 @@
  * novo (a task pode ter mudado desde então), sem empilhar outra vez.
  */
 
-import { abrirAgente, abrirProjeto, abrirTask, irPara, verEtapa } from "./acoes.js";
+import { abrirAgente, abrirProjeto, irPara } from "./acoes/projeto.js";
+import { abrirTask, verEtapa } from "./acoes/task.js";
 import { definir, estado, type Tela } from "./estado.js";
 import type { Etapa, Papel } from "./tipos.js";
 

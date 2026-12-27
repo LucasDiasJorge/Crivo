@@ -10,7 +10,7 @@
  * O que isso muda no fluxo está em src-tauri/src/multiprojeto.rs.
  */
 
-import { abrirTask } from "../acoes.js";
+import { abrirTask } from "../acoes/task.js";
 import { api } from "../api.js";
 import { h, porId, trocar } from "../dom.js";
 import { estado, noWorkspace, pastaAtual } from "../estado.js";
@@ -49,7 +49,7 @@ export function barraProjetos(v: VisaoTask): HTMLElement {
 
 /** Em Implementar e Revisar, o cartão "Mudanças no código" já mostra todos os projetos. */
 function oQueMudou(v: VisaoTask): HTMLElement | null {
-  const arquivos = v.mudancas?.arquivos ?? [];
+  const arquivos = v.mudancas.arquivos;
   if (!v.projetos.length || !arquivos.length || ["implementar", "revisar"].includes(v.task.etapa)) return null;
   return h("details", null, h("summary", null, t("O que mudou em cada projeto")), listaDeArquivos(v, arquivos, true));
 }

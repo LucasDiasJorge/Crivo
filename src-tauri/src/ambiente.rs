@@ -91,6 +91,11 @@ pub fn combinar(comum: Vec<Variavel>, da_task: Vec<Variavel>) -> Vec<Variavel> {
     todas
 }
 
+/// As variáveis como pares (nome, valor), o formato do `Command::envs`.
+pub fn pares(vars: &[Variavel]) -> Vec<(String, String)> {
+    vars.iter().map(|v| (v.nome.clone(), v.valor.clone())).collect()
+}
+
 /// Troca o valor de cada segredo por `‹NOME›`. Os mais longos primeiro, para um
 /// valor que contém outro não ficar meio mascarado.
 pub fn mascarar(texto: &str, vars: &[Variavel]) -> String {

@@ -22,11 +22,11 @@ use serde_json::{json, Value};
 
 use crate::ambiente;
 use crate::armazem;
-use crate::claude::Pedido;
+use crate::andamento::{Andamento, Mascarado};
 use crate::constituicao;
 use crate::equipe;
 use crate::erro::Resultado;
-use crate::ferramentas;
+use crate::ferramentas::{self, Pedido};
 use crate::modelo::{agora, Ferramenta, Papel};
 use crate::projeto::MODELO_CONSTITUICAO;
 use crate::regra;
@@ -200,7 +200,7 @@ fn mensagem(projeto: &Path, analise: Analise, instrucao: &str) -> String {
             if !settings.trim().is_empty() {
                 m.push_str(&format!("## .claude/settings.json atual\n\n```json\n{}\n```\n\n", settings.trim()));
             }
-            let c = constituicao::analisar(&armazem::ler_ou_vazio(&armazem::arquivo_constituicao(projeto)));
+            let c = constituicao::do_projeto(projeto);
             if !c.protegidos.is_empty() {
                 m.push_str(&format!("Arquivos já protegidos: {}\n\n", c.protegidos.join(", ")));
             }
@@ -222,13 +222,9 @@ pub fn executar(
     dir_app: &Path,
     analise: Analise,
     instrucao: &str,
-    ao_iniciar: impl FnOnce(u32),
-    deve_parar: impl Fn() -> bool,
-    mut ao_progresso: impl FnMut(String),
+    andamento: &dyn Andamento,
 ) -> Resultado<VisaoAnalises> {
-    if !armazem::pasta_memoria(projeto).is_dir() {
-        return Err(regra!("Prepare o projeto antes."));
-    }
+    armazem::exigir_preparado(projeto)?;
     if crate::workspace::eh_workspace(projeto) {
         return Err(regra!("O workspace não tem código para analisar: abra um dos projetos dele."));
     }
@@ -236,31 +232,17 @@ pub fn executar(
     let papel = analise.papel();
     let perfil = equipe::perfil(papel);
     let ajustes = equipe::config_de(papel, &config);
-    let sistema = crate::fluxo::montar_sistema(projeto, dir_app, papel, &config);
-    let c = constituicao::analisar(&armazem::ler_ou_vazio(&armazem::arquivo_constituicao(projeto)));
     // Sem task: só as variáveis do comum.env (o harness roda testes que podem precisar delas).
     let (vars, _) = ambiente::analisar(&ambiente::ler_texto(projeto, None)?);
-    let vscode = ajustes.ferramenta == Ferramenta::CopilotVscode;
 
-    let pedido = Pedido {
-        pasta: projeto.to_path_buf(),
-        executavel: if ajustes.ferramenta == Ferramenta::CopilotCli { config.executavel_copilot.clone() } else { config.executavel_claude.clone() },
-        modelo: ajustes.modelo.clone(),
-        esforco: ajustes.esforco.clone(),
-        sistema: sistema.texto,
-        mensagem: mensagem(projeto, analise, instrucao),
-        ferramentas: perfil.ferramentas.iter().map(|s| s.to_string()).collect(),
-        negar: equipe::PROIBIDOS.iter().map(|s| s.to_string()).chain(constituicao::regras_de_bloqueio(&c)).collect(),
-        edita: false,
-        schema: serde_json::to_string(&serde_json::from_str::<Value>(perfil.schema)?)?,
-        ambiente: if perfil.recebe_ambiente && !vscode { vars.iter().map(|v| (v.nome.clone(), v.valor.clone())).collect() } else { Vec::new() },
-        diretorios_extras: Vec::new(),
-        mcp: None,
-        permitir_extra: Vec::new(),
-    };
+    let mut pedido = Pedido::novo(perfil, &ajustes, &config, projeto, &constituicao::do_projeto(projeto))?;
+    pedido.sistema = crate::fluxo::montar_sistema(projeto, dir_app, papel, &config).texto;
+    pedido.mensagem = mensagem(projeto, analise, instrucao);
+    if perfil.recebe_ambiente && ajustes.ferramenta != Ferramenta::CopilotVscode {
+        pedido.ambiente = ambiente::pares(&vars);
+    }
     let arquivo_resposta = armazem::pasta_memoria(projeto).join(format!(".resposta-{}.json", analise.id()));
-    let mascara = vars.clone();
-    let saida = ferramentas::executar(ajustes.ferramenta, pedido, &arquivo_resposta, ao_iniciar, deve_parar, move |l| ao_progresso(ambiente::mascarar(&l, &mascara)))?;
+    let saida = ferramentas::executar(ajustes.ferramenta, pedido, &arquivo_resposta, &Mascarado { dentro: andamento, vars: &vars })?;
     let mut valor = match (saida.estruturado, saida.ok) {
         (Some(v), true) => v,
         _ => return Err(regra!("O {} não entregou a resposta: {}", perfil.nome, if saida.erro.is_empty() { "fora do formato pedido" } else { &saida.erro })),
@@ -491,7 +473,7 @@ mod testes {
     fn regras_de_negocio_de_verdade() {
         let dir = projeto_exemplo("regras");
         com_haiku(&dir, Papel::Analista);
-        let v = executar(&dir, &dir, Analise::RegrasDeNegocio, "", |_| {}, || false, |l| println!("· {l}")).expect("o Analista deveria responder");
+        let v = executar(&dir, &dir, Analise::RegrasDeNegocio, "", &crate::andamento::Gravador::default()).expect("o Analista deveria responder");
         let r = v.regras.expect("o resumo das regras");
         println!("{r:#?}");
         assert!(r.fluxos >= 1 && r.regras >= 1);
@@ -512,7 +494,7 @@ mod testes {
     fn harness_de_verdade() {
         let dir = projeto_exemplo("harness");
         com_haiku(&dir, Papel::Harness);
-        let v = executar(&dir, &dir, Analise::Harness, "", |_| {}, || false, |l| println!("· {l}")).expect("o Engenheiro de harness deveria responder");
+        let v = executar(&dir, &dir, Analise::Harness, "", &crate::andamento::Gravador::default()).expect("o Engenheiro de harness deveria responder");
         let h = v.harness.expect("a proposta");
         println!("{:#?}", h.proposta.baseline);
         println!("comandos: {:?}\nprotegidos: {:?}\npermitir: {:?}\n---\n{}", h.proposta.comandos, h.proposta.protegidos, h.proposta.permissoes.permitir, h.proposta.claude_md);

@@ -151,7 +151,7 @@ pub fn para_o_prompt(markdown: &str) -> String {
             }
         }
         // Uma linha em branco basta (onde havia um comentário sobravam várias).
-        if !(linhas[i].is_empty() && saida.last().map_or(true, |l| l.is_empty())) {
+        if !(linhas[i].is_empty() && saida.last().is_none_or(|l| l.is_empty())) {
             saida.push(linhas[i]);
         }
         i += 1;

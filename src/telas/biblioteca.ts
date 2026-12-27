@@ -8,7 +8,7 @@
  * projeto o aplicam, o editor, ou o pacote inicial (o que cada agente recebe).
  */
 
-import { irPara, recarregarProjeto } from "../acoes.js";
+import { irPara, recarregarProjeto } from "../acoes/projeto.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { confirmar } from "../componentes/dialogo.js";

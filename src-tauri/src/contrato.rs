@@ -80,7 +80,7 @@ impl<'a> Comparacao<'a> {
             let nome = chave.1.as_str();
             let antigo = pa.iter().find(|(k, _)| k == chave).map(|(_, v)| *v);
             // No caminho, o nome é só daqui: `{id}` pode virar `{clienteId}`.
-            if p["required"] == true && chave.0 != "path" && chave.0 != "body" && antigo.map_or(true, |a| a["required"] != true) {
+            if p["required"] == true && chave.0 != "path" && chave.0 != "body" && antigo.is_none_or(|a| a["required"] != true) {
                 self.achar(format!("{onde}: o parâmetro {nome} agora é obrigatório"));
             }
             if let Some(a) = antigo {

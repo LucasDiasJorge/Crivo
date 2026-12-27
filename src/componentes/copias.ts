@@ -5,7 +5,7 @@
  * O lado do Rust: copia_da_memoria.rs. As variáveis de ambiente não entram na cópia.
  */
 
-import { recarregarProjeto } from "../acoes.js";
+import { recarregarProjeto } from "../acoes/projeto.js";
 import { api } from "../api.js";
 import { dataCurta, h, trocar } from "../dom.js";
 import { estado } from "../estado.js";

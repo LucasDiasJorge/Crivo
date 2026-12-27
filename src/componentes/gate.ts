@@ -5,7 +5,7 @@
 
 import { type Filho, h } from "../dom.js";
 import type { Gate } from "../tipos.js";
-import { nomeEtapa } from "../tipos.js";
+import { nomeEtapa } from "../nomes.js";
 import { t, traduzir } from "../i18n.js";
 
 /**

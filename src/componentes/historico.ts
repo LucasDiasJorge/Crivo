@@ -13,7 +13,7 @@
 
 import { custoDaTask, duracao, h, tokens } from "../dom.js";
 import type { Task } from "../tipos.js";
-import { custoIncompleto } from "../tipos.js";
+import { custoIncompleto } from "../nomes.js";
 import { localDoIdioma, numero, t, traduzir } from "../i18n.js";
 
 /** O nome de cada ação, para tabelas e histórico (o id vem do Rust, ex.: "corrigir_revisao"). */
@@ -84,7 +84,7 @@ export function eventosDaTask(item: Task): Item[] {
   }
   for (const q of item.qa) {
     // A rodada que um reject abriu não é um teste: o reject já tem a linha dele.
-    if (item.rejects?.some((r) => r.rodada === q.rodada)) continue;
+    if (item.rejects.some((r) => r.rodada === q.rodada)) continue;
     const passaram = q.resultados.filter((r) => r.status === "passou").length;
     itens.push({ em: q.em, tipo: "revisao_qa", titulo: t("QA, rodada {rodada}: {passaram} de {length} critério(s) passaram", { rodada: q.rodada, passaram, length: q.resultados.length }) });
   }

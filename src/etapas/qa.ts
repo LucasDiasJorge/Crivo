@@ -12,10 +12,12 @@
  * derruba o critério, e a correção segue o mesmo caminho.
  */
 
-import { abrirArquivo, adiarChecagem, ajustarCriterio, copiarComando, copiarEvidencias, executarAcao, marcarCriterio, registrarReject, rodarScriptsQa } from "../acoes.js";
+import { copiarComando, copiarEvidencias } from "../acoes/codigo.js";
+import { abrirArquivo } from "../acoes/projeto.js";
+import { adiarChecagem, ajustarCriterio, dicaPara, executar, marcarCriterio, registrarReject, rodarScriptsQa } from "../acoes/task.js";
 import { campoDica } from "../componentes/dica.js";
 import { cartaoAmbienteTask } from "../componentes/ambiente-task.js";
-import { type AcoesCriterios, linhasDoQa, placar, precisaCorrecao, tabelaCriterios } from "../componentes/criterios-qa.js";
+import { type AcoesCriterios, linhasDoQa, oQueFalta, placar, rotuloRetestar, tabelaCriterios } from "../componentes/criterios-qa.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";
@@ -37,16 +39,14 @@ const rodadaEscolhida = new Map<string, number>();
 export function desenharQa(v: VisaoTask): HTMLElement {
   const rodadas = v.task.qa;
   const ultima = rodadas[rodadas.length - 1];
-  const falhas = ultima?.resultados.filter(precisaCorrecao).length ?? 0;
-  // Você marcou só alguns: o QA testa os que ainda não entraram na rodada.
-  const faltam = ultima ? v.criterios.filter((c) => !ultima.resultados.some((r) => r.id === c.id)).length : 0;
+  const falta = oQueFalta(v, ultima);
 
   // A tabela vem primeiro e na largura toda: é ela que diz o que falta provar.
   return h(
     "div",
     { class: "coluna" },
     lugarDaVerificacao(v),
-    tabelaEvidencias(v, true, falhas, faltam),
+    tabelaEvidencias(v, falta),
     h(
       "div",
       { class: "grade-task" },
@@ -58,7 +58,7 @@ export function desenharQa(v: VisaoTask): HTMLElement {
           acao: "qa",
           rotulo: ultima ? t("Testar de novo (rodada {v})", { v: rodadas.length + 1 }) : t("Testar os critérios"),
           descricao: t("Escreve um script de teste para cada critério, sem alterar o projeto. O app roda cada um duas vezes, e quem decide é o resultado do script. O que não der para provar volta como \"não testado\"."),
-          principal: (!ultima || (falhas === 0 && faltam === 0 && !scriptsVelhos(v))) && !v.gate.falta_verificar,
+          principal: (!ultima || (!falta.falhas && !falta.faltam && !scriptsVelhos(v))) && !v.gate.falta_verificar,
         }),
       ),
       h("div", { class: "coluna" }, cartaoGate(v.gate, adiarChecagem), linhaVoltarAtras(v), cartaoAmbienteTask(v)),
@@ -68,26 +68,26 @@ export function desenharQa(v: VisaoTask): HTMLElement {
 }
 
 const ACOES: AcoesCriterios = {
-  marcar: (id, marca, prova) => void marcarCriterio(id, marca, prova),
-  ajustar: (r, ajuste) => void ajustarCriterio(r.id, ajuste),
-  rodar: (id) => void rodarScriptsQa(id),
-  dica: (r) => campoDica(r.id, r.orientacao, t("Dica para a correção (opcional)")),
-  copiar: (comando) => void copiarComando(comando),
-  abrirScript: (arquivo) => void abrirArquivo(`.memoria/tasks/${estado.visao?.task.id}/testes/${arquivo}`),
+  marcar: marcarCriterio,
+  ajustar: ajustarCriterio,
+  rodar: rodarScriptsQa,
+  dica: (id, salva) => campoDica({ salva, placeholder: t("Dica para a correção (opcional)"), ...dicaPara(id) }),
+  copiar: copiarComando,
+  abrirScript: (arquivo) => abrirArquivo(`.memoria/tasks/${estado.visao?.task.id}/testes/${arquivo}`),
 };
 
-/** A tabela, com a escolha da rodada. Na Concluída, só para ler. */
-export function tabelaEvidencias(v: VisaoTask, comAcoes = false, falhas = 0, faltam = 0): HTMLElement {
+/** A tabela, com a escolha da rodada. Sem `falta` (na Concluída), só para ler. */
+export function tabelaEvidencias(v: VisaoTask, falta?: ReturnType<typeof oQueFalta>): HTMLElement {
+  const { falhas, faltam } = falta ?? { falhas: 0, faltam: 0 };
   const rodadas = v.task.qa;
   const numero = rodadaEscolhida.get(v.task.id) ?? rodadas.length;
-  const rodada = rodadas.find((r) => r.rodada === numero) ?? rodadas[rodadas.length - 1] ?? null;
+  const rodada = rodadas.find((r) => r.rodada === numero) ?? rodadas[rodadas.length - 1];
   const ocupado = estado.executando !== null;
   const ehUltima = !rodada || rodada.rodada === rodadas.length;
   const comScript = Boolean(rodada?.resultados.some((r) => r.script));
   const velhos = scriptsVelhos(v);
   // Com os testes do projeto faltando ou falhando, o próximo passo é a verificação.
   const passo = (sim: boolean) => (sim && !v.gate.falta_verificar ? "primario" : "secundario");
-  const retestar = falhas + faltam;
 
   const seletor =
     rodadas.length > 1
@@ -98,7 +98,7 @@ export function tabelaEvidencias(v: VisaoTask, comAcoes = false, falhas = 0, fal
             onchange: (e: Event) => {
               rodadaEscolhida.set(v.task.id, Number((e.target as HTMLSelectElement).value));
               // Redesenha só esta tabela.
-              (e.target as HTMLElement).closest(".cartao")?.replaceWith(tabelaEvidencias(v, comAcoes, falhas, faltam));
+              (e.target as HTMLElement).closest(".cartao")?.replaceWith(tabelaEvidencias(v, falta));
             },
           },
           rodadas.map((r) => h("option", { value: String(r.rodada), selected: r.rodada === rodada?.rodada }, t("Rodada {rodada}", { rodada: r.rodada }))),
@@ -114,10 +114,10 @@ export function tabelaEvidencias(v: VisaoTask, comAcoes = false, falhas = 0, fal
       h("span", { class: "rotulo" }, rodada ? t("Critérios de aceite · rodada {rodada} · {v}", { rodada: rodada.rodada, v: dataCurta(rodada.em) }) : t("Critérios de aceite")),
       h("span", { class: "botoes" }, placar(linhasDoQa(v, rodada)), seletor),
     ),
-    rodada || !comAcoes ? null : h("p", { class: "suave-texto" }, t("Nada testado ainda. Peça ao QA para testar, ou marque você mesmo: cada marca pede a evidência.")),
-    h("p", { class: "suave-texto", id: "aviso-evidencias", hidden: !(comAcoes && ehUltima && velhos) }, t("O código mudou depois desta rodada. Rode os scripts de novo para conferir a correção, sem gastar tokens.")),
-    tabelaCriterios(v, rodada, comAcoes && ehUltima ? ACOES : null, ocupado),
-    comAcoes
+    rodada || !falta ? null : h("p", { class: "suave-texto" }, t("Nada testado ainda. Peça ao QA para testar, ou marque você mesmo: cada marca pede a evidência.")),
+    h("p", { class: "suave-texto", id: "aviso-evidencias", hidden: !(falta && ehUltima && velhos) }, t("O código mudou depois desta rodada. Rode os scripts de novo para conferir a correção, sem gastar tokens.")),
+    tabelaCriterios(v, rodada, falta && ehUltima ? ACOES : null, ocupado),
+    falta
       ? h(
           "div",
           { class: "botoes", id: "botoes-evidencias" },
@@ -132,25 +132,24 @@ export function tabelaEvidencias(v: VisaoTask, comAcoes = false, falhas = 0, fal
           ehUltima && falhas > 0
             ? h(
                 "button",
-                { class: `botao ${passo(!velhos)}`, disabled: ocupado, onclick: () => executarAcao("corrigir_qa") },
+                { class: `botao ${passo(!velhos)}`, disabled: ocupado, onclick: () => executar("corrigir_qa") },
                 t("Corrigir {falhas} critério{v} com o Desenvolvedor", { falhas, v: falhas === 1 ? "" : "s" }),
               )
             : null,
-          ehUltima && retestar > 0 && rodada
+          ehUltima && falhas + faltam > 0
             ? h(
                 "button",
-                { class: `botao ${passo(falhas === 0 && !velhos)}`, disabled: ocupado, onclick: () => executarAcao("retestar_qa"), title: t("O QA olha só estes. Os que passaram rodam de novo pelo script, ou ficam com a prova da rodada anterior") },
-                falhas === 0 ? t("Testar o que falta ({faltam})", { faltam }) : retestar === 1 ? t("Testar de novo só esse") : t("Testar de novo só esses {falhas}", { falhas: retestar }),
+                { class: `botao ${passo(falhas === 0 && !velhos)}`, disabled: ocupado, onclick: () => executar("retestar_qa"), title: t("O QA olha só estes. Os que passaram rodam de novo pelo script, ou ficam com a prova da rodada anterior") },
+                rotuloRetestar({ falhas, faltam }),
               )
             : null,
-          v.task.etapa === "qa" && ehUltima ? botaoReject(v) : null,
+          v.task.etapa === "qa" && ehUltima ? botaoReject() : null,
         )
       : null,
   );
 }
 
 /** No QA, fica junto da tabela; na Concluída, no alto: é depois da entrega que o reject chega. */
-export function botaoReject(v: VisaoTask): HTMLElement | null {
-  if (!v.task.rejects) return null; // outro PC, com um Crivo de antes dos rejects
+export function botaoReject(): HTMLElement {
   return h("button", { class: "botao fantasma", disabled: estado.executando !== null, onclick: registrarReject, title: t("O QA do time testou a entrega e devolveu: registre o que voltou e corrija por aqui") }, t("O QA rejeitou…"));
 }

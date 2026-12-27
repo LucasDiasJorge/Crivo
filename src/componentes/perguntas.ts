@@ -16,7 +16,7 @@ import { t } from "../i18n.js";
 
 export interface AcoesPerguntas {
   /** Salva as respostas; com `continuar`, roda de novo o agente da etapa. */
-  responder: (respostas: RespostaPergunta[], continuar: boolean) => void;
+  responder: (respostas: RespostaPergunta[], continuar: boolean) => unknown;
   /** O nome de um agente (para dizer quem perguntou). */
   nomeDoAgente: (papel: Pergunta["papel"]) => string;
 }
@@ -44,9 +44,7 @@ const rascunhos = new Map<string, Rascunho>();
 const reabertas = new Map<string, string>();
 
 export function cartaoPerguntas(v: VisaoTask, a: AcoesPerguntas, ocupado: boolean): HTMLElement | null {
-  // `?? []`: o celular pode estar ligado a um PC de versão anterior.
-  const todas = v.task.perguntas ?? [];
-  const entendimento = v.task.entendimento ?? "";
+  const { perguntas: todas, entendimento } = v.task;
   if (!todas.length && !entendimento) return null;
 
   const chave = (p: Pergunta) => `${v.task.id}:${p.id}`;

@@ -6,6 +6,7 @@
 import { dataCurta, duracao, type Filho, h } from "../dom.js";
 import type { VisaoTask } from "../tipos.js";
 import { t, traduzir } from "../i18n.js";
+import type { Aviso } from "./avisos.js";
 
 interface Opcoes {
   rodar: () => void;
@@ -18,7 +19,7 @@ interface Opcoes {
 export function cartaoVerificacao(v: VisaoTask, o: Opcoes): HTMLElement {
   const ver = v.task.verificacao;
   const falhou = ver?.ok === false;
-  const checagens = v.checagens ?? [];
+  const { checagens } = v;
   const semComando = !v.comando_teste.trim() && !checagens.length;
   // O código mudou depois: nem o verde nem o vermelho falam dele.
   const velha = v.gate.verificacao_velha;
@@ -51,7 +52,7 @@ export function cartaoVerificacao(v: VisaoTask, o: Opcoes): HTMLElement {
             t(" depois de cada trabalho do Desenvolvedor, sem IA e sem custo. Se o código mudar, o gate pede de novo."),
           ],
     ),
-    ver?.partes?.length
+    ver?.partes.length
       ? h(
           "ul",
           { class: "partes-verificacao" },
@@ -78,7 +79,7 @@ export function cartaoVerificacao(v: VisaoTask, o: Opcoes): HTMLElement {
 }
 
 /** Como foram os testes que rodaram entre uma visão e outra da task (`null`: não rodaram). */
-export function avisoDosTestes(antes: VisaoTask, depois: VisaoTask): { texto: string; erro: boolean } | null {
+export function avisoDosTestes(antes: VisaoTask, depois: VisaoTask): Aviso | null {
   const ver = depois.task.verificacao;
   if (!ver || ver.em === antes.task.verificacao?.em) return null;
   return ver.ok ? { texto: t("Os testes do projeto passaram."), erro: false } : { texto: t("Os testes do projeto falharam."), erro: true };

@@ -32,6 +32,12 @@ const SOMAS: &str = "SHA256SUMS.txt";
 /// O instalador tem uns 3 MB: isto é só para não encher o disco se algo der errado.
 const MAXIMO_DE_BYTES: u64 = 100 * 1024 * 1024;
 
+/// A versão deste app.
+pub const ATUAL: &str = env!("CARGO_PKG_VERSION");
+
+/// O cabeçalho HTTP em que PC, celular e outro PC dizem a versão deles.
+pub const CABECALHO: &str = "Crivo-Versao";
+
 /// O que interessa da resposta do GitHub.
 #[derive(Deserialize)]
 pub struct Release {
@@ -62,6 +68,17 @@ fn numeros(versao: &str) -> Option<[u64; 3]> {
         [a, b, c] => Some([a.parse().ok()?, b.parse().ok()?, c.parse().ok()?]),
         _ => None,
     }
+}
+
+/// PC, celular e outro PC só conversam na mesma versão (2.0.1 fala com 2.0.3; com 2.1,
+/// não). Antes da 2.0, nenhum dizia a sua.
+pub fn conversa_com(outra: &str) -> Resultado<()> {
+    let familia = |v: &str| numeros(v).map(|[maior, menor, _]| (maior, menor));
+    if familia(outra) == familia(ATUAL) {
+        return Ok(());
+    }
+    let outra = if outra.is_empty() { "1.x" } else { outra };
+    Err(regra!("As versões do Crivo são diferentes ({ATUAL} e {outra}). Atualize os dois lados para a mesma."))
 }
 
 /// O instalador e o arquivo de hashes da release, se os dois existirem.

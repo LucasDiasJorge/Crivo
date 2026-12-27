@@ -4,7 +4,7 @@
  * o seu clique.
  */
 
-import { aplicarProposta, descartarProposta } from "../acoes.js";
+import { aplicarProposta, descartarProposta } from "../acoes/task.js";
 import { h } from "../dom.js";
 import { renderizarMarkdown } from "../markdown.js";
 import type { Proposta } from "../tipos.js";

@@ -9,7 +9,7 @@
  * (componentes/ambiente-task.ts).
  */
 
-import { abrirArquivo } from "../acoes.js";
+import { abrirArquivo } from "../acoes/projeto.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { confirmar } from "../componentes/dialogo.js";
