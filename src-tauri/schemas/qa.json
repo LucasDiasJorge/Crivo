@@ -15,7 +15,7 @@
             "type": "object",
             "description": "O teste deste critério em um arquivo. O app grava, roda duas vezes e decide pelo código de saída: 0 passou, 1 falhou, 2 não deu para testar",
             "properties": {
-              "tipo": { "type": "string", "enum": ["nenhum", "mjs", "py", "sh", "ps1", "php", "rb"], "description": "A linguagem, entre as que este PC roda (no prompt)" },
+              "tipo": { "type": "string", "enum": ["nenhum", "mjs", "py", "sh", "ps1", "php", "rb", "playwright"], "description": "A linguagem, entre as que este PC roda (no prompt)" },
               "conteudo": { "type": "string", "description": "O arquivo inteiro. Vazio para manter o script que o critério já tem" }
             },
             "required": ["tipo", "conteudo"],

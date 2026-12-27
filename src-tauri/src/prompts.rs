@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::equipe::REGRAS;
 use crate::git::Diff;
-use crate::modelo::{ConfigProjeto, DecisaoAchado, Etapa, Papel, Pergunta, Proposta, ResultadoCriterio, SituacaoPergunta, StatusCriterio, Task};
+use crate::modelo::{ConfigProjeto, DecisaoAchado, Etapa, Interrompida, Papel, Pergunta, Proposta, ResultadoCriterio, SituacaoPergunta, StatusCriterio, Task, TipoDaTask};
 use crate::scripts;
 use crate::scripts_da_task;
 use crate::scripts_qa;
-use crate::spec::Spec;
+use crate::spec::{self, Spec};
 
 /// O que o dev pediu para um agente fazer. Cada ação pertence a uma etapa
 /// e é feita por um papel.
@@ -156,8 +156,12 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
 
     m.push_str(&format!("# Task {}: {}\n\n", ctx.task.id, ctx.task.titulo));
     m.push_str(&format!("Comando de teste do projeto: `{comando}`\n\n"));
+    let checagens: Vec<String> = ctx.config.checagens.iter().filter(|c| !c.comando.trim().is_empty()).map(|c| format!("`{}`", c.comando.trim())).collect();
+    if !checagens.is_empty() && acao.papel() == Papel::Desenvolvedor {
+        m.push_str(&format!("O app também roda, e todas têm que passar: {}\n\n", checagens.join(", ")));
+    }
     m.push_str("## Spec (spec.md)\n\n");
-    m.push_str(ctx.spec_md.trim());
+    m.push_str(&spec::para_o_prompt(ctx.spec_md));
     m.push_str("\n\n");
     m.push_str(ctx.projetos);
     bloco_respostas(&mut m, ctx.task);
@@ -176,6 +180,11 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
                 bloco_proposta(&mut m, texto);
             }
             m.push_str("## Pedido\n\nReescreva a spec seguindo a sua skill.\n");
+            if ctx.task.tipo != TipoDaTask::Geral {
+                let secoes: Vec<String> = ctx.task.tipo.secoes().lines().filter(|l| l.starts_with("## ")).map(|l| format!("`{l}`")).collect();
+                m.push_str(&format!("\n{} Além das seções da sua skill, escreva estas, antes dos critérios: {}.\n", ctx.task.tipo.pedido(), secoes.join(", ")));
+            }
+            m.push_str("\nSe um critério só se prova de um jeito, diga qual logo depois do id: `- CA-01 [http]: …`. As marcas são `[comando]`, `[http]`, `[tela]` e `[playwright]`. Mantenha as que já existem.\n");
             if ctx.task.pequena {
                 m.push_str("\nEsta é uma task pequena, um ajuste de poucas linhas. Vale acima da lista de seções da sua skill: escreva só `# <título>`, `## Objetivo` (uma ou duas frases) e `## Critérios de aceite` (um critério; no máximo três). Mantenha as outras seções só se já tiverem texto. Se o pedido não couber numa task pequena, diga isso em `mudancas`.\n");
             }
@@ -265,8 +274,19 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
                 Vec::new()
             };
             m.push_str("## Critérios a testar\n\n");
+            let mut provas: Vec<spec::Prova> = Vec::new();
             for k in ctx.spec.criterios.iter().filter(|k| precisam.is_empty() || precisam.contains(&k.id.as_str())) {
-                m.push_str(&format!("- {}: {}\n", k.id, k.texto));
+                let marca = if k.prova == spec::Prova::Livre { String::new() } else { format!(" [{}]", k.prova.marca()) };
+                m.push_str(&format!("- {}{marca}: {}\n", k.id, k.texto));
+                if k.prova != spec::Prova::Livre && !provas.contains(&k.prova) {
+                    provas.push(k.prova);
+                }
+            }
+            if !provas.is_empty() {
+                m.push_str("\nA marca entre colchetes é a prova que o dev pediu para o critério. Se não der para fazer assim, use `nao_testado` e diga o que falta:\n");
+                for p in provas {
+                    m.push_str(&format!("- `[{}]`: {}\n", p.marca(), p.pedido()));
+                }
             }
             m.push_str("\n## Pedido\n\nTeste cada critério e devolva o script e a evidência de cada um.\n");
         }
@@ -294,16 +314,35 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
         }
     }
 
+    if let Some(i) = ctx.task.interrompida.as_ref().filter(|i| i.acao == acao.id()) {
+        m.push('\n');
+        m.push_str(&bloco_interrompida(i));
+    }
     if !ctx.instrucao.trim().is_empty() {
         m.push_str(&format!("\n## Pedido do dev\n\n{}\n", ctx.instrucao.trim()));
     }
     m
 }
 
+/// O que a execução anterior já tinha feito quando parou: a próxima continua dali.
+pub fn bloco_interrompida(i: &Interrompida) -> String {
+    let mut m = format!("## Execução anterior interrompida\n\nEsta mesma ação parou no meio ({}). O que ela fez continua na pasta: confira e continue dali, sem refazer o que já está certo.\n", i.motivo.trim().trim_end_matches('.'));
+    if !i.arquivos.is_empty() {
+        m.push_str(&format!("\nArquivos que ela já mudou: {}\n", i.arquivos.iter().map(|a| format!("`{a}`")).collect::<Vec<_>>().join(", ")));
+    }
+    if !i.passos.is_empty() {
+        m.push_str(&format!("\nÚltimos passos dela:\n{}\n", i.passos.iter().map(|p| format!("- {p}")).collect::<Vec<_>>().join("\n")));
+    }
+    m
+}
+
 /// O bloco "Scripts de teste" do QA: em que linguagens escrever neste PC e os
 /// scripts que a task já tem.
-pub fn bloco_scripts(task: &Task) -> String {
+pub fn bloco_scripts(task: &Task, com_playwright: bool) -> String {
     let mut m = format!("## Scripts de teste\n\n{}", tipos_deste_pc("nenhum (use `nenhum`)"));
+    if com_playwright {
+        m.push_str("O projeto tem o Playwright: para um critério de tela, use o tipo `playwright`. O `conteudo` é um arquivo `.spec.ts` que começa com `import { test, expect } from '@playwright/test'` e tem um `test()` por critério. O `baseURL` já é o endereço do projeto no ar: navegue com `page.goto('/caminho')`. Ache os elementos pelo papel ou pelo texto (`getByRole`, `getByLabel`), espere com `expect(...)` (nunca com tempo fixo) e escreva no fim, com `console.log`, o que foi visto.\n");
+    }
     let com_script: Vec<&ResultadoCriterio> = task.qa.last().map(|r| r.resultados.iter().filter(|r| !r.script.is_empty()).collect()).unwrap_or_default();
     if !com_script.is_empty() {
         m.push_str("\nEstes critérios já têm script. Leia o do critério que for testar: se ele ainda prova o critério, devolva o mesmo `tipo` com o `conteudo` vazio, e o app roda o mesmo arquivo. Só reescreva se ele estiver errado, instável ou incompleto.\n");

@@ -45,6 +45,11 @@ qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
 base64 = "0.22"
 # SHA-256: o PC guarda só o hash do token de "manter conectado" (aparelhos.rs).
 sha2 = "0.11"
+# O contrato da API costuma ser um OpenAPI em YAML (contrato.rs).
+serde_yaml_ng = "0.10"
+# A cópia de segurança da `.memoria` é um .zip, que abre em qualquer lugar
+# (copia_da_memoria.rs).
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 # Só no Windows: pedir ao WebView2 para soltar memória com a janela minimizada
 # (descanso.rs). As mesmas versões que o Tauri já usa.
@@ -53,6 +58,9 @@ webview2-com = "0.39"
 windows-core = "0.62"
 # O aviso do Windows quando um agente termina (aviso_do_sistema.rs).
 tauri-winrt-notification = "0.8.1"
+# O atalho da `.memoria` dentro da cópia do código de uma task (copia.rs). O link
+# simbólico pediria administrador.
+junction = "1"
 
 [profile.release]
 # Binário menor e mais rápido no release; o dev continua compilando rápido.

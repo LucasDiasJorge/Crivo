@@ -28,7 +28,10 @@ use crate::constituicao::{self, Constituicao};
 use crate::erro::Resultado;
 use crate::gates::Fatos;
 use crate::git::{self, Diff};
-use crate::modelo::{agora, ConfigProjeto, Etapa, Task, Verificacao};
+use crate::contrato;
+use crate::copia;
+use crate::migracoes;
+use crate::modelo::{agora, ChecagemDoProjeto, ConfigProjeto, Etapa, ParteDaVerificacao, Task, Verificacao};
 use crate::projeto;
 use crate::regra;
 use crate::verificacao;
@@ -36,7 +39,11 @@ use crate::workspace;
 
 /// Um projeto da task (o principal ou um dos outros), já com a configuração dele.
 pub struct Membro {
+    /// Onde está o código: a pasta do projeto ou, se a task tem uma cópia só dela
+    /// (copia.rs), a da cópia.
     pub pasta: PathBuf,
+    /// A pasta do projeto, onde fica a `.memoria` dele. Igual a `pasta` sem cópia.
+    pub casa: PathBuf,
     pub nome: String,
     /// O que ele é na task ("API do backend"). Vazio no principal.
     pub papel: String,
@@ -53,7 +60,8 @@ fn nome_da_pasta(p: &Path) -> String {
 /// O principal e os outros projetos da task (os que ainda existem no disco).
 pub fn membros(principal: &Path, task: &Task) -> Vec<Membro> {
     let mut lista = vec![Membro {
-        pasta: principal.to_path_buf(),
+        pasta: copia::pasta_do_codigo(principal, task),
+        casa: principal.to_path_buf(),
         nome: nome_da_pasta(principal),
         papel: String::new(),
         principal: true,
@@ -70,10 +78,10 @@ pub fn membros(principal: &Path, task: &Task) -> Vec<Membro> {
         if config.comando_teste.is_empty() {
             config.comando_teste = projeto::detectar_comando_teste(&pasta);
         }
-        lista.push(Membro { nome: nome_da_pasta(&pasta), pasta, papel: p.papel.clone(), principal: false, so_memoria: false, config });
+        lista.push(Membro { nome: nome_da_pasta(&pasta), pasta: copia::pasta_do_codigo(&pasta, task), casa: pasta, papel: p.papel.clone(), principal: false, so_memoria: false, config });
     }
     if lista[0].so_memoria {
-        lista[0].config = workspace::com_a_dos_projetos(lista[0].config.clone(), lista[1..].iter().map(|m| m.pasta.as_path()));
+        lista[0].config = workspace::com_a_dos_projetos(lista[0].config.clone(), lista[1..].iter().map(|m| m.casa.as_path()));
     }
     lista
 }
@@ -93,6 +101,10 @@ pub fn config_da_task(membros: &[Membro]) -> ConfigProjeto {
             [um] => um.config.comando_teste.clone(),
             varios => varios.iter().map(|m| format!("{}: {}", m.nome, m.config.comando_teste)).collect::<Vec<_>>().join(" · "),
         };
+        config.checagens = membros[1..]
+            .iter()
+            .flat_map(|m| m.config.checagens.iter().map(|c| ChecagemDoProjeto { nome: format!("{} · {}", m.nome, c.nome), comando: c.comando.clone() }))
+            .collect();
     }
     config
 }
@@ -105,10 +117,10 @@ pub fn constituicao_do_principal(membros: &[Membro]) -> Constituicao {
 /// Os padrões protegidos em vigor num projeto da task: os dele, os dos
 /// workspaces dele e, numa task de workspace, os do workspace da task.
 fn protegidos_em(m: &Membro, principal: &Membro) -> Constituicao {
-    let mut c = constituicao::analisar(&armazem::ler_ou_vazio(&armazem::arquivo_constituicao(&m.pasta)));
-    let mut herdados: Vec<String> = workspace::constituicoes_do_projeto(&m.pasta).into_iter().flat_map(|(_, c)| c.protegidos).collect();
+    let mut c = constituicao::analisar(&armazem::ler_ou_vazio(&armazem::arquivo_constituicao(&m.casa)));
+    let mut herdados: Vec<String> = workspace::constituicoes_do_projeto(&m.casa).into_iter().flat_map(|(_, c)| c.protegidos).collect();
     if principal.so_memoria {
-        herdados.extend(constituicao::analisar(&armazem::ler_ou_vazio(&armazem::arquivo_constituicao(&principal.pasta))).protegidos);
+        herdados.extend(constituicao::analisar(&armazem::ler_ou_vazio(&armazem::arquivo_constituicao(&principal.casa))).protegidos);
     }
     for p in herdados {
         if !c.protegidos.contains(&p) {
@@ -124,18 +136,23 @@ fn protegidos_em(m: &Membro, principal: &Membro) -> Constituicao {
 pub fn bloqueios_fora_do_principal(membros: &[Membro]) -> Vec<String> {
     let principal = &membros[0];
     let mut regras: Vec<String> = membros[1..].iter().flat_map(|m| constituicao::regras_de_bloqueio_em(&m.pasta, &protegidos_em(m, principal))).collect();
-    let mut workspaces = workspace::do_projeto(&principal.pasta);
+    let mut workspaces = workspace::do_projeto(&principal.casa);
     if principal.so_memoria {
-        workspaces.push(principal.pasta.clone());
+        workspaces.push(principal.casa.clone());
     }
+    // Com uma cópia, a pasta do projeto é a de outra task (ou a sua): só a memória, e só para ler.
+    let nada_a_mais = Constituicao::default();
+    regras.extend(membros.iter().filter(|m| m.casa != m.pasta).flat_map(|m| constituicao::regras_de_bloqueio_em(&m.casa, &nada_a_mais)));
     let tudo = Constituicao { artigos: Vec::new(), protegidos: vec!["/**".into()] };
     regras.extend(workspaces.iter().flat_map(|w| constituicao::regras_de_bloqueio_em(w, &tudo)));
     regras
 }
 
-/// Só as pastas dos outros projetos (para o `--add-dir`).
+/// As pastas dos outros projetos e, com uma cópia do código, a `.memoria` de verdade
+/// do principal (para o `--add-dir`).
 pub fn pastas_extras(membros: &[Membro]) -> Vec<PathBuf> {
-    membros.iter().filter(|m| !m.principal).map(|m| m.pasta.clone()).collect()
+    let memoria = membros.first().filter(|m| m.casa != m.pasta).map(|m| armazem::pasta_memoria(&m.casa));
+    membros.iter().filter(|m| !m.principal).map(|m| m.pasta.clone()).chain(memoria).collect()
 }
 
 /// O bloco "Projetos desta task" do prompt. Vazio quando há um projeto só.
@@ -162,14 +179,14 @@ pub fn bloco_para_prompt(membros: &[Membro]) -> String {
         };
         t.push_str(&format!("- **{}** — {papel}`{}` · branch `{branch}` · {teste}\n", m.nome, m.pasta.display()));
         // As decisões de cada projeto (só os títulos): o contexto que não está no código.
-        let decisoes = armazem::ler_ou_vazio(&armazem::arquivo_decisoes(&m.pasta));
+        let decisoes = armazem::ler_ou_vazio(&armazem::arquivo_decisoes(&m.casa));
         let titulos: Vec<&str> = decisoes.lines().filter_map(|l| l.strip_prefix("## ")).take(8).collect();
         if !titulos.is_empty() {
             t.push_str(&format!("  Decisões de {}: {}\n", m.nome, titulos.join(" · ")));
         }
         // A Constituição do principal já está no prompt de sistema; a dos outros vem aqui.
         if !m.principal {
-            let c = constituicao::analisar(&armazem::ler_ou_vazio(&armazem::arquivo_constituicao(&m.pasta)));
+            let c = constituicao::analisar(&armazem::ler_ou_vazio(&armazem::arquivo_constituicao(&m.casa)));
             if !c.artigos.is_empty() {
                 t.push_str(&format!("  Regras de {} (cumpra ao mexer nele): {}\n", m.nome, c.artigos.join(" · ")));
             }
@@ -224,8 +241,12 @@ pub fn fatos(membros: &[Membro], vars: &[Variavel]) -> Fatos {
     for m in com_codigo(membros) {
         let c = protegidos_em(m, &membros[0]);
         let alterados = git::arquivos_alterados(&m.pasta, &m.config.branch_base);
-        for v in constituicao::violacoes(&alterados, &c) {
-            f.protegidos_alterados.push(if varios { format!("{}: {v}", m.nome) } else { v });
+        let com_nome = |texto: String| if varios { format!("{}: {texto}", m.nome) } else { texto };
+        f.protegidos_alterados.extend(constituicao::violacoes(&alterados, &c).into_iter().map(com_nome));
+        f.migracoes_destrutivas.extend(migracoes_destrutivas(m, &alterados).into_iter().map(com_nome));
+        match quebras_do_contrato(m, &alterados) {
+            Ok(quebras) => f.quebras_do_contrato.extend(quebras.into_iter().map(com_nome)),
+            Err(e) => f.contrato_ilegivel = Some(com_nome(e.to_string())),
         }
         if tem_segredo {
             if let Ok(diff) = git::diff_da_task(&m.pasta, &m.config.branch_base, usize::MAX) {
@@ -247,29 +268,81 @@ pub fn fatos(membros: &[Membro], vars: &[Variavel]) -> Fatos {
     f
 }
 
-/// Roda o comando de teste de cada projeto (um depois do outro) e junta numa
-/// verificação só: passa se todos passarem. Se `deve_parar`, os que faltam não
-/// rodam, e o resultado não vale.
-pub fn verificar_todos(membros: &[Membro], ambiente: &[(String, String)], ao_iniciar: impl Fn(u32), deve_parar: impl Fn() -> bool) -> Resultado<Verificacao> {
-    let com_teste: Vec<&Membro> = membros.iter().filter(|m| !m.config.comando_teste.trim().is_empty()).collect();
-    if com_teste.len() <= 1 {
-        let m = com_teste.first().copied().unwrap_or(&membros[0]);
-        return verificacao::rodar(&m.pasta, &m.config.comando_teste, ambiente, &ao_iniciar);
+/// O que a task apaga nas migrações: num arquivo novo, vale ele todo; num que já
+/// existia, só as linhas que entraram.
+fn migracoes_destrutivas(m: &Membro, alterados: &[String]) -> Vec<String> {
+    let delas: Vec<&String> = alterados.iter().filter(|a| migracoes::eh_migracao(a)).collect();
+    if delas.is_empty() {
+        return Vec::new();
     }
+    let novos = git::arquivos_novos(&m.pasta).unwrap_or_default();
+    let ponto = git::ponto_de_partida(&m.pasta, &m.config.branch_base);
+    delas
+        .into_iter()
+        .flat_map(|arquivo| {
+            let texto = if novos.contains(arquivo) {
+                std::fs::read(m.pasta.join(arquivo)).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
+            } else {
+                let diff = git::git(&m.pasta, &["diff", "--no-color", "--no-ext-diff", "--unified=0", &ponto, "--", arquivo]).unwrap_or_default();
+                diff.lines().filter(|l| l.starts_with('+') && !l.starts_with("+++")).map(|l| &l[1..]).collect::<Vec<_>>().join("\n")
+            };
+            migracoes::destrutivas(arquivo, &texto).into_iter().map(move |d| format!("{arquivo} ({d})"))
+        })
+        .collect()
+}
+
+/// O que a task quebrou no OpenAPI do projeto. Sem o arquivo entre os alterados, nada.
+fn quebras_do_contrato(m: &Membro, alterados: &[String]) -> Resultado<Vec<String>> {
+    let arquivo = m.config.contrato_api.trim().replace('\\', "/");
+    let arquivo = arquivo.trim_start_matches("./");
+    if arquivo.is_empty() || !alterados.iter().any(|a| a == arquivo) {
+        return Ok(Vec::new());
+    }
+    let ponto = git::ponto_de_partida(&m.pasta, &m.config.branch_base);
+    // Contrato novo: não havia o que quebrar.
+    let Ok(antes) = git::git(&m.pasta, &["cat-file", "blob", &format!("{ponto}:./{arquivo}")]) else { return Ok(Vec::new()) };
+    let depois = std::fs::read_to_string(m.pasta.join(arquivo)).map_err(|_| regra!("{arquivo} não está mais no projeto"))?;
+    let ler = |texto: &str, qual: &str| contrato::ler(texto).map_err(|e| regra!("{arquivo}{qual}: {e}"));
+    Ok(contrato::quebras(&ler(&antes, " (antes da task)")?, &ler(&depois, "")?))
+}
+
+/// Do que passou, só o fim interessa: o resto só encheria o prompt da correção.
+const SAIDA_DO_QUE_PASSOU: usize = 500;
+
+/// Roda as checagens e o comando de teste de cada projeto (um depois do outro) e junta
+/// numa verificação só: passa se todos passarem. Um que falha não segura os outros: a
+/// correção vê tudo de uma vez. Se `deve_parar`, os que faltam não rodam, e o resultado
+/// não vale.
+pub fn verificar_todos(membros: &[Membro], ambiente: &[(String, String)], ao_iniciar: impl Fn(u32), deve_parar: impl Fn() -> bool) -> Resultado<Verificacao> {
+    // Num workspace, a config do principal é a soma das dos projetos: rodar é com eles.
+    let provas: Vec<(&Membro, ChecagemDoProjeto)> = com_codigo(membros).into_iter().flat_map(|m| m.config.provas().into_iter().map(move |p| (m, p))).collect();
+    if provas.len() <= 1 {
+        let (pasta, comando) = provas.first().map(|(m, p)| (&m.pasta, p.comando.as_str())).unwrap_or((&membros[0].pasta, ""));
+        return verificacao::rodar(pasta, comando, ambiente, &ao_iniciar);
+    }
+    let varios_projetos = provas.iter().any(|(m, _)| m.casa != provas[0].0.casa);
     let mut juntos = Verificacao { ok: true, em: agora(), ..Default::default() };
     let mut comandos = Vec::new();
-    for m in com_teste {
+    for (m, prova) in &provas {
         if deve_parar() {
             break;
         }
-        let v = verificacao::rodar(&m.pasta, &m.config.comando_teste, ambiente, &ao_iniciar)?;
-        comandos.push(format!("{}: {}", m.nome, v.comando));
+        // O nome dos testes já é o do projeto, quando cada um só tem isso.
+        let nome = match (varios_projetos, m.config.checagens.is_empty()) {
+            (true, true) => m.nome.clone(),
+            (true, false) => format!("{} · {}", m.nome, prova.nome),
+            (false, _) => prova.nome.clone(),
+        };
+        let v = verificacao::rodar(&m.pasta, &prova.comando, ambiente, &ao_iniciar)?;
+        comandos.push(format!("{nome}: {}", v.comando));
         juntos.ok &= v.ok;
         if !v.ok && juntos.codigo_saida.is_none() {
             juntos.codigo_saida = v.codigo_saida;
         }
         juntos.duracao_ms += v.duracao_ms;
-        juntos.saida.push_str(&format!("===== {} ({}): {} =====\n{}\n\n", m.nome, v.comando, if v.ok { "passou" } else { "falhou" }, v.saida));
+        let saida = if v.ok { verificacao::final_do_texto(&v.saida, SAIDA_DO_QUE_PASSOU) } else { v.saida };
+        juntos.saida.push_str(&format!("===== {nome} ({}): {} =====\n{saida}\n\n", v.comando, if v.ok { "passou" } else { "falhou" }));
+        juntos.partes.push(ParteDaVerificacao { nome, comando: v.comando, ok: v.ok, codigo_saida: v.codigo_saida, duracao_ms: v.duracao_ms });
     }
     juntos.comando = comandos.join(" · ");
     juntos.em = agora();

@@ -26,18 +26,21 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::aparencia::{self, Aparencia};
 use crate::armazem;
+use crate::avisos::{self, Aviso, ConfigAvisos, TipoDeAviso, VisaoAvisos};
 use crate::biblioteca::Conceito;
+use crate::copia_da_memoria::{self, ConfigCopia, VisaoCopias};
 use crate::diff;
 use crate::equipe::VisaoAgente;
 use crate::erro::{Erro, Resultado};
-use crate::fluxo::{self, VisaoTask};
-use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ItemMemoria, Papel, ProjetoDaTask, RespostaPergunta, TipoPendencia};
+use crate::fluxo::{self, ParteDaTask, VisaoTask};
+use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ItemMemoria, Papel, ProjetoDaTask, RespostaPergunta, TipoDaTask, TipoPendencia};
 use crate::processo::ProcessoAtual;
 use crate::projeto::{self, ResumoProjeto};
 use crate::prompts::Acao;
 use crate::regra;
 use crate::remoto::{self, Diario, Remoto, SituacaoRemoto};
 use crate::sincronizar::{self, ProjetoAtualizado, SituacaoDoRepositorio};
+use crate::spec::CriterioEmCampos;
 use crate::workspace::{self, ItemWorkspace};
 
 /// Evento emitido a cada passo de uma execução (o front escuta em `execucao.ts`).
@@ -89,6 +92,9 @@ pub fn abrir_projeto(app: AppHandle, pasta: String) -> Resultado<ResumoProjeto> 
     resumo.tasks_de_outros = crate::multiprojeto::tasks_relacionadas(&dir, &p);
     // A Entrada passa a acompanhar este projeto (Jira e GitHub, ao vivo).
     app.state::<crate::entrada::Entrada>().acompanhar(p.clone());
+    // A cópia de segurança do dia, sem segurar a tela. Se falhar, a Visão mostra que a
+    // última é antiga.
+    std::thread::spawn(move || copia_da_memoria::copiar_se_for_a_hora(&dir, &p));
     Ok(resumo)
 }
 
@@ -211,6 +217,140 @@ pub fn abrir_task(pasta: String, task_id: String) -> Resultado<VisaoTask> {
     fluxo::abrir_task(&armazem::validar_projeto(&pasta)?, &task_id)
 }
 
+/// Muda o tipo da task (bug, tela, endpoint, refatoração): o modelo da spec acompanha.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn definir_tipo(pasta: String, task_id: String, tipo: TipoDaTask) -> Resultado<VisaoTask> {
+    fluxo::definir_tipo(&armazem::validar_projeto(&pasta)?, &task_id, tipo)
+}
+
+/// Grava um critério escrito nos campos dado, quando e então. `texto`: a spec do editor.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn gravar_criterio(pasta: String, task_id: String, texto: String, criterio_id: String, campos: CriterioEmCampos) -> Resultado<VisaoTask> {
+    fluxo::gravar_criterio(&armazem::validar_projeto(&pasta)?, &task_id, &texto, &criterio_id, &campos)
+}
+
+/// Divide a task em partes, em ordem.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn dividir_task(app: AppHandle, pasta: String, task_id: String, partes: Vec<ParteDaTask>) -> Resultado<VisaoTask> {
+    let processos = app.state::<ProcessoAtual>();
+    let _reserva = processos.reservar("dividindo a task")?;
+    fluxo::dividir_task(&armazem::validar_projeto(&pasta)?, &task_id, &partes)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn liberar_teto(pasta: String, task_id: String, teto_usd: f64) -> Resultado<VisaoTask> {
+    fluxo::liberar_teto(&armazem::validar_projeto(&pasta)?, &task_id, teto_usd)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn esquecer_interrompida(pasta: String, task_id: String) -> Resultado<VisaoTask> {
+    fluxo::esquecer_interrompida(&armazem::validar_projeto(&pasta)?, &task_id)
+}
+
+/// Cria a branch da task, com nada rodando: o código não muda embaixo de um agente.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn criar_branch(app: AppHandle, pasta: String, task_id: String, nome: String, da_principal: bool) -> Resultado<VisaoTask> {
+    let processos = app.state::<ProcessoAtual>();
+    let _reserva = processos.reservar("criando a branch")?;
+    fluxo::criar_branch(&armazem::validar_projeto(&pasta)?, &task_id, &nome, da_principal)
+}
+
+/// Cria a cópia do código da task. Preparar a pasta (`npm ci`) pode demorar.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn criar_copia(app: AppHandle, pasta: String, task_id: String, nome: String) -> Resultado<VisaoTask> {
+    let projeto = armazem::validar_projeto(&pasta)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let processos = app.state::<ProcessoAtual>();
+        let reserva = processos.reservar("cópia do código")?;
+        comecar(&app, "Cópia do código", &task_id, "pc");
+        let resultado = fluxo::criar_copia(&projeto, &task_id, &nome, |pid| reserva.definir_pid(pid), || reserva.cancelado(), |linha| {
+            app.state::<Diario>().linha(&linha);
+            let _ = app.emit(EVENTO_PROGRESSO, Progresso { linha });
+        });
+        terminar(&app, &task_id, "pc", &resultado);
+        resultado
+    })
+    .await
+    .map_err(|e| regra!("A cópia falhou: {e}"))?
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn tirar_copia(app: AppHandle, pasta: String, task_id: String) -> Resultado<VisaoTask> {
+    let processos = app.state::<ProcessoAtual>();
+    let _reserva = processos.reservar("tirando a cópia do código")?;
+    fluxo::tirar_copia(&armazem::validar_projeto(&pasta)?, &task_id)
+}
+
+/// Leva os testes do QA para uma pasta do projeto.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn exportar_scripts(pasta: String, task_id: String, destino: String) -> Resultado<crate::exportar::Exportados> {
+    fluxo::exportar_scripts(&armazem::validar_projeto(&pasta)?, &task_id, &destino)
+}
+
+// --- A cópia de segurança da .memoria ---------------------------------------
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn ler_copias(app: AppHandle, pasta: String) -> Resultado<VisaoCopias> {
+    Ok(copia_da_memoria::visao(&dir_app(&app)?, &armazem::validar_projeto(&pasta)?))
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn salvar_copias(app: AppHandle, pasta: String, config: ConfigCopia) -> Resultado<VisaoCopias> {
+    let dir = dir_app(&app)?;
+    copia_da_memoria::gravar_config(&dir, &config)?;
+    Ok(copia_da_memoria::visao(&dir, &armazem::validar_projeto(&pasta)?))
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn copiar_memoria(app: AppHandle, pasta: String) -> Resultado<VisaoCopias> {
+    let (dir, projeto) = (dir_app(&app)?, armazem::validar_projeto(&pasta)?);
+    copia_da_memoria::copiar(&dir, &projeto)?;
+    Ok(copia_da_memoria::visao(&dir, &projeto))
+}
+
+/// Volta uma cópia. Com nada rodando: um agente gravaria a task por cima.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn restaurar_memoria(app: AppHandle, pasta: String, arquivo: String) -> Resultado<VisaoCopias> {
+    let (dir, projeto) = (dir_app(&app)?, armazem::validar_projeto(&pasta)?);
+    let processos = app.state::<ProcessoAtual>();
+    let _reserva = processos.reservar("restaurando a memória")?;
+    copia_da_memoria::restaurar(&dir, &projeto, &arquivo)?;
+    Ok(copia_da_memoria::visao(&dir, &projeto))
+}
+
+// --- Avisos no Slack ou no Teams --------------------------------------------
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn ler_avisos(app: AppHandle) -> Resultado<VisaoAvisos> {
+    Ok(avisos::visao(&dir_app(&app)?))
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn salvar_avisos(app: AppHandle, config: ConfigAvisos) -> Resultado<VisaoAvisos> {
+    let dir = dir_app(&app)?;
+    avisos::gravar_config(&dir, &config)?;
+    Ok(avisos::visao(&dir))
+}
+
+/// O endereço vai direto para o Gerenciador de Credenciais do Windows.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn guardar_webhook(app: AppHandle, endereco: String) -> Resultado<VisaoAvisos> {
+    avisos::guardar_webhook(&endereco)?;
+    Ok(avisos::visao(&dir_app(&app)?))
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn esquecer_webhook(app: AppHandle) -> Resultado<VisaoAvisos> {
+    avisos::esquecer_webhook();
+    Ok(avisos::visao(&dir_app(&app)?))
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn testar_aviso(app: AppHandle) -> Resultado<VisaoAvisos> {
+    avisos::testar()?;
+    Ok(avisos::visao(&dir_app(&app)?))
+}
+
 /// Exclui uma task. Só com nada rodando: um agente no meio gravaria a task de volta.
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn apagar_task(app: AppHandle, pasta: String, task_id: String) -> Resultado<()> {
@@ -318,21 +458,82 @@ pub async fn rodar_verificacao(app: AppHandle, pasta: String, task_id: String) -
 /// `origem` = `"pc"` ou `"celular"`. Quando vem do celular, a janela do PC é
 /// avisada do começo e do fim (para abrir o painel e reler a task).
 pub fn executar_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, acao: Acao, instrucao: &str, origem: &str) -> Resultado<VisaoTask> {
-    let titulo = format!("{} · {}", crate::equipe::perfil(acao.papel()).nome, acao.id().replace('_', " "));
+    let instrucao = instrucao.to_string();
+    agente_bloqueando(app, projeto, task_id, &titulo_da_acao(acao), origem, |dir, ao_iniciar, deve_parar, ao_progresso| {
+        fluxo::executar(projeto, dir, task_id, acao, &instrucao, ao_iniciar, deve_parar, ao_progresso)
+    })
+}
+
+/// O piloto automático (piloto.rs), numa vaga só do começo ao fim.
+pub fn piloto_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, origem: &str) -> Resultado<VisaoTask> {
+    agente_bloqueando(app, projeto, task_id, "Piloto automático", origem, |dir, ao_iniciar, deve_parar, ao_progresso| {
+        fluxo::seguir_sozinho(projeto, dir, task_id, ao_iniciar, deve_parar, ao_progresso)
+    })
+}
+
+/// Segue sozinho enquanto os gates passam e para no primeiro que precisa de você.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn seguir_sozinho(app: AppHandle, pasta: String, task_id: String) -> Resultado<VisaoTask> {
+    let projeto = armazem::validar_projeto(&pasta)?;
+    tauri::async_runtime::spawn_blocking(move || piloto_bloqueando(&app, &projeto, &task_id, "pc"))
+        .await
+        .map_err(|e| regra!("O piloto automático falhou: {e}"))?
+}
+
+fn titulo_da_acao(acao: Acao) -> String {
+    format!("{} · {}", crate::equipe::perfil(acao.papel()).nome, acao.id().replace('_', " "))
+}
+
+/// Os ganchos de uma execução: o PID, se pediram para parar e o progresso.
+type AoIniciar<'a> = &'a dyn Fn(u32);
+type DeveParar<'a> = &'a dyn Fn() -> bool;
+type AoProgresso<'a> = &'a mut dyn FnMut(String);
+
+fn agente_bloqueando(
+    app: &AppHandle,
+    projeto: &Path,
+    task_id: &str,
+    titulo: &str,
+    origem: &str,
+    rodar: impl FnOnce(&Path, AoIniciar, DeveParar, AoProgresso) -> Resultado<VisaoTask>,
+) -> Resultado<VisaoTask> {
     // O estado global é pego aqui: `State` não atravessa threads por referência,
     // mas o `AppHandle` (dono) sim.
     let processos = app.state::<ProcessoAtual>();
-    let reserva = processos.reservar(&titulo)?;
-    comecar(app, &titulo, task_id, origem);
-    let (emissor, dir) = (app.clone(), dir_app(app)?);
-    let resultado = fluxo::executar(projeto, &dir, task_id, acao, instrucao, |pid| reserva.definir_pid(pid), || reserva.cancelado(), move |linha| {
-        emissor.state::<Diario>().linha(&linha);
+    let dir = dir_app(app)?;
+    let reserva = processos.reservar(titulo)?;
+    comecar(app, titulo, task_id, origem);
+    let resultado = rodar(&dir, &|pid| reserva.definir_pid(pid), &|| reserva.cancelado(), &mut |linha| {
+        app.state::<Diario>().linha(&linha);
         // Se a janela fechou, não há quem ouvir: ignora o erro.
-        let _ = emissor.emit(EVENTO_PROGRESSO, Progresso { linha });
+        let _ = app.emit(EVENTO_PROGRESSO, Progresso { linha });
     });
     terminar(app, task_id, origem, &resultado);
+    // Parar foi você: não há o que avisar.
+    if !reserva.cancelado() {
+        avisar_fora(app, &dir, projeto, task_id, &resultado);
+    }
     resultado
     // `reserva` sai de escopo aqui: a vaga é liberada (Drop).
+}
+
+/// Avisa o canal e o celular (avisos.rs) de que a task espera você. Só a situação:
+/// o texto do erro pode ter um pedaço do código.
+fn avisar_fora(app: &AppHandle, dir: &Path, projeto: &Path, task_id: &str, resultado: &Resultado<VisaoTask>) {
+    let (tipo, texto) = match resultado {
+        Err(_) => (TipoDeAviso::Falhou, "O agente não terminou. Veja o motivo no Crivo.".to_string()),
+        Ok(v) if v.task.perguntas_abertas() > 0 => (TipoDeAviso::Pergunta, "Um agente tem uma pergunta para você.".to_string()),
+        Ok(v) if v.task.proposta.is_some() => (TipoDeAviso::Terminou, "Há uma proposta esperando você.".to_string()),
+        Ok(v) if v.gate.passou => (TipoDeAviso::Terminou, format!("Terminou, e o gate de {} passou.", v.task.etapa.nome())),
+        Ok(v) => (TipoDeAviso::Terminou, format!("Terminou, e o gate de {} ainda não passou.", v.task.etapa.nome())),
+    };
+    let titulo = match resultado {
+        Ok(v) => v.task.titulo.clone(),
+        Err(_) => armazem::ler_task(projeto, task_id).map(|t| t.titulo).unwrap_or_else(|_| task_id.to_string()),
+    };
+    let aviso = Aviso { projeto: workspace::nome(projeto), pasta: projeto.display().to_string(), task_id: task_id.to_string(), titulo, texto, ..Default::default() };
+    let na_frente = app.get_webview_window("main").is_some_and(|j| j.is_focused().unwrap_or(false));
+    avisos::avisar(dir, tipo, aviso, na_frente);
 }
 
 /// Igual a `executar_bloqueando`, para o comando de teste do projeto.

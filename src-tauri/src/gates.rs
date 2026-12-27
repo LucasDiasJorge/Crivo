@@ -85,6 +85,14 @@ pub struct Fatos {
     pub segredos_no_codigo: Vec<String>,
     /// Projetos da task que o plano não cita (task com mais de um projeto).
     pub projetos_fora_do_plano: Vec<String>,
+    /// O que as migrações da task apagam: `db/002.sql (DROP TABLE clientes)`.
+    pub migracoes_destrutivas: Vec<String>,
+    /// O que a task quebrou no contrato da API (contrato.rs).
+    pub quebras_do_contrato: Vec<String>,
+    /// Por que não deu para comparar o contrato da API.
+    pub contrato_ilegivel: Option<String>,
+    /// A task de que esta depende e que ainda não terminou, com a etapa dela.
+    pub dependencia: Option<String>,
     /// O que mudou desde cada conferência, pelo conteúdo dos arquivos. A que não
     /// está aqui não tem com o que comparar: vale a data (`Task::codigo_alterado_em`).
     pub mudancas: BTreeMap<Conferencia, Mudancas>,
@@ -107,6 +115,14 @@ pub fn avaliar(task: &Task, spec: &Spec, config: &ConfigProjeto, fatos: &Fatos) 
         Etapa::Qa => gate_qa(task, spec, fatos),
         Etapa::Concluida => Vec::new(),
     });
+    // A última etapa antes do código: a task de que esta depende já terminou?
+    if task.depende_de.is_some() && !mexe_no_codigo && task.proxima_etapa() == Some(Etapa::Implementar) {
+        checagens.push(bloqueia(
+            "A task anterior terminou",
+            fatos.dependencia.is_none(),
+            format!("Esta depende de {}. Termine aquela antes de mexer no código.", fatos.dependencia.clone().unwrap_or_default()),
+        ));
+    }
     // Em qualquer etapa: um agente perguntou e está esperando você.
     if !task.perguntas.is_empty() && task.etapa != Etapa::Concluida {
         let abertas = task.perguntas_abertas();
@@ -157,7 +173,26 @@ fn aviso(descricao: &str, ok: bool, detalhe: impl Into<String>) -> Checagem {
 // ---------------------------------------------------------------------------
 
 fn gate_constituicao(f: &Fatos) -> Vec<Checagem> {
-    vec![
+    let mut c = Vec::new();
+    // Só aparecem quando há o que dizer: a maioria das tasks não tem migração nem API.
+    if !f.migracoes_destrutivas.is_empty() {
+        c.push(bloqueia(
+            "Nenhuma migração apaga dados",
+            false,
+            format!("Confira antes de seguir: {}. Se é isso mesmo, clique em \"Não travar…\" e diga por quê.", alguns(&f.migracoes_destrutivas)),
+        ));
+    }
+    if !f.quebras_do_contrato.is_empty() {
+        c.push(bloqueia(
+            "O contrato da API continua compatível",
+            false,
+            format!("Quebra quem já usa a API: {}. Se é isso mesmo, clique em \"Não travar…\" e diga por quê.", alguns(&f.quebras_do_contrato)),
+        ));
+    }
+    if let Some(erro) = &f.contrato_ilegivel {
+        c.push(aviso("O contrato da API foi comparado", false, format!("Não deu para comparar: {erro}.")));
+    }
+    c.extend([
         bloqueia(
             "Constituição F4: nenhum arquivo protegido alterado",
             f.protegidos_alterados.is_empty(),
@@ -168,7 +203,8 @@ fn gate_constituicao(f: &Fatos) -> Vec<Checagem> {
             f.segredos_no_codigo.is_empty(),
             format!("O valor de {} aparece no código da task. Troque pela variável de ambiente.", f.segredos_no_codigo.join(", ")),
         ),
-    ]
+    ]);
+    c
 }
 
 // ---------------------------------------------------------------------------
@@ -311,7 +347,7 @@ fn alguns(nomes: &[String]) -> String {
 
 /// Os testes do projeto passaram, e no código de agora?
 fn gate_verificacao(task: &Task, config: &ConfigProjeto, fatos: &Fatos) -> Vec<Checagem> {
-    if config.comando_teste.trim().is_empty() {
+    if config.provas().is_empty() {
         return Vec::new();
     }
     let Some(v) = &task.verificacao else {
@@ -320,6 +356,10 @@ fn gate_verificacao(task: &Task, config: &ConfigProjeto, fatos: &Fatos) -> Vec<C
     let problema = match mudou_depois(Conferencia::Verificacao, &v.em, task, fatos) {
         Some(arquivos) if arquivos.is_empty() => "O código mudou depois da verificação: rode de novo.".to_string(),
         Some(arquivos) => format!("Mudou depois da verificação: {arquivos}. Rode de novo."),
+        None if !v.ok && !v.partes.is_empty() => {
+            let falharam: Vec<&str> = v.partes.iter().filter(|p| !p.ok).map(|p| p.nome.as_str()).collect();
+            format!("Não passou: {}.", falharam.join(", "))
+        }
         None if !v.ok => {
             let codigo = v.codigo_saida.map_or_else(|| "?".to_string(), |c| c.to_string());
             format!("`{}` falhou (código de saída: {codigo}).", v.comando)

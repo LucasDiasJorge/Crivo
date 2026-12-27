@@ -31,11 +31,15 @@ mod aparencia;
 mod armazem;
 mod atualizacao;
 mod aviso_do_sistema;
+mod avisos;
 mod biblioteca;
 mod claude;
 mod comandos;
 mod conferido;
 mod constituicao;
+mod contrato;
+mod copia;
+mod copia_da_memoria;
 mod copilot;
 mod descanso;
 mod diff;
@@ -43,6 +47,7 @@ mod entrada;
 mod equipe;
 mod erro;
 mod erros_repetidos;
+mod exportar;
 mod ferramentas;
 mod fluxo;
 mod gates;
@@ -50,10 +55,12 @@ mod git;
 mod i18n;
 mod integracoes;
 mod memoria;
+mod migracoes;
 mod modelo;
 mod multiprojeto;
 mod outro_pc;
 mod painel;
+mod piloto;
 mod processo;
 mod projeto;
 mod prompts;
@@ -67,6 +74,7 @@ mod sincronizar;
 mod scripts_da_task;
 mod scripts_qa;
 mod spec;
+mod tentativas;
 mod usuario;
 mod verificacao;
 mod voltar_atras;
@@ -164,6 +172,25 @@ fn main() {
             comandos::criar_task,
             comandos::abrir_task,
             comandos::apagar_task,
+            comandos::definir_tipo,
+            comandos::gravar_criterio,
+            comandos::dividir_task,
+            comandos::liberar_teto,
+            comandos::esquecer_interrompida,
+            comandos::criar_branch,
+            comandos::criar_copia,
+            comandos::tirar_copia,
+            comandos::exportar_scripts,
+            comandos::seguir_sozinho,
+            comandos::ler_copias,
+            comandos::salvar_copias,
+            comandos::copiar_memoria,
+            comandos::restaurar_memoria,
+            comandos::ler_avisos,
+            comandos::salvar_avisos,
+            comandos::guardar_webhook,
+            comandos::esquecer_webhook,
+            comandos::testar_aviso,
             comandos::salvar_spec,
             comandos::aprovar_plano,
             comandos::avancar,

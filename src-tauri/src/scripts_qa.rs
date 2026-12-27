@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use crate::ambiente;
 use crate::modelo::{AjusteCriterio, ResultadoCriterio, RodadaQa, StatusCriterio};
 use crate::saidas;
-use crate::scripts::{self, Rodador, Tipo};
+use crate::scripts::{self, Playwright, Rodador, Tipo};
 use crate::spec::Spec;
 use crate::verificacao;
 
@@ -65,6 +65,9 @@ impl Rodador<'_> {
                 Some(Ok(v)) => {
                     evidencia = verificacao::final_do_texto(&ambiente::mascarar(&v.saida, self.vars), MAX_EVIDENCIA);
                     let codigo = v.codigo_saida;
+                    if tipo.eh_playwright() && codigo == Some(1) && Playwright::nao_chegou_a_testar(&v.saida) {
+                        return nao_testado(evidencia, "O Playwright não chegou a testar: veja o motivo na evidência.".into());
+                    }
                     if !matches!(codigo, Some(0 | 1)) {
                         let codigo = codigo.map(|c| c.to_string()).unwrap_or_else(|| "nenhum".into());
                         return nao_testado(evidencia, format!("O script não conseguiu testar (código de saída: {codigo})."));
@@ -112,7 +115,7 @@ impl Rodador<'_> {
             let antes = anterior.and_then(|a| a.resultados.iter().find(|x| x.id == id && !x.script.is_empty()));
             let conteudo_antes = antes.and_then(|x| scripts::ler(&self.pasta(PASTA).ok()?.join(&x.script)));
             let conteudo = r["script"]["conteudo"].as_str().unwrap_or_default().to_string();
-            let Some(tipo) = Tipo::de(&texto(&r["script"], "tipo")) else { continue };
+            let Some(tipo) = Tipo::do_qa(&texto(&r["script"], "tipo")) else { continue };
             let gravado = match (conteudo.trim().is_empty(), antes, &conteudo_antes) {
                 (true, Some(x), Some(_)) => Ok(x.script.clone()),
                 (true, ..) => continue, // sem script: vale a evidência que ele mandou
@@ -241,7 +244,7 @@ mod testes {
 
         /// Confere a resposta e aplica, como o `fluxo::executar`.
         fn rodada(c: &Cenario, task: &mut Task, acao: crate::prompts::Acao, mut valor: Value, vars: &[Variavel]) {
-            let r = Rodador { projeto: &c.0, task_id: "001-x", vars, ao_iniciar: &|_| {}, deve_parar: &|| false };
+            let r = Rodador { projeto: &c.0, codigo: &c.0, playwright: None, task_id: "001-x", vars, ao_iniciar: &|_| {}, deve_parar: &|| false };
             r.conferir_resposta(&mut valor, &spec(), task.qa.last(), acao == crate::prompts::Acao::RetestarQa, &mut |_| {});
             saidas::aplicar(acao, &valor, task, &spec()).unwrap();
         }
@@ -256,7 +259,7 @@ mod testes {
             assert_eq!((r[0].status, r[0].evidencia.as_str(), r[0].script.as_str()), (StatusCriterio::Passou, "frete 0", "ca-01.sh"));
             assert_eq!((r[1].status, r[1].evidencia.as_str()), (StatusCriterio::Falhou, "esperado 0, veio 15"));
             assert!(c.0.join(".memoria/tasks/001-x/testes/ca-02.sh").is_file());
-            assert!(t.historico.is_empty() && crate::prompts::bloco_scripts(&t).contains("CA-02: `.memoria/tasks/001-x/testes/ca-02.sh` (falhou"));
+            assert!(t.historico.is_empty() && crate::prompts::bloco_scripts(&t, false).contains("CA-02: `.memoria/tasks/001-x/testes/ca-02.sh` (falhou"));
         }
 
         #[test]
@@ -271,7 +274,7 @@ mod testes {
             assert_eq!(r[1].status, StatusCriterio::NaoTestado);
             assert!(r[1].observacao.contains("código de saída: 2"), "{}", r[1].observacao);
 
-            let parado = Rodador { projeto: &c.0, task_id: "001-x", vars: &[], ao_iniciar: &|_| {}, deve_parar: &|| true };
+            let parado = Rodador { projeto: &c.0, codigo: &c.0, playwright: None, task_id: "001-x", vars: &[], ao_iniciar: &|_| {}, deve_parar: &|| true };
             let v = parado.julgar("ca-02.sh");
             assert!(v.status == StatusCriterio::NaoTestado && v.aviso.contains("parou"));
         }
@@ -314,7 +317,7 @@ mod testes {
             let c = Cenario::novo("semia");
             let mut t = Task { id: "001-x".into(), ..Default::default() };
             rodada(&c, &mut t, crate::prompts::Acao::Qa, resposta(&[("CA-01", "passou", "exit 0"), ("CA-02", "passou", "")]), &[]);
-            let r = Rodador { projeto: &c.0, task_id: "001-x", vars: &[], ao_iniciar: &|_| {}, deve_parar: &|| false };
+            let r = Rodador { projeto: &c.0, codigo: &c.0, playwright: None, task_id: "001-x", vars: &[], ao_iniciar: &|_| {}, deve_parar: &|| false };
             let igual = r.repetir_rodada(&t.qa[0], &spec(), false, &mut |_| {});
             assert!(igual.iter().all(|r| r.status == StatusCriterio::Passou));
             let mudou = r.repetir_rodada(&t.qa[0], &spec(), true, &mut |_| {});
