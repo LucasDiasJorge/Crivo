@@ -82,12 +82,22 @@ Especificar ──▶ Planejar ──▶ Implementar ──▶ Revisar ──▶
 |---|---|---|
 | **Especificar** | Entrevistador + você + Especificador | Objetivo escrito · ≥ 1 critério `CA-xx` · todo critério com texto · ids únicos · nenhuma pergunta em aberto · *(aviso)* termos vagos ("rápido", "fácil"…) e "então…" ausente · *(aviso)* fora do escopo vazio |
 | **Planejar** | Planejador + você | Plano escrito · todo critério citado no plano (como será testado) · **você aprovou** (o aprovo cai sozinho se o plano mudar) |
-| **Implementar** | Desenvolvedor (ou você) | O comando de teste do projeto passou, rodado pelo app, **no código de agora** |
+| **Implementar** | Desenvolvedor (ou você) | Os testes e as [checagens](#checagens-sem-ia-antes-do-revisor) do projeto passaram, rodados pelo app, **no código de agora** · nenhuma migração apaga dados · o contrato da API continua compatível |
 | **Revisar** | Revisor | **Os testes do projeto continuam passando** · revisão feita · nenhum achado `bloqueia` em aberto · achados aceitos já corrigidos (rodada nova) · nota mínima · revisão mais nova que a última correção · *(aviso)* o que você mudou depois dela |
 | **QA** | QA | **Os testes do projeto continuam passando** · todo critério testado · todos passaram · toda linha com evidência · QA feito no código de agora |
 | **Concluída** | Você | — O commit e o PR são seus. Aqui, e só aqui, a memória do projeto pode crescer |
 
 **Task pequena.** Para um ajuste de poucas linhas (um texto, uma cor, uma validação), escolha **Pequena** ao criar a task, ou marque **Task pequena** em Especificar (vale também para as que vêm da Entrada). A spec fica só com o objetivo e um critério de aceite, sem Entrevistador, e a task vai de Especificar direto para Implementar. O Desenvolvedor recebe a ordem de fazer a menor mudança possível. A revisão e o QA continuam iguais. Com mais de três critérios, o gate avisa que talvez ela precise de um plano; basta desmarcar.
+
+**Tipo da task.** Bug, tela, endpoint ou refatoração, ao criar a task ou em Especificar. A spec nova já vem com as seções daquele tipo ("Como reproduzir", "Estados da tela", "Contrato", "O que não pode mudar"), e o Especificador cobra as provas que ele pede. Trocar o tipo depois não mexe no que você escreveu.
+
+**Critério em campos.** No cartão dos critérios, **+ Critério em campos** pede dado, quando e então, e **como provar**: comando, HTTP, tela (o navegador do QA) ou Playwright. A escolha vai na spec, depois do id (`- CA-01 [http]: …`), e o QA segue essa prova. Sem escolha, ele decide.
+
+**Dividir uma task grande.** Em Especificar, **Dividir a task…** reparte os critérios em partes. A primeira continua nesta task; as outras viram tasks novas, com a mesma spec e só os critérios delas. Uma parte só vai para o código quando a anterior termina (o gate diz de qual ela depende).
+
+**Seguir sozinho (o piloto automático).** No pé da task, faz os próximos passos enquanto os gates passam: planeja, implementa, roda os testes, revisa, chama o QA. Só roda quando você clica, faz cada ação no máximo uma vez e para no que é seu: uma pergunta, uma proposta de spec, o plano para aprovar, um achado, um critério reprovado, o teto de gasto. Nunca conclui a task.
+
+**Continuar de onde parou.** Se uma execução para no meio (você parou, o app fechou, a rede caiu de vez), a faixa **parou no meio** mostra o que ela já tinha mudado. **Continuar** chama o agente de novo com até onde a outra foi; **Começar do zero** esquece isso, sem mexer no código.
 
 Em qualquer etapa, uma [pergunta de agente](#perguntas-sobre-o-escopo) sem resposta também trava o gate.
 
@@ -155,6 +165,25 @@ Há também **Aceitar os N sem decisão**, para aceitar de uma vez os que sobrar
 
 Depois, **Corrigir N critérios com o Desenvolvedor** ou **Testar de novo só esses N**. Nessa nova rodada, o QA testa só o que faltava. Os que já tinham passado rodam de novo pelo script (a correção pode ter quebrado algum) ou, sem script, mantêm a prova da rodada anterior.
 
+## Checagens sem IA antes do Revisor
+
+O que uma ferramenta comum pega não deve gastar tokens do Revisor. Em **Ajustes do projeto** › **Equipe**:
+
+- **Checagens antes do Revisor**: lint, tipos, formatação. Cada comando roda junto dos testes, na verificação, e o cartão diz qual falhou. O Desenvolvedor corrige com a saída dela.
+- **Contrato da API**: o caminho do arquivo OpenAPI (3 ou Swagger 2, em JSON ou YAML). O gate compara o de antes da task com o de agora e trava se algo quebrar quem já usa a API: um caminho, um método ou um campo da resposta que saiu, um campo que virou obrigatório, um tipo que mudou. Acrescentar não trava.
+- **Migrações que apagam dados**: não precisa configurar. O gate acusa `DROP TABLE`, `DROP COLUMN`, `TRUNCATE`, `DELETE` ou `UPDATE` sem `WHERE` e os equivalentes dos frameworks, só no que a task acrescentou e só no caminho de ida.
+
+Se a mudança é mesmo essa, **Não travar…** pede o motivo e segue. O código está em `migracoes.rs` e `contrato.rs`.
+
+## A branch e a cópia do código da task
+
+No topo da task, **Criar branch…** oferece dois jeitos:
+
+- **Na pasta do projeto**: cria `task/<id>` (você pode mudar o nome) a partir da branch base ou da atual e troca para ela. O que está sem commit vai junto; se houver conflito, o Git recusa e nada muda.
+- **Numa cópia do código, só desta task**: um `git worktree` em `<repositório>.copias/<id>`. Os agentes, os testes, o diff e os gates desta task passam a usar a cópia, e a sua pasta fica livre para outra coisa. O que o Git ignora não vem junto: em Equipe, **Preparar a cópia do código** diz o comando que instala as dependências (ex.: `npm ci`). A `.memoria` continua uma só.
+
+**Tirar a cópia** apaga a pasta e deixa a branch com os commits dela. Se houver algo sem commit, o Git não deixa. Numa task com vários projetos, vale para todos. Continua valendo uma execução por vez: a cópia separa os arquivos, não roda dois agentes juntos. O código está em `copia.rs`.
+
 ## Os scripts do QA
 
 O QA escreve **um script de teste por critério de aceite**, e quem roda e decide é o app:
@@ -165,6 +194,8 @@ O QA escreve **um script de teste por critério de aceite**, e quem roda e decid
 - **O Desenvolvedor recebe o comando do script que reprovou**, para ver a falha antes de corrigir.
 - **O QA continua sem editar arquivos.** O script vem na resposta, e o app o grava em `.memoria/tasks/<id>/testes/` (`ca-01.mjs`, `ca-02.py`…), fora do Git. Na última rodada, o nome do script na tabela abre o arquivo.
 - **Linguagens**: Node (`mjs`), Python, Bash (menos no Windows), PowerShell, PHP e Ruby, conforme o que o PC tiver. Em outra linguagem, o script chama o teste do projeto (ex.: `cargo test nome_do_teste`) e repassa o resultado. O limite é de 5 minutos por execução.
+- **Playwright**: se o projeto tem o `@playwright/test` instalado, um critério de tela vira um teste dele (`ca-01.spec.ts`), que o app roda sem janela, com a configuração do Crivo (não a do projeto). O endereço é o do [projeto rodando](#qa-com-o-projeto-rodando). Falta o navegador? `npx playwright install chromium`. Um erro para abrir o navegador ou ler o arquivo volta como "não testado", e não como reprovado.
+- **Levar para o projeto**: na Concluída, os scripts que passaram vão para uma pasta de testes do projeto (padrão `tests/crivo`), com um `rodar.mjs` que roda todos sem o Crivo, no CI inclusive. O app não grava um script com o valor de um segredo nem escreve por cima de um arquivo que não é dele.
 - **Sem script**, vale a evidência que o QA mandar: é o caso do que ele só confere no navegador. Se o código mudar depois, esse critério precisa do QA de novo.
 
 O código está em `src-tauri/src/scripts_qa.rs`; as regras que o QA segue, em `src-tauri/skills/qa.md`.
@@ -214,9 +245,13 @@ Testado de ponta a ponta com o Claude Code (haiku, US$ 0,0044): o app subiu um s
 | Engenheiro de harness | Fora das tasks: prepara o projeto para a IA | Read, Glob, Grep, Bash | não (só propõe) | sonnet |
 | Analista de negócio | Fora das tasks: fluxos e regras de negócio em HTML | Read, Glob, Grep | não | sonnet |
 
-Não há teto de gasto: o app não interrompe uma execução por custo. O custo e os tokens de cada execução continuam visíveis (na task e no histórico).
+**Gasto e quedas** (em **Ajustes do projeto** › **Equipe**):
 
-- Ninguém pode `git commit/push/checkout/reset/stash/...` (bloqueado na linha de comando, não só no prompt). O próprio app só **lê** o Git, com uma exceção que é um clique seu: [Atualizar com a branch principal](#atualizar-com-a-branch-principal).
+- **Teto de gasto por task**: vem desligado (0). Ligado, os agentes param quando a task chega nele, e você decide se libera mais só para ela. Ele é conferido entre uma execução e outra: a que já começou vai até o fim. O Copilot não informa o custo, então com ele o teto não conta. O custo e os tokens de cada execução continuam visíveis.
+- **Tentar de novo**: numa queda de rede, sobrecarga do serviço ou limite de uso, o app espera e tenta outra vez (padrão: 2 vezes; 0 desliga). Se o limite só volta depois de uma hora, ele para e diz. Um erro de verdade não é repetido.
+- **Outro modelo em cada trabalho**: no cartão do Desenvolvedor e no do QA, um modelo e um esforço por ação. Corrigir um teste ou testar de novo costuma caber num modelo menor.
+
+- Ninguém pode `git commit/push/checkout/reset/stash/...` (bloqueado na linha de comando, não só no prompt). O próprio app só **lê** o Git, com duas exceções que são um clique seu: [Atualizar com a branch principal](#atualizar-com-a-branch-principal) e [a branch e a cópia do código da task](#a-branch-e-a-cópia-do-código-da-task).
 - Todos cumprem a [Constituição](#a-constituição) do projeto, e cada um pode ter a [sua própria](#a-constituição-de-cada-agente).
 - **Ferramenta**, modelo e esforço se ajustam por agente, por projeto (**Ajustes do projeto** › **Equipe**). O cartão **A equipe toda** troca a ferramenta (e, se quiser, o modelo e o esforço) de todos de uma vez. Veja [Ferramentas e modelos](#ferramentas-e-modelos).
 - Cada skill (o prompt do papel) pode ser personalizada por projeto: o botão copia a padrão para `.memoria/skills/<nome>.md` e o app passa a usar a sua.
@@ -326,11 +361,11 @@ No fim, a mesma lista diz o que aconteceu em cada um: atualizado (e quantos comm
 
 - **Conflito** é desfeito na hora (`git merge --abort`): o projeto fica como estava, e o merge é seu, no editor.
 - **Mudanças sem commit** nunca são tocadas. Se elas atrapalham, ou se seria preciso um merge com elas no meio, o app não mexe no projeto e avisa.
-- **Nunca** faz push, rebase, stash, reset nem troca de branch, e não roda enquanto um agente trabalha.
+- **Nunca** faz push, rebase, stash, reset nem troca de branch aqui, e não roda enquanto um agente trabalha.
 - O diff que o Revisor recebe continua só com o que é da task, mesmo com a `main` do PC atrasada.
 - Se há task em andamento e veio código da principal, o gate dela pede os testes e o QA de novo. A revisão continua valendo.
 
-O código está em `src-tauri/src/sincronizar.rs`, o único lugar que escreve no seu Git.
+O código está em `src-tauri/src/sincronizar.rs`. Só ele e o `copia.rs` (a branch e a cópia da task) escrevem no seu Git.
 
 ## A Constituição
 
@@ -420,6 +455,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
 ```
 
 - **A `.memoria/` nunca vai para o Git.** O app grava um `.memoria/.gitignore` com `*` ao preparar o projeto, ao abri-lo e em toda gravação lá dentro, sem mexer no `.gitignore` do projeto. Se a pasta já tinha arquivos commitados (de antes dessa regra), a Visão geral avisa e mostra o comando que os tira do Git sem apagar do disco (`git rm -r --cached .memoria`); o app não roda nada no Git, só lê. O `CLAUDE.md` fica na raiz e é versionado normalmente.
+- **Cópia de segurança**: como a `.memoria/` fica fora do Git, ela só existe no seu disco. No fim da **Visão geral**, escolha uma pasta (de preferência sincronizada) e o app guarda nela um `.zip` por dia, ao abrir o projeto, e fica com os 15 mais novos. As variáveis de ambiente **não vão**. **Restaurar…** guarda antes a memória de agora e escreve por cima; o que você criou depois da cópia continua.
 - Um **workspace** tem uma `.memoria/` igual, fora dos projetos, com o `workspace.json` (o nome e os projetos). Veja [Workspaces](#workspaces).
 - A memória **só cresce no fim da task, a pedido seu**: na etapa Concluída, o Arquivista sugere (ou você escreve) itens; **decisões** vão para `decisoes.md` e **aprendizados** para a seção `## Aprendizados` do `CLAUDE.md`. O backend recusa gravar memória em qualquer outra etapa.
 - O Planejador e o Revisor recebem as decisões no prompt: o review aponta quando o código contraria uma decisão registrada.
@@ -460,11 +496,14 @@ Controle o Crivo do PC pelo celular, **no mesmo Wi-Fi**. O PC continua fazendo o
    - decidir os achados da revisão (aceitar com dica, já corrigi, não procede, adiar);
    - ajustar os critérios do QA (dica, conferi à mão, adiar) e **testar de novo só esses**;
    - criar e resolver pendências;
-   - avançar ou voltar de etapa e gravar a memória.
+   - avançar ou voltar de etapa e gravar a memória;
+   - **seguir sozinho**, continuar uma execução que parou no meio e liberar mais gasto.
 
 A tela é a mesma do PC: os mesmos componentes (barra de etapas, gate, faixa de pendências, leitor de Markdown) e o mesmo CSS, com o tema que estiver escolhido no PC (o Vidro vira Mínimo Plus, porque o celular não tem o efeito de janela).
 
 Segurança: desligado por padrão; código novo a cada vez que liga (o QR code leva só o endereço e o código, nada mais); o token de "Manter conectado" só é criado com o código do momento, e o PC guarda só o hash dele (`aparelhos.json`, na pasta de dados do app); 10 códigos ou tokens errados seguidos desligam; só projetos já abertos no PC; **as variáveis de ambiente nunca saem pela rede** (a conexão no Wi-Fi é HTTP, sem criptografia: use em redes que você confia). Fechar o app do PC desliga.
+
+**Notificações.** Na lista de projetos, ligue **Avisar neste celular**: ele notifica quando um agente termina, falha ou pergunta, mesmo com o app fechado. Não passa por nenhum servidor: é o celular que pergunta ao PC, no mesmo Wi-Fi. O que você pediu pelo celular é acompanhado de perto (a cada 15 s, com uma notificação fixa enquanto roda); o que começou no PC, a cada 15 minutos, o mínimo que o Android permite.
 
 **Widgets na tela inicial do Android** (toque e segure na tela inicial › Widgets › Crivo): **Progresso** (a task aberta no celular, etapa e gate), **Etapas** (as etapas, com **Avançar** quando o gate passou) e **Histórico** (o histórico geral do projeto). Eles mostram o projeto e a task abertos no app e se atualizam ao abrir o app e a cada 30 minutos.
 
@@ -497,6 +536,8 @@ Arraste pelo topo; o alfinete deixa a janelinha **na frente** das outras. O app 
 ## Avisos do Windows
 
 Quando um agente termina, falha ou faz uma pergunta e o Crivo **não está na frente**, o Windows avisa, com o nome da task. Clicar no aviso traz o Crivo de volta. Com a janela na frente, nada aparece além do aviso da própria tela. Para desligar, use **Configurações › Sistema › Notificações**, do Windows.
+
+**No Slack ou no Teams.** Em **Ajustes do projeto** › **Jira e GitHub**, o cartão **Avisos no Slack ou no Teams** recebe o endereço de um webhook e escolhe o que avisar: pergunta, falha, fim. Vão só o nome do projeto, o título da task e uma frase; nunca código, spec ou o texto do erro. O endereço fica no Gerenciador de Credenciais do Windows, e o app só aceita os do Slack e do Teams. **Testar** manda uma mensagem na hora.
 
 ## Controlar outro PC
 
@@ -554,7 +595,10 @@ Para uma frase nova: escreva em português dentro de `t("…")`, rode `npm run i
 3. **Ferramentas por papel** (`--tools`), **sem MCP** (`--strict-mcp-config`), **sem lista de skills** (`--disable-slash-commands`), **sem sessão salva**.
 4. **Resposta por JSON Schema** (`--json-schema`): nada de relatório em prosa.
 5. **Gates em Rust**: validar não custa nada.
-6. **Custo visível** por task e por execução (sem teto: você decide quando parar, pelo botão Parar).
+6. **Custo visível** por task e por execução, com um teto opcional por task.
+7. **A spec vai limpa**: as dicas do modelo (`<!-- … -->`) e as seções vazias ficam no arquivo, não no prompt.
+8. **Lint, tipos, migração e contrato** são conferidos sem IA, antes do Revisor.
+9. **Uma execução que parou continua** de onde estava, em vez de recomeçar.
 
 Medido no teste de ponta a ponta: o Especificador (haiku) reescreveu uma spec por **US$ 0,0034** e ~20 mil tokens, quase todos de cache.
 
@@ -589,7 +633,7 @@ Testes:
 npm run check                                                     # tsc + os testes do Rust
 npm run i18n                                                      # frases sem tradução em ui/i18n/
 cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
-cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 7 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, scripts do QA, script sob medida, máscara de segredo no QA, harness, regras de negócio e QA com navegador; 1 do QA com navegador no Copilot CLI (precisa dele logado); e 1 que baixa a última release
+cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 7 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, scripts do QA, script sob medida, máscara de segredo no QA, harness, regras de negócio e QA com navegador; 1 do QA com navegador no Copilot CLI (precisa dele logado); e 1 que baixa a última release. O do Playwright pede CRIVO_TESTE_PLAYWRIGHT=<pasta com o @playwright/test>
 ```
 
 ## Estrutura do repositório
@@ -617,7 +661,7 @@ mobile/         o app Android (Tauri mobile): controle remoto do PC pelo Wi-Fi
   src/            TypeScript das telas do celular (reusa dom.ts, tipos.ts, markdown.ts… do PC)
   ui/             index.html e mobile.css (base/ é cópia gerada do CSS do PC)
   src-tauri/      Rust do celular: guarda a conexão e faz o HTTP até o PC (cliente.rs)
-  plugins/widgets/  os widgets da tela inicial do Android (Kotlin) e a ponte com o Rust
+  plugins/widgets/  os widgets da tela inicial e as notificações do Android (Kotlin) e a ponte com o Rust
 src-tauri/      backend em Rust
   src/            main, comandos (ponte), fluxo (casos de uso), regras e infraestrutura;
                   gates.rs (as checagens) + conferido.rs (o código que cada conferência viu),
@@ -625,7 +669,9 @@ src-tauri/      backend em Rust
                   multiprojeto.rs + workspace.rs (vários projetos),
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
                   constituicao.rs + anexos.rs,
-                  rodando.rs (o projeto no ar para o QA), sincronizar.rs (atualizar com a branch principal), scripts.rs (o motor dos scripts) + scripts_qa.rs (os testes do QA) + scripts_da_task.rs (os que você pede),
+                  rodando.rs (o projeto no ar para o QA), sincronizar.rs (atualizar com a branch principal), scripts.rs (o motor dos scripts) + scripts_qa.rs (os testes do QA) + scripts_da_task.rs (os que você pede) + exportar.rs (levar os do QA para o projeto),
+                  migracoes.rs + contrato.rs (checagens sem IA), piloto.rs (seguir sozinho), tentativas.rs (rede e limite),
+                  copia.rs (a branch e a cópia do código da task), copia_da_memoria.rs (cópia de segurança), avisos.rs (Slack, Teams e celular),
                   aparelhos.rs (manter conectado),
                   widget.rs + painel.rs (o widget), aviso_do_sistema.rs, outro_pc.rs, i18n.rs,
                   rede.rs (HTTPS com os certificados do sistema), usuario.rs (o nome na saudação), atualizacao.rs (avisa e instala a versão nova)
@@ -648,6 +694,8 @@ docs/analise.html  o mapa do projeto
 - **Mudar o que um agente devolve:** `src-tauri/schemas/<nome>.json` + o struct `Saida*` em `saidas.rs` + o tipo em `src/tipos.ts`.
 - **Novo comando do backend:** função em `fluxo.rs` → `#[tauri::command]` em `comandos.rs` → registrar em `main.rs` → função em `src/api.ts`.
 - **Nova linguagem de script:** um item em `TIPOS` (`src-tauri/src/scripts.rs`) e no `enum` de `schemas/qa.json` e `schemas/scripts.json` (um teste confere).
+- **Novo tipo de task:** uma variante em `TipoDaTask` (`modelo.rs`), as seções em `src-tauri/modelos/spec-<tipo>.md` e o nome em `NOME_TIPO` (`src/tipos.ts`).
+- **Mais uma migração destrutiva:** um item em `CHAMADAS` (`src-tauri/src/migracoes.rs`) + um teste.
 - **Novo artigo fixo da Constituição:** um item em `ARTIGOS_FIXOS` (`src-tauri/src/constituicao.rs`). Se o app puder garantir, a garantia vai em `regras_de_bloqueio` ou em `gates::gate_constituicao`.
 - **Novo conceito ou artigo de agente:** pela tela (Biblioteca de conceitos; Equipe › Abrir). Para um exemplo novo que venha com o app: um `.md` em `src-tauri/modelos/conceitos/` e um item em `EXEMPLOS` (`src-tauri/src/biblioteca.rs`). Para um agente recebê-lo no pacote inicial, ponha o id também em `PACOTE`, no mesmo arquivo.
 - **Novo tema:** um bloco por modo em `ui/styles/temas.css`, a variante em `Tema` (`aparencia.rs`) e em `TemaApp` (`src/tema-inicial.ts`), e um item em `TEMAS` (`src/componentes/aparencia.ts`).
@@ -668,7 +716,11 @@ Detalhes, com o caminho de cada clique pelo código: [`docs/analise.html`](docs/
 
 ## Limitações conhecidas
 
-- Uma execução por vez (de propósito: simples e previsível).
+- Uma execução por vez (de propósito: simples e previsível), mesmo com uma cópia do código por task.
+- O teto de gasto não interrompe uma execução no meio, e não conta o que roda no Copilot.
+- A migração destrutiva é achada pelo texto: SQL montado em tempo de execução passa despercebido. O contrato da API segue só os `$ref` do próprio arquivo.
+- As notificações do Android compilam com o SDK, mas não foram testadas num celular de verdade. O Android pode atrasar a checagem de 15 minutos para economizar bateria.
+- Os avisos no Slack e no Teams foram testados só até o formato da mensagem, sem um canal de verdade.
 - Workspaces: do `.code-workspace` do VS Code entram só as pastas deste PC (as remotas ficam de fora), e um workspace não entra dentro de outro.
 - Testado no Windows. O código tem os caminhos de Linux/macOS (shell, `kill`), mas não foi rodado lá.
 - O QA só prova o que dá para exercitar por fora: sem como escrever um script nem rodar um comando, o critério volta como "não testado".
