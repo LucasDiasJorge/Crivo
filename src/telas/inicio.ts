@@ -7,10 +7,12 @@
 import { abrirProjeto, escolherProjeto } from "../acoes/projeto.js";
 import { api } from "../api.js";
 import { avisarErro } from "../componentes/avisos.js";
+import { campo } from "../componentes/campos.js";
+import { abrirFormulario } from "../componentes/dialogo.js";
 import { linhaAbrir, nomeDaPasta } from "../componentes/lista-projetos.js";
 import { saudacao } from "../componentes/saudacao.js";
 import { abrirListaDeWorkspaces } from "../componentes/workspaces.js";
-import { h, porId, trocar } from "../dom.js";
+import { h, trocar } from "../dom.js";
 import { estado } from "../estado.js";
 import { t } from "../i18n.js";
 
@@ -75,38 +77,14 @@ function listaDeRecentes(): HTMLElement {
  * o endereço, o código e o QR code; aqui, digite os dois ou cole o link do QR.
  */
 function abrirDialogoOutroPc(): void {
-  const dialogo = porId<HTMLDialogElement>("dialogo");
   const endereco = h("input", { type: "text", placeholder: t("192.168.0.12 ou o link crivo://conectar?…") });
   const codigo = h("input", { type: "text", placeholder: t("XXXX-XXXX") });
-  const conectar = async () => {
-    try {
-      await api.outroPcConectar(endereco.value, codigo.value);
-      // A página recarrega pelo evento "outro-pc" (main.ts).
-    } catch (erro) {
-      avisarErro(erro);
-    }
-  };
-  trocar(
-    dialogo,
-    h(
-      "form",
-      { method: "dialog", onsubmit: (e: Event) => (e.preventDefault(), void conectar()) },
-      h("h2", null, t("Controlar outro PC")),
-      h(
-        "p",
-        { class: "suave-texto" },
-        t("Use este Crivo como controle remoto de outro, na mesma rede: no outro PC, Celular › Ligar. O Claude e os projetos ficam lá; daqui você conduz as tasks. Variáveis de ambiente e o token do Jira não passam pela rede."),
-      ),
-      h("label", { class: "campo" }, h("span", null, t("Endereço (ou link do QR code)")), endereco),
-      h("label", { class: "campo" }, h("span", null, t("Código de pareamento")), codigo),
-      h(
-        "div",
-        { class: "botoes", style: "justify-content:flex-end" },
-        h("button", { type: "button", class: "botao secundario", onclick: () => dialogo.close() }, t("Cancelar")),
-        h("button", { type: "submit", class: "botao primario" }, t("Conectar")),
-      ),
-    ),
-  );
-  dialogo.showModal();
+  abrirFormulario({
+    titulo: t("Controlar outro PC"),
+    texto: t("Use este Crivo como controle remoto de outro, na mesma rede: no outro PC, Celular › Ligar. O Claude e os projetos ficam lá; daqui você conduz as tasks. Variáveis de ambiente e o token do Jira não passam pela rede."),
+    corpo: [campo(t("Endereço (ou link do QR code)"), endereco), campo(t("Código de pareamento"), codigo)],
+    enviar: t("Conectar"),
+    aoEnviar: () => api.outroPcConectar(endereco.value, codigo.value), // a página recarrega pelo evento "outro-pc" (main.ts)
+  });
   endereco.focus();
 }

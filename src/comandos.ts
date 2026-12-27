@@ -4,7 +4,7 @@
  * Os nomes e os argumentos são os da tabela em `src-tauri/src/comandos/` (um teste de lá
  * confere os nomes). Quem leva o pedido muda: no PC é o `invoke` (api.ts); no celular, a
  * rede (mobile/src/api.ts). O tipo do retorno é uma promessa nossa ao compilador: o Rust
- * precisa de fato devolver esse formato (veja tipos.ts).
+ * precisa de fato devolver esse formato (veja tipos/).
  */
 
 import type {

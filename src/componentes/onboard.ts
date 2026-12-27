@@ -139,10 +139,10 @@ const PASSOS: ReadonlyArray<Passo> = [
     itens: [
       { nome: t("Avisos do Windows"), texto: t("Quando um agente termina, falha ou faz uma pergunta e você está em outra janela, o Windows avisa. Clique no aviso para voltar ao Crivo.") },
       { nome: t("Slack ou Teams"), texto: t("Em Jira e GitHub, nos Ajustes, cole o endereço de um webhook: o canal recebe um aviso quando um agente pergunta, falha ou termina. Vai só o título da task, sem código.") },
-      { nome: t("Celular"), texto: t("No Android e no mesmo Wi-Fi, leia o QR code e faça quase tudo o que faz aqui. O app também tem widgets para a tela inicial.") },
+      { nome: t("Celular"), texto: t("No Android, no mesmo Wi-Fi e com a mesma versão do Crivo, leia o QR code e faça quase tudo o que faz aqui. O app também tem widgets para a tela inicial.") },
       { nome: t("Notificações no celular"), texto: t("No app do Android, ligue Avisar neste celular na lista de projetos. Ele avisa quando um agente termina, falha ou pergunta, mesmo com o app fechado.") },
       { nome: t("Widget"), texto: t("Uma janelinha na área de trabalho com a task atual, a etapa e o botão de avançar. Enquanto um agente trabalha, ela mostra o que ele está pensando, ao vivo. O ícone no pé da barra lateral mostra e esconde.") },
-      { nome: t("Controlar outro PC"), texto: t("Na tela inicial, use este Crivo como controle remoto de outro, na mesma rede.") },
+      { nome: t("Controlar outro PC"), texto: t("Na tela inicial, use este Crivo como controle remoto de outro, na mesma rede e na mesma versão.") },
     ],
   },
   {

@@ -6,11 +6,13 @@
  */
 
 import { dividirTask, gravarCriterio } from "../acoes/task.js";
-import { h, porId, trocar } from "../dom.js";
+import { h, trocar } from "../dom.js";
 import { estado } from "../estado.js";
 import type { Criterio, CriterioEmCampos, ParteDaTask, Prova, VisaoTask } from "../tipos.js";
 import { NOME_PROVA } from "../nomes.js";
 import { avisar } from "./avisos.js";
+import { campo, seletor, texto, textoLongo } from "./campos.js";
+import { abrirFormulario } from "./dialogo.js";
 import { t } from "../i18n.js";
 
 /** Uma task com tantos critérios assim costuma render mais dividida. */
@@ -75,93 +77,54 @@ const O_QUE_A_PROVA_FAZ: Record<Prova, string> = {
 
 /** O formulário de um critério: novo (`null`) ou um que já está na spec. */
 function abrirCampos(c: Criterio | null): void {
-  const dialogo = porId<HTMLDialogElement>("dialogo");
   const campos = emCampos(c);
-  const campo = (rotulo: string, chave: "dado" | "quando" | "entao", dica: string) =>
-    h(
-      "label",
-      { class: "campo" },
-      h("span", null, rotulo),
-      h("textarea", { rows: 2, required: true, value: campos[chave], placeholder: dica, oninput: (e: Event) => (campos[chave] = (e.target as HTMLTextAreaElement).value) }),
-    );
+  const parte = (rotulo: string, chave: "dado" | "quando" | "entao", placeholder: string) =>
+    campo(rotulo, textoLongo(campos[chave], (v) => (campos[chave] = v), { rows: 2, required: true, placeholder }));
   const explicacao = h("p", { class: "pequeno-texto" }, O_QUE_A_PROVA_FAZ[campos.prova]);
-  const prova = h(
-    "select",
-    {
-      onchange: (e: Event) => {
-        campos.prova = (e.target as HTMLSelectElement).value as Prova;
-        trocar(explicacao, O_QUE_A_PROVA_FAZ[campos.prova]);
-      },
-    },
-    Object.entries(NOME_PROVA).map(([valor, nome]) => h("option", { value: valor, selected: valor === campos.prova }, nome)),
-  );
-  const salvar = async () => {
-    if (await gravarCriterio(c?.id ?? "", campos)) dialogo.close();
+  const mudarProva = (prova: Prova) => {
+    campos.prova = prova;
+    trocar(explicacao, O_QUE_A_PROVA_FAZ[prova]);
   };
-  trocar(
-    dialogo,
-    h(
-      "form",
-      { method: "dialog", onsubmit: (e: Event) => (e.preventDefault(), void salvar()) },
-      h("h2", null, c ? t("Critério {id}", { id: c.id }) : t("Novo critério")),
-      campo(t("Dado"), "dado", t("um cliente com o carrinho vazio")),
-      campo(t("Quando"), "quando", t("ele abre o checkout")),
-      campo(t("Então"), "entao", t("vê a mensagem \"Seu carrinho está vazio\"")),
-      h("label", { class: "campo" }, h("span", null, t("Como provar")), prova),
+  abrirFormulario({
+    titulo: c ? t("Critério {id}", { id: c.id }) : t("Novo critério"),
+    corpo: [
+      parte(t("Dado"), "dado", t("um cliente com o carrinho vazio")),
+      parte(t("Quando"), "quando", t("ele abre o checkout")),
+      parte(t("Então"), "entao", t("vê a mensagem \"Seu carrinho está vazio\"")),
+      campo(t("Como provar"), seletor(Object.entries(NOME_PROVA) as [Prova, string][], campos.prova, mudarProva)),
       explicacao,
-      h(
-        "div",
-        { class: "botoes", style: "justify-content:flex-end" },
-        h("button", { type: "button", class: "botao secundario", onclick: () => dialogo.close() }, t("Cancelar")),
-        h("button", { type: "submit", class: "botao primario" }, c ? t("Salvar") : t("Adicionar")),
-      ),
-    ),
-  );
-  dialogo.showModal();
+    ],
+    enviar: c ? t("Salvar") : t("Adicionar"),
+    aoEnviar: () => gravarCriterio(c?.id ?? "", campos),
+  });
 }
 
 /** Reparte os critérios em tasks menores, em ordem. Sem IA: você escolhe quem vai para onde. */
 function abrirDivisao(v: VisaoTask): void {
-  const dialogo = porId<HTMLDialogElement>("dialogo");
   // Um começo razoável: a metade de cima continua aqui.
   const meio = Math.ceil(v.criterios.length / 2);
   const parteDe = new Map(v.criterios.map((c, i) => [c.id, i < meio ? 0 : 1]));
   const titulos = [v.task.titulo, ""];
+  const nomeDaParte = (i: number) => t("Parte {n}", { n: i + 1 });
   const corpo = h("div", { class: "coluna" });
 
-  const desenhar = () => {
+  const tirarAUltima = () => {
+    titulos.pop();
+    for (const [id, parte] of parteDe) if (parte >= titulos.length) parteDe.set(id, titulos.length - 1);
+    desenhar();
+  };
+  const desenhar = () =>
     trocar(
       corpo,
       h(
         "div",
         { class: "coluna" },
-        titulos.map((titulo, i) =>
-          h(
-            "label",
-            { class: "campo" },
-            h("span", null, i === 0 ? t("Parte 1 (continua nesta task)") : t("Parte {n}", { n: i + 1 })),
-            h("input", { type: "text", value: titulo, disabled: i === 0, placeholder: t("Título da task nova"), oninput: (e: Event) => (titulos[i] = (e.target as HTMLInputElement).value) }),
-          ),
-        ),
+        titulos.map((titulo, i) => campo(i === 0 ? t("Parte 1 (continua nesta task)") : nomeDaParte(i), texto(titulo, (v) => (titulos[i] = v), { disabled: i === 0, placeholder: t("Título da task nova") }))),
         h(
           "div",
           { class: "botoes" },
           titulos.length < v.criterios.length ? h("button", { type: "button", class: "botao fantasma pequeno", onclick: () => (titulos.push(""), desenhar()) }, t("+ parte")) : null,
-          titulos.length > 2
-            ? h(
-                "button",
-                {
-                  type: "button",
-                  class: "botao fantasma pequeno",
-                  onclick: () => {
-                    titulos.pop();
-                    for (const [id, parte] of parteDe) if (parte >= titulos.length) parteDe.set(id, titulos.length - 1);
-                    desenhar();
-                  },
-                },
-                t("Tirar a última"),
-              )
-            : null,
+          titulos.length > 2 ? h("button", { type: "button", class: "botao fantasma pequeno", onclick: tirarAUltima }, t("Tirar a última")) : null,
         ),
       ),
       h(
@@ -172,40 +135,23 @@ function abrirDivisao(v: VisaoTask): void {
             "li",
             null,
             h("span", null, h("strong", null, c.id), " ", c.texto),
-            h(
-              "select",
-              { "aria-label": t("Em que parte fica {id}", { id: c.id }), onchange: (e: Event) => void parteDe.set(c.id, Number((e.target as HTMLSelectElement).value)) },
-              titulos.map((_, i) => h("option", { value: String(i), selected: parteDe.get(c.id) === i }, t("Parte {n}", { n: i + 1 }))),
-            ),
+            seletor(titulos.map((_, i) => [String(i), nomeDaParte(i)] as const), String(parteDe.get(c.id)), (parte) => parteDe.set(c.id, Number(parte)), { "aria-label": t("Em que parte fica {id}", { id: c.id }) }),
           ),
         ),
       ),
     );
-  };
 
-  const dividir = async () => {
-    const partes: ParteDaTask[] = titulos.map((titulo, i) => ({ titulo, criterios: v.criterios.filter((c) => parteDe.get(c.id) === i).map((c) => c.id) }));
-    if (await dividirTask(partes)) {
-      dialogo.close();
-      avisar(t("Task dividida em {n}. As outras partes já estão na lista.", { n: partes.length }));
-    }
-  };
   desenhar();
-  trocar(
-    dialogo,
-    h(
-      "form",
-      { method: "dialog", onsubmit: (e: Event) => (e.preventDefault(), void dividir()) },
-      h("h2", null, t("Dividir a task")),
-      h("p", { class: "suave-texto" }, t("Cada parte vira uma task com a mesma spec e só os critérios dela. Uma parte só vai para o código quando a anterior terminar.")),
-      corpo,
-      h(
-        "div",
-        { class: "botoes", style: "justify-content:flex-end" },
-        h("button", { type: "button", class: "botao secundario", onclick: () => dialogo.close() }, t("Cancelar")),
-        h("button", { type: "submit", class: "botao primario" }, t("Dividir")),
-      ),
-    ),
-  );
-  dialogo.showModal();
+  abrirFormulario({
+    titulo: t("Dividir a task"),
+    texto: t("Cada parte vira uma task com a mesma spec e só os critérios dela. Uma parte só vai para o código quando a anterior terminar."),
+    corpo,
+    enviar: t("Dividir"),
+    aoEnviar: async () => {
+      const partes: ParteDaTask[] = titulos.map((titulo, i) => ({ titulo, criterios: v.criterios.filter((c) => parteDe.get(c.id) === i).map((c) => c.id) }));
+      const certo = await dividirTask(partes);
+      if (certo) avisar(t("Task dividida em {n}. As outras partes já estão na lista.", { n: partes.length }));
+      return certo;
+    },
+  });
 }

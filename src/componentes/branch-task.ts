@@ -11,6 +11,8 @@ import { h, porId, trocar } from "../dom.js";
 import { estado } from "../estado.js";
 import type { CopiaDoCodigo, VisaoTask } from "../tipos.js";
 import { t } from "../i18n.js";
+import { caixa, campo, texto } from "./campos.js";
+import { abrirFormulario } from "./dialogo.js";
 
 /** Os selos e o botão do cabeçalho da task. */
 export function codigoDaTask(v: VisaoTask): HTMLElement[] {
@@ -25,37 +27,36 @@ export function codigoDaTask(v: VisaoTask): HTMLElement[] {
   ].filter((e) => e !== null);
 }
 
-function abrir(v: VisaoTask): void {
+const abrir = (v: VisaoTask) => (v.task.copias.length ? jaTemCopia(v.task.copias) : novaBranch(v));
+
+function jaTemCopia(copias: CopiaDoCodigo[]): void {
   const dialogo = porId<HTMLDialogElement>("dialogo");
-  const fechar = h("button", { type: "button", class: "botao secundario", onclick: () => dialogo.close() }, t("Cancelar"));
-  const copias = v.task.copias;
-  trocar(dialogo, copias.length ? jaTemCopia(dialogo, copias, fechar) : novaBranch(dialogo, v, fechar));
+  trocar(
+    dialogo,
+    h(
+      "div",
+      { class: "coluna" },
+      h("h2", null, t("A cópia do código desta task")),
+      h("p", { class: "suave-texto" }, t("Os agentes, os testes e o diff desta task usam estas pastas. A sua pasta de sempre fica livre.")),
+      h("ul", { class: "lista-simples" }, copias.map((c) => h("li", { class: "mono quebra" }, c.pasta))),
+      h("p", { class: "pequeno-texto" }, t("Tirar a cópia apaga a pasta, e a branch {branch} fica com os commits dela. Com algo sem commit, o Git não deixa tirar.", { branch: copias[0].branch })),
+      h(
+        "div",
+        { class: "botoes", style: "justify-content:flex-end" },
+        h("button", { type: "button", class: "botao secundario", onclick: () => dialogo.close() }, t("Cancelar")),
+        h("button", { type: "button", class: "botao perigo", onclick: () => (dialogo.close(), void tirarCopia()) }, t("Tirar a cópia")),
+      ),
+    ),
+  );
   dialogo.showModal();
 }
 
-function jaTemCopia(dialogo: HTMLDialogElement, copias: CopiaDoCodigo[], fechar: HTMLElement): HTMLElement {
-  return h(
-    "div",
-    { class: "coluna" },
-    h("h2", null, t("A cópia do código desta task")),
-    h("p", { class: "suave-texto" }, t("Os agentes, os testes e o diff desta task usam estas pastas. A sua pasta de sempre fica livre.")),
-    h("ul", { class: "lista-simples" }, copias.map((c) => h("li", { class: "mono quebra" }, c.pasta))),
-    h("p", { class: "pequeno-texto" }, t("Tirar a cópia apaga a pasta, e a branch {branch} fica com os commits dela. Com algo sem commit, o Git não deixa tirar.", { branch: copias[0].branch })),
-    h(
-      "div",
-      { class: "botoes", style: "justify-content:flex-end" },
-      fechar,
-      h("button", { type: "button", class: "botao perigo", onclick: () => (dialogo.close(), void tirarCopia()) }, t("Tirar a cópia")),
-    ),
-  );
-}
-
-function novaBranch(dialogo: HTMLDialogElement, v: VisaoTask, fechar: HTMLElement): HTMLElement {
+function novaBranch(v: VisaoTask): void {
   const base = v.branch_base || "main";
-  const nome = h("input", { type: "text", value: v.branch_sugerida, required: true, spellcheck: "false" });
+  let nome = v.branch_sugerida;
   let onde: "aqui" | "copia" = "aqui";
-  const daPrincipal = h("input", { type: "checkbox", checked: v.branch !== base });
-  const linhaPrincipal = h("label", { class: "opcao" }, daPrincipal, h("span", null, t("Partir da {base}, e não da branch de agora", { base })));
+  let daPrincipal = v.branch !== base;
+  const linhaPrincipal = caixa(t("Partir da {base}, e não da branch de agora", { base }), daPrincipal, (sim) => (daPrincipal = sim));
   const opcao = (valor: typeof onde, titulo: string, texto: string) =>
     h(
       "label",
@@ -63,19 +64,16 @@ function novaBranch(dialogo: HTMLDialogElement, v: VisaoTask, fechar: HTMLElemen
       h("input", { type: "radio", name: "onde", checked: valor === onde, onchange: () => ((onde = valor), (linhaPrincipal.hidden = valor === "copia")) }),
       h("span", null, titulo, h("span", { class: "pequeno-texto" }, texto)),
     );
-  const criar = () => {
-    dialogo.close();
-    void (onde === "copia" ? criarCopia(nome.value) : criarBranch(nome.value, daPrincipal.checked));
-  };
-  return h(
-    "form",
-    { method: "dialog", onsubmit: (e: Event) => (e.preventDefault(), criar()) },
-    h("h2", null, t("A branch da task")),
-    h("label", { class: "campo" }, h("span", null, t("Nome")), nome),
-    opcao("aqui", t("Na pasta do projeto"), t("Troca a branch da sua pasta. O que você tem sem commit vai junto; se houver conflito, nada muda.")),
-    opcao("copia", t("Numa cópia do código, só desta task"), t("Uma pasta ao lado do projeto, a partir da {base}. Outra task pode andar na sua pasta sem uma atrapalhar a outra.", { base })),
-    linhaPrincipal,
-    h("p", { class: "pequeno-texto" }, t("Numa task com mais de um projeto, vale para todos. O Crivo não commita nem envia nada.")),
-    h("div", { class: "botoes", style: "justify-content:flex-end" }, fechar, h("button", { type: "submit", class: "botao primario" }, t("Criar"))),
-  );
+  abrirFormulario({
+    titulo: t("A branch da task"),
+    corpo: [
+      campo(t("Nome"), texto(nome, (valor) => (nome = valor), { required: true, spellcheck: "false" })),
+      opcao("aqui", t("Na pasta do projeto"), t("Troca a branch da sua pasta. O que você tem sem commit vai junto; se houver conflito, nada muda.")),
+      opcao("copia", t("Numa cópia do código, só desta task"), t("Uma pasta ao lado do projeto, a partir da {base}. Outra task pode andar na sua pasta sem uma atrapalhar a outra.", { base })),
+      linhaPrincipal,
+      h("p", { class: "pequeno-texto" }, t("Numa task com mais de um projeto, vale para todos. O Crivo não commita nem envia nada.")),
+    ],
+    enviar: t("Criar"),
+    aoEnviar: () => void (onde === "copia" ? criarCopia(nome) : criarBranch(nome, daPrincipal)),
+  });
 }

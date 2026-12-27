@@ -7,7 +7,7 @@
  * escrever a sua e "O agente decide". As respostas vão para a spec e para o
  * prompt de todos. As já respondidas ficam recolhidas, com "Mudar".
  *
- * Serve ao PC (acoes.ts) e ao celular: quem chama diz o que "salvar" faz.
+ * Serve ao PC e ao celular: quem chama diz o que "salvar" faz.
  */
 
 import { h } from "../dom.js";

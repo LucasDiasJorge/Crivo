@@ -14,7 +14,7 @@ import { api, ouvir } from "../api.js";
 import { dataCurta, h, porId, trocar } from "../dom.js";
 import { definir, estado } from "../estado.js";
 import type { AparelhoConectado, EventoRemoto, SituacaoRemoto } from "../tipos.js";
-import { avisar, avisarErro } from "./avisos.js";
+import { avisar, avisarErro, tentar } from "./avisos.js";
 import { abrirPainel, fecharPainel } from "./execucao.js";
 import { t, traduzir } from "../i18n.js";
 
@@ -65,22 +65,13 @@ export function abrirCelular(): void {
 
   const desenhar = (s: SituacaoRemoto) => {
     situacao = s;
-    const agir = async (acao: () => Promise<SituacaoRemoto>) => {
-      try {
-        desenhar(await acao());
-      } catch (erro) {
-        avisarErro(erro);
-      }
-    };
-    const desconectar = async (a: AparelhoConectado) => {
-      try {
+    const agir = (acao: () => Promise<SituacaoRemoto>) => tentar(async () => desenhar(await acao()));
+    const desconectar = (a: AparelhoConectado) =>
+      tentar(async () => {
         aparelhos = await api.aparelhosEsquecer(a.id);
         desenhar(situacao);
         avisar(t("{nome} desconectado.", { nome: a.nome }));
-      } catch (erro) {
-        avisarErro(erro);
-      }
-    };
+      });
     trocar(
       dialogo,
       h(
@@ -126,7 +117,7 @@ export function abrirCelular(): void {
                       h("strong", null, a.nome),
                       h("div", { class: "pequeno-texto" }, t("Conectado em {criado} · último uso {usado}", { criado: dataCurta(a.criado_em), usado: dataCurta(a.usado_em) })),
                     ),
-                    h("button", { type: "button", class: "botao secundario pequeno", onclick: () => void desconectar(a) }, t("Desconectar")),
+                    h("button", { type: "button", class: "botao secundario pequeno", onclick: () => desconectar(a) }, t("Desconectar")),
                   ),
                 ),
               )

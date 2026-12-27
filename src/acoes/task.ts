@@ -3,15 +3,15 @@
 import { api } from "../api.js";
 import { avisar, tentar } from "../componentes/avisos.js";
 import { confirmar, perguntarMais } from "../componentes/dialogo.js";
-import { salvarSpecPendente } from "../componentes/editor.js";
 import { definir, estado, pastaAtual, visaoAtual } from "../estado.js";
 import { t } from "../i18n.js";
-import { esquecerTask } from "../navegacao.js";
+import { esquecerTask } from "../lugares.js";
 import { etapaVizinha, indiceEtapa, NOME_TIPO, nomeEtapa } from "../nomes.js";
 import type { CriterioEmCampos, Etapa, ItemMemoria, ParteDaTask, TipoDaTask, VisaoTask } from "../tipos.js";
 import { acoesDaTask } from "./da-task.js";
 import { acompanhar, guardarTask, mostrarTask, ocupar } from "./execucao.js";
 import { abrirProjeto, irPara, recarregarProjeto } from "./projeto.js";
+import { salvarSpecPendente } from "../spec-pendente.js";
 
 const daTask = acoesDaTask({
   comandos: api,

@@ -10,14 +10,14 @@ import { api } from "../api.js";
 import { h } from "../dom.js";
 import { pastaAtual } from "../estado.js";
 import type { VisaoTask } from "../tipos.js";
-import { avisar, avisarErro } from "./avisos.js";
+import { avisar, tentar } from "./avisos.js";
 import { perguntar } from "./dialogo.js";
 import { t } from "../i18n.js";
 
 /** Edita as variáveis só desta task. `faltam`: nomes que já entram na lista, para preencher. */
 export async function editarVariaveisDaTask(v: VisaoTask, faltam: string[] = []): Promise<void> {
   const id = v.task.id;
-  try {
+  await tentar(async () => {
     const atual = await api.lerAmbiente(pastaAtual(), id);
     const texto = await perguntar({
       titulo: t("Variáveis desta task"),
@@ -32,21 +32,13 @@ export async function editarVariaveisDaTask(v: VisaoTask, faltam: string[] = [])
     const salvo = await api.salvarAmbiente(pastaAtual(), id, texto);
     avisar(salvo.erros.length ? t("Salvo, com {length} linha(s) ignorada(s).", { length: salvo.erros.length }) : t("Variáveis da task salvas."));
     await abrirTask(id);
-  } catch (erro) {
-    avisarErro(erro);
-  }
+  });
 }
 
 export function cartaoAmbienteTask(v: VisaoTask): HTMLElement {
   const id = v.task.id;
 
-  const abrirPasta = async () => {
-    try {
-      await api.abrirPastaDados(pastaAtual(), id);
-    } catch (erro) {
-      avisarErro(erro);
-    }
-  };
+  const abrirPasta = () => tentar(() => api.abrirPastaDados(pastaAtual(), id));
 
   return h(
     "section",

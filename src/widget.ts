@@ -106,7 +106,7 @@ function rodando(r: ResumoPainel): HTMLElement | null {
 
 const pensamentos = (r: ResumoPainel) => r.pensamentos.map((texto) => h("p", null, inline(texto)));
 
-/** Quantos ficam na tela (o mesmo que o Rust guarda: remoto.rs › PENSAMENTOS). */
+/** Quantos ficam na tela (o mesmo que o Rust guarda: diario.rs › PENSAMENTOS). */
 const MAXIMO_DE_PENSAMENTOS = 5;
 
 /** Uma linha de progresso: troca só o pedaço dela, sem ler tudo de novo. */

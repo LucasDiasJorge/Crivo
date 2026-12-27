@@ -7,7 +7,7 @@
  * o que a linha dizia antes (fluxo/criterios.rs).
  *
  * Serve ao PC (etapas/qa.ts) e ao celular: quem chama diz o que cada ação faz. Estreita,
- * cada linha vira um bloco (a parte do CSS é `.tabela-qa`, em componentes.css).
+ * cada linha vira um bloco (a parte do CSS é `.tabela-qa`, em task.css).
  */
 
 import { h } from "../dom.js";

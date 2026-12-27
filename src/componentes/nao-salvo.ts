@@ -11,7 +11,7 @@
  * o token do Jira), e eles nunca vão para o disco por aqui.
  */
 
-import { h, trocar } from "../dom.js";
+import { type Filho, h, trocar } from "../dom.js";
 import { definir } from "../estado.js";
 import { t } from "../i18n.js";
 import { confirmar } from "./dialogo.js";
@@ -97,6 +97,16 @@ export function formulario(chave: string, texto = ""): Formulario {
     },
     soltar,
   };
+}
+
+/** Um cartão que se salva junto. Com algo por salvar, volta o mesmo, de onde você parou. */
+export function cartaoComSalvar(chave: string, montar: (form: Formulario) => Filho[]): HTMLElement {
+  const emEdicao = guardado<HTMLElement>(chave);
+  if (emEdicao) return emEdicao;
+  const form = formulario(chave);
+  const cartao = h("section", { class: "cartao", oninput: form.mudou }, montar(form));
+  form.prender(cartao, cartao);
+  return cartao;
 }
 
 /**

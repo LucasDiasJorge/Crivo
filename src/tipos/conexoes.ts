@@ -125,7 +125,7 @@ export interface ResumoPainel {
   concluidas: number;
   executando: string | null;
   ultima_linha: string;
-  /** O que o agente está pensando, do mais novo para o mais antigo. Ausente num PC com um Crivo anterior. */
+  /** O que o agente está pensando, do mais novo para o mais antigo. */
   pensamentos: string[];
   historico: LinhaHistorico[];
 }
@@ -139,10 +139,9 @@ export interface NovaVersao {
 
 export interface SituacaoOutroPc {
   endereco: string;
-  versao: string;
 }
 
-/** O andamento da execução no outro PC (remoto.rs › EstadoDiario). */
+/** O andamento da execução no outro PC (diario.rs › EstadoDiario). */
 export interface EstadoDiario {
   executando: string | null;
   task_id: string;
@@ -151,7 +150,7 @@ export interface EstadoDiario {
   geracao: number;
 }
 
-/** Um pedido esperando o chat do Copilot no VS Code (copilot.rs › EsperaVsCode). */
+/** Um pedido esperando o chat do Copilot no VS Code (copilot/ › EsperaVsCode). */
 export interface EsperaVsCode {
   pasta: string;
   arquivo_pedido: string;

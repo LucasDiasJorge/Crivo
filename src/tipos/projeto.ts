@@ -162,7 +162,6 @@ export interface VisaoConstituicao {
   fixos: ArtigoFixo[];
   artigos: string[];
   protegidos: string[];
-  /** Ausente ao controlar outro PC com um Crivo anterior aos anexos. */
   anexos: Anexo[];
   /** O que vem dos workspaces do projeto e também vale aqui. */
   herdados: { workspace: string; artigos: string[]; protegidos: string[] }[];
@@ -173,7 +172,7 @@ export type SituacaoAtualizacao = "atualizado" | "em_dia" | "pendente" | "confli
 
 export type CorDoRepositorio = "verde" | "amarelo" | "vermelho" | "cinza";
 
-/** Um repositório em relação à branch principal do remoto (sincronizar.rs). */
+/** Um repositório em relação à branch principal do remoto (sincronizar/). */
 export interface SituacaoDoRepositorio {
   nome: string;
   pasta: string;
@@ -187,7 +186,7 @@ export interface SituacaoDoRepositorio {
   detalhe: string;
 }
 
-/** O que "Atualizar com a principal" fez em um projeto (sincronizar.rs). */
+/** O que "Atualizar com a principal" fez em um projeto (sincronizar/). */
 export interface ProjetoAtualizado {
   nome: string;
   pasta: string;

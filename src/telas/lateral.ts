@@ -29,7 +29,7 @@ import type { ItemTask, ResumoProjeto } from "../tipos.js";
 import { t } from "../i18n.js";
 
 /** As telas que são abas de "Ajustes do projeto", na ordem das abas. */
-export const ABAS_AJUSTES: { tela: Tela; rotulo: string }[] = [
+const ABAS_AJUSTES: { tela: Tela; rotulo: string }[] = [
   { tela: "equipe", rotulo: t("Equipe") },
   { tela: "constituicao", rotulo: t("Constituição") },
   { tela: "ambiente", rotulo: t("Ambiente e dados") },

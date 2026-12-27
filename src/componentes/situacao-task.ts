@@ -23,7 +23,7 @@ export interface AcoesSituacao {
 }
 
 /** A task já gastou o que o teto deixa? Então nenhum agente roda até você liberar. */
-export const noTeto = (v: VisaoTask): boolean => v.teto_usd > 0 && v.custo_usd >= v.teto_usd;
+const noTeto = (v: VisaoTask): boolean => v.teto_usd > 0 && v.custo_usd >= v.teto_usd;
 
 export function situacaoDaTask(v: VisaoTask, a: AcoesSituacao, ocupado: boolean): HTMLElement | null {
   const { interrompida: i, depende_de: antes, etapa } = v.task;

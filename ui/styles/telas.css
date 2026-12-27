@@ -1,0 +1,176 @@
+/*
+ * telas.css: o que é de uma tela só: Início, Equipe, Constituição e outro PC.
+ */
+
+/* --- Início ---------------------------------------------------------------- */
+
+.inicio {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: var(--e7);
+}
+
+.inicio-caixa {
+  width: min(480px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--e5);
+}
+
+.inicio h1 {
+  font-size: 32px;
+}
+
+.saudacao p {
+  margin-top: var(--e1);
+  font-size: 16px;
+}
+
+.inicio-recentes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+  margin-top: var(--e3);
+}
+
+/* O texto dos botões discretos alinha com o resto da coluna. */
+.inicio-recentes .botao,
+.inicio-pe .botao {
+  margin-left: -10px;
+}
+
+/* Lista de abrir (componentes/lista-projetos.ts): a linha inteira é o botão. */
+.lista-abrir {
+  list-style: none;
+  margin: 0 calc(-1 * var(--e2));
+  padding: 0;
+}
+
+.linha-abrir {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: var(--raio-m);
+  padding: 7px var(--e2);
+  line-height: 1.4;
+  cursor: pointer;
+  color: var(--texto);
+  transition: background var(--transicao);
+}
+
+.linha-abrir:hover {
+  background: var(--superficie-3);
+}
+
+.linha-abrir svg {
+  flex-shrink: 0;
+  color: var(--texto-3);
+}
+
+.linha-abrir strong,
+.linha-abrir .pequeno-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linha-abrir strong {
+  font-weight: 500;
+}
+
+/* No cartão da Equipe: "Constituição própria: N artigos · M conceitos  [Abrir]". */
+.resumo-agente {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--e3);
+  padding: 10px 12px;
+  border-radius: var(--raio-m);
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  font-size: var(--tamanho-p);
+  color: var(--texto-2);
+}
+
+/* As partes do prompt de sistema, com uma barra do tamanho relativo. */
+.partes-prompt {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.partes-prompt li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  font-size: var(--tamanho-p);
+}
+
+.partes-prompt .barra {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--superficie-3);
+  overflow: hidden;
+}
+
+.partes-prompt .barra span {
+  display: block;
+  height: 100%;
+  background: var(--destaque);
+}
+
+/* Um anexo da Constituição: o nome e, embaixo, quando consultar. */
+.anexo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+/* Controlando outro PC: o aviso no Início e o selo na barra de título. */
+.aviso-outro-pc {
+  padding: var(--e2) var(--e3);
+  border-left: 3px solid var(--destaque);
+  background: var(--destaque-suave);
+  border-radius: var(--raio-p);
+}
+
+.selo-outro-pc {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Uma checagem do projeto em Equipe: nome, comando, tirar. */
+.linha-checagem {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 3fr) auto;
+  gap: var(--e2);
+  align-items: center;
+}
+
+/* O modelo e o esforço de cada ação, no cartão do agente. */
+.por-acao {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--e2);
+  align-items: center;
+  margin-top: var(--e2);
+  font-size: var(--tamanho-p);
+}
+
+.por-acao :is(input, select) {
+  width: 100%;
+}

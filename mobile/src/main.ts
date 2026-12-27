@@ -6,13 +6,22 @@
 import { h, porId, trocar } from "../../src/dom.js";
 import { conexaoSalva, contextoWidget, esquecer, quandoRecusarCodigo } from "./api.js";
 import { sincronizarAparencia } from "./aparencia.js";
-import { aoMudar, definir, estado } from "./estado.js";
-import { telaConectar, telaProjetos, telaTasks } from "./telas/listas.js";
-import { telaTask } from "./telas/task.js";
+import { aoMudar, definir, estado, type Tela } from "./estado.js";
+import { telaConectar } from "./telas/conectar.js";
+import { telaProjetos } from "./telas/projetos.js";
+import { TelasSobDemanda } from "../../src/telas/sob-demanda.js";
+import { avisarErro } from "../../src/componentes/avisos.js";
 import { t } from "../../src/i18n.js";
 
 const topo = porId("topo");
 const tela = porId("tela");
+
+const telas = new TelasSobDemanda<Tela>({
+  conectar: async () => telaConectar,
+  projetos: async () => telaProjetos,
+  tasks: async () => (await import("./telas/tasks.js")).telaTasks,
+  task: async () => (await import("./telas/task.js")).telaTask,
+});
 
 function voltar(): void {
   if (estado.tela === "task") definir({ tela: "tasks", visao: null });
@@ -35,8 +44,9 @@ function desenhar(): void {
         )
       : null,
   );
-  const telas = { conectar: telaConectar, projetos: telaProjetos, tasks: telaTasks, task: telaTask };
-  trocar(tela, telas[estado.tela]());
+  const desenho = telas.pronta(estado.tela);
+  if (desenho) trocar(tela, desenho());
+  else void telas.trazer(estado.tela).then(desenhar, avisarErro);
 }
 
 aoMudar(desenhar);
@@ -62,3 +72,4 @@ conexaoSalva()
     if (c) void sincronizarAparencia();
   })
   .catch(() => definir({ tela: "conectar" }));
+telas.trazerTodas();

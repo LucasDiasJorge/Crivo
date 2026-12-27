@@ -4,7 +4,7 @@
  *
  * Os repositórios são a pasta aberta e os que estão dentro dela ou, num workspace,
  * os de cada projeto. As regras (nunca envia, desfaz o merge com conflito, não toca
- * em mudanças sem commit) estão no Rust: sincronizar.rs.
+ * em mudanças sem commit) estão no Rust: sincronizar/.
  *
  * A pílula é discreta de propósito: a cor fica só no ponto, e o texto é curto.
  *

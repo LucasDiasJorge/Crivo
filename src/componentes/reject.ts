@@ -1,14 +1,16 @@
 /**
  * O reject do QA do time: alguém testou a entrega e devolveu. O diálogo pergunta o
  * que voltou e qual critério falhou. Dali em diante é o caminho de sempre do QA:
- * corrigir, testar de novo, provar (fluxo.rs › registrar_reject).
+ * corrigir, testar de novo, provar (fluxo/criterios.rs › registrar_reject).
  *
- * Serve ao PC (acoes.ts) e ao celular: quem chama diz o que "registrar" faz.
+ * Serve ao PC e ao celular: quem chama diz o que "registrar" faz.
  */
 
-import { h, porId, trocar } from "../dom.js";
+import { h } from "../dom.js";
 import type { ResultadoCriterio, RodadaQa, Task, VisaoTask } from "../tipos.js";
 import { t } from "../i18n.js";
+import { campo } from "./campos.js";
+import { abrirFormulario } from "./dialogo.js";
 
 export interface NovoReject {
   /** O que o QA encontrou. */
@@ -24,13 +26,13 @@ export interface NovoReject {
  * aberto, com o que você escreveu.
  */
 export function abrirReject(v: VisaoTask, registrar: (reject: NovoReject, corrigir: boolean) => Promise<boolean>): void {
-  const dialogo = porId<HTMLDialogElement>("dialogo");
   // `null` = ainda não escolheu. Nada vem marcado: um critério errado custaria uma correção errada.
   let criterio: string | null = null;
 
   const texto = h("textarea", { rows: 5, placeholder: t("Os passos, o que apareceu e o que era esperado. Dá para colar do ticket.") });
   const esperado = h("textarea", { rows: 2, placeholder: t("Dado…, quando…, então…") });
-  const campoEsperado = h("label", { class: "campo", hidden: true }, h("span", null, t("O que deveria acontecer (vira um critério novo na spec)")), esperado);
+  const campoEsperado = campo(t("O que deveria acontecer (vira um critério novo na spec)"), esperado);
+  campoEsperado.hidden = true;
 
   const opcao = (id: string, rotulo: HTMLElement) =>
     h(
@@ -54,38 +56,20 @@ export function abrirReject(v: VisaoTask, registrar: (reject: NovoReject, corrig
     opcao("", h("span", null, t("Nenhum: a spec não previa este caso"))),
   );
 
-  let enviando = false; // dois cliques não registram dois rejects
-  const enviar = async (corrigir: boolean) => {
-    if (enviando) return;
-    if (!texto.value.trim()) return texto.focus();
-    if (criterio === null) return opcoes.querySelector("input")?.focus();
-    if (criterio === "" && !esperado.value.trim()) return esperado.focus();
-    enviando = true;
-    const certo = await registrar({ texto: texto.value.trim(), criterio, esperado: criterio === "" ? esperado.value.trim() : "" }, corrigir);
-    enviando = false;
-    if (certo) dialogo.close();
+  const enviar = (corrigir: boolean) => () => {
+    const esperava = criterio === "" ? esperado.value.trim() : "";
+    const falta = !texto.value.trim() ? texto : criterio === null ? opcoes.querySelector("input") : criterio === "" && !esperava ? esperado : null;
+    if (criterio === null || falta) return falta?.focus(), false;
+    return registrar({ texto: texto.value.trim(), criterio, esperado: esperava }, corrigir);
   };
-
-  trocar(
-    dialogo,
-    h(
-      "form",
-      { method: "dialog", onsubmit: (e: Event) => (e.preventDefault(), void enviar(true)) },
-      h("h2", null, t("O QA rejeitou")),
-      h("p", { class: "suave-texto" }, t("O critério volta a reprovar e a task volta para o QA. Registre um reject por problema: a correção leva todos de uma vez.")),
-      h("label", { class: "campo" }, h("span", null, t("O que o QA encontrou")), texto),
-      h("div", { class: "campo" }, h("span", null, t("Qual critério falhou")), opcoes),
-      campoEsperado,
-      h(
-        "div",
-        { class: "botoes", style: "justify-content:flex-end" },
-        h("button", { type: "button", class: "botao fantasma", onclick: () => dialogo.close() }, t("Cancelar")),
-        h("button", { type: "button", class: "botao secundario", onclick: () => void enviar(false) }, t("Só registrar")),
-        h("button", { type: "submit", class: "botao primario" }, t("Registrar e corrigir")),
-      ),
-    ),
-  );
-  dialogo.showModal();
+  abrirFormulario({
+    titulo: t("O QA rejeitou"),
+    texto: t("O critério volta a reprovar e a task volta para o QA. Registre um reject por problema: a correção leva todos de uma vez."),
+    corpo: [campo(t("O que o QA encontrou"), texto), h("div", { class: "campo" }, h("span", null, t("Qual critério falhou")), opcoes), campoEsperado],
+    outro: { rotulo: t("Só registrar"), aoEnviar: enviar(false) },
+    enviar: t("Registrar e corrigir"),
+    aoEnviar: enviar(true),
+  });
   texto.focus();
 }
 

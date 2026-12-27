@@ -9,7 +9,8 @@
 import { h } from "../dom.js";
 import { t } from "../i18n.js";
 import type { ArquivoMudado, VisaoTask } from "../tipos.js";
-import { abrirDiff, contagem, linhaDoArquivo, podeVerDiff } from "./diff.js";
+import { abrirDiff, podeVerDiff } from "./diff.js";
+import { contagem, linhaDoArquivo } from "./diff/arquivo.js";
 import { linhaVoltarAtras } from "./voltar-atras.js";
 
 /** Quantas linhas aparecem antes de "Mostrar todos". */
@@ -21,7 +22,7 @@ const inteiras = new Set<string>();
 export function cartaoMudancas(v: VisaoTask): HTMLElement {
   const { arquivos, omitidos } = v.mudancas;
   const dele = arquivos.filter((a) => a.do_agente);
-  // Sem saber o que é dele (você implementou, ou foi num Crivo anterior), a lista é uma só.
+  // Sem saber o que é dele (foi você quem implementou, por exemplo), a lista é uma só.
   const principais = dele.length ? dele : arquivos;
   const outros = dele.length ? arquivos.filter((a) => !a.do_agente) : [];
   const soma = (campo: "mais" | "menos") => principais.reduce((total, a) => total + a[campo], 0);

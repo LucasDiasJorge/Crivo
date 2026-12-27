@@ -57,9 +57,8 @@ body {
 }
 
 /* As telas montam os cartões dentro de uma .coluna, como no PC. Mas o
-   layout.css do PC não vem para o celular (scripts/estilos-mobile.mjs copia só
-   tokens, temas, base e componentes), então a coluna é definida aqui. Sem ela,
-   os cartões ficam colados um no outro. */
+   layout.css do PC não vem para o celular (scripts/estilos-mobile.mjs diz o que
+   vem), então a coluna é definida aqui. Sem ela, os cartões ficam colados. */
 .coluna {
   display: flex;
   flex-direction: column;

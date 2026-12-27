@@ -1,0 +1,505 @@
+/*
+ * lateral.css: a barra lateral, inteira ou minimizada, e as abas dos Ajustes.
+ */
+
+/* A barra lateral tem duas larguras (componentes/recolher-lateral.ts). */
+:root {
+  --largura-lateral: 252px;
+}
+
+:root[data-lateral="minimizada"] {
+  --largura-lateral: 57px;
+}
+
+.lateral {
+  background: var(--lateral-fundo);
+  border-right: 1px solid var(--borda);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* O que rola: projeto, navegação e tasks. */
+.lateral-corpo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--e4);
+  padding: var(--e3);
+  overflow-y: auto;
+}
+
+.lateral-corpo > * {
+  flex-shrink: 0;
+}
+
+/* O que fica: versão nova e as ferramentas do app. */
+.lateral-pe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+  padding: var(--e2) var(--e3);
+  border-top: 1px solid var(--borda);
+}
+
+.marca {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 var(--e2);
+  font-family: var(--fonte-titulo);
+  font-size: 20px;
+}
+
+/* A marca é um botão: leva ao Início. */
+.marca-botao {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: calc(-1 * var(--e2));
+  padding: 2px var(--e2);
+  border: none;
+  border-radius: var(--raio-m);
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: background var(--transicao);
+}
+
+.marca-botao:hover {
+  background: var(--superficie-3);
+}
+
+.marca-botao:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
+}
+
+.marca small {
+  font-family: var(--fonte);
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.marca .ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--destaque);
+  align-self: center;
+}
+
+.lateral-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Versão nova (componentes/atualizacao.ts): duas linhas, acima das ferramentas. */
+.lateral-atualizacao {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 4px var(--e2) 10px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+  background: var(--superficie);
+  font-size: var(--tamanho-p);
+}
+
+.lateral-atualizacao .topo,
+.lateral-atualizacao .botoes {
+  display: flex;
+  align-items: center;
+  gap: 4px var(--e3);
+}
+
+.lateral-atualizacao .topo {
+  justify-content: space-between;
+}
+
+.lateral-atualizacao .botoes {
+  flex-wrap: wrap;
+}
+
+.lateral-atualizacao .icone-botao {
+  width: 24px;
+  height: 24px;
+}
+
+.lateral-atualizacao .link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--destaque-forte);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.lateral-titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 0 4px var(--e2);
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.lateral-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: var(--raio-m);
+  padding: 6px var(--e2);
+  line-height: 1.35;
+  cursor: pointer;
+  color: var(--texto-2);
+  transition: background var(--transicao), color var(--transicao);
+}
+
+.lateral-item:hover {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+
+.lateral-item.ativo {
+  background: var(--superficie);
+  color: var(--texto);
+  box-shadow: inset 0 0 0 1px var(--borda);
+}
+
+.lateral-item svg,
+.lateral-projeto svg {
+  flex-shrink: 0;
+  color: var(--texto-3);
+}
+
+.lateral-item.ativo svg {
+  color: var(--texto);
+}
+
+.lateral-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Nome em cima, detalhe embaixo: cada um com a largura toda. */
+.duas-linhas {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lateral-item > .nome {
+  flex: 1;
+}
+
+.lateral-item .nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* O projeto: um botão (nome + branch) que leva à troca de projeto. */
+.lateral-projeto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+  padding: 8px 10px;
+  line-height: 1.35;
+  cursor: pointer;
+  color: var(--texto-3);
+}
+
+.lateral-projeto:hover,
+.lateral-projeto.ativo {
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.lateral-projeto strong {
+  color: var(--texto);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lateral-projeto .mono {
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ponto {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* No painel, um ponto por repositório, na altura do nome. */
+.principais .ponto {
+  align-self: flex-start;
+  margin-top: 7px;
+  color: var(--texto-3);
+}
+
+.principais .ponto.verde {
+  color: var(--ok);
+}
+
+.principais .ponto.amarelo {
+  color: var(--aviso);
+}
+
+.principais .ponto.vermelho {
+  color: var(--erro);
+}
+
+.principais .lista {
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.principais .repositorio {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A etapa da task ou a branch do projeto: texto discreto, sem selo. */
+.etapa-mini {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+}
+
+.lateral-item > .etapa-mini {
+  max-width: 45%;
+}
+
+.lateral-item.ativo .etapa-mini {
+  color: var(--texto-2);
+}
+
+.lateral-vazio {
+  margin: 0;
+  padding: 4px var(--e2);
+  font-size: var(--tamanho-p);
+  color: var(--texto-3);
+}
+
+.lateral-concluidas {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 6px var(--e2);
+  font-size: var(--tamanho-p);
+  color: var(--texto-3);
+  cursor: pointer;
+  text-align: left;
+}
+
+.lateral-concluidas:hover {
+  color: var(--texto);
+}
+
+.lateral-concluidas svg {
+  transition: transform var(--transicao);
+}
+
+.lateral-concluidas.aberto svg {
+  transform: rotate(90deg);
+}
+
+/* As ferramentas em linha, com a versão no fim. */
+.lateral-icones {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+/* A versão instalada (componentes/atualizacao.ts), no fim da linha dos ícones. */
+.lateral-versao {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 4px;
+  border: none;
+  border-radius: var(--raio-p);
+  background: none;
+  font: inherit;
+  font-size: var(--tamanho-pp);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--texto-3);
+  cursor: pointer;
+}
+
+.lateral-versao:hover {
+  color: var(--texto);
+}
+
+.icone-botao {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--raio-m);
+  background: none;
+  color: var(--texto-3);
+  cursor: pointer;
+  transition: background var(--transicao), color var(--transicao);
+}
+
+.icone-botao:hover,
+.icone-botao.ativo {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+
+/* --- Barra lateral minimizada: só os ícones; o nome de cada um é a dica ---- */
+
+.barra-titulo .botao-lateral {
+  margin-left: auto;
+  margin-right: calc(-1 * var(--e2));
+}
+
+/* O número da task ("12"): o lugar do ícone, só com a barra minimizada. */
+.numero-mini {
+  display: none;
+  font-size: var(--tamanho-p);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-lateral="minimizada"] {
+  .marca {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .botao-lateral {
+    margin: 0;
+  }
+
+  .marca-botao,
+  .lateral-titulo > span,
+  .lateral-vazio,
+  .lateral-versao,
+  .lateral-concluidas > span,
+  .lateral-projeto > :not(svg:first-child),
+  .lateral-item > :is(.nome, .duas-linhas, .etapa-mini) {
+    display: none;
+  }
+
+  .lateral-corpo,
+  .lateral-pe {
+    padding-inline: var(--e2);
+  }
+
+  .lateral-projeto,
+  .lateral-item,
+  .lateral-titulo,
+  .lateral-concluidas {
+    justify-content: center;
+    min-height: 32px;
+    padding-inline: 0;
+  }
+
+  .lateral-item {
+    position: relative;
+  }
+
+  .numero-mini {
+    display: block;
+  }
+
+  /* As perguntas da task: no canto do número. */
+  .lateral-item .conta-perguntas {
+    position: absolute;
+    top: -2px;
+    right: 0;
+  }
+
+  .lateral-icones {
+    flex-direction: column;
+  }
+
+  /* Não cabe o cartão da versão nova: um ponto no botão de expandir avisa que há algo a ver. */
+  .lateral-atualizacao {
+    display: none;
+  }
+
+  &:has(.lateral-atualizacao:not([hidden])) .botao-lateral {
+    position: relative;
+  }
+
+  &:has(.lateral-atualizacao:not([hidden])) .botao-lateral::after {
+    content: "";
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--destaque);
+  }
+}
+
+/* As abas de "Ajustes do projeto", no topo dessas telas. */
+.abas-ajustes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: var(--e5);
+  padding-bottom: var(--e2);
+  border-bottom: 1px solid var(--borda);
+}
+
+.abas-ajustes .aba {
+  background: none;
+  border: none;
+  border-radius: var(--raio-m);
+  padding: 6px 12px;
+  color: var(--texto-2);
+  cursor: pointer;
+}
+
+.abas-ajustes .aba:hover {
+  color: var(--texto);
+  background: var(--superficie-3);
+}
+
+.abas-ajustes .aba.ativa {
+  color: var(--texto);
+  background: var(--superficie);
+  box-shadow: inset 0 0 0 1px var(--borda);
+}

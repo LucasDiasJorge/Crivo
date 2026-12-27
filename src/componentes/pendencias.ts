@@ -13,7 +13,7 @@ import { h } from "../dom.js";
 import type { VisaoTask } from "../tipos.js";
 import { t } from "../i18n.js";
 
-/** O que cada botão faz. Parâmetro para servir ao PC (acoes.ts) e ao celular. */
+/** O que cada botão faz. Parâmetro para servir ao PC e ao celular. */
 export interface AcoesPendencias {
   intervir: () => unknown;
   novaPendencia: () => unknown;

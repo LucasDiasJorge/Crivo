@@ -62,7 +62,6 @@ export interface Task {
   scripts: ScriptDaTask[];
   /** Um ajuste de poucas linhas: spec curta e sem a etapa Planejar. */
   pequena: boolean;
-  // Os campos abaixo faltam ao controlar um PC com um Crivo anterior a eles.
   tipo: TipoDaTask;
   interrompida: Interrompida | null;
   /** A task que tem que terminar antes desta ir para o código. */
@@ -212,7 +211,6 @@ export interface ResultadoCriterio {
   ajuste: AjusteCriterio;
   /** A sua prova (conferido à mão) ou o motivo (adiado). */
   nota_ajuste: string;
-  // Ausentes num PC com um Crivo anterior à tabela com marcas.
   /** Sem script: os passos para uma pessoa repetir o teste, um por linha. */
   como_rodar: string;
   /** Passou, mas quem recebe a entrega precisa saber disto. */
@@ -227,7 +225,7 @@ export interface RodadaQa {
   resultados: ResultadoCriterio[];
 }
 
-/** O QA do time testou a entrega e devolveu (fluxo.rs › registrar_reject). */
+/** O QA do time testou a entrega e devolveu (fluxo/criterios.rs › registrar_reject). */
 export interface Reject {
   id: string;
   em: string;

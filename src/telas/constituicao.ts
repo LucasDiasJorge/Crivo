@@ -1,41 +1,30 @@
 /**
  * Tela da Constituição: os artigos fixos (só leitura) e o editor do
  * `.memoria/constituicao.md` (os artigos do projeto e os arquivos protegidos), e
- * os anexos: arquivos que dão contexto aos artigos (anexos.rs).
+ * os anexos (componentes/anexos.ts).
  *
  * A tela pede o conteúdo ao Rust quando abre e mostra o resumo do que ele
  * entendeu (artigos A1, A2… e padrões protegidos). Salvar devolve o resumo novo.
  */
 
-import { abrirArquivo } from "../acoes/projeto.js";
 import { api } from "../api.js";
-import { avisar, avisarErro } from "../componentes/avisos.js";
-import { confirmar } from "../componentes/dialogo.js";
+import { cartaoAnexos } from "../componentes/anexos.js";
+import { avisar, tentar } from "../componentes/avisos.js";
 import { cartaoErroRepetido } from "../componentes/erros-repetidos.js";
 import { editorMarkdown } from "../componentes/editor-markdown.js";
 import { formulario, guardado } from "../componentes/nao-salvo.js";
+import { cabecalho, paginaQueBusca, paginaVazia } from "../componentes/pagina.js";
 import { h, trocar } from "../dom.js";
 import { estado, noWorkspace, pastaAtual, rotuloDoEscopo } from "../estado.js";
-import type { Anexo, VisaoConstituicao } from "../tipos.js";
+import type { VisaoConstituicao } from "../tipos.js";
 import { t, traduzir } from "../i18n.js";
-import { confirmarPorCima, tamanho } from "./ambiente.js";
-
-/** Espelho de `MAXIMO_DE_BYTES` (anexos.rs): recusa aqui, antes de ler e enviar. */
-const MAXIMO_DE_BYTES = 10 * 1024 * 1024;
+import { confirmarPorCima } from "./ambiente.js";
 
 export function desenharConstituicao(): HTMLElement {
-  const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Carregando…")));
-  if (!estado.projeto?.preparado) {
-    trocar(pagina, h("p", { class: "vazio" }, t("Prepare o projeto primeiro (Visão do projeto).")));
-    return pagina;
-  }
+  if (!estado.projeto?.preparado) return paginaVazia(t("Prepare o projeto primeiro (Visão do projeto)."));
+  const pagina = paginaQueBusca(api.lerConstituicao(pastaAtual()), (c) => conteudo(c, redesenhar));
   // Um artigo novo (de um erro repetido) muda o texto do editor: redesenha tudo.
-  const desenhar = (c: VisaoConstituicao): void => trocar(pagina, ...conteudo(c, desenhar));
-  api
-    .lerConstituicao(pastaAtual())
-    // Outra tela já entrou no lugar: não leva para esta o que está em edição lá.
-    .then((c) => pagina.isConnected && desenhar(c))
-    .catch(avisarErro);
+  const redesenhar = (c: VisaoConstituicao): void => trocar(pagina, conteudo(c, redesenhar));
   return pagina;
 }
 
@@ -66,18 +55,15 @@ function novaEdicao(c: VisaoConstituicao, chave: string): Edicao {
     });
     return true;
   };
-  const salvar = async () => {
-    try {
+  const salvar = () =>
+    tentar(async () => {
       if (await gravar()) avisar(t("Constituição salva. Vale a partir da próxima execução."));
-    } catch (erro) {
-      avisarErro(erro);
-    }
-  };
+    });
   const editor = editorMarkdown({
     texto: c.texto,
     rotulo: t("Constituição"),
     aoMudar: form.mudou,
-    aoSalvar: () => void salvar(),
+    aoSalvar: salvar,
   });
   const secao = h(
     "section",
@@ -110,16 +96,10 @@ function conteudo(c: VisaoConstituicao, redesenhar: (c: VisaoConstituicao) => vo
   desenharResumo(c);
 
   return [
-    h(
-      "header",
-      { class: "cabecalho" },
-      h("span", { class: "rotulo" }, rotuloDoEscopo()),
-      h("h1", null, t("Constituição")),
-      h(
-        "p",
-        { class: "suave-texto" },
-        t("Regras que todo agente cumpre, em toda task. Vão no prompt de todos, antes de qualquer outra instrução. As marcadas como garantidas o app também impõe: bloqueando no Claude Code ou barrando no gate."),
-      ),
+    cabecalho(
+      rotuloDoEscopo(),
+      t("Constituição"),
+      t("Regras que todo agente cumpre, em toda task. Vão no prompt de todos, antes de qualquer outra instrução. As marcadas como garantidas o app também impõe: bloqueando no Claude Code ou barrando no gate."),
       noWorkspace() ? h("p", { class: "suave-texto" }, t("A do workspace vale em todos os projetos dele, inclusive nas tasks que moram em cada projeto.")) : null,
     ),
     h(
@@ -128,13 +108,8 @@ function conteudo(c: VisaoConstituicao, redesenhar: (c: VisaoConstituicao) => vo
       h(
         "div",
         { class: "coluna" },
-        c.erros_repetidos.map((e) =>
-          cartaoErroRepetido(e, {
-            // O que está no editor e ainda não foi salvo vai primeiro.
-            antes: salvarSeMudou,
-            depois: redesenhar,
-          }),
-        ),
+        // O que está no editor e ainda não foi salvo vai primeiro.
+        c.erros_repetidos.map((e) => cartaoErroRepetido(e, { antes: salvarSeMudou, depois: redesenhar })),
         cartaoFixos(c),
         secao,
         cartaoAnexos(c.anexos),
@@ -183,126 +158,6 @@ function cartaoFixos(c: VisaoConstituicao): HTMLElement {
       ),
     ),
   );
-}
-
-/**
- * Os anexos: escolher arquivos, dizer quando consultar cada um, abrir e remover.
- * Só este cartão se redesenha: o texto ainda não salvo no editor fica como está.
- */
-function cartaoAnexos(iniciais: Anexo[]): HTMLElement {
-  const cartao = h("section", { class: "cartao" });
-  let anexos = iniciais;
-
-  const atualizar = (c: VisaoConstituicao) => {
-    anexos = c.anexos;
-    desenhar();
-  };
-
-  const anexar = async (arquivos: File[]) => {
-    for (const arquivo of arquivos) {
-      try {
-        if (arquivo.size > MAXIMO_DE_BYTES) throw new Error(t("O arquivo {nome} passa de 10 MB.", { nome: arquivo.name }));
-        // O Windows não separa maiúsculas de minúsculas nos nomes.
-        const existe = anexos.some((a) => a.nome.toLowerCase() === arquivo.name.toLowerCase());
-        if (existe && !(await confirmar(t("Substituir {nome}?", { nome: arquivo.name }), t("Já existe um anexo com esse nome. O conteúdo antigo é trocado pelo novo."), t("Substituir")))) continue;
-        atualizar(await api.anexarNaConstituicao(pastaAtual(), arquivo.name, await emBase64(arquivo)));
-        avisar(t("{nome} anexado. Vale a partir da próxima execução.", { nome: arquivo.name }));
-      } catch (erro) {
-        avisarErro(erro); // e segue para o próximo arquivo
-      }
-    }
-  };
-
-  const descrever = async (anexo: Anexo, campo: HTMLInputElement) => {
-    try {
-      const c = await api.descreverAnexo(pastaAtual(), anexo.nome, campo.value);
-      // Sem redesenhar: o foco já pode estar em outro campo.
-      anexos = c.anexos;
-      campo.value = anexos.find((a) => a.nome === anexo.nome)?.descricao ?? "";
-    } catch (erro) {
-      avisarErro(erro);
-    }
-  };
-
-  const remover = async (anexo: Anexo) => {
-    if (!(await confirmar(t("Remover {nome}?", { nome: anexo.nome }), t("Apaga a cópia que está em .memoria/anexos. O arquivo original não muda."), t("Remover")))) return;
-    try {
-      atualizar(await api.removerAnexo(pastaAtual(), anexo.nome));
-    } catch (erro) {
-      avisarErro(erro);
-    }
-  };
-
-  const linha = (anexo: Anexo) => {
-    const campo = h("input", {
-      type: "text",
-      class: "campo-dica",
-      value: anexo.descricao,
-      maxlength: 200,
-      placeholder: t("Quando consultar. Ex.: ao criar ou mudar um endpoint"),
-      "aria-label": t("Quando consultar {nome}", { nome: anexo.nome }),
-      // Salva ao sair do campo: até lá, a tela não se redesenha.
-      oninput: () => campo.toggleAttribute("data-nao-salvo", true),
-      onblur: () => campo.toggleAttribute("data-nao-salvo", false),
-      onchange: () => void descrever(anexo, campo),
-    });
-    return h(
-      "li",
-      null,
-      h("div", { class: "anexo" }, h("span", { class: "mono" }, anexo.nome), campo),
-      h(
-        "div",
-        { class: "botoes" },
-        h("span", { class: "pequeno-texto" }, tamanho(anexo.bytes)),
-        h("button", { class: "botao fantasma pequeno", onclick: () => abrirArquivo(anexo.caminho) }, t("Abrir")),
-        h("button", { class: "botao fantasma pequeno", onclick: () => remover(anexo) }, t("Remover")),
-      ),
-    );
-  };
-
-  const desenhar = () => {
-    // O seletor de arquivos do navegador: funciona também controlando outro PC
-    // (o arquivo é deste PC, e o conteúdo vai para o projeto de lá).
-    const seletor = h("input", {
-      type: "file",
-      multiple: true,
-      hidden: true,
-      onchange: () => void anexar([...(seletor.files ?? [])]),
-    });
-    trocar(
-      cartao,
-      h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, t("Anexos ({length})", { length: anexos.length })), h("span", { class: "caminho" }, t(".memoria/anexos"))),
-      h(
-        "p",
-        { class: "pequeno-texto" },
-        t("Arquivos que explicam os artigos: o padrão de API, o guia de estilo, um contrato. Todo agente recebe a lista e lê o que tiver a ver com a task; o conteúdo não gasta tokens nas outras."),
-      ),
-      anexos.length ? h("ul", { class: "lista" }, anexos.map(linha)) : h("p", { class: "vazio" }, t("Nenhum ainda.")),
-      h(
-        "div",
-        { class: "cartao-topo" },
-        h("span", { class: "pequeno-texto" }, t("Texto, PDF ou imagem, até 10 MB cada. Sem segredos: eles ficam em Ambiente e dados.")),
-        h("button", { class: "botao secundario", onclick: () => seletor.click() }, t("Anexar arquivos…")),
-      ),
-      seletor,
-    );
-  };
-  desenhar();
-  return cartao;
-}
-
-/** O conteúdo do arquivo em base64 (a parte depois da vírgula de uma "data URL"). */
-function emBase64(arquivo: File): Promise<string> {
-  return new Promise((resolver, rejeitar) => {
-    const leitor = new FileReader();
-    leitor.onload = () => {
-      const url = String(leitor.result);
-      // Um arquivo vazio dá "data:" sem vírgula: vai vazio, e o Rust explica.
-      resolver(url.includes(",") ? url.slice(url.indexOf(",") + 1) : "");
-    };
-    leitor.onerror = () => rejeitar(new Error(t("Não consegui ler {nome}.", { nome: arquivo.name })));
-    leitor.readAsDataURL(arquivo);
-  });
 }
 
 /** O que o Rust entendeu do arquivo: os artigos numerados e os padrões protegidos. */

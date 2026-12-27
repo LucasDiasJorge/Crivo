@@ -94,7 +94,7 @@ export interface VisaoTask {
   destinos_da_memoria: DestinoMemoria[];
   /** Em Revisar: os erros desta task que já se repetiram em outras. */
   erros_repetidos: ErroRepetido[];
-  /** Do Implementar ao QA: a última execução que mudou o código (voltar_atras.rs). */
+  /** Do Implementar ao QA: a última execução que mudou o código (voltar_atras/). */
   voltar_atras: { acao: Acao; em: string; desfeito: boolean; total: number; arquivos: string[] } | null;
   /** Quanto a task pode gastar (0 = sem teto). */
   teto_usd: number;

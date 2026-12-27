@@ -1,0 +1,269 @@
+/*
+ * dialogos.css: os diálogos com desenho próprio: Aparência, Celular, o guia e o Ctrl+K.
+ */
+
+/* --- Aparência (diálogo de temas) ----------------------------------------- */
+
+.temas {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--e3);
+}
+
+.tema-opcao {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  padding: var(--e3);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  cursor: pointer;
+  transition:
+    border-color var(--transicao),
+    box-shadow var(--transicao);
+}
+
+.tema-opcao:hover {
+  border-color: var(--borda-forte);
+}
+
+.tema-opcao.escolhido {
+  border-color: var(--destaque);
+  box-shadow: 0 0 0 3px var(--destaque-suave);
+}
+
+/* A janelinha de prévia: as cores vêm inline de cada tema (não do tema atual). */
+.miniatura {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  width: 100%;
+  height: 62px;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 6px;
+  box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.25);
+}
+
+/* As cores dos estados, no tema que se define por elas (Mínimo Plus). */
+.mini-sinal {
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border-radius: 50%;
+}
+
+.mini-conteudo {
+  display: grid;
+  padding: 8px;
+}
+
+.mini-cartao {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.2);
+  display: flex;
+  align-items: flex-end;
+  padding: 6px;
+}
+
+.mini-botao {
+  width: 22px;
+  height: 7px;
+  border-radius: 3px;
+}
+
+/* Diálogo Celular: QR code ao lado do endereço e do código. */
+.conexao-celular {
+  display: flex;
+  gap: var(--e4);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.conexao-celular .qr {
+  border-radius: var(--raio-m);
+  background: #ffffff;
+  padding: 6px;
+}
+
+/* Celulares com "Manter conectado", no diálogo Celular do PC. */
+.aparelhos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+  margin-top: var(--e4);
+}
+
+.linha-aparelho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+}
+
+/* Em tela cheia: o diálogo ocupa a janela. */
+dialog.tela-cheia {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  max-height: 100vh;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  padding: var(--e5) var(--e6);
+  overflow: auto;
+}
+
+/* O guia do Crivo (onboard). A altura fixa evita que os botões pulem de lugar
+   entre um passo e outro; se faltar espaço, só a lista rola. */
+dialog:has(> .onboard) {
+  width: min(640px, 92vw);
+}
+
+.onboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e3);
+  height: min(610px, 82vh);
+}
+
+.onboard p {
+  margin: 0;
+}
+
+.onboard-itens {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.onboard-itens li {
+  padding: 10px 0;
+  border-top: 1px solid var(--borda);
+}
+
+.onboard-itens strong {
+  display: block;
+  font-weight: 600;
+}
+
+.onboard-itens span {
+  font-size: var(--tamanho-p);
+  color: var(--texto-2);
+}
+
+.onboard-rodape {
+  padding-top: var(--e2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--e3);
+}
+
+/* Um ponto por passo; o atual é uma barra (forma, não só cor). */
+.onboard-passos {
+  display: flex;
+}
+
+.onboard-passos button {
+  border: none;
+  background: none;
+  padding: 8px 4px;
+  cursor: pointer;
+}
+
+.onboard-passos button::before {
+  content: "";
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--borda-forte);
+  transition: width var(--transicao), background var(--transicao);
+}
+
+.onboard-passos button:hover::before {
+  background: var(--texto-3);
+}
+
+.onboard-passos button.atual::before {
+  width: 20px;
+  background: var(--destaque);
+}
+
+/* --- Ctrl+K: ir para uma task, um projeto ou uma ação (paleta.ts) ---------- */
+
+dialog.paleta {
+  width: min(560px, 92vw);
+  margin-top: 14vh;
+  padding: 0;
+  overflow: hidden;
+}
+
+.paleta input {
+  width: 100%;
+  padding: 14px var(--e4);
+  border: none;
+  border-bottom: 1px solid var(--borda);
+  border-radius: 0;
+  background: none;
+  font-size: 15px;
+  outline: none;
+  box-shadow: none;
+}
+
+.paleta ul {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  max-height: min(60vh, 440px);
+  overflow: auto;
+}
+
+.paleta li {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  padding: 8px 10px;
+  border-radius: var(--raio-p);
+  color: var(--texto-2);
+  cursor: pointer;
+}
+
+.paleta li[aria-selected="true"] {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+
+.paleta li svg {
+  flex-shrink: 0;
+  color: var(--texto-3);
+}
+
+.paleta .nome {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paleta .detalhe {
+  flex-shrink: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto-3);
+  font-size: var(--tamanho-p);
+}
+
+.paleta li.vazio {
+  cursor: default;
+  color: var(--texto-3);
+}

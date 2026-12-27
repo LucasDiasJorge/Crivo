@@ -112,3 +112,9 @@ export function duracao(ms: number): string {
   const s = Math.round(ms / 1000);
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}s`;
 }
+
+/** 2048 → "2,0 KB". */
+export function tamanho(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  return bytes < 1024 * 1024 ? `${numero(bytes / 1024, 1)} KB` : `${numero(bytes / 1024 / 1024, 1)} MB`;
+}

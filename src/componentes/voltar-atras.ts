@@ -1,6 +1,6 @@
 /**
  * A última execução do Desenvolvedor, em uma linha: desfazer (ou refazer) o que ela
- * mudou no código. O Rust confere tudo antes de tocar em algo (voltar_atras.rs).
+ * mudou no código. O Rust confere tudo antes de tocar em algo (voltar_atras/).
  */
 
 import { voltarAtras } from "../acoes/codigo.js";

@@ -194,7 +194,7 @@ export const api = {
   aparelhosListar: () => chamar<AparelhoConectado[]>("aparelhos_listar"),
   aparelhosEsquecer: (id: string) => chamar<AparelhoConectado[]>("aparelhos_esquecer", { id }),
   outroPcSituacao: () => chamar<SituacaoOutroPc | null>("outro_pc_situacao"),
-  outroPcConectar: (endereco: string, codigo: string) => chamar<SituacaoOutroPc>("outro_pc_conectar", { endereco, codigo }),
+  outroPcConectar: (endereco: string, codigo: string) => chamar<void>("outro_pc_conectar", { endereco, codigo }),
   outroPcDesconectar: () => chamar<void>("outro_pc_desconectar"),
 };
 

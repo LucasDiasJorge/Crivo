@@ -60,7 +60,7 @@ const FILTROS: [Tipo | "tudo", string][] = [
 const NOME_FERRAMENTA: Record<string, string> = { claude_code: t("Claude Code"), copilot_cli: t("Copilot CLI"), copilot_vscode: t("Copilot VS Code") };
 
 /** Tudo o que aconteceu na task, como itens com data. */
-export function eventosDaTask(item: Task): Item[] {
+function eventosDaTask(item: Task): Item[] {
   const itens: Item[] = [];
   itens.push({ em: item.criada_em, tipo: "etapa", titulo: t("Task criada") });
   for (const e of item.historico) itens.push({ em: e.em, tipo: "etapa", titulo: traduzir(e.texto) });

@@ -44,7 +44,7 @@ export function filtroDeTags<T extends ComTags>(pasta: string, tasks: T[], redes
   };
   return {
     fileira: todas.length ? h("div", { class: "filtros filtro-tags", role: "group", "aria-label": t("Filtrar por tag") }, todas.map(botao)) : null,
-    tasks: escolhida.chave ? tasks.filter((x) => x.tags?.some((tag) => semAcento(tag) === escolhida.chave)) : tasks,
+    tasks: escolhida.chave ? tasks.filter((x) => x.tags.some((tag) => semAcento(tag) === escolhida.chave)) : tasks,
   };
 }
 
@@ -52,8 +52,7 @@ export function filtroDeTags<T extends ComTags>(pasta: string, tasks: T[], redes
  * As tags de uma task, para pôr e tirar. `outras` são as tasks de onde vêm as sugestões.
  * `salvar` devolve a lista como ficou, ou `null` se não deu.
  */
-export function tagsDaTask(tags: string[] | undefined, outras: ComTags[], salvar: (tags: string[]) => Promise<string[] | null>): HTMLElement | null {
-  if (!tags) return null;
+export function tagsDaTask(tags: string[], outras: ComTags[], salvar: (tags: string[]) => Promise<string[] | null>): HTMLElement {
   let atuais = tags;
   const chips = h("div", { class: "tags" });
   const desenhar = () =>
