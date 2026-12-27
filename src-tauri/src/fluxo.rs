@@ -181,7 +181,12 @@ fn montar_visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
         tokens: task.tokens_total(),
         branch: if so_memoria { None } else { git::branch_atual(&membros[0].pasta) },
         teto_usd: teto_da_task(&task, &config),
-        checagens: config.checagens.iter().filter(|c| !c.comando.trim().is_empty()).map(|c| c.nome.clone()).collect(),
+        checagens: {
+            // Os testes, quando há, são sempre os últimos (`provas`).
+            let provas = config.provas();
+            let checagens = provas.len() - usize::from(!config.comando_teste.trim().is_empty());
+            provas.into_iter().take(checagens).map(|c| c.nome).collect()
+        },
         partes_seguintes: partes_seguintes(projeto, &task),
         branch_sugerida: copia::branch_sugerida(&task),
         branch_base: config.branch_base.clone(),

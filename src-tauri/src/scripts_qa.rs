@@ -63,7 +63,8 @@ impl Rodador<'_> {
             }
             match v {
                 Some(Ok(v)) => {
-                    evidencia = verificacao::final_do_texto(&ambiente::mascarar(&v.saida, self.vars), MAX_EVIDENCIA);
+                    let saida = if tipo.eh_playwright() { Playwright::resumir(&v.saida) } else { v.saida.clone() };
+                    evidencia = verificacao::final_do_texto(&ambiente::mascarar(&saida, self.vars), MAX_EVIDENCIA);
                     let codigo = v.codigo_saida;
                     if tipo.eh_playwright() && codigo == Some(1) && Playwright::nao_chegou_a_testar(&v.saida) {
                         return nao_testado(evidencia, "O Playwright não chegou a testar: veja o motivo na evidência.".into());
@@ -260,6 +261,33 @@ mod testes {
             assert_eq!((r[1].status, r[1].evidencia.as_str()), (StatusCriterio::Falhou, "esperado 0, veio 15"));
             assert!(c.0.join(".memoria/tasks/001-x/testes/ca-02.sh").is_file());
             assert!(t.historico.is_empty() && crate::prompts::bloco_scripts(&t, false).contains("CA-02: `.memoria/tasks/001-x/testes/ca-02.sh` (falhou"));
+        }
+
+        /// Precisa de uma pasta com o `@playwright/test` e o navegador dele instalados:
+        /// CRIVO_TESTE_PLAYWRIGHT=<pasta> cargo test playwright_de_verdade -- --ignored
+        #[test]
+        #[ignore = "abre o navegador do Playwright"]
+        fn playwright_de_verdade() {
+            let pasta = std::path::PathBuf::from(std::env::var("CRIVO_TESTE_PLAYWRIGHT").expect("diga a pasta em CRIVO_TESTE_PLAYWRIGHT"));
+            let c = Cenario::novo("playwright");
+            let mut membros = crate::multiprojeto::membros(&c.0, &Task::default());
+            membros[0].casa = pasta;
+            let r = Rodador { projeto: &c.0, codigo: &c.0, playwright: Playwright::achar(&c.0, &membros, ""), task_id: "001-x", vars: &[], ao_iniciar: &|_| {}, deve_parar: &|| false };
+            assert!(r.playwright.is_some());
+            let teste = |texto: &str| format!("import {{ test, expect }} from '@playwright/test';\ntest('t', async ({{ page }}) => {{\n  await page.setContent('<p id=x>vazio</p>');\n  await expect(page.locator('#x')).toHaveText('{texto}', {{ timeout: 1000 }});\n}});\n");
+            let item = |id: &str, texto: String| json!({"id": id, "status": "passou", "como": "tela", "evidencia": "", "observacao": "", "script": {"tipo": "playwright", "conteudo": texto}});
+            let mut valor = json!({ "resultados": [item("CA-01", teste("vazio")), item("CA-02", teste("cheio"))], "perguntas": [] });
+            r.conferir_resposta(&mut valor, &spec(), None, false, &mut |_| {});
+            let mut t = Task { id: "001-x".into(), ..Default::default() };
+            saidas::aplicar(crate::prompts::Acao::Qa, &valor, &mut t, &spec()).unwrap();
+            let q = &t.qa[0].resultados;
+            assert!(q[1].evidencia.contains("Expected: \"cheio\"") && q[1].evidencia.contains("Received: \"vazio\""), "{}", q[1].evidencia);
+            assert_eq!((q[0].status, q[0].script.as_str()), (StatusCriterio::Passou, "ca-01.spec.ts"));
+            assert_eq!(q[1].status, StatusCriterio::Falhou, "o QA disse que passou; o teste não");
+            // Um arquivo quebrado não reprova o critério.
+            let mut valor = json!({ "resultados": [item("CA-01", "import { test } from '@playwright/test'; test('t', (".into())], "perguntas": [] });
+            r.conferir_resposta(&mut valor, &spec(), None, false, &mut |_| {});
+            assert_eq!(valor["resultados"][0]["status"], "nao_testado", "{valor}");
         }
 
         #[test]

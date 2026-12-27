@@ -22,6 +22,9 @@
 //!       conferido.json            o código que a verificação, a revisão e o QA viram
 //! ```
 //!
+//! A cópia de segurança fica fora daqui, na pasta que o dev escolher
+//! (`copia_da_memoria.rs`).
+//!
 //! Quatro proteções:
 //! - **a `.memoria` fica fora do Git, sempre**: toda gravação lá dentro (e abrir
 //!   o projeto) garante o `.memoria/.gitignore` com `*`;

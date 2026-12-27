@@ -195,7 +195,7 @@ impl Playwright {
 
     fn comando(&self, node: &Path, pasta: &Path, arquivo: &str) -> Resultado<Command> {
         let mut cmd = Command::new(node);
-        cmd.arg(&self.cli).args(["test", "--config"]).arg(self.preparar(pasta)?).arg(arquivo).env("NODE_PATH", &self.modulos);
+        cmd.arg(&self.cli).args(["test", "--config"]).arg(self.preparar(pasta)?).arg(arquivo).env("NODE_PATH", &self.modulos).env("NODE_NO_WARNINGS", "1");
         if !self.url.is_empty() {
             cmd.env("CRIVO_URL", &self.url);
         }
@@ -206,6 +206,23 @@ impl Playwright {
     /// arquivo): isso não é um critério reprovado.
     pub fn nao_chegou_a_testar(saida: &str) -> bool {
         ["Executable doesn't exist", "No tests found", "Cannot find module", "SyntaxError", "Host system is missing dependencies", "ERR_CONNECTION_REFUSED", "did not expect test"].iter().any(|t| saida.contains(t))
+    }
+
+    /// Do relatório inteiro, só o que prova: o primeiro erro de cada teste (com o
+    /// esperado e o obtido) e a contagem. O resto (chamadas, trecho do código, caminhos)
+    /// empurraria isso para fora da evidência.
+    pub fn resumir(saida: &str) -> String {
+        let (mut linhas, mut no_erro) = (Vec::new(), false);
+        for l in saida.lines().map(str::trim) {
+            let contagem = l.split_once(' ').is_some_and(|(n, resto)| n.parse::<u32>().is_ok() && ["passed", "failed", "skipped", "flaky", "did not run"].iter().any(|t| resto.starts_with(t)));
+            let codigo = l.split_once('|').is_some_and(|(antes, _)| antes.trim_start_matches('>').trim().parse::<u32>().is_ok());
+            let erro = l.split_once(':').is_some_and(|(nome, _)| nome.ends_with("Error") && !nome.contains(' '));
+            no_erro = (erro || no_erro) && !contagem && !codigo && l != "Call log:" && !l.starts_with("Error Context:");
+            if (no_erro || contagem) && !l.is_empty() {
+                linhas.push(l);
+            }
+        }
+        if linhas.is_empty() { saida.to_string() } else { linhas.join("\n") }
     }
 }
 
@@ -271,6 +288,14 @@ mod testes {
     use super::*;
     use crate::modelo::Papel;
     use serde_json::Value;
+
+    #[test]
+    fn do_playwright_fica_o_esperado_e_o_obtido() {
+        let falhou = "\nRunning 1 test using 1 worker\n\n[1/1] a.spec.ts:2:5 › t\n  1) a.spec.ts:2:5 › t ───\n\n    Error: expect(locator).toHaveText(expected) failed\n\n    Locator:  locator('#x')\n    Expected: \"cheio\"\n    Received: \"vazio\"\n\n    Call log:\n      - waiting for locator('#x')\n\n      1 | import x\n    > 2 | test(\n        |   ^\n        at a.spec.ts:2:110\n\n    Error Context: evidencias/error-context.md\n\n  1 failed\n    a.spec.ts:2:5 › t ───\n";
+        assert_eq!(Playwright::resumir(falhou), "Error: expect(locator).toHaveText(expected) failed\nLocator:  locator('#x')\nExpected: \"cheio\"\nReceived: \"vazio\"\n1 failed");
+        assert_eq!(Playwright::resumir("Running 1 test using 1 worker\n\n  1 passed (642ms)\n"), "1 passed (642ms)");
+        assert_eq!(Playwright::resumir("Executable doesn't exist"), "Executable doesn't exist", "sem nada que reconheça, vai tudo");
+    }
 
     #[test]
     fn os_schemas_aceitam_os_tipos_que_o_app_roda() {

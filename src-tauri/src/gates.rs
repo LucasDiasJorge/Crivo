@@ -380,7 +380,7 @@ fn gate_verificacao(task: &Task, config: &ConfigProjeto, fatos: &Fatos) -> Vec<C
 fn gate_implementar(task: &Task, config: &ConfigProjeto) -> Vec<Checagem> {
     let mut c = Vec::new();
 
-    if config.comando_teste.trim().is_empty() {
+    if config.provas().is_empty() {
         c.push(aviso("Comando de teste configurado", false, "Sem comando de teste, nada prova que o código compila. Configure em Projeto."));
     }
 
