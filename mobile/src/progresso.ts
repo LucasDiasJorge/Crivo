@@ -10,6 +10,7 @@
  */
 
 import { avisar } from "../../src/componentes/avisos.js";
+import { linhaDaExecucao } from "../../src/componentes/pensamento.js";
 import { h, porId, trocar } from "../../src/dom.js";
 import { avisosDoCelular, pc, progresso } from "./api.js";
 import { definir } from "./estado.js";
@@ -68,7 +69,7 @@ export async function acompanhar(titulo: string, pedir: () => Promise<unknown>, 
         comecou = true;
         linhas = 0;
       }
-      for (const linha of d.linhas) log.appendChild(h("li", null, traduzir(linha)));
+      log.append(...d.linhas.map(linhaDaExecucao));
       linhas += d.linhas.length;
       log.scrollTop = log.scrollHeight;
       if (d.executando === null) {

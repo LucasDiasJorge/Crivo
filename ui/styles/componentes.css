@@ -608,6 +608,15 @@ details > summary {
   gap: 4px;
 }
 
+/* O que o agente pensa, no meio do que ele faz. */
+.execucao-log .pensamento {
+  font-family: var(--fonte);
+  font-size: var(--tamanho-p);
+  line-height: 1.45;
+  color: var(--texto);
+  padding: var(--e1) 0;
+}
+
 .giro {
   width: 12px;
   height: 12px;
@@ -959,6 +968,60 @@ dialog form {
   text-decoration: line-through;
 }
 
+/* As tags de uma task (componentes/tags.ts). */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tags .chip {
+  background: var(--superficie-3);
+}
+
+.tags .chip button:hover {
+  background: var(--superficie);
+}
+
+.tags .chip > span {
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tags input {
+  width: 140px;
+  padding: 3px 10px;
+  font-size: var(--tamanho-p);
+}
+
+/* O raciocínio da IA (componentes/raciocinio.ts). */
+.pagina > .raciocinio {
+  margin-bottom: var(--e4);
+}
+
+.raciocinio > :not(summary) + details,
+.raciocinio details > :not(summary),
+.estudo > * + * {
+  margin-top: var(--e3);
+}
+
+.estudo {
+  max-width: 80ch;
+}
+
+.estudo textarea {
+  display: block;
+  width: 100%;
+}
+
+.estudo :is(ol, ul) {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
 /* As partes do prompt de sistema, com uma barra do tamanho relativo. */
 .partes-prompt {
   list-style: none;
@@ -1245,6 +1308,11 @@ details.cartao[open] > summary {
   margin-bottom: var(--e3);
 }
 
+/* Fechado, só o título: sem o vão do conteúdo que não aparece. */
+details.cartao:not([open]) {
+  gap: 0;
+}
+
 /* Harness e regras de negócio (telas/analises.ts) */
 .opcao {
   display: flex;
@@ -1254,7 +1322,22 @@ details.cartao[open] > summary {
 }
 
 .opcao input {
+  flex-shrink: 0;
+  width: auto;
   accent-color: var(--destaque);
+}
+
+/* Uma escolha entre textos compridos (ex.: qual critério falhou). */
+.lista-opcoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+  max-height: 220px;
+  overflow-y: auto;
+  padding: var(--e3);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+  font-size: var(--tamanho-p);
 }
 
 .lista-simples {

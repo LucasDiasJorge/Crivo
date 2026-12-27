@@ -5,6 +5,7 @@
 
 import { avisar, avisarErro } from "../../../src/componentes/avisos.js";
 import { perguntar } from "../../../src/componentes/dialogo.js";
+import { filtroDeTags } from "../../../src/componentes/tags.js";
 import { dataCurta, h } from "../../../src/dom.js";
 import type { ItemDaEntrada, ResumoProjeto, VisaoAnalises } from "../../../src/tipos.js";
 import { nomeEtapa } from "../../../src/tipos.js";
@@ -207,8 +208,9 @@ export function telaTasks(): HTMLElement {
       avisarErro(erro);
     }
   };
-  const ativas = projeto.tasks.filter((item) => item.etapa !== "concluida");
-  const concluidas = projeto.tasks.filter((item) => item.etapa === "concluida");
+  const { fileira, tasks } = filtroDeTags(projeto.pasta, projeto.tasks, () => definir({}));
+  const ativas = tasks.filter((item) => item.etapa !== "concluida");
+  const concluidas = tasks.filter((item) => item.etapa === "concluida");
   const linha = (item: ResumoProjeto["tasks"][number]) =>
     h(
       "li",
@@ -234,6 +236,7 @@ export function telaTasks(): HTMLElement {
       "section",
       { class: "cartao" },
       h("div", { class: "cartao-topo" }, h("span", { class: "rotulo" }, t("Tasks")), h("button", { class: "botao secundario pequeno", onclick: nova }, t("+ nova"))),
+      fileira,
       h(
         "ul",
         { class: "lista lista-toque" },

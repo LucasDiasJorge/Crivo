@@ -365,6 +365,12 @@ pub struct Task {
     pub dividida: bool,
     /// As cópias do código só desta task (veja `copia.rs`). Vazio = a pasta de sempre.
     pub copias: Vec<CopiaDoCodigo>,
+    /// O que o QA do time devolveu depois de testar a entrega (RJ1, RJ2…).
+    pub rejects: Vec<Reject>,
+    /// As categorias que você deu a ela (veja `tags.rs`).
+    pub tags: Vec<String>,
+    /// Como cada agente chegou à solução, da primeira execução à última.
+    pub raciocinios: Vec<Raciocinio>,
 }
 
 /// O tipo da task: cada um tem o seu modelo de spec (`modelos/spec-<tipo>.md`).
@@ -558,6 +564,50 @@ pub struct Pergunta {
     pub criada_em: String,
     #[serde(default)]
     pub respondida_em: Option<String>,
+}
+
+/// Como um agente chegou à solução, numa execução. É para você aprender com ela: não
+/// vai no prompt de ninguém.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Raciocinio {
+    pub em: String,
+    pub papel: Papel,
+    /// `planejar`, `corrigir_qa`… (veja `prompts::Acao::id`).
+    pub acao: String,
+    /// A etapa em que a task estava: é nela que ele aparece.
+    pub etapa: Etapa,
+    #[serde(flatten)]
+    pub explicacao: Explicacao,
+}
+
+/// O campo `raciocinio` da resposta dos agentes das etapas (regra 7 de `_regras.md`).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct Explicacao {
+    /// Para você pensar antes de ver o resto.
+    pub pergunta: String,
+    pub problema: String,
+    /// Os passos, na ordem em que ele pensou.
+    pub caminho: Vec<String>,
+    pub alternativas: Vec<Alternativa>,
+    pub solucao: String,
+    pub estudar: Vec<ParaEstudar>,
+}
+
+/// O que o agente considerou e deixou de lado.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct Alternativa {
+    pub opcao: String,
+    pub por_que_nao: String,
+}
+
+/// Um conceito por trás da decisão e onde ele aparece nesta task.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct ParaEstudar {
+    pub conceito: String,
+    pub onde: String,
 }
 
 impl Pergunta {
@@ -825,6 +875,25 @@ pub struct RodadaQa {
     pub resultados: Vec<ResultadoCriterio>,
 }
 
+/// O que vai em "Como foi testado" no critério que o QA do time rejeitou.
+pub const REJEITADO: &str = "Rejeitado pelo QA";
+
+/// Um reject: o QA do time testou a entrega e devolveu. O critério que ele derruba volta
+/// a reprovar, com o relato como evidência (veja `fluxo::registrar_reject`).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct Reject {
+    /// `RJ1`, `RJ2`…
+    pub id: String,
+    pub em: String,
+    /// O que o QA encontrou.
+    pub texto: String,
+    /// O critério que ele derrubou (`CA-02`).
+    pub criterio: String,
+    /// A rodada de QA em que ele entrou.
+    pub rodada: u32,
+}
+
 // --- Propostas e memória ---------------------------------------------------
 
 /// Uma sugestão de agente que só vale depois que o dev aplica.
@@ -920,6 +989,19 @@ impl Task {
         id
     }
 
+    /// Os rejects deste critério que ainda valem: ele não passou (nem você o ajustou)
+    /// depois que o reject chegou.
+    pub fn rejects_abertos(&self, criterio_id: &str) -> Vec<&Reject> {
+        let passou_depois = |r: &Reject| self.qa.iter().filter(|q| q.rodada >= r.rodada).flat_map(|q| &q.resultados).any(|x| x.id == r.criterio && !x.precisa_correcao());
+        self.rejects.iter().filter(|r| r.criterio == criterio_id && !passou_depois(r)).collect()
+    }
+
+    /// Esta rodada foi aberta por um reject? Então ela não é um teste: é a anterior, com
+    /// o critério rejeitado.
+    pub fn rodada_de_reject(&self, rodada: u32) -> bool {
+        self.rejects.iter().any(|r| r.rodada == rodada)
+    }
+
     /// Quantas perguntas dos agentes esperam a sua resposta.
     pub fn perguntas_abertas(&self) -> usize {
         self.perguntas.iter().filter(|p| p.aberta()).count()
@@ -991,7 +1073,7 @@ mod testes {
         let t: Task = serde_json::from_str(r#"{"id":"001-a","titulo":"A"}"#).unwrap();
         assert_eq!(t.etapa, Etapa::Especificar);
         assert!(t.revisoes.is_empty());
-        assert!(t.perguntas.is_empty());
+        assert!(t.perguntas.is_empty() && t.rejects.is_empty() && t.tags.is_empty() && t.raciocinios.is_empty());
     }
 
     #[test]

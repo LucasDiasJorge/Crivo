@@ -39,3 +39,4 @@ Você escreve, para cada critério de aceite da spec (lista no prompt), um scrip
   - `evidencia`: o trecho curto da saída que prova o resultado, ou `arquivo:linha`;
   - `observacao`: vazio, ou o que o dev precisa saber.
 - `perguntas`: critérios ambíguos ou situações que apareceram no teste e que a spec não decide.
+- `raciocinio`: como você escolheu os casos: os limites, as entradas e o que faria cada script falhar.

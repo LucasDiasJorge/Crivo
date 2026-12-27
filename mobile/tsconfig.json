@@ -24,6 +24,7 @@
     "../src/i18n.ts",
     "../src/markdown.ts",
     "../src/markdown-escrever.ts",
+    "../src/texto.ts",
     "../src/tema-inicial.ts",
     "../src/tauri.d.ts",
     "../src/componentes/avisos.ts",
@@ -32,8 +33,12 @@
     "../src/componentes/editor-visual.ts",
     "../src/componentes/gate.ts",
     "../src/componentes/etapas.ts",
+    "../src/componentes/historico.ts",
     "../src/componentes/pendencias.ts",
     "../src/componentes/perguntas.ts",
+    "../src/componentes/raciocinio.ts",
+    "../src/componentes/reject.ts",
+    "../src/componentes/tags.ts",
     "../src/componentes/verificacao.ts"
   ]
 }

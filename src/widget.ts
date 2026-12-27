@@ -1,6 +1,7 @@
 /**
  * A página do widget do desktop (ui/widget.html): a task aberta no Crivo, a etapa
- * e o gate dela, com o botão de avançar, e o que está rodando agora.
+ * e o gate dela, com o botão de avançar. Enquanto um agente trabalha, o que ele está
+ * pensando, ao vivo.
  *
  * Segue a janela principal (o "contexto") e se atualiza sozinho: a cada evento
  * (contexto, progresso, task que mudou, aparência) e a cada 30 s, para o que muda
@@ -11,7 +12,9 @@
 import { aoEventoCom, api } from "./api.js";
 import { avisarErro } from "./componentes/avisos.js";
 import { icone } from "./componentes/icones.js";
+import { pensamentoDa } from "./componentes/pensamento.js";
 import { custo, h, porId, trocar } from "./dom.js";
+import { inline } from "./markdown.js";
 import type { ContextoAtual, ResumoPainel, TaskNoPainel } from "./tipos.js";
 import { etapasDa } from "./tipos.js";
 import { t, traduzir } from "./i18n.js";
@@ -83,21 +86,44 @@ function topo(): HTMLElement[] {
   ];
 }
 
+/** A task: a escolhida aqui, a aberta no Crivo ou a mais recente. No meio, o que está rodando. */
 function conteudo(r: ResumoPainel): HTMLElement {
-  return h("div", { class: "widget-lista" }, rodando(r), task(r));
+  const item = [escolhida, contexto.task_id].map((id) => r.tasks.find((x) => x.id === id)).find(Boolean) ?? r.tasks[0];
+  return h("div", { class: "widget-lista" }, item ? qualTask(r, item) : h("p", { class: "vazio" }, t("Nenhuma task em andamento.")), rodando(r), item ? avanco(r, item) : null);
 }
 
-/** O que está rodando agora, com a última linha do progresso. */
+/** O que está rodando agora: a última coisa que o agente fez e o que ele pensa (o mais novo em cima). */
 function rodando(r: ResumoPainel): HTMLElement | null {
   if (!r.executando) return null;
-  return h("div", { class: "widget-rodando" }, h("span", { class: "giro" }), h("div", null, h("strong", null, traduzir(r.executando)), h("div", { class: "pequeno-texto", id: "ultima-linha" }, traduzir(r.ultima_linha))));
+  return h(
+    "div",
+    { class: "widget-rodando" },
+    h("div", { class: "widget-quem" }, h("span", { class: "giro" }), h("strong", null, traduzir(r.executando))),
+    h("div", { class: "pequeno-texto mono widget-linha", id: "ultima-linha" }, pensamentoDa(r.ultima_linha) === null ? traduzir(r.ultima_linha) : ""),
+    h("div", { class: "widget-pensamentos", id: "pensamentos", "aria-live": "polite", "aria-label": t("O que o agente está pensando") }, pensamentos(r)),
+  );
 }
 
-/** A task: a escolhida aqui, a aberta no Crivo ou a mais recente. */
-function task(r: ResumoPainel): HTMLElement[] {
-  const item = [escolhida, contexto.task_id].map((id) => r.tasks.find((x) => x.id === id)).find(Boolean) ?? r.tasks[0];
-  if (!item) return [h("p", { class: "vazio" }, t("Nenhuma task em andamento."))];
+const pensamentos = (r: ResumoPainel) => (r.pensamentos ?? []).map((texto) => h("p", null, inline(texto)));
 
+/** Quantos ficam na tela (o mesmo que o Rust guarda: remoto.rs › PENSAMENTOS). */
+const MAXIMO_DE_PENSAMENTOS = 5;
+
+/** Uma linha de progresso: troca só o pedaço dela, sem ler tudo de novo. */
+function aoProgresso(linha: string): void {
+  const alvo = document.getElementById("ultima-linha");
+  if (!alvo || !resumo) return void carregar();
+  const pensamento = pensamentoDa(linha);
+  if (pensamento === null) {
+    alvo.textContent = traduzir(linha);
+    return;
+  }
+  resumo.pensamentos = [pensamento, ...(resumo.pensamentos ?? [])].slice(0, MAXIMO_DE_PENSAMENTOS);
+  trocar(porId("pensamentos"), pensamentos(resumo));
+}
+
+/** O nome da task (ou a escolha, se há mais de uma), a etapa e o gate. */
+function qualTask(r: ResumoPainel, item: TaskNoPainel): HTMLElement[] {
   const escolher = (e: Event) => {
     [escolhida, pedindoMotivo] = [(e.target as HTMLSelectElement).value, false];
     desenhar();
@@ -107,7 +133,6 @@ function task(r: ResumoPainel): HTMLElement[] {
       ? h("select", { class: "widget-task", "aria-label": t("Task"), onchange: escolher }, r.tasks.map((x) => h("option", { value: x.id, selected: x.id === item.id }, x.titulo)))
       : h("strong", { class: "widget-task", title: item.titulo }, item.titulo),
     h("div", { class: "widget-etapa-atual" }, miniEtapas(item), h("span", null, traduzir(item.nome_etapa)), linhaGate(item), h("span", { class: "pequeno-texto widget-custo" }, custo(item.custo_usd))),
-    avanco(r, item),
   ];
 }
 
@@ -194,12 +219,7 @@ async function iniciar(): Promise<void> {
     if ((a.idioma ?? "pt") !== (window.__IDIOMA__ ?? "pt")) location.reload();
     else aplicarAparenciaNaPagina(a);
   });
-  // Cada linha de progresso só troca a última linha (sem ler tudo de novo).
-  await aoEventoCom<{ linha: string }>("progresso", (p) => {
-    const alvo = document.getElementById("ultima-linha");
-    if (alvo) alvo.textContent = traduzir(p.linha);
-    else void carregar();
-  });
+  await aoEventoCom<{ linha: string }>("progresso", (p) => aoProgresso(p.linha));
   document.addEventListener("visibilitychange", () => void (document.hidden || carregar()));
   agendar();
 }

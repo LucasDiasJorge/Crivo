@@ -213,6 +213,11 @@ pub fn definir_pequena(pasta: String, task_id: String, pequena: bool) -> Resulta
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
+pub fn definir_tags(pasta: String, task_id: String, tags: Vec<String>) -> Resultado<VisaoTask> {
+    fluxo::definir_tags(&armazem::validar_projeto(&pasta)?, &task_id, &tags)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
 pub fn abrir_task(pasta: String, task_id: String) -> Resultado<VisaoTask> {
     fluxo::abrir_task(&armazem::validar_projeto(&pasta)?, &task_id)
 }
@@ -705,6 +710,11 @@ pub fn resolver_pendencia(pasta: String, task_id: String, pendencia_id: String, 
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
+pub fn registrar_reject(pasta: String, task_id: String, texto: String, criterio_id: String, esperado: String) -> Resultado<VisaoTask> {
+    fluxo::registrar_reject(&armazem::validar_projeto(&pasta)?, &task_id, &texto, &criterio_id, &esperado)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
 pub fn intervir(pasta: String, task_id: String, texto: String, na_spec: bool) -> Resultado<VisaoTask> {
     fluxo::intervir(&armazem::validar_projeto(&pasta)?, &task_id, &texto, na_spec)
 }
@@ -1021,7 +1031,7 @@ pub fn definir_contexto(app: AppHandle, contexto: State<'_, crate::widget::Conte
 #[tauri::command(async)]
 pub fn painel_do_projeto(app: AppHandle, pasta: String) -> Resultado<crate::painel::ResumoPainel> {
     let mut resumo = crate::painel::resumo_dividido(&armazem::validar_projeto(&pasta)?)?;
-    (resumo.executando, resumo.ultima_linha) = app.state::<Diario>().agora();
+    app.state::<Diario>().no_painel(&mut resumo);
     Ok(resumo)
 }
 

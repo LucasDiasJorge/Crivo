@@ -78,6 +78,8 @@ export interface ResumoPainel {
   concluidas: number;
   executando: string | null;
   ultima_linha: string;
+  /** O que o agente está pensando, do mais novo para o mais antigo. Ausente num PC com um Crivo anterior. */
+  pensamentos?: string[];
   historico: LinhaHistorico[];
 }
 
@@ -353,6 +355,40 @@ export interface Task {
   /** A task que tem que terminar antes desta ir para o código. */
   depende_de?: string | null;
   copias?: CopiaDoCodigo[];
+  /** O que o QA do time devolveu depois da entrega. */
+  rejects?: Reject[];
+  /** As categorias que você deu a ela. */
+  tags?: string[];
+  /** Como cada agente chegou à solução, da primeira execução à última. */
+  raciocinios?: Raciocinio[];
+}
+
+/** Como um agente chegou à solução, para você aprender com ela (regra 7 de skills/_regras.md). */
+export interface Raciocinio {
+  em: string;
+  papel: Papel;
+  /** Ex.: `corrigir_qa`. */
+  acao: string;
+  /** A etapa em que ele aparece. */
+  etapa: Etapa;
+  /** Para você pensar antes de ver o resto. */
+  pergunta: string;
+  problema: string;
+  caminho: string[];
+  alternativas: { opcao: string; por_que_nao: string }[];
+  solucao: string;
+  estudar: { conceito: string; onde: string }[];
+}
+
+/** O QA do time testou a entrega e devolveu (fluxo.rs › registrar_reject). */
+export interface Reject {
+  id: string;
+  em: string;
+  texto: string;
+  /** O critério que ele derrubou. */
+  criterio: string;
+  /** A rodada de QA em que ele entrou. */
+  rodada: number;
 }
 
 /** Um script que o Roteirista escreveu a seu pedido (scripts_da_task.rs). */
@@ -531,6 +567,7 @@ export interface TaskDeOutroProjeto {
   etapa: Etapa;
   pequena: boolean;
   papel: string;
+  tags?: string[];
 }
 
 // --- Visões montadas pelo Rust ---------------------------------------------------
@@ -816,6 +853,7 @@ export interface ItemTask {
   perguntas: number;
   /** Sem a etapa Planejar. */
   pequena: boolean;
+  tags?: string[];
 }
 
 /** Um projeto ou workspace que o app conhece (projeto.rs › indice). */
@@ -823,12 +861,14 @@ export interface ProjetoConhecido {
   nome: string;
   pasta: string;
   workspace: boolean;
+  /** Os workspaces de que ele faz parte, com o papel dele em cada um. */
+  workspaces?: { nome: string; papel: string }[];
 }
 
 /** Tudo aonde o Ctrl+K leva. */
 export interface IndiceDaBusca {
   projetos: ProjetoConhecido[];
-  tasks: { pasta: string; id: string; titulo: string; etapa: Etapa }[];
+  tasks: { pasta: string; id: string; titulo: string; etapa: Etapa; tags?: string[] }[];
 }
 
 /** Por que o projeto.json não pôde ser lido (armazem.rs). */

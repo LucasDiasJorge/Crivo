@@ -11,6 +11,7 @@ import { avisar, avisarErro, mensagemDoErro } from "./componentes/avisos.js";
 import { confirmar, perguntar, perguntarMais } from "./componentes/dialogo.js";
 import { salvarSpecPendente } from "./componentes/editor.js";
 import { abrirPainel, fecharPainel } from "./componentes/execucao.js";
+import { abrirReject } from "./componentes/reject.js";
 import { perguntarTeto } from "./componentes/teto.js";
 import { avisoDosTestes } from "./componentes/verificacao.js";
 import { definir, estado, pastaAtual, type Tela, visaoAtual } from "./estado.js";
@@ -156,6 +157,15 @@ export async function definirPequena(pequena: boolean): Promise<void> {
   });
 }
 
+/** Troca as tags da task. Não redesenha a tela: a fileira delas se redesenha sozinha. */
+export async function definirTags(tags: string[]): Promise<string[] | null> {
+  const v = await tentar(() => api.definirTags(pastaAtual(), visaoAtual().task.id, tags));
+  if (!v) return null;
+  porNaLista(v);
+  definir({ visao: v }, false);
+  return v.task.tags ?? [];
+}
+
 export async function abrirTask(id: string): Promise<void> {
   await tentar(async () => mostrarTask(await api.abrirTask(pastaAtual(), id)));
 }
@@ -194,18 +204,20 @@ export async function aoSairTask(id: string): Promise<void> {
 /** Quantas perguntas dos agentes esperam você nesta task. */
 const perguntasAbertas = (v: VisaoTask): number => v.task.perguntas.filter((p) => p.situacao === "aberta").length;
 
-/** Põe a task na tela e mantém a lista da barra lateral em dia. */
+/** A linha da task na lista do projeto (a da barra lateral e a da Visão geral) fica em dia. */
+function porNaLista(visao: VisaoTask): void {
+  const item = estado.projeto?.tasks.find((item) => item.id === visao.task.id);
+  if (!item) return;
+  item.etapa = visao.task.etapa;
+  item.custo_usd = visao.custo_usd;
+  item.perguntas = perguntasAbertas(visao);
+  item.pequena = visao.task.pequena;
+  item.tags = visao.task.tags;
+}
+
+/** Põe a task na tela. */
 function mostrarTask(visao: VisaoTask): void {
-  const projeto = estado.projeto;
-  if (projeto) {
-    const item = projeto.tasks.find((item) => item.id === visao.task.id);
-    if (item) {
-      item.etapa = visao.task.etapa;
-      item.custo_usd = visao.custo_usd;
-      item.perguntas = perguntasAbertas(visao);
-      item.pequena = visao.task.pequena;
-    }
-  }
+  porNaLista(visao);
   definir({ visao, tela: "task", etapaVista: null });
 }
 
@@ -592,6 +604,18 @@ export async function ajustarCriterio(criterioId: string, ajuste: AjusteCriterio
     [texto, tipo] = [r.texto, r.tipo];
   }
   await tentar(async () => mostrarTask(await api.ajustarCriterio(pastaAtual(), visaoAtual().task.id, criterioId, ajuste, texto, tipo)));
+}
+
+/** O QA do time devolveu a entrega: registra e, se você pedir, já manda corrigir. */
+export function registrarReject(): void {
+  abrirReject(visaoAtual(), async (r, corrigir) => {
+    const v = await tentar(() => api.registrarReject(pastaAtual(), visaoAtual().task.id, r.texto, r.criterio, r.esperado));
+    if (!v) return false;
+    mostrarTask(v);
+    if (corrigir) void executarAcao("corrigir_qa");
+    else avisar(t("Reject registrado. A task está no QA, com o critério para corrigir."));
+    return true;
+  });
 }
 
 /** Deixa uma checagem do gate como pendência (ela deixa de travar esta etapa). */
