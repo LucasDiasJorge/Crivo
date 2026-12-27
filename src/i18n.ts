@@ -53,6 +53,8 @@ export function t(texto: string, valores?: Record<string, unknown>): string {
 
 interface Modelo {
   re: RegExp;
+  /** Quantas letras ele tem fora dos marcadores. */
+  fixo: number;
   nomes: string[];
   destino: string;
 }
@@ -76,10 +78,10 @@ function compilar(): Modelo[] {
         return parte.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       })
       .join("");
-    lista.push({ re: new RegExp(`^${fonte}$`), nomes, destino });
+    lista.push({ re: new RegExp(`^${fonte}$`), fixo: chave.replace(/\{\w+\}/g, "").length, nomes, destino });
   }
   // Os mais específicos (mais texto fixo) primeiro.
-  return lista.sort((a, b) => b.re.source.length - a.re.source.length);
+  return lista.sort((a, b) => b.fixo - a.fixo);
 }
 
 /** Um texto pronto que veio do Rust, em português. */
