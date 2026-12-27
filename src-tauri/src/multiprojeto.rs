@@ -364,6 +364,7 @@ pub struct TaskDeOutroProjeto {
     pub pequena: bool,
     /// O papel deste projeto naquela task.
     pub papel: String,
+    pub tags: Vec<String>,
 }
 
 /// Procura nos projetos recentes e nos workspaces de `pasta` as tasks que a
@@ -388,6 +389,7 @@ pub fn tasks_relacionadas(dir_app: &Path, pasta: &Path) -> Vec<TaskDeOutroProjet
                     titulo: t.titulo,
                     etapa: t.etapa,
                     pequena: t.pequena,
+                    tags: t.tags,
                 })
             })
         })

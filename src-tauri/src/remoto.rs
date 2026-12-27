@@ -453,6 +453,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             &arg::<String>(args, "pendencia_id")?,
             &arg::<String>(args, "resolucao").unwrap_or_default(),
         )),
+        "registrar_reject" => json_de(fluxo::registrar_reject(&projeto_permitido(app, args)?, &task_id, &arg::<String>(args, "texto")?, &arg::<String>(args, "criterio_id")?, &arg::<String>(args, "esperado").unwrap_or_default())),
         "intervir" => json_de(fluxo::intervir(&projeto_permitido(app, args)?, &task_id, &arg::<String>(args, "texto")?, arg::<bool>(args, "na_spec").unwrap_or(false))),
         "responder_perguntas" => json_de(fluxo::responder_perguntas(&projeto_permitido(app, args)?, &task_id, &arg::<Vec<RespostaPergunta>>(args, "respostas")?)),
         "desativar_nota" => json_de(fluxo::desativar_nota(&projeto_permitido(app, args)?, &task_id, &arg::<String>(args, "nota_id")?)),
@@ -522,6 +523,7 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             Ok(resposta)
         }
         "definir_pequena" => json_de(fluxo::definir_pequena(&projeto_permitido(app, args)?, &task_id, arg(args, "pequena")?)),
+        "definir_tags" => json_de(fluxo::definir_tags(&projeto_permitido(app, args)?, &task_id, &arg::<Vec<String>>(args, "tags")?)),
         "definir_projetos_da_task" => json_de(fluxo::definir_projetos_da_task(&projeto_permitido(app, args)?, &task_id, arg(args, "projetos")?)),
         "ler_integracoes" => json_de(Ok(crate::integracoes::visao(&app.path().app_config_dir()?))),
         "salvar_integracoes" => {

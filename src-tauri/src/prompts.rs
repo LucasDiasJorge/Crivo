@@ -10,7 +10,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::equipe::REGRAS;
 use crate::git::Diff;
-use crate::modelo::{ConfigProjeto, DecisaoAchado, Etapa, Interrompida, Papel, Pergunta, Proposta, ResultadoCriterio, SituacaoPergunta, StatusCriterio, Task, TipoDaTask};
+use crate::modelo::{
+    ConfigProjeto, DecisaoAchado, Etapa, Interrompida, Papel, Pergunta, Proposta, Reject, ResultadoCriterio, SituacaoPergunta, StatusCriterio, Task, TipoDaTask,
+};
 use crate::scripts;
 use crate::scripts_da_task;
 use crate::scripts_qa;
@@ -235,10 +237,18 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
         Acao::CorrigirQa => {
             bloco_ambiente(&mut m, ctx, true);
             m.push_str("## O que corrigir (critérios que não passaram no QA)\n\n");
+            let mut rejeitado = false;
             if let Some(r) = ctx.task.qa.last() {
                 // Só o que ainda precisa: o que você conferiu à mão ou adiou fica de fora.
                 for res in r.resultados.iter().filter(|r| r.precisa_correcao()) {
                     m.push_str(&format!("- {}: {}\n  Como testou: {}\n  Evidência: {}\n  Obs.: {}\n", res.id, res.criterio, res.como, res.evidencia, res.observacao));
+                    for reject in ctx.task.rejects_abertos(&res.id) {
+                        rejeitado = true;
+                        // Até o QA do app testar de novo, o relato já é a evidência.
+                        if !res.evidencia.contains(&reject.texto) {
+                            m.push_str(&format!("  Reject do QA ({}): {}\n", reject.id, reject.texto));
+                        }
+                    }
                     if !res.script.is_empty() {
                         m.push_str(&format!("  Script que reprova: rode `{}` na pasta do projeto antes e depois da correção (não altere o script)\n", scripts::comando(&ctx.task.id, scripts_qa::PASTA, &res.script)));
                     }
@@ -246,6 +256,9 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
                         m.push_str(&format!("  Orientação do dev (siga): {}\n", res.orientacao.trim()));
                     }
                 }
+            }
+            if rejeitado {
+                m.push_str("\nOs casos com `RJ` vieram de uma pessoa do QA, que testou a entrega depois de tudo passar: os testes de hoje não pegam o erro. Em cada um, nesta ordem: reproduza o caso com os dados e os passos do relato; ache a causa antes de mudar o código; escreva um teste do projeto que falhe por causa dela; corrija a causa, e não o sintoma; veja se o mesmo erro existe em outro ponto do que a task mudou.\n");
             }
         }
         Acao::Revisar => {
@@ -274,8 +287,9 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
                 Vec::new()
             };
             m.push_str("## Critérios a testar\n\n");
+            let entra = |id: &str| precisam.is_empty() || precisam.contains(&id);
             let mut provas: Vec<spec::Prova> = Vec::new();
-            for k in ctx.spec.criterios.iter().filter(|k| precisam.is_empty() || precisam.contains(&k.id.as_str())) {
+            for k in ctx.spec.criterios.iter().filter(|k| entra(&k.id)) {
                 let marca = if k.prova == spec::Prova::Livre { String::new() } else { format!(" [{}]", k.prova.marca()) };
                 m.push_str(&format!("- {}{marca}: {}\n", k.id, k.texto));
                 if k.prova != spec::Prova::Livre && !provas.contains(&k.prova) {
@@ -286,6 +300,14 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
                 m.push_str("\nA marca entre colchetes é a prova que o dev pediu para o critério. Se não der para fazer assim, use `nao_testado` e diga o que falta:\n");
                 for p in provas {
                     m.push_str(&format!("- `[{}]`: {}\n", p.marca(), p.pedido()));
+                }
+            }
+            // Os já resolvidos também: um script reescrito não pode deixar o caso voltar.
+            let rejects: Vec<&Reject> = ctx.task.rejects.iter().filter(|r| entra(&r.criterio)).collect();
+            if !rejects.is_empty() {
+                m.push_str("\n## Rejects do QA do time\n\nUma pessoa testou a entrega e encontrou estes casos. O script do critério reproduz cada um, com os mesmos dados e passos, além do que ele já prova: só passa se o caso não acontecer mais.\n\n");
+                for r in rejects {
+                    m.push_str(&format!("- {} ({}): {}\n", r.id, r.criterio, r.texto));
                 }
             }
             m.push_str("\n## Pedido\n\nTeste cada critério e devolva o script e a evidência de cada um.\n");

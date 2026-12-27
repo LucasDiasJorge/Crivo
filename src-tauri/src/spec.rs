@@ -108,11 +108,10 @@ impl CriterioEmCampos {
 /// próximo número. Devolve a spec e o id.
 pub fn gravar_criterio(markdown: &str, id: &str, campos: &CriterioEmCampos) -> (String, String) {
     let spec = analisar(markdown);
-    let numero = |id: &str| id.trim_start_matches("CA-").parse::<u32>().unwrap_or(0);
     // O `CA-01:` vazio do modelo é o lugar do primeiro.
     let vazio = spec.criterios.iter().find(|c| c.texto.is_empty()).map(|c| c.id.clone());
     let alvo = if id.is_empty() { vazio } else { spec.criterios.iter().find(|c| c.id == id).map(|c| c.id.clone()) };
-    let id = alvo.clone().unwrap_or_else(|| format!("CA-{:02}", spec.criterios.iter().map(|c| numero(&c.id)).max().unwrap_or(0) + 1));
+    let id = alvo.clone().unwrap_or_else(|| spec.proximo_criterio());
     let linha = campos.linha(&id);
     if alvo.is_none() {
         return (acrescentar_na_secao(markdown, "Critérios de aceite", &[linha]), id);
@@ -179,6 +178,12 @@ impl Spec {
     /// Conteúdo da seção sem espaços nas pontas, ou `""` se ela não existe.
     pub fn texto_da_secao(&self, chave: &str) -> &str {
         self.secao(chave).map(|s| s.conteudo.trim()).unwrap_or("")
+    }
+
+    /// O id para um critério novo: o maior número em uso + 1.
+    pub fn proximo_criterio(&self) -> String {
+        let maior = self.criterios.iter().filter_map(|c| c.id.strip_prefix("CA-")?.parse::<u32>().ok()).max();
+        format!("CA-{:02}", maior.unwrap_or(0) + 1)
     }
 }
 
@@ -427,6 +432,7 @@ mod testes {
         assert_eq!(s.criterios.len(), 2);
         assert_eq!(s.criterios[1].id, "CA-02");
         assert_eq!(s.criterios[1].texto, "Dado erro do Google, então mostra a mensagem");
+        assert_eq!((s.proximo_criterio(), analisar("").proximo_criterio()), ("CA-03".to_string(), "CA-01".to_string()));
     }
 
     #[test]

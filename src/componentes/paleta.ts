@@ -2,8 +2,9 @@
  * O Ctrl+K: um campo só para ir a qualquer task, projeto ou ação.
  *
  * Abre na hora com o projeto aberto e as ações; as tasks dos outros projetos
- * chegam em seguida (`indice_da_busca`). Vazio, mostra o que está em andamento.
- * Setas escolhem, Enter abre, Esc fecha.
+ * chegam em seguida (`indice_da_busca`). Vazio, mostra o que está em andamento e
+ * os projetos do mesmo workspace. Um projeto também é achado pelo papel e pelo nome
+ * do workspace, e uma task, pelas tags. Setas escolhem, Enter abre, Esc fecha.
  */
 
 import { abrirProjeto, abrirTaskDe, escolherProjeto, intervir, irPara, novaTask } from "../acoes.js";
@@ -12,7 +13,7 @@ import { h, trocar } from "../dom.js";
 import { estado } from "../estado.js";
 import { abasDaqui } from "../telas/lateral.js";
 import { palavrasDe, semAcento, temTodasAsPalavras } from "../texto.js";
-import { nomeEtapa, type IndiceDaBusca } from "../tipos.js";
+import { nomeEtapa, type IndiceDaBusca, type ProjetoConhecido } from "../tipos.js";
 import { t } from "../i18n.js";
 import { abrirAparencia } from "./aparencia.js";
 import { abrirCelular } from "./celular.js";
@@ -28,6 +29,8 @@ interface Item {
   titulo: string;
   /** À direita: de onde é, em que etapa está, o atalho. */
   detalhe: string;
+  /** O que vale tanto quanto o título na pesquisa: as tags de uma task, o workspace de um projeto. */
+  chaves?: string[];
   abrir: () => unknown;
   /** Só aparece quando a pesquisa o encontra (o que já terminou). */
   soNaPesquisa?: boolean;
@@ -39,24 +42,35 @@ const MAXIMO = 10;
 /** O último índice lido: a próxima abertura já começa com ele. */
 let indice: IndiceDaBusca = { projetos: [], tasks: [] };
 
-function tasks(): Item[] {
+function tasks(pesquisa: string): Item[] {
   const aberto = estado.projeto;
   const daqui = (aberto?.tasks ?? []).map((x) => ({ ...x, pasta: aberto!.pasta }));
   const deFora = indice.tasks.filter((x) => x.pasta !== aberto?.pasta);
   const nome = new Map(indice.projetos.map((p) => [p.pasta, p.nome]));
+  // Só as tags que a pesquisa achou: dizem por que a task está na lista.
+  const achadas = (tags: string[] = []) => tags.filter((tag) => palavrasDe(pesquisa).some((p) => semAcento(tag).includes(p)));
   return [...daqui, ...deFora].map((x) => ({
     icone: "task",
     titulo: x.titulo,
-    detalhe: [x.pasta === aberto?.pasta ? "" : nome.get(x.pasta), nomeEtapa(x.etapa)].filter(Boolean).join(" · "),
+    detalhe: [...achadas(x.tags), x.pasta === aberto?.pasta ? "" : nome.get(x.pasta), nomeEtapa(x.etapa)].filter(Boolean).join(" · "),
+    chaves: x.tags,
     abrir: () => abrirTaskDe(x.pasta, x.id),
     soNaPesquisa: x.etapa === "concluida",
   }));
 }
 
+/** Os projetos e os workspaces; primeiro, os do workspace em que você está. */
 function projetos(): Item[] {
+  const aberto = estado.projeto;
+  const daqui = aberto?.workspace ? [aberto.nome] : (aberto?.workspaces ?? []).map((w) => w.nome);
+  const longe = (p: ProjetoConhecido) => ([p.workspace ? p.nome : "", ...(p.workspaces ?? []).map((w) => w.nome)].some((nome) => daqui.includes(nome)) ? 0 : 1);
   return indice.projetos
-    .filter((p) => p.pasta !== estado.projeto?.pasta)
-    .map((p) => ({ icone: p.workspace ? "camadas" : "pasta", titulo: p.nome, detalhe: p.workspace ? t("Workspace") : t("Projeto"), abrir: () => abrirProjeto(p.pasta) }));
+    .filter((p) => p.pasta !== aberto?.pasta)
+    .sort((a, b) => longe(a) - longe(b))
+    .map((p) => {
+      const chaves = (p.workspaces ?? []).flatMap((w) => [w.papel, w.nome]).filter(Boolean);
+      return { icone: p.workspace ? "camadas" : "pasta", titulo: p.nome, detalhe: [p.workspace ? t("Workspace") : t("Projeto"), ...chaves].join(" · "), chaves, abrir: () => abrirProjeto(p.pasta) };
+    });
 }
 
 function acoes(): Item[] {
@@ -87,19 +101,19 @@ function acoes(): Item[] {
 function distancia(item: Item, pesquisa: string): number {
   const titulo = semAcento(item.titulo);
   if (titulo.startsWith(semAcento(pesquisa.trim()))) return 0;
-  const doTitulo = titulo.split(/[^\p{L}\p{N}]+/u);
-  return palavrasDe(pesquisa).every((p) => doTitulo.some((x) => x.startsWith(p))) ? 1 : 2;
+  const palavras = semAcento([item.titulo, ...(item.chaves ?? [])].join(" ")).split(/[^\p{L}\p{N}]+/u);
+  return palavrasDe(pesquisa).every((p) => palavras.some((x) => x.startsWith(p))) ? 1 : 2;
 }
 
 function encontrar(pesquisa: string): Item[] {
   if (!pesquisa.trim()) {
-    const emAndamento = tasks().filter((i) => !i.soNaPesquisa);
+    const emAndamento = tasks("").filter((i) => !i.soNaPesquisa);
     return [...emAndamento.slice(0, 5), ...projetos().slice(0, 3), ...acoes()].slice(0, MAXIMO);
   }
-  return [...tasks(), ...projetos(), ...acoes()]
+  return [...projetos(), ...tasks(pesquisa), ...acoes()]
     .filter((i) => temTodasAsPalavras([i.titulo, i.detalhe], pesquisa))
     .map((i) => ({ i, d: distancia(i, pesquisa) + (i.soNaPesquisa ? 0.5 : 0) }))
-    .sort((a, b) => a.d - b.d) // estável: no empate, tasks, projetos e ações, nesta ordem
+    .sort((a, b) => a.d - b.d) // estável: no empate, os projetos (são poucos) não somem atrás das tasks
     .slice(0, MAXIMO)
     .map((x) => x.i);
 }

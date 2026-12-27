@@ -8,12 +8,14 @@
  */
 
 import { api } from "../api.js";
-import { abrirTask, avancar, clicarEtapa, esquecerInterrompida, executarAcao, liberarTeto, seguirSozinho, desativarNota, intervir, novaPendencia, resolverPendencia, responderPerguntas, rotuloAvancar, rotuloVoltar, voltar, voltarPara } from "../acoes.js";
+import { abrirTask, avancar, clicarEtapa, definirTags, esquecerInterrompida, executarAcao, liberarTeto, seguirSozinho, desativarNota, intervir, novaPendencia, resolverPendencia, responderPerguntas, rotuloAvancar, rotuloVoltar, voltar, voltarPara } from "../acoes.js";
 import { codigoDaTask } from "../componentes/branch-task.js";
 import { barraEtapas } from "../componentes/etapas.js";
 import { faixaPendencias } from "../componentes/pendencias.js";
 import { cartaoPerguntas } from "../componentes/perguntas.js";
 import { barraProjetos } from "../componentes/projetos-task.js";
+import { cartaoRaciocinio } from "../componentes/raciocinio.js";
+import { tagsDaTask } from "../componentes/tags.js";
 import { situacaoDaTask } from "../componentes/situacao-task.js";
 import { custo, h, tokens } from "../dom.js";
 import { definir, estado, pastaAtual } from "../estado.js";
@@ -23,7 +25,7 @@ import { desenharImplementar } from "../etapas/implementar.js";
 import { desenharPlanejar } from "../etapas/planejar.js";
 import { desenharQa } from "../etapas/qa.js";
 import { desenharRevisar } from "../etapas/revisar.js";
-import type { VisaoTask } from "../tipos.js";
+import type { ItemTask, VisaoTask } from "../tipos.js";
 import { nomeEtapa } from "../tipos.js";
 import { t } from "../i18n.js";
 
@@ -59,6 +61,7 @@ export function desenharTask(): HTMLElement {
           t("{custo} · {tokens} · {length} execução(ões)", { custo: custo(v.custo_usd), tokens: tokens(v.tokens), length: v.task.execucoes.length }),
           v.teto_usd ? t(" · teto {teto}", { teto: custo(v.teto_usd) }) : null,
         ),
+        tagsDaTask(v.task.tags, tasksDaqui(), definirTags),
       ),
     ),
     barraEtapas(v.task, {
@@ -70,12 +73,18 @@ export function desenharTask(): HTMLElement {
     situacaoDaTask(v, { liberarTeto: () => void liberarTeto(), continuar: (acao) => void executarAcao(acao), esquecer: () => void esquecerInterrompida(), abrir: (id) => void abrirTask(id) }, estado.executando !== null),
     faixaPendencias(v, { intervir, novaPendencia, resolver: resolverPendencia, tirarNota: desativarNota }, estado.executando !== null),
     cartaoPerguntas(v, { responder: (r, continuar) => void responderPerguntas(r, continuar), nomeDoAgente: (papel) => estado.equipe.find((f) => f.papel === papel)?.nome ?? papel }, estado.executando !== null),
+    cartaoRaciocinio((vista ?? v).task),
     vista
       ? // Só leitura: o <fieldset disabled> desliga todos os botões e campos de dentro.
         h("fieldset", { class: "somente-leitura", disabled: true }, painelDaEtapa(vista))
       : painelDaEtapa(v),
     vista ? rodapeDaEtapaVista(v, vista) : rodape(v),
   );
+}
+
+/** As tasks do projeto aberto e, num workspace, as dos projetos dele: daí saem as tags sugeridas. */
+function tasksDaqui(): ItemTask[] {
+  return [...(estado.projeto?.tasks ?? []), ...(estado.projeto?.workspace?.projetos ?? []).flatMap((p) => p.tasks)];
 }
 
 /** O que muda na tela quando o código muda. Existem sempre na etapa deles, às vezes escondidos. */

@@ -6,19 +6,23 @@
  * Num critério reprovado, um clique: Corrigir (com a sua dica, vai para o
  * Desenvolvedor) · Conferi à mão (com a sua prova) · Adiar (pendência, não
  * trava). Depois, "Testar de novo só esses" refaz só o que faltava.
+ *
+ * O QA do time devolveu o que aqui passou? "O QA rejeitou…" (componentes/reject.ts)
+ * derruba o critério, e a correção segue o mesmo caminho.
  */
 
-import { abrirArquivo, adiarChecagem, ajustarCriterio, copiarEvidencias, executarAcao, rodarScriptsQa } from "../acoes.js";
+import { abrirArquivo, adiarChecagem, ajustarCriterio, copiarEvidencias, executarAcao, registrarReject, rodarScriptsQa } from "../acoes.js";
 import { campoDica } from "../componentes/dica.js";
 import { cartaoAmbienteTask } from "../componentes/ambiente-task.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";
+import { rejectsDoCriterio } from "../componentes/reject.js";
 import { linhaVoltarAtras } from "../componentes/voltar-atras.js";
 import { lugarDaVerificacao } from "./implementar.js";
 import { dataCurta, h } from "../dom.js";
 import { estado } from "../estado.js";
-import type { ResultadoCriterio, RodadaQa, StatusCriterio, VisaoTask } from "../tipos.js";
+import type { ResultadoCriterio, RodadaQa, StatusCriterio, Task, VisaoTask } from "../tipos.js";
 import { t, traduzir } from "../i18n.js";
 
 /** Ainda precisa de correção? (Reprovado e sem ajuste seu.) Igual ao Rust. */
@@ -108,7 +112,7 @@ export function tabelaEvidencias(v: VisaoTask, falhas = 0, comAcoes = true): HTM
       seletor,
     ),
     h("p", { class: "suave-texto", id: "aviso-evidencias", hidden: !(comAcoes && ehUltima && velhos) }, t("O código mudou depois desta rodada. Rode os scripts de novo para conferir a correção, sem gastar tokens.")),
-    tabela(v.task.id, rodada, comAcoes && ehUltima && !ocupado, ehUltima),
+    tabela(v.task, rodada, comAcoes && ehUltima && !ocupado, ehUltima),
     comAcoes
       ? h(
           "div",
@@ -135,9 +139,16 @@ export function tabelaEvidencias(v: VisaoTask, falhas = 0, comAcoes = true): HTM
                 falhas === 1 ? t("Testar de novo só esse") : t("Testar de novo só esses {falhas}", { falhas }),
               )
             : null,
+          v.task.etapa === "qa" && ehUltima ? botaoReject(v) : null,
         )
       : null,
   );
+}
+
+/** No QA, fica junto da tabela; na Concluída, no alto: é depois da entrega que o reject chega. */
+export function botaoReject(v: VisaoTask): HTMLElement | null {
+  if (!v.task.rejects) return null; // outro PC, com um Crivo de antes dos rejects
+  return h("button", { class: "botao fantasma", disabled: estado.executando !== null, onclick: registrarReject, title: t("O QA do time testou a entrega e devolveu: registre o que voltou e corrija por aqui") }, t("O QA rejeitou…"));
 }
 
 /** O status, com o seu ajuste por cima quando houver. */
@@ -179,7 +190,7 @@ function linhaScript(taskId: string, r: ResultadoCriterio, abre: boolean): HTMLE
   );
 }
 
-function tabela(taskId: string, rodada: RodadaQa, comAjustes = false, ehUltima = false): HTMLElement {
+function tabela(task: Task, rodada: RodadaQa, comAjustes = false, ehUltima = false): HTMLElement {
   return h(
     "div",
     { class: "tabela-envoltorio" },
@@ -198,9 +209,9 @@ function tabela(taskId: string, rodada: RodadaQa, comAjustes = false, ehUltima =
           h(
             "tr",
             null,
-            h("td", null, h("strong", null, r.id), h("div", { class: "pequeno-texto" }, r.criterio)),
+            h("td", null, h("strong", null, r.id), h("div", { class: "pequeno-texto" }, r.criterio), rejectsDoCriterio(task, rodada, r)),
             h("td", null, celulaStatus(r)),
-            h("td", null, h("span", { class: r.script ? "" : "mono" }, r.como), linhaScript(taskId, r, ehUltima)),
+            h("td", null, h("span", { class: r.script ? "" : "mono" }, traduzir(r.como)), linhaScript(task.id, r, ehUltima)),
             h(
               "td",
               null,

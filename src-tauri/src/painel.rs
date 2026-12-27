@@ -170,7 +170,8 @@ fn linhas_da_task(t: &Task) -> Vec<LinhaHistorico> {
         linha(&e.em, texto, if e.ok { "ia" } else { "erro" })
     }));
     linhas.extend(t.revisoes.iter().map(|r| linha(&r.em, format!("Revisão {}: nota {:.1}, {} achado(s)", r.rodada, r.nota, r.achados.len()), "revisao")));
-    linhas.extend(t.qa.iter().map(|q| {
+    // A rodada que um reject abriu não é um teste: o reject já tem a linha dele.
+    linhas.extend(t.qa.iter().filter(|q| !t.rodada_de_reject(q.rodada)).map(|q| {
         let passaram = q.resultados.iter().filter(|r| r.status == crate::modelo::StatusCriterio::Passou).count();
         linha(&q.em, format!("QA {}: {} de {} passaram", q.rodada, passaram, q.resultados.len()), "qa")
     }));

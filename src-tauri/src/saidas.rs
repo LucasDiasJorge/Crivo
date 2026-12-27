@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::equipe;
 use crate::erro::Resultado;
 use crate::modelo::{
-    agora, Achado, DecisaoAchado, ItemMemoria, Proposta, RelatoImplementacao, ResultadoCriterio, Revisao,
+    agora, Achado, DecisaoAchado, Explicacao, ItemMemoria, Proposta, Raciocinio, RelatoImplementacao, ResultadoCriterio, Revisao,
     RodadaQa, ScriptDaTask, Severidade, StatusCriterio, Task,
 };
 use crate::prompts::Acao;
@@ -128,7 +128,7 @@ fn ler<T: DeserializeOwned>(valor: &Value, quem: &str) -> Resultado<T> {
 }
 
 /// Aplica a resposta do agente na task e guarda as perguntas que ele fez para
-/// você. Devolve uma frase para o histórico.
+/// você e como ele chegou à solução. Devolve uma frase para o histórico.
 pub fn aplicar(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> Resultado<String> {
     let nome = equipe::perfil(acao.papel()).nome;
     // As perguntas são lidas antes de mexer na task: fora do formato, nada muda.
@@ -137,6 +137,7 @@ pub fn aplicar(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> Resul
         None => Vec::new(),
     };
     let frase = aplicar_resposta(acao, valor, task, spec)?;
+    guardar_raciocinio(acao, valor, task);
     let feitas = brutas.into_iter().filter(|p| !p.texto.trim().is_empty()).map(|p| task.nova_pergunta(acao.papel(), &p.texto, &p.motivo, p.opcoes)).filter(|entrou| *entrou).count();
     if acao == Acao::Perguntar {
         return Ok(if feitas == 0 { "Entrevistador não tem mais perguntas sobre o escopo.".into() } else { format!("{nome} fez {feitas} pergunta(s) sobre o escopo.") });
@@ -145,6 +146,16 @@ pub fn aplicar(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> Resul
         task.registrar(format!("{nome} fez {feitas} pergunta(s) sobre o escopo."));
     }
     Ok(frase)
+}
+
+/// O raciocínio é um extra: sem ele, ou fora do formato (o Copilot não valida o
+/// schema), a resposta continua valendo.
+fn guardar_raciocinio(acao: Acao, valor: &Value, task: &mut Task) {
+    let Some(explicacao) = valor.get("raciocinio").and_then(|v| serde_json::from_value::<Explicacao>(v.clone()).ok()) else { return };
+    if explicacao.caminho.is_empty() && explicacao.solucao.trim().is_empty() {
+        return;
+    }
+    task.raciocinios.push(Raciocinio { em: agora(), papel: acao.papel(), acao: acao.id().into(), etapa: task.etapa, explicacao });
 }
 
 /// Um resultado que passa para a rodada seguinte sem ser testado de novo.
@@ -305,6 +316,27 @@ mod testes {
     }
 
     #[test]
+    fn o_raciocinio_fica_na_etapa_em_que_a_task_estava() {
+        let mut t = Task { etapa: crate::modelo::Etapa::Qa, ..Default::default() };
+        let responder = |t: &mut Task, raciocinio: Value| {
+            let v = json!({"resumo": "Corrigi.", "arquivos_alterados": ["frete.ts"], "testes_rodados": "", "pendencias": [], "perguntas": [], "raciocinio": raciocinio});
+            aplicar(Acao::CorrigirQa, &v, t, &Spec::default()).unwrap();
+        };
+        responder(&mut t, json!({"pergunta": "Em que ordem?", "problema": "O cupom vem antes.", "caminho": ["Reproduzi", "Achei em calcular()"], "alternativas": [{"opcao": "Limitar na tela", "por_que_nao": "A API continua errada"}], "solucao": "Mudei a ordem.", "estudar": [{"conceito": "invariante", "onde": "frete.ts"}]}));
+        let r = &t.raciocinios[0];
+        assert_eq!((r.papel, r.acao.as_str(), r.etapa, r.explicacao.caminho.len()), (crate::modelo::Papel::Desenvolvedor, "corrigir_qa", crate::modelo::Etapa::Qa, 2));
+        // Para a tela, os campos do agente vêm juntos com os do app, e voltam do disco iguais.
+        let gravado = serde_json::to_value(r).unwrap();
+        assert_eq!((&gravado["solucao"], &gravado["alternativas"][0]["por_que_nao"]), (&json!("Mudei a ordem."), &json!("A API continua errada")));
+        assert_eq!(&serde_json::from_value::<Raciocinio>(gravado).unwrap(), r);
+
+        // Vazio ou fora do formato não entra, e a correção vale do mesmo jeito.
+        responder(&mut t, json!({"pergunta": "", "problema": "", "caminho": [], "alternativas": [], "solucao": " ", "estudar": []}));
+        responder(&mut t, json!("pensei bastante"));
+        assert_eq!((t.raciocinios.len(), t.implementacao.unwrap().resumo.as_str()), (1, "Corrigi."));
+    }
+
+    #[test]
     fn perguntas_de_qualquer_agente_ficam_na_task() {
         let mut t = Task::default();
         let v = json!({"entendimento": " Exportar o relatório. ", "perguntas": [
@@ -327,7 +359,7 @@ mod testes {
         assert!(aplicar(Acao::Perguntar, &v, &mut t, &Spec::default()).unwrap().contains("não tem mais perguntas"));
         // Skill ou ferramenta antiga, sem o campo: continua valendo.
         aplicar(Acao::Planejar, &json!({"plano": "p"}), &mut t, &Spec::default()).unwrap();
-        assert_eq!(t.perguntas.len(), 2);
+        assert_eq!((t.perguntas.len(), t.raciocinios.len()), (2, 0));
     }
 
     #[test]

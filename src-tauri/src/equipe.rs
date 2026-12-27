@@ -249,17 +249,35 @@ mod testes {
     }
 
     #[test]
-    fn quem_trabalha_nas_etapas_pode_perguntar() {
-        // Do Entrevistador ao QA, a resposta tem o campo `perguntas`, obrigatório
-        // (o agente precisa pensar nele). O Arquivista, o Roteirista
-        // (a dúvida dele vira argumento) e as análises não perguntam.
-        for p in &EQUIPE {
-            let v: serde_json::Value = serde_json::from_str(p.schema).unwrap();
-            let pergunta = !matches!(p.papel, Papel::Arquivista | Papel::Roteirista | Papel::Harness | Papel::Analista);
-            assert_eq!(v["properties"]["perguntas"].is_object(), pergunta, "{}", p.nome);
-            assert_eq!(v["required"].as_array().unwrap().iter().any(|r| r == "perguntas"), pergunta, "{}", p.nome);
+    fn quem_trabalha_nas_etapas_pergunta_e_conta_como_pensou() {
+        // Do Entrevistador ao QA, a resposta tem os campos `perguntas` e `raciocinio`,
+        // obrigatórios (o agente precisa pensar neles). O Arquivista, o Roteirista
+        // (a dúvida dele vira argumento) e as análises não têm.
+        for campo in ["perguntas", "raciocinio"] {
+            for p in &EQUIPE {
+                let v: serde_json::Value = serde_json::from_str(p.schema).unwrap();
+                let tem = !matches!(p.papel, Papel::Arquivista | Papel::Roteirista | Papel::Harness | Papel::Analista);
+                assert_eq!(v["properties"][campo].is_object(), tem, "{campo}: {}", p.nome);
+                assert_eq!(v["required"].as_array().unwrap().iter().any(|r| r == campo), tem, "{campo}: {}", p.nome);
+            }
+            assert!(REGRAS.contains(&format!("`{campo}`")));
         }
-        assert!(REGRAS.contains("`perguntas`"));
+    }
+
+    #[test]
+    fn o_raciocinio_pede_o_que_a_task_guarda() {
+        // O mesmo campo nos seis schemas, com os nomes de `modelo::Explicacao`.
+        let campo = |p: &Perfil| serde_json::from_str::<serde_json::Value>(p.schema).unwrap()["properties"]["raciocinio"].clone();
+        let guardado = serde_json::to_value(crate::modelo::Explicacao { alternativas: vec![Default::default()], estudar: vec![Default::default()], ..Default::default() }).unwrap();
+        let nomes = |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+        let primeiro = campo(&EQUIPE[0]);
+        assert_eq!(nomes(&primeiro["properties"]), nomes(&guardado));
+        for lista in ["alternativas", "estudar"] {
+            assert_eq!(nomes(&primeiro["properties"][lista]["items"]["properties"]), nomes(&guardado[lista][0]), "{lista}");
+        }
+        for p in EQUIPE.iter().filter(|p| !campo(p).is_null()) {
+            assert_eq!(campo(p), primeiro, "{}", p.nome);
+        }
     }
 
     #[test]

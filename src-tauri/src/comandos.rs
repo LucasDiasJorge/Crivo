@@ -213,6 +213,11 @@ pub fn definir_pequena(pasta: String, task_id: String, pequena: bool) -> Resulta
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
+pub fn definir_tags(pasta: String, task_id: String, tags: Vec<String>) -> Resultado<VisaoTask> {
+    fluxo::definir_tags(&armazem::validar_projeto(&pasta)?, &task_id, &tags)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
 pub fn abrir_task(pasta: String, task_id: String) -> Resultado<VisaoTask> {
     fluxo::abrir_task(&armazem::validar_projeto(&pasta)?, &task_id)
 }
@@ -702,6 +707,11 @@ pub fn nova_pendencia(pasta: String, task_id: String, tipo: Option<TipoPendencia
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn resolver_pendencia(pasta: String, task_id: String, pendencia_id: String, resolucao: String) -> Resultado<VisaoTask> {
     fluxo::resolver_pendencia(&armazem::validar_projeto(&pasta)?, &task_id, &pendencia_id, &resolucao)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn registrar_reject(pasta: String, task_id: String, texto: String, criterio_id: String, esperado: String) -> Resultado<VisaoTask> {
+    fluxo::registrar_reject(&armazem::validar_projeto(&pasta)?, &task_id, &texto, &criterio_id, &esperado)
 }
 
 #[tauri::command(async, rename_all = "snake_case")]

@@ -92,6 +92,11 @@ select {
   width: 100%;
 }
 
+.tags .chip button {
+  width: 32px;
+  height: 32px;
+}
+
 /* Item tocável de lista (projeto, task). */
 .item-toque {
   display: flex;

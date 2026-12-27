@@ -74,6 +74,7 @@ mod sincronizar;
 mod scripts_da_task;
 mod scripts_qa;
 mod spec;
+mod tags;
 mod tentativas;
 mod usuario;
 mod verificacao;
@@ -245,6 +246,7 @@ fn main() {
             comandos::nova_pendencia,
             comandos::resolver_pendencia,
             comandos::intervir,
+            comandos::registrar_reject,
             comandos::desativar_nota,
             comandos::responder_perguntas,
             comandos::ler_analises,
@@ -260,6 +262,7 @@ fn main() {
             comandos::criar_task_de_item,
             comandos::definir_projetos_da_task,
             comandos::definir_pequena,
+            comandos::definir_tags,
             comandos::listar_biblioteca,
             comandos::salvar_conceito,
             comandos::apagar_conceito,

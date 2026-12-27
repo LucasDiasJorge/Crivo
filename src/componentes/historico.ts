@@ -82,6 +82,8 @@ export function eventosDaTask(item: Task): Item[] {
     });
   }
   for (const q of item.qa) {
+    // A rodada que um reject abriu não é um teste: o reject já tem a linha dele.
+    if (item.rejects?.some((r) => r.rodada === q.rodada)) continue;
     const passaram = q.resultados.filter((r) => r.status === "passou").length;
     itens.push({ em: q.em, tipo: "revisao_qa", titulo: t("QA, rodada {rodada}: {passaram} de {length} critério(s) passaram", { rodada: q.rodada, passaram, length: q.resultados.length }) });
   }

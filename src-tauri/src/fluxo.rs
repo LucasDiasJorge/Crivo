@@ -29,8 +29,8 @@ use crate::git;
 use crate::memoria;
 use crate::multiprojeto::{self, Membro};
 use crate::modelo::{
-    agora, AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, Execucao, ItemMemoria, Nota, Papel, ProjetoDaTask, Proposta, RespostaPergunta, RodadaQa,
-    Interrompida, SituacaoPergunta, StatusCriterio, Task, TipoDaTask, TipoPendencia,
+    agora, AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, Execucao, Interrompida, ItemMemoria, Nota, Papel, ProjetoDaTask, Proposta, Reject,
+    RespostaPergunta, ResultadoCriterio, RodadaQa, SituacaoPergunta, StatusCriterio, Task, TipoDaTask, TipoPendencia, REJEITADO,
 };
 use crate::prompts::{self, Acao, Contexto, PartesDoSistema};
 use crate::regra;
@@ -40,6 +40,7 @@ use crate::piloto::{self, Passo};
 use crate::scripts::{self, Playwright, Rodador};
 use crate::scripts_da_task;
 use crate::spec::{self, Criterio, CriterioEmCampos};
+use crate::tags;
 use crate::tentativas;
 use crate::projeto::MODELO_CONSTITUICAO;
 use crate::voltar_atras;
@@ -355,7 +356,7 @@ pub fn dividir_task(projeto: &Path, id: &str, partes: &[ParteDaTask]) -> Resulta
         let com_titulo = spec_md.lines().map(|l| if l.starts_with("# ") { titulo.as_str() } else { l }).collect::<Vec<_>>().join("\n");
         let texto = spec::substituir_secao(&spec::substituir_secao(&com_titulo, "Contexto", &contexto), "Critérios de aceite", &linhas(parte, true));
         armazem::gravar_spec(projeto, &nova.id, &texto)?;
-        let mut nova = Task { tipo: task.tipo, pequena: task.pequena, projetos: task.projetos.clone(), notas: task.notas.clone(), depende_de: Some(anterior), dividida: i + 1 < total, ..nova };
+        let mut nova = Task { tipo: task.tipo, pequena: task.pequena, projetos: task.projetos.clone(), notas: task.notas.clone(), tags: task.tags.clone(), depende_de: Some(anterior), dividida: i + 1 < total, ..nova };
         nova.registrar(format!("Criada ao dividir {id}: parte {} de {total}.", i + 1));
         armazem::gravar_task(projeto, &nova)?;
         fora.push(format!("- {} (fica para {})", parte.titulo.trim(), nova.id));
@@ -456,6 +457,14 @@ pub fn definir_pequena(projeto: &Path, id: &str, pequena: bool) -> Resultado<Vis
         }
         armazem::gravar_task(projeto, &task)?;
     }
+    visao(projeto, task)
+}
+
+/// Troca as tags da task. São suas, para achar e filtrar: não vão para os agentes.
+pub fn definir_tags(projeto: &Path, id: &str, novas: &[String]) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    task.tags = tags::arrumar(projeto, novas);
+    armazem::gravar_task(projeto, &task)?;
     visao(projeto, task)
 }
 
@@ -1392,6 +1401,7 @@ pub fn criar_task_de_item(projeto: &Path, item: &crate::integracoes::ItemExterno
     armazem::gravar_spec(projeto, &id, &spec_md)?;
     let mut task = armazem::ler_task(projeto, &id)?;
     task.origem = Some(crate::modelo::VinculoExterno { origem: item.origem, chave: item.chave.clone(), url: item.url.clone() });
+    task.tags = tags::arrumar(projeto, &item.etiquetas);
     task.registrar(format!("Criada a partir de {} ({}).", item.chave, item.url));
     armazem::gravar_task(projeto, &task)?;
     visao(projeto, task)
@@ -1540,6 +1550,82 @@ pub fn ajustar_criterio(projeto: &Path, id: &str, criterio_id: &str, ajuste: Aju
         encerrar_pendencias(&mut task, criterio_id, "ajuste desfeito");
     }
     task.registrar(texto_hist);
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// O QA do time testou a entrega e devolveu. O critério que ele derrubou volta a
+/// reprovar, com o relato como evidência, e a task volta para o QA: dali em diante é o
+/// caminho de sempre (corrigir, testar de novo, provar).
+///
+/// `criterio_id` vazio: a spec não previa o caso. Então `esperado` vira um critério novo,
+/// senão a correção não teria como ser provada.
+pub fn registrar_reject(projeto: &Path, id: &str, texto: &str, criterio_id: &str, esperado: &str) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if task.etapa < Etapa::Qa {
+        return Err(regra!("Um reject é de uma task que já chegou ao QA; esta está em {}.", task.etapa.nome()));
+    }
+    let texto = texto.trim();
+    if texto.is_empty() {
+        return Err(regra!("Diga o que o QA encontrou."));
+    }
+    let spec_md = armazem::ler_spec(projeto, id)?;
+    let mut spec = spec::analisar(&spec_md);
+    let criterio = if criterio_id.is_empty() {
+        // Uma linha só: é assim que a spec guarda um critério.
+        let esperado = esperado.split_whitespace().collect::<Vec<_>>().join(" ");
+        if esperado.is_empty() {
+            return Err(regra!("Diga o que deveria acontecer: vira um critério de aceite novo."));
+        }
+        let novo = spec.proximo_criterio();
+        let com_ele = spec::acrescentar_na_secao(&spec_md, "Critérios de aceite", &[format!("- {novo}: {esperado}")]);
+        armazem::gravar_spec(projeto, id, &com_ele)?;
+        spec = spec::analisar(&com_ele);
+        novo
+    } else {
+        criterio_id.to_string()
+    };
+    let criterio = spec.criterios.iter().find(|c| c.id == criterio).cloned().ok_or_else(|| regra!("O critério {criterio} não está na spec."))?;
+
+    // O primeiro reject abre uma rodada: a última, com o critério reprovado. Os seguintes
+    // entram nela. A data continua sendo a do teste, porque o código testado é aquele.
+    let ultima = task.qa.last().map(|q| q.rodada).unwrap_or(0);
+    if !task.rodada_de_reject(ultima) {
+        let (em, resultados) = match task.qa.last() {
+            Some(q) => (q.em.clone(), q.resultados.iter().map(|r| saidas::copiar_da_rodada(r, q.rodada)).collect()),
+            None => (agora(), Vec::new()),
+        };
+        task.qa.push(RodadaQa { rodada: task.qa.len() as u32 + 1, em, resultados });
+    }
+    let rodada = task.qa.last().map(|q| q.rodada).unwrap_or(1);
+    let reject = Reject { id: format!("RJ{}", task.rejects.len() + 1), em: agora(), texto: texto.to_string(), criterio: criterio.id.clone(), rodada };
+    task.registrar(format!("O QA rejeitou {} ({}): {texto}", criterio.id, reject.id));
+    let relatos: Vec<String> = task.rejects_abertos(&criterio.id).into_iter().chain([&reject]).map(|r| format!("{}: {}", r.id, r.texto)).collect();
+    task.rejects.push(reject);
+
+    // O script de antes passava com o defeito: não serve de prova, e o QA escreve outro.
+    let linha = ResultadoCriterio {
+        id: criterio.id.clone(),
+        criterio: criterio.texto,
+        status: StatusCriterio::Falhou,
+        como: REJEITADO.into(),
+        evidencia: relatos.join("\n"),
+        script: String::new(),
+        observacao: String::new(),
+        orientacao: String::new(),
+        ajuste: AjusteCriterio::Nenhum,
+        nota_ajuste: String::new(),
+    };
+    if let Some(q) = task.qa.last_mut() {
+        q.resultados.retain(|r| r.id != criterio.id);
+        q.resultados.push(linha);
+        q.resultados.sort_by_key(|r| spec.criterios.iter().position(|c| c.id == r.id).unwrap_or(usize::MAX));
+    }
+    encerrar_pendencias(&mut task, &criterio.id, "o QA rejeitou o critério");
+    if task.etapa == Etapa::Concluida {
+        task.etapa = Etapa::Qa;
+        task.proposta = None; // a da memória é da etapa Concluída
+    }
     armazem::gravar_task(projeto, &task)?;
     visao(projeto, task)
 }
@@ -1758,6 +1844,12 @@ fn tabela_markdown(task: &Task, rodada: &RodadaQa) -> String {
             t.push_str(&format!("- {} ({tipo}): {}\n", p.id, celula(&p.texto)));
         }
     }
+    if !task.rejects.is_empty() {
+        t.push_str("\n**Rejects do QA** (cada um é um caso de teste do critério dele, na tabela acima):\n\n");
+        for r in &task.rejects {
+            t.push_str(&format!("- {} ({}): {}\n", r.id, r.criterio, celula(&r.texto)));
+        }
+    }
     t
 }
 
@@ -1966,7 +2058,6 @@ pub fn salvar_config(projeto: &Path, config: ConfigProjeto) -> Resultado<ConfigP
 #[cfg(test)]
 mod testes {
     use super::*;
-    use crate::modelo::ResultadoCriterio;
 
     /// Um projeto preparado numa pasta temporária, apagado no fim (Drop).
     struct ProjetoTeste(PathBuf);
@@ -2004,6 +2095,28 @@ mod testes {
         assert_eq!(voltar(&p.0, &id).unwrap().task.etapa, Etapa::Especificar);
         definir_pequena(&p.0, &id, false).unwrap();
         assert_eq!(avancar(&p.0, &id, "").unwrap().task.etapa, Etapa::Planejar);
+    }
+
+    #[test]
+    fn tags_sao_categorias_uma_grafia_so_por_projeto() {
+        let p = ProjetoTeste::novo("tags");
+        let texto = |lista: &[&str]| lista.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+        let a = criar_task(&p.0, "Tela").unwrap().task.id;
+        let b = criar_task(&p.0, "Relatório").unwrap().task.id;
+        assert_eq!(definir_tags(&p.0, &a, &texto(&["#Front-end", "  dívida   técnica ", "", "#"])).unwrap().task.tags, ["Front-end", "dívida técnica"]);
+        // De outro jeito, é a mesma categoria: vale a grafia que o projeto já usa.
+        assert_eq!(definir_tags(&p.0, &b, &texto(&["front-END", "Divida Tecnica", "front-end"])).unwrap().task.tags, ["Front-end", "dívida técnica"]);
+        assert_eq!(crate::projeto::resumo(&p.0).tasks[0].tags, ["Front-end", "dívida técnica"]);
+
+        // A task que vem do Jira ou do GitHub traz as etiquetas dela.
+        let item = crate::integracoes::ItemExterno {
+            origem: crate::modelo::OrigemExterna::Github, chave: "#42".into(), titulo: "Bug".into(), estado: "open".into(), tipo: "issue".into(), responsavel: String::new(),
+            etiquetas: texto(&["bug", "front-end"]), atualizado_em: String::new(), url: "u".into(), descricao: String::new(),
+        };
+        assert_eq!(criar_task_de_item(&p.0, &item).unwrap().task.tags, ["bug", "Front-end"]);
+
+        // Tirar é mandar a lista sem ela.
+        assert!(definir_tags(&p.0, &a, &[]).unwrap().task.tags.is_empty());
     }
 
     #[test]
@@ -2776,6 +2889,7 @@ mod testes {
         }
         assert_eq!(armazem::listar_tasks(&p.0).len(), 1, "nada foi criado pela metade");
 
+        definir_tags(&p.0, &id, &["loja".to_string()]).unwrap();
         let v = dividir_task(&p.0, &id, &[parte("", &["CA-01"]), parte("API", &["CA-02"]), parte("Tela", &["CA-03"])]).unwrap();
         assert_eq!(v.criterios.len(), 1);
         assert!(v.spec_md.contains("- API (fica para 002-api)"), "{}", v.spec_md);
@@ -2783,6 +2897,7 @@ mod testes {
         let api = abrir_task(&p.0, "002-api").unwrap();
         assert!(api.spec_md.starts_with("# API\n") && api.spec_md.contains("- CA-01 [http]: Dado d") && api.spec_md.contains("Cadastrar."), "{}", api.spec_md);
         assert_eq!(armazem::ler_task(&p.0, "003-tela").unwrap().depende_de.as_deref(), Some("002-api"));
+        assert_eq!(api.task.tags, ["loja"], "as partes ficam na categoria da task");
 
         // Só trava antes do código, e só enquanto a anterior não terminou.
         let trava = || !abrir_task(&p.0, "002-api").unwrap().gate.checagens.iter().filter(|c| c.descricao == "A task anterior terminou").all(|c| c.ok);
@@ -2905,6 +3020,69 @@ mod testes {
         t.etapa = Etapa::Concluida;
         armazem::gravar_task(&p.0, &t).unwrap();
         t
+    }
+
+    /// O QA do time devolve uma task concluída: o critério cai, a correção recebe o relato e
+    /// o QA do app tem que reproduzir o caso para aprovar de novo.
+    #[test]
+    fn reject_derruba_o_criterio_e_traz_a_task_de_volta_ao_qa() {
+        let p = ProjetoTeste::novo("reject");
+        let mut t = task_concluida(&p, "Frete");
+        let id = t.id.clone();
+        salvar_spec(&p.0, &id, "# Frete\n\n## Critérios de aceite\n- CA-01: Dado R$ 100, então o frete é 0\n- CA-02: Dado R$ 99, então o frete é 15\n\n## Plano\nFeito.\n").unwrap();
+        let testado = |lista: &[&str]| {
+            let itens: Vec<_> = lista.iter().map(|id| serde_json::json!({"id": id, "status": "passou", "como": "script", "evidencia": "ok", "arquivo_script": "x.sh"})).collect();
+            serde_json::json!({ "resultados": itens })
+        };
+        let spec_atual = || spec::analisar(&armazem::ler_spec(&p.0, &id).unwrap());
+        saidas::aplicar(Acao::Qa, &testado(&["CA-01", "CA-02"]), &mut t, &spec_atual()).unwrap();
+        t.qa[0].em = "2026-01-01T10:00:00-03:00".into();
+        armazem::gravar_task(&p.0, &t).unwrap();
+        let mensagem = |task: &Task, acao| {
+            let (s, config) = (spec_atual(), ConfigProjeto::default());
+            prompts::mensagem(acao, &Contexto { task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] })
+        };
+
+        for (texto, criterio) in [("  ", "CA-02"), ("x", "CA-09"), ("x", "")] {
+            assert!(registrar_reject(&p.0, &id, texto, criterio, " ").is_err(), "{texto} {criterio}");
+        }
+        let v = registrar_reject(&p.0, &id, "Com cupom, o frete fica negativo.", "CA-02", "").unwrap();
+        assert_eq!((v.task.etapa, v.task.qa.len(), v.gate.passou), (Etapa::Qa, 2, false));
+        let r = &v.task.qa[1].resultados;
+        assert_eq!((r[0].status, r[0].observacao.as_str()), (StatusCriterio::Passou, "(da rodada 1)"));
+        assert_eq!((r[1].status, r[1].como.as_str(), r[1].evidencia.as_str(), r[1].script.as_str()), (StatusCriterio::Falhou, REJEITADO, "RJ1: Com cupom, o frete fica negativo.", ""));
+        assert_eq!(v.task.qa[1].em, v.task.qa[0].em, "o código testado é o mesmo: a data não muda");
+        assert!(v.task.qa[0].resultados.iter().all(|r| r.status == StatusCriterio::Passou), "o que já foi provado fica como estava");
+
+        // Outro reject, que a spec não previa: critério novo, na mesma rodada.
+        let v = registrar_reject(&p.0, &id, "Sem CEP, a tela trava.", "", "[http] Dado um pedido sem CEP,\n então pede o CEP").unwrap();
+        assert!(v.spec_md.contains("- CA-02: Dado R$ 99, então o frete é 15\n- CA-03: [http] Dado um pedido sem CEP, então pede o CEP\n\n## Plano"), "{}", v.spec_md);
+        let novo = &v.task.qa[1].resultados[2];
+        assert_eq!((v.task.qa.len(), novo.id.as_str(), novo.criterio.as_str()), (2, "CA-03", "Dado um pedido sem CEP, então pede o CEP"));
+
+        // O Desenvolvedor recebe cada relato uma vez, com a ordem de achar a causa primeiro.
+        let m = mensagem(&v.task, Acao::CorrigirQa);
+        assert!(m.matches("o frete fica negativo").count() == 1 && m.contains("Sem CEP") && m.contains("ache a causa antes") && !m.contains("- CA-01"), "{m}");
+        // O QA testa só os rejeitados e tem que reproduzir os casos.
+        let m = mensagem(&v.task, Acao::RetestarQa);
+        assert!(m.contains("- RJ1 (CA-02): Com cupom") && m.contains("- RJ2 (CA-03): Sem CEP") && !m.contains("- CA-01"), "{m}");
+        let historico = crate::painel::resumo(&p.0).unwrap().historico;
+        assert_eq!(historico.iter().filter(|l| l.tipo == "qa").count(), 1, "registrar um reject não é uma rodada de testes");
+
+        // Testado de novo: os rejects estão resolvidos, e seguem como caso de teste.
+        let mut t = v.task;
+        saidas::aplicar(Acao::RetestarQa, &testado(&["CA-02", "CA-03"]), &mut t, &spec_atual()).unwrap();
+        assert!(t.rejects_abertos("CA-02").is_empty() && conferir_pre_condicoes(Acao::CorrigirQa, &t, &spec_atual()).is_err());
+        assert!(mensagem(&t, Acao::Qa).contains("- RJ1 (CA-02): Com cupom"));
+        armazem::gravar_task(&p.0, &t).unwrap();
+        assert!(tabela_evidencias(&p.0, &id).unwrap().contains("- RJ2 (CA-03): Sem CEP, a tela trava."));
+        // Rejeitado outra vez: rodada nova, só com o relato novo.
+        let v = registrar_reject(&p.0, &id, "O cupom some.", "CA-02", "").unwrap();
+        assert_eq!((v.task.qa.len(), v.task.qa[3].resultados[1].evidencia.as_str()), (4, "RJ3: O cupom some."));
+
+        // Antes do QA não há o que rejeitar.
+        voltar_para(&p.0, &id, Etapa::Revisar).unwrap();
+        assert!(registrar_reject(&p.0, &id, "x", "CA-02", "").unwrap_err().to_string().contains("Revisar"));
     }
 
     /// Do JSON do Roteirista ao script rodado com argumentos: simular não muda nada,

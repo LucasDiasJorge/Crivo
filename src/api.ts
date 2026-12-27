@@ -245,6 +245,7 @@ export const api = {
     chamar<VisaoTask>("ver_etapa", { pasta, task_id, etapa }),
   /** Desfaz (ou refaz) o que a última execução do Desenvolvedor mudou no código. */
   voltarAtras: (pasta: string, task_id: string, refazer: boolean) => chamar<VisaoTask>("voltar_atras", { pasta, task_id, refazer }),
+  definirTags: (pasta: string, task_id: string, tags: string[]) => chamar<VisaoTask>("definir_tags", { pasta, task_id, tags }),
   definirPequena: (pasta: string, task_id: string, pequena: boolean) => chamar<VisaoTask>("definir_pequena", { pasta, task_id, pequena }),
   definirTipo: (pasta: string, task_id: string, tipo: TipoDaTask) => chamar<VisaoTask>("definir_tipo", { pasta, task_id, tipo }),
   /** `texto`: a spec como está no editor. `criterio_id` vazio = um critério novo. */
@@ -320,6 +321,8 @@ export const api = {
     chamar<VisaoTask>("nova_pendencia", { pasta, task_id, tipo, texto }),
   resolverPendencia: (pasta: string, task_id: string, pendencia_id: string, resolucao: string) =>
     chamar<VisaoTask>("resolver_pendencia", { pasta, task_id, pendencia_id, resolucao }),
+  registrarReject: (pasta: string, task_id: string, texto: string, criterio_id: string, esperado: string) =>
+    chamar<VisaoTask>("registrar_reject", { pasta, task_id, texto, criterio_id, esperado }),
   intervir: (pasta: string, task_id: string, texto: string, na_spec: boolean) =>
     chamar<VisaoTask>("intervir", { pasta, task_id, texto, na_spec }),
   /** Suas respostas às perguntas dos agentes sobre o escopo. */

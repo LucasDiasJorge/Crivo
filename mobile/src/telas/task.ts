@@ -17,6 +17,9 @@ import { cartaoPerguntas } from "../../../src/componentes/perguntas.js";
 import { situacaoDaTask } from "../../../src/componentes/situacao-task.js";
 import { perguntarTeto } from "../../../src/componentes/teto.js";
 import { nomeDaAcao } from "../../../src/componentes/historico.js";
+import { cartaoRaciocinio } from "../../../src/componentes/raciocinio.js";
+import { abrirReject, rejectsDoCriterio } from "../../../src/componentes/reject.js";
+import { tagsDaTask } from "../../../src/componentes/tags.js";
 import { avisoDosTestes, cartaoVerificacao } from "../../../src/componentes/verificacao.js";
 import { custo, h } from "../../../src/dom.js";
 import { renderizarMarkdown } from "../../../src/markdown.js";
@@ -49,6 +52,20 @@ async function trocarTask(fn: () => Promise<VisaoTask>, aviso = ""): Promise<voi
     if (aviso) avisar(aviso);
   } catch (erro) {
     avisarErro(erro);
+  }
+}
+
+/** Troca as tags sem redesenhar a tela: a fileira delas se redesenha sozinha. */
+async function definirTags(tags: string[]): Promise<string[] | null> {
+  try {
+    const v = await pc.definirTags(pasta(), estado.visao!.task.id, tags);
+    estado.visao = v;
+    const item = estado.projeto?.tasks.find((x) => x.id === v.task.id);
+    if (item) item.tags = v.task.tags;
+    return v.task.tags ?? [];
+  } catch (erro) {
+    avisarErro(erro);
+    return null;
   }
 }
 
@@ -207,6 +224,7 @@ export function telaTask(): HTMLElement {
     // Os mesmos componentes do PC: barra de etapas, faixa de pendências e gate.
     barraEtapas(v.task),
     h("p", { class: "pequeno-texto" }, `${v.task.id} · ${custo(v.custo_usd)}${v.task.origem ? ` · ${v.task.origem.chave}` : ""}`),
+    tagsDaTask(v.task.tags, estado.projeto?.tasks ?? [], definirTags),
     situacaoDaTask(
       v,
       {
@@ -220,6 +238,7 @@ export function telaTask(): HTMLElement {
     faixaPendencias(v, acoesPendencias, estado.acompanhando),
     cartaoPerguntas(v, { responder: (r, continuar) => void responderPerguntas(r, continuar), nomeDoAgente: (papel) => NOME_DO_AGENTE[papel] ?? papel }, estado.acompanhando),
     cartaoGate(v.gate, adiarChecagem),
+    cartaoRaciocinio(v.task),
     v.task.proposta ? cartaoProposta(v) : null,
     painelDaEtapa(v),
     cartaoAgente(v),
@@ -465,7 +484,8 @@ function cartaoQa(v: VisaoTask): HTMLElement {
               : h("span", { class: `selo ${status[x.status][0]}` }, status[x.status][1]),
         ),
         h("p", { class: "pequeno-texto" }, x.criterio),
-        h("p", { class: x.script ? "pequeno-texto" : "pequeno-texto mono" }, x.como),
+        rejectsDoCriterio(v.task, r, x),
+        h("p", { class: x.script ? "pequeno-texto" : "pequeno-texto mono" }, traduzir(x.como)),
         x.script ? h("p", { class: "pequeno-texto mono" }, x.script) : null,
         h("p", { class: "pequeno-texto mono evidencia" }, x.evidencia),
         x.observacao ? h("p", { class: "pequeno-texto" }, traduzir(x.observacao)) : null,
@@ -490,7 +510,26 @@ function cartaoQa(v: VisaoTask): HTMLElement {
     r.resultados.some((x) => x.script) ? h("button", { class: "botao secundario largo", disabled: estado.acompanhando, onclick: rodarScripts }, t("Rodar os scripts de novo")) : null,
     falhas ? h("button", { class: "botao primario largo", disabled: estado.acompanhando, onclick: () => rodar("corrigir_qa", t("Corrigindo os critérios")) }, t("Corrigir {falhas} critério(s)", { falhas })) : null,
     falhas ? h("button", { class: "botao secundario largo", disabled: estado.acompanhando, onclick: () => rodar("retestar_qa", t("Testando de novo o que faltava")) }, falhas === 1 ? t("Testar de novo só esse") : t("Testar de novo só esses {falhas}", { falhas })) : null,
+    botaoReject(v),
   );
+}
+
+/** O QA do time devolveu a entrega: o mesmo diálogo do PC. */
+function botaoReject(v: VisaoTask): HTMLElement | null {
+  if (!v.task.rejects) return null; // um PC com o Crivo de antes dos rejects
+  const registrar = () =>
+    abrirReject(v, async (r, corrigir) => {
+      try {
+        definir({ visao: await pc.registrarReject(pasta(), v.task.id, r.texto, r.criterio, r.esperado) });
+      } catch (erro) {
+        avisarErro(erro);
+        return false;
+      }
+      if (corrigir) void rodar("corrigir_qa", t("Corrigindo os critérios"));
+      else avisar(t("Reject registrado. A task está no QA, com o critério para corrigir."));
+      return true;
+    });
+  return h("button", { class: "botao fantasma largo", disabled: estado.acompanhando, onclick: registrar }, t("O QA rejeitou…"));
 }
 
 function cartaoConcluida(v: VisaoTask): HTMLElement {
@@ -502,6 +541,7 @@ function cartaoConcluida(v: VisaoTask): HTMLElement {
     h("h2", null, t("Pronta para o seu commit.")),
     h("p", { class: "suave-texto" }, t("{v}{custo} · {length} execução(ões)", { v: qa ? t("{passaram}/{length} critérios no QA · ", { passaram, length: qa.resultados.length }) : "", custo: custo(v.custo_usd), length: v.task.execucoes.length })),
     h("p", { class: "pequeno-texto" }, t("Para gravar na memória: peça sugestões ao Arquivista abaixo e grave a proposta.")),
+    botaoReject(v),
   );
 }
 

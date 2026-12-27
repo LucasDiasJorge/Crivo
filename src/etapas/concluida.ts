@@ -10,7 +10,7 @@ import { definir, estado, noWorkspace, pastaAtual } from "../estado.js";
 import type { DestinoMemoria, Exportados, ItemMemoria, TipoMemoria, VisaoTask } from "../tipos.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoScripts } from "../componentes/scripts.js";
-import { tabelaEvidencias } from "./qa.js";
+import { botaoReject, tabelaEvidencias } from "./qa.js";
 import { numero as formatarNumero, t } from "../i18n.js";
 
 /**
@@ -35,7 +35,7 @@ export function desenharConcluida(v: VisaoTask): HTMLElement {
     h(
       "section",
       { class: "cartao" },
-      h("h2", null, t("Pronta para o seu commit.")),
+      h("div", { class: "cartao-topo" }, h("h2", null, t("Pronta para o seu commit.")), botaoReject(v)),
       h("p", { class: "suave-texto" }, t("O Crivo não commita nem abre PR. Use a tabela de evidências na descrição do PR.")),
       h(
         "div",

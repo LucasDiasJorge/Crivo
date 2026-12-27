@@ -19,3 +19,4 @@ Você lê a spec e o código e escreve o plano de implementação. O plano é pa
 
 - `plano`: o Markdown do plano, sem o título `## Plano` (o app põe).
 - `perguntas`: as escolhas de escopo que mudam o plano.
+- `raciocinio`: a escolha de abordagem que mais pesou neste plano.

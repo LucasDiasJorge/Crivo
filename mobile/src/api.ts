@@ -211,6 +211,7 @@ export const pc = {
   lerConstituicao: (pasta: string) => chamar<VisaoConstituicao>("ler_constituicao", { pasta }),
   criarTask: (pasta: string, titulo: string) => chamar<VisaoTask>("criar_task", { pasta, titulo }),
   abrirTask: (pasta: string, task_id: string) => chamar<VisaoTask>("abrir_task", { pasta, task_id }),
+  definirTags: (pasta: string, task_id: string, tags: string[]) => chamar<VisaoTask>("definir_tags", { pasta, task_id, tags }),
   salvarSpec: (pasta: string, task_id: string, texto: string) => chamar<VisaoTask>("salvar_spec", { pasta, task_id, texto }),
   aprovarPlano: (pasta: string, task_id: string, aprovado: boolean) => chamar<VisaoTask>("aprovar_plano", { pasta, task_id, aprovado }),
   avancar: (pasta: string, task_id: string, justificativa: string) => chamar<VisaoTask>("avancar", { pasta, task_id, justificativa }),
@@ -235,6 +236,8 @@ export const pc = {
   novaPendencia: (pasta: string, task_id: string, tipo: TipoPendencia, texto: string) => chamar<VisaoTask>("nova_pendencia", { pasta, task_id, tipo, texto }),
   resolverPendencia: (pasta: string, task_id: string, pendencia_id: string, resolucao: string) =>
     chamar<VisaoTask>("resolver_pendencia", { pasta, task_id, pendencia_id, resolucao }),
+  registrarReject: (pasta: string, task_id: string, texto: string, criterio_id: string, esperado: string) =>
+    chamar<VisaoTask>("registrar_reject", { pasta, task_id, texto, criterio_id, esperado }),
   intervir: (pasta: string, task_id: string, texto: string, na_spec: boolean) => chamar<VisaoTask>("intervir", { pasta, task_id, texto, na_spec }),
   responderPerguntas: (pasta: string, task_id: string, respostas: RespostaPergunta[]) => chamar<VisaoTask>("responder_perguntas", { pasta, task_id, respostas }),
   desativarNota: (pasta: string, task_id: string, nota_id: string) => chamar<VisaoTask>("desativar_nota", { pasta, task_id, nota_id }),

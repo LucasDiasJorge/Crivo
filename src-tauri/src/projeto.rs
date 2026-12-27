@@ -12,6 +12,7 @@ use crate::armazem::{self, PASTA_MEMORIA};
 use crate::erro::Resultado;
 use crate::git;
 use crate::modelo::{ConfigProjeto, Etapa};
+use crate::multiprojeto::normalizar;
 use crate::workspace;
 
 const MODELO_CLAUDE_MD: &str = include_str!("../modelos/CLAUDE.md");
@@ -58,6 +59,8 @@ pub struct ItemTask {
     pub perguntas: usize,
     /// Sem a etapa Planejar.
     pub pequena: bool,
+    /// As categorias dela (veja `tags.rs`).
+    pub tags: Vec<String>,
 }
 
 /// O que a tela do projeto mostra.
@@ -123,6 +126,16 @@ pub struct ProjetoConhecido {
     pub nome: String,
     pub pasta: String,
     pub workspace: bool,
+    /// Os workspaces de que ele faz parte: a busca também o acha por eles.
+    pub workspaces: Vec<NoWorkspace>,
+}
+
+/// O lugar de um projeto num workspace.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct NoWorkspace {
+    pub nome: String,
+    /// O papel dele lá ("API do backend"). Pode ser vazio.
+    pub papel: String,
 }
 
 /// Uma task de qualquer projeto que o app conhece.
@@ -133,6 +146,7 @@ pub struct TaskConhecida {
     pub id: String,
     pub titulo: String,
     pub etapa: Etapa,
+    pub tags: Vec<String>,
 }
 
 /// Tudo aonde o Ctrl+K leva (componentes/paleta.ts).
@@ -149,25 +163,40 @@ pub fn indice(dir_app: &Path) -> Indice {
         id: String,
         titulo: String,
         etapa: Etapa,
+        #[serde(default)]
+        tags: Vec<String>,
     }
     let recentes = armazem::ler_recentes(dir_app).into_iter().map(PathBuf::from);
     let workspaces: Vec<PathBuf> = workspace::listar().into_iter().map(|w| PathBuf::from(w.pasta)).collect();
-    let dos_workspaces: Vec<PathBuf> = workspaces.iter().filter_map(|w| workspace::ler(w)).flat_map(|w| w.projetos).map(|p| PathBuf::from(p.pasta)).collect();
+    // Cada projeto de cada workspace, com o lugar dele lá.
+    let ligacoes: Vec<(PathBuf, NoWorkspace)> = workspaces
+        .iter()
+        .filter_map(|w| workspace::ler(w))
+        .flat_map(|w| w.projetos.into_iter().map(move |p| (PathBuf::from(p.pasta), NoWorkspace { nome: w.nome.clone(), papel: p.papel })))
+        .collect();
     let mut vistas = std::collections::HashSet::new();
     let pastas: Vec<PathBuf> =
-        recentes.chain(workspaces.iter().cloned()).chain(dos_workspaces).filter(|p| p.is_dir() && vistas.insert(crate::multiprojeto::normalizar(p))).collect();
+        recentes.chain(workspaces.iter().cloned()).chain(ligacoes.iter().map(|(p, _)| p.clone())).filter(|p| p.is_dir() && vistas.insert(normalizar(p))).collect();
     let tasks = pastas
         .iter()
-        .flat_map(|p| armazem::listar_so::<Linha>(p).into_iter().map(|l| TaskConhecida { pasta: p.display().to_string(), id: l.id, titulo: l.titulo, etapa: l.etapa }))
+        .flat_map(|p| armazem::listar_so::<Linha>(p).into_iter().map(|l| TaskConhecida { pasta: p.display().to_string(), id: l.id, titulo: l.titulo, etapa: l.etapa, tags: l.tags }))
         .collect();
-    let projetos = pastas.iter().map(|p| ProjetoConhecido { nome: workspace::nome(p), pasta: p.display().to_string(), workspace: workspaces.contains(p) }).collect();
+    let projetos = pastas
+        .iter()
+        .map(|p| ProjetoConhecido {
+            nome: workspace::nome(p),
+            pasta: p.display().to_string(),
+            workspace: workspaces.contains(p),
+            workspaces: ligacoes.iter().filter(|(q, _)| normalizar(q) == normalizar(p)).map(|(_, onde)| onde.clone()).collect(),
+        })
+        .collect();
     Indice { projetos, tasks }
 }
 
 fn itens_das_tasks(pasta: &Path) -> Vec<ItemTask> {
     armazem::listar_tasks(pasta)
         .into_iter()
-        .map(|t| ItemTask { custo_usd: t.custo_total(), perguntas: t.perguntas_abertas(), pequena: t.pequena, id: t.id, titulo: t.titulo, etapa: t.etapa, criada_em: t.criada_em })
+        .map(|t| ItemTask { custo_usd: t.custo_total(), perguntas: t.perguntas_abertas(), pequena: t.pequena, tags: t.tags, id: t.id, titulo: t.titulo, etapa: t.etapa, criada_em: t.criada_em })
         .collect()
 }
 
@@ -380,13 +409,16 @@ mod testes {
         crate::fluxo::criar_task(&api, "Preço único").unwrap();
         // `api` só é conhecida pelo workspace; `loja` está nos recentes e nele.
         armazem::lembrar_recente(&dir_app, &loja.display().to_string()).unwrap();
-        let membro = |p: &Path| crate::modelo::ProjetoDaTask { pasta: p.display().to_string(), ..Default::default() };
-        let w = workspace::criar("indice", &[membro(&loja), membro(&api)]).unwrap();
+        let membro = |p: &Path, papel: &str| crate::modelo::ProjetoDaTask { pasta: p.display().to_string(), papel: papel.into() };
+        let w = workspace::criar("indice", &[membro(&loja, "Site"), membro(&api, "")]).unwrap();
 
         // Outros testes criam workspaces na mesma raiz: só interessam as pastas daqui.
         let i = indice(&dir_app);
         let nossas: Vec<&ProjetoConhecido> = i.projetos.iter().filter(|p| Path::new(&p.pasta).starts_with(&base) || Path::new(&p.pasta) == w).collect();
         assert_eq!(nossas.iter().map(|p| (p.nome.as_str(), p.workspace)).collect::<Vec<_>>(), [("loja", false), ("indice", true), ("api", false)]);
+        // Cada projeto diz em que workspace está: dá para achá-lo pelo nome dele e pelo papel.
+        let onde = |papel: &str| vec![NoWorkspace { nome: "indice".into(), papel: papel.into() }];
+        assert_eq!(nossas.iter().map(|p| p.workspaces.clone()).collect::<Vec<_>>(), [onde("Site"), vec![], onde("")]);
         let tasks: Vec<(&str, Etapa)> = i.tasks.iter().filter(|t| Path::new(&t.pasta).starts_with(&base)).map(|t| (t.titulo.as_str(), t.etapa)).collect();
         assert_eq!(tasks, [("Cupom", Etapa::Especificar), ("Frete grátis", Etapa::Especificar), ("Preço único", Etapa::Especificar)]);
         workspace::apagar(&w).unwrap();

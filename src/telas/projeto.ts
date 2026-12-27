@@ -19,6 +19,7 @@ import { avisar, avisarErro } from "../componentes/avisos.js";
 import { cartaoConfigIlegivel } from "../componentes/config-ilegivel.js";
 import { icone } from "../componentes/icones.js";
 import { secaoCopias } from "../componentes/copias.js";
+import { filtroDeTags } from "../componentes/tags.js";
 import { menuDoWorkspace, secaoProjetos } from "../componentes/workspaces.js";
 import { custo, dataCurta, h } from "../dom.js";
 import { definir, estado } from "../estado.js";
@@ -61,7 +62,7 @@ export function desenharProjeto(): HTMLElement {
     p.memoria_no_git.length ? cartaoMemoriaNoGit(p) : null,
     p.preparado ? null : cartaoPreparar(p),
     tasks.length ? numeros(p, tasks) : null,
-    p.preparado || tasks.length ? secaoTasks(tasks) : null,
+    p.preparado || tasks.length ? secaoTasks(p.pasta, tasks) : null,
     p.preparado && !tasks.length ? comoFunciona() : null,
     p.preparado ? secaoEntrada() : null,
     w ? secaoProjetos(p, w) : null,
@@ -82,6 +83,7 @@ interface TaskNaLista {
   perguntas: number;
   criada_em?: string;
   custo_usd?: number;
+  tags?: string[];
   /** Onde ela mora, se não for aqui. */
   de?: { nome: string; pasta: string; dica: string };
 }
@@ -100,6 +102,7 @@ function juntarTasks(p: ResumoProjeto): TaskNaLista[] {
     titulo: i.titulo,
     etapa: i.etapa,
     pequena: i.pequena,
+    tags: i.tags,
     perguntas: 0,
     de: {
       nome: `${i.projeto_nome}${i.papel ? t(" · aqui: {papel}", { papel: i.papel }) : ""}`,
@@ -129,7 +132,8 @@ function numeros(p: ResumoProjeto, tasks: TaskNaLista[]): HTMLElement {
 /** Mostrar as tasks concluídas? (Só da tela: não precisa ir para o disco.) */
 let verConcluidas = false;
 
-function secaoTasks(tasks: TaskNaLista[]): HTMLElement {
+function secaoTasks(pasta: string, todas: TaskNaLista[]): HTMLElement {
+  const { fileira, tasks } = filtroDeTags(pasta, todas, () => definir({}));
   const ativas = tasks.filter((i) => i.etapa !== "concluida");
   const concluidas = tasks.filter((i) => i.etapa === "concluida");
   const alternar = () => {
@@ -140,6 +144,7 @@ function secaoTasks(tasks: TaskNaLista[]): HTMLElement {
     "section",
     { class: "secao" },
     h("div", { class: "secao-topo" }, h("h2", null, t("Tasks"))),
+    fileira,
     ativas.length
       ? h("ul", { class: "linhas" }, ativas.map(linhaTask))
       : h("p", { class: "secao-vazia" }, tasks.length ? t("Nenhuma task em andamento.") : t("Nenhuma task. Comece por uma pequena e real.")),
@@ -169,7 +174,7 @@ function linhaTask(i: TaskNaLista): HTMLElement {
       h(
         "span",
         { class: "principal" },
-        h("span", { class: "titulo" }, i.titulo),
+        h("span", { class: "titulo" }, i.titulo, i.tags?.map((tag) => h("span", { class: "selo" }, tag))),
         h(
           "span",
           { class: "detalhe" },

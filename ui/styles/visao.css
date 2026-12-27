@@ -220,6 +220,10 @@ button.linha:disabled :is(.mono, .titulo) {
   font-variant-numeric: tabular-nums;
 }
 
+.filtro-tags {
+  padding-top: var(--e3);
+}
+
 /* Tasks: título, perguntas (se há), andamento e custo. As duas últimas têm largura
    fixa, para formar colunas de uma linha para a outra. */
 .linha-task {

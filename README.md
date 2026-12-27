@@ -116,6 +116,8 @@ Pular um gate é possível, com **justificativa escrita**, que fica no históric
 
 **Excluir uma task.** Na Visão geral, passe o mouse na task: a lixeira ao lado dela apaga, depois de confirmar e sem volta, a pasta da task (spec, histórico, evidências, scripts, dados) e as variáveis de ambiente só dela. O código, as decisões e os aprendizados já gravados ficam. Se ela nasceu de um item do Jira ou do GitHub, ele volta a ficar livre na Entrada. Com uma execução em andamento, é preciso esperar.
 
+**Tags.** No topo da task, **+ tag** cria as suas categorias (`frontend`, `dívida técnica`…): Enter ou vírgula põe, e o campo sugere as que você já usa. Na Visão geral, um clique em uma deixa na lista só as tasks dela; num workspace, a mesma tag vale para todos os projetos. O Ctrl+K também acha uma task pela tag. São só para você se organizar: não vão para os agentes.
+
 **Correção é um botão.** Verificação falhou → *Corrigir com o Desenvolvedor* (ele recebe só a saída do erro). Achados aceitos na revisão → *Corrigir aceitos*. Critérios reprovados no QA → *Corrigir critérios*. Se uma correção quebrar os testes do projeto, o cartão **Verificação** aparece ali mesmo, em Revisar ou no QA, com o erro e o botão para corrigir. Depois, roda-se de novo a etapa (nova rodada, com o histórico das anteriores); no QA, [os scripts](#os-scripts-do-qa) bastam.
 
 **Voltar atrás.** Em Implementar, Revisar e QA, a linha **Última execução** diz quantos arquivos o Desenvolvedor mudou da última vez, e **Desfazer…** devolve todos ao que eram antes, inclusive o que você tinha sem commit. O relato volta junto, e o gate pede para conferir de novo. **Refazer** traz a execução de volta.
@@ -164,6 +166,22 @@ Há também **Aceitar os N sem decisão**, para aceitar de uma vez os que sobrar
 - **Desfazer**.
 
 Depois, **Corrigir N critérios com o Desenvolvedor** ou **Testar de novo só esses N**. Nessa nova rodada, o QA testa só o que faltava. Os que já tinham passado rodam de novo pelo script (a correção pode ter quebrado algum) ou, sem script, mantêm a prova da rodada anterior.
+
+**O QA do time rejeitou a entrega?** Em **O QA rejeitou…**, na etapa QA ou na Concluída, escreva o que ele encontrou e escolha o critério que falhou. Se a spec não previa o caso, escreva o que deveria acontecer, e isso vira um critério novo. A task volta para o QA com o critério reprovado e segue o caminho de sempre:
+- **Registrar e corrigir** já chama o Desenvolvedor. Ele recebe o relato e a ordem de reproduzir o caso, achar a causa e escrever o teste que faltava, antes de mudar o código. **Só registrar** serve para juntar vários rejects e corrigir todos de uma vez.
+- **Testar de novo** só aprova o critério com um script que reproduz o caso do relato: o script antigo passava com o defeito, e por isso não vale mais. Para ver o defeito acontecer antes de corrigir, teste de novo primeiro.
+- Cada reject (RJ1, RJ2…) fica no histórico, embaixo do critério e na tabela para o PR, e continua sendo testado nas próximas rodadas.
+
+## Aprender com a IA
+
+Em cada etapa, o cartão **Raciocínio e solução da IA** conta como o agente chegou ao que entregou. Ele começa fechado e, ao abrir, mostra primeiro uma pergunta e um campo para você escrever o que faria. **Ver como a IA resolveu** mostra o resto, para comparar:
+- o problema, como o agente o entendeu;
+- o caminho, passo a passo, com os arquivos;
+- o que ele deixou de lado, e por quê;
+- a solução;
+- o que estudar, com o ponto do seu código em que o conceito aparece.
+
+Uma etapa que já passou mostra o raciocínio dela, e a Concluída junta todos, do começo ao fim da task. O que você escreve no campo fica só na tela: não é gravado nem vai para os agentes. O raciocínio vem na própria resposta de cada agente, sem outra chamada, e só acrescenta um pouco de texto a ela.
 
 ## Checagens sem IA antes do Revisor
 
@@ -278,7 +296,7 @@ Traga as tasks de um quadro do Jira e as issues de um repositório do GitHub par
 
 1. **Ajustes do projeto** › **Jira e GitHub**. Na sua conta: o endereço do Jira, a autenticação (token pessoal no Jira Server/Data Center, ou e-mail + API token no Jira Cloud) e o intervalo de atualização (padrão 60 s, mínimo 15). O **token fica no Gerenciador de Credenciais do Windows**, nunca num arquivo. O GitHub usa o `gh` já logado (`gh auth login`).
 2. No mesmo lugar, as **fontes do projeto** (gravadas no `projeto.json`): o id do quadro e/ou uma JQL, e o `dono/repositorio` com um filtro (`is:open assignee:@me`).
-3. A **Entrada** aparece na Visão geral, com os primeiros itens (**Mostrar todos** abre o resto) e um campo de pesquisa que procura em todos: cada item com a chave, o status, o responsável e as etiquetas, e um selo **novo / mudou** quando alguma coisa mudou desde a última busca. **Criar task** cria a task com o título `CHAVE · título` e a descrição (Jira wiki e ADF viram Markdown) no Contexto da spec. Depois, o botão vira **Abrir task**, e o cabeçalho da task mostra o status atual no Jira/GitHub.
+3. A **Entrada** aparece na Visão geral, com os primeiros itens (**Mostrar todos** abre o resto) e um campo de pesquisa que procura em todos: cada item com a chave, o status, o responsável e as etiquetas, e um selo **novo / mudou** quando alguma coisa mudou desde a última busca. **Criar task** cria a task com o título `CHAVE · título` e a descrição (Jira wiki e ADF viram Markdown) no Contexto da spec, com as etiquetas como tags da task. Depois, o botão vira **Abrir task**, e o cabeçalho da task mostra o status atual no Jira/GitHub.
 4. **Pesquisar na Entrada**: o campo no topo dela filtra enquanto você digita, por chave, título, status, tipo, responsável, etiqueta ou origem, em qualquer ordem e sem ligar para acentos (`Esc` limpa). A pesquisa é nos itens que já chegaram, até 50 de cada fonte; para trazer outros, mude a JQL ou o filtro.
 
 Por que "de tempos em tempos" e não webhook: webhook exigiria expor este PC na internet. Com 60 s, na prática é ao vivo, e o evento `entrada` só troca o cartão da Entrada (o editor da spec não perde o cursor).
@@ -494,7 +512,8 @@ Controle o Crivo do PC pelo celular, **no mesmo Wi-Fi**. O PC continua fazendo o
    - rodar cada agente e acompanhar o progresso (com **Intervir**);
    - rodar a verificação;
    - decidir os achados da revisão (aceitar com dica, já corrigi, não procede, adiar);
-   - ajustar os critérios do QA (dica, conferi à mão, adiar) e **testar de novo só esses**;
+   - ajustar os critérios do QA (dica, conferi à mão, adiar), **testar de novo só esses** e registrar o que o QA do time rejeitou;
+   - pôr tags nas tasks e filtrar por elas, e ver o raciocínio da IA em cada etapa;
    - criar e resolver pendências;
    - avançar ou voltar de etapa e gravar a memória;
    - **seguir sozinho**, continuar uma execução que parou no meio e liberar mais gasto.
@@ -560,7 +579,7 @@ A **barra lateral** mostra só o essencial:
 - as **tasks em andamento**, com a etapa de cada uma (as concluídas ficam recolhidas em "Concluídas (n)");
 - no pé, que fica à vista mesmo com muitas tasks: o aviso de versão nova, Biblioteca de conceitos, Celular, Widget, Aparência, o Guia do Crivo e o número da versão. Sem projeto aberto, cada um aparece com o nome; com projeto, só o ícone.
 
-**Ctrl+K** (ou o campo no centro da barra de título, que mostra onde você está) leva a qualquer lugar: escreva um pedaço do nome de uma task, de um projeto, de um workspace ou de uma ação, escolha com as setas e abra com Enter. Acentos, maiúsculas e a ordem das palavras não importam. Vazio, mostra as tasks em andamento de todos os projetos.
+**Ctrl+K** (ou o campo no centro da barra de título, que mostra onde você está) leva a qualquer lugar: escreva um pedaço do nome de uma task, de um projeto, de um workspace ou de uma ação, escolha com as setas e abra com Enter. Acentos, maiúsculas e a ordem das palavras não importam. Os projetos dos seus workspaces também estão lá, mesmo os que você nunca abriu, e dá para achar um pelo nome, pelo workspace ou pelo papel dele ("site", "API"). Vazio, mostra as tasks em andamento de todos os projetos e, dentro de um workspace, os projetos dele primeiro.
 
 A barra lateral também se **minimiza** (o botão ao lado de Crivo, no topo, ou `Ctrl+B`): vira uma coluna de ícones, com o nome de cada um na dica e o número de cada task. A escolha fica guardada.
 
@@ -666,7 +685,7 @@ src-tauri/      backend em Rust
   src/            main, comandos (ponte), fluxo (casos de uso), regras e infraestrutura;
                   gates.rs (as checagens) + conferido.rs (o código que cada conferência viu),
                   remoto.rs (servidor do celular), ferramentas.rs + copilot.rs,
-                  multiprojeto.rs + workspace.rs (vários projetos),
+                  multiprojeto.rs + workspace.rs (vários projetos), tags.rs (as categorias das tasks),
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
                   constituicao.rs + anexos.rs,
                   rodando.rs (o projeto no ar para o QA), sincronizar.rs (atualizar com a branch principal), scripts.rs (o motor dos scripts) + scripts_qa.rs (os testes do QA) + scripts_da_task.rs (os que você pede) + exportar.rs (levar os do QA para o projeto),
@@ -691,7 +710,7 @@ docs/analise.html  o mapa do projeto
 - **Toda funcionalidade nova (obrigatório):** além da receita dela, um item em `PASSOS` (`src/componentes/onboard.ts`), para aparecer no guia do Crivo, com as traduções.
 - **Nova checagem de gate:** uma linha em `gate_<etapa>()` de `src-tauri/src/gates.rs` + um teste no fim do arquivo. A tela mostra sozinha.
 - **Mudar o comportamento de um agente:** edite `src-tauri/skills/<nome>.md` (para todos) ou personalize pelo app (só no projeto).
-- **Mudar o que um agente devolve:** `src-tauri/schemas/<nome>.json` + o struct `Saida*` em `saidas.rs` + o tipo em `src/tipos.ts`.
+- **Mudar o que um agente devolve:** `src-tauri/schemas/<nome>.json` + o struct `Saida*` em `saidas.rs` + o tipo em `src/tipos.ts`. Quem trabalha numa etapa também devolve `perguntas` e `raciocinio` (um teste em `equipe.rs` confere).
 - **Novo comando do backend:** função em `fluxo.rs` → `#[tauri::command]` em `comandos.rs` → registrar em `main.rs` → função em `src/api.ts`.
 - **Nova linguagem de script:** um item em `TIPOS` (`src-tauri/src/scripts.rs`) e no `enum` de `schemas/qa.json` e `schemas/scripts.json` (um teste confere).
 - **Novo tipo de task:** uma variante em `TipoDaTask` (`modelo.rs`), as seções em `src-tauri/modelos/spec-<tipo>.md` e o nome em `NOME_TIPO` (`src/tipos.ts`).
