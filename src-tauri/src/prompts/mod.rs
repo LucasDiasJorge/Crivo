@@ -38,7 +38,7 @@ pub struct Contexto<'a> {
     pub variaveis: &'a [String],
     /// Caminhos dos dados de teste (`.memoria/dados/…`).
     pub dados: &'a [String],
-    /// O bloco "Projetos desta task" (vazio com um projeto só; veja multiprojeto.rs).
+    /// O bloco "Projetos desta task" (vazio com um projeto só; veja multiprojeto/).
     pub projetos: &'a str,
     /// As regras de negócio mapeadas pelo Analista (uma por linha; vazio se não houver).
     pub regras_de_negocio: &'a str,

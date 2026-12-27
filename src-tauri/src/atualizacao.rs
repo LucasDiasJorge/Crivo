@@ -183,6 +183,15 @@ mod testes {
     }
 
     #[test]
+    fn so_conversa_com_a_mesma_versao_menos_a_correcao() {
+        let [maior, menor, correcao] = numeros(ATUAL).unwrap();
+        assert!(conversa_com(&format!("{maior}.{menor}.{}", correcao + 1)).is_ok());
+        for outra in [format!("{maior}.{}.0", menor + 1), format!("{}.{menor}.0", maior + 1), "1.x".into(), String::new()] {
+            assert!(conversa_com(&outra).unwrap_err().to_string().contains("Atualize os dois lados"), "{outra}");
+        }
+    }
+
+    #[test]
     fn fora_do_windows_ou_sem_instalador_so_leva_a_pagina() {
         assert!(comparar(&release("1.0.3"), "1.0.2", true).unwrap().instala);
         assert!(!comparar(&release("1.0.3"), "1.0.2", false).unwrap().instala);

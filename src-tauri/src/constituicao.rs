@@ -15,7 +15,7 @@
 //! |---|---|---|
 //! | Prompt | A Constituição inteira vai no prompt de sistema de todo agente | `prompts::sistema` |
 //! | Bloqueio | O CLI recusa `Edit`/`Write` nos arquivos protegidos e na `.memoria` | `regras_de_bloqueio` → `--disallowedTools` |
-//! | Gate | Se um arquivo protegido mudou mesmo assim (ex.: via Bash), a etapa não passa | `violacoes` → `gates.rs` |
+//! | Gate | Se um arquivo protegido mudou mesmo assim (ex.: via Bash), a etapa não passa | `violacoes` → `gates/` |
 //!
 //! Tudo aqui é puro (texto entra, dados saem) e testado no fim do arquivo.
 

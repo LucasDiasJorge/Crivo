@@ -120,9 +120,9 @@ fn rede() -> Vec<Comando> {
         comando("outro_pc_situacao", |p| Ok(p.app.state::<OutroPc>().situacao())),
         // O endereço pode ser o link do QR code. As janelas recarregam.
         comando("outro_pc_conectar", |p| {
-            let situacao = p.app.state::<OutroPc>().conectar(&p.dir, outro_pc::ler_convite(p.arg("endereco")?, p.arg("codigo")?))?;
-            p.app.emit(EVENTO_OUTRO_PC, &situacao)?;
-            Ok(situacao)
+            let outro = p.app.state::<OutroPc>();
+            outro.conectar(&p.dir, outro_pc::ler_convite(p.arg("endereco")?, p.arg("codigo")?))?;
+            Ok(p.app.emit(EVENTO_OUTRO_PC, outro.situacao())?)
         }),
         comando("outro_pc_desconectar", |p| {
             p.app.state::<OutroPc>().desconectar(&p.dir);

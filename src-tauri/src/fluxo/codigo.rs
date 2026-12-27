@@ -101,7 +101,7 @@ pub fn desfazer_execucao(projeto: &Path, id: &str, refazer: bool) -> Resultado<V
 }
 
 /// Roda o comando de teste do projeto, que o gate cobra do Implementar ao QA.
-/// Com mais de um projeto, roda o comando de teste de cada um (multiprojeto.rs).
+/// Com mais de um projeto, roda o comando de teste de cada um (multiprojeto/).
 pub fn rodar_verificacao(projeto: &Path, id: &str, andamento: &dyn Andamento) -> Resultado<VisaoTask> {
     match verificar(projeto, id, &ambiente::carregar(projeto, id)?, andamento)? {
         Some(task) => visao(projeto, task),

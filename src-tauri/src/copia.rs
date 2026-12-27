@@ -1,4 +1,4 @@
-//! A branch e a cópia do código de uma task. Com o `sincronizar.rs`, é onde o app
+//! A branch e a cópia do código de uma task. Com o `sincronizar/`, é onde o app
 //! escreve no Git, e só quando **você** clica. Os comandos são os de `ESCRITA`: criar
 //! e trocar de branch, criar e tirar uma cópia. Nunca commit, push, merge, reset,
 //! stash nem apagar branch.

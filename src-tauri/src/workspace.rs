@@ -16,7 +16,7 @@
 //!
 //! O que muda em relação a um projeto:
 //! - **não tem código**: o diff, os testes e os gates olham os projetos dele
-//!   (`multiprojeto.rs`, `Membro::so_memoria`);
+//!   (`multiprojeto/`, `Membro::so_memoria`);
 //! - **task do workspace** nasce com todos os projetos dele;
 //! - **o que é do workspace desce para os projetos**: a Constituição, as decisões
 //!   e os aprendizados valem também nas tasks de cada projeto (`do_projeto`).

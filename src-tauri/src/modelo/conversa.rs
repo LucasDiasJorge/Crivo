@@ -169,7 +169,7 @@ pub struct Nota {
 ///
 /// `#[serde(tag = "tipo")]` grava o enum como `{"tipo": "spec", "texto": ...}`:
 /// o campo `tipo` diz qual variante é. No TypeScript isso vira uma "union
-/// discriminada" (veja `Proposta` em `src/tipos.ts`).
+/// discriminada" (veja `Proposta` em `src/tipos/`).
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(tag = "tipo", rename_all = "snake_case")]
 pub enum Proposta {

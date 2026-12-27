@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::*;
 
-/// As etapas de uma task, em ordem. Cada uma tem um gate (veja `gates.rs`).
+/// As etapas de uma task, em ordem. Cada uma tem um gate (veja `gates/`).
 ///
 /// `Copy` porque é só um número por baixo: passar por valor é barato.
 /// `#[serde(rename_all = "snake_case")]` grava `"especificar"`, `"qa"`… no JSON.
@@ -206,7 +206,7 @@ pub struct CopiaDoCodigo {
     pub branch: String,
 }
 
-/// Um outro projeto que a task também altera (veja `multiprojeto.rs`).
+/// Um outro projeto que a task também altera (veja `multiprojeto/`).
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct ProjetoDaTask {

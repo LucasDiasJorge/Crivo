@@ -23,6 +23,8 @@ export interface Conexao {
 }
 
 const CHAVE_NAVEGADOR = "crivo-conexao";
+/** A versão desta tela: PC e celular só conversam na mesma (quem compara é o PC). No app, quem diz é o cliente.rs. */
+const VERSAO = "2.0.0";
 
 /** O que o PC responde quando o código não confere (remoto.rs, status 401). */
 const CODIGO_RECUSADO = "Código de pareamento errado."; // a mensagem do PC, em português: não traduzir
@@ -88,12 +90,13 @@ async function http<T>(metodo: "GET" | "POST", caminho: string, corpo?: unknown,
   try {
     resposta = await fetch(base(conexao) + caminho, {
       method: metodo,
-      headers: { Authorization: `Bearer ${conexao.codigo.trim()}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${conexao.codigo.trim()}`, "Content-Type": "application/json", "Crivo-Versao": VERSAO },
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   } catch {
     throw new Error(t("Não alcancei o PC. Confira: o Crivo está aberto no PC, com Celular › Ligar, e os dois estão no mesmo Wi-Fi."));
   }
+  if (!resposta.headers.has("Crivo-Versao")) throw new Error(t("O Crivo do PC é de uma versão antiga. Atualize o PC e o celular para a mesma versão."));
   const json = (await resposta.json().catch(() => ({}))) as { erro?: string };
   if (!resposta.ok) throw new Error(json.erro ?? t("O PC respondeu com erro {status}.", { status: resposta.status }));
   return json as T;
@@ -140,7 +143,7 @@ export async function contextoWidget(pasta: string | null, taskId: string | null
   if (noApp()) await invocar("contexto_widget", { pasta, task_id: taskId }).catch(() => {});
 }
 
-/** As notificações deste celular (Avisos.kt). `null` = não há aqui (navegador, ou app antigo). */
+/** As notificações deste celular (Avisos.kt). `null` = não há aqui (navegador). */
 export interface SituacaoAvisos {
   ligado: boolean;
   /** O Android deixa o app notificar? */

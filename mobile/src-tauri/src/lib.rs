@@ -4,7 +4,7 @@
 //! só guarda a conexão (endereço + código) e leva cada pedido da tela ao PC.
 //!
 //! ```text
-//! tela (mobile/src/*.ts) ──invoke──▶ comandos daqui ──HTTP (Wi-Fi)──▶ remoto.rs no PC ──▶ fluxo.rs
+//! tela (mobile/src/*.ts) ──invoke──▶ comandos daqui ──HTTP (Wi-Fi)──▶ remoto.rs no PC ──▶ fluxo/
 //! ```
 //!
 //! Por que passar pelo Rust em vez de `fetch` na tela? O Android bloqueia HTTP

@@ -43,8 +43,6 @@ pub struct Conexao {
 #[derive(Serialize, Clone, Debug)]
 pub struct SituacaoOutroPc {
     pub endereco: String,
-    /// A versão do Crivo do outro PC.
-    pub versao: String,
 }
 
 impl Conexao {
@@ -125,7 +123,7 @@ impl OutroPc {
 
     /// O que a tela pergunta ao abrir.
     pub fn situacao(&self) -> Option<SituacaoOutroPc> {
-        self.atual().map(|c| SituacaoOutroPc { endereco: c.endereco, versao: String::new() })
+        self.atual().map(|c| SituacaoOutroPc { endereco: c.endereco })
     }
 
     fn definir(&self, conexao: Option<Conexao>) {
@@ -139,15 +137,14 @@ impl OutroPc {
     }
 
     /// Confere com o outro PC (ping) e só então guarda.
-    pub fn conectar(&self, dir_app: &Path, conexao: Conexao) -> Resultado<SituacaoOutroPc> {
+    pub fn conectar(&self, dir_app: &Path, conexao: Conexao) -> Resultado<()> {
         if conexao.endereco.trim().is_empty() || conexao.codigo.trim().is_empty() {
             return Err(regra!("Preencha o endereço e o código (aparecem no outro PC, em Celular › Ligar)."));
         }
-        let ping: Value = serde_json::from_str(&conexao.get("/api/ping")?)?;
+        conexao.get("/api/ping")?;
         armazem::gravar(&dir_app.join(ARQUIVO), &serde_json::to_string_pretty(&conexao)?)?;
-        let situacao = SituacaoOutroPc { endereco: conexao.endereco.clone(), versao: ping["versao"].as_str().unwrap_or("").to_string() };
         self.definir(Some(conexao));
-        Ok(situacao)
+        Ok(())
     }
 
     pub fn desconectar(&self, dir_app: &Path) {
@@ -211,5 +208,47 @@ mod testes {
         outro.definir(Some(Conexao { endereco: "127.0.0.1:9".into(), codigo: "X".into() }));
         assert!(outro.chamar("abrir_task", &Value::Null).unwrap_err().to_string().contains("Não alcancei"));
         assert!(outro.chamar("../x", &Value::Null).is_err(), "só nomes de comando");
+    }
+
+    /// Um PC que responde `respostas` em ordem, com a versão `versao`, e conta o que foi pedido.
+    fn pc_de_mentira(versao: &'static str, respostas: Vec<String>) -> (OutroPc, std::thread::JoinHandle<Vec<String>>) {
+        let servidor = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let outro = OutroPc::default();
+        outro.definir(Some(Conexao { endereco: servidor.server_addr().to_string(), codigo: "ABCD".into() }));
+        let pedidos = std::thread::spawn(move || {
+            let responder = |corpo: String| {
+                let pedido = servidor.recv().unwrap();
+                let url = pedido.url().to_string();
+                let cabecalho = tiny_http::Header::from_bytes(CABECALHO, versao).unwrap();
+                pedido.respond(tiny_http::Response::from_string(corpo).with_header(cabecalho)).unwrap();
+                url
+            };
+            respostas.into_iter().map(responder).collect()
+        });
+        (outro, pedidos)
+    }
+
+    #[test]
+    fn outra_versao_nao_conversa() {
+        let (outro, _) = pc_de_mentira("1.0.0", vec!["{}".into()]);
+        let erro = outro.chamar("abrir_task", &Value::Null).unwrap_err().to_string();
+        assert!(erro.contains("Atualize os dois lados"), "{erro}");
+    }
+
+    #[test]
+    fn segue_uma_execucao_ate_o_fim_e_devolve_o_resultado() {
+        let diario = |geracao: u32, executando: Option<&str>, linhas: &[&str]| {
+            serde_json::json!({ "executando": executando, "task_id": "001", "linhas": linhas, "erro": "", "geracao": geracao }).to_string()
+        };
+        let (outro, pedidos) = pc_de_mentira(
+            atualizacao::ATUAL,
+            vec![diario(3, None, &[]), "{\"iniciado\":true}".into(), diario(4, Some("QA"), &["leu", "testou"]), diario(4, None, &["pronto"]), "{\"ok\":1}".into()],
+        );
+        let linhas = Mutex::new(Vec::new());
+        let resultado = outro.seguir("executar", &Value::Null, |l| linhas.lock().unwrap().push(l.to_string())).unwrap();
+        assert_eq!(resultado, "{\"ok\":1}");
+        assert_eq!(linhas.into_inner().unwrap(), ["leu", "testou", "pronto"]);
+        let pedidos = pedidos.join().unwrap();
+        assert_eq!(pedidos[1..], ["/api/executar", "/api/progresso?desde=0", "/api/progresso?desde=2", "/api/resultado"]);
     }
 }

@@ -5,7 +5,7 @@
 //! - `Clone`: para copiar quando preciso (são dados pequenos);
 //! - `Debug`: para `{:?}` em logs e testes.
 //!
-//! O espelho destes tipos no TypeScript fica em `src/tipos.ts`. Mudou um campo
+//! O espelho destes tipos no TypeScript fica em `src/tipos/`. Mudou um campo
 //! aqui? Mude lá também.
 //!
 //! `#[serde(default)]` em uma struct faz o campo que falta no JSON ganhar o valor

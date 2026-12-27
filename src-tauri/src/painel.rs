@@ -248,7 +248,7 @@ mod testes {
         let abrir_projeto = processos(&|| assert_eq!(crate::projeto::resumo(&dir).branch.as_deref(), Some("tarefa")));
         let widgets = processos(&|| assert_eq!(resumo(&dir).unwrap().tasks.len(), 6));
         println!("processos do git: abrir a task {abrir_task}, abrir o projeto {abrir_projeto}, widgets com 6 tasks {widgets}");
-        assert!(abrir_task <= 11 && abrir_projeto <= 3 && widgets <= 11, "{abrir_task}, {abrir_projeto}, {widgets}");
+        assert!(abrir_task <= 10 && abrir_projeto <= 3 && widgets <= 8, "{abrir_task}, {abrir_projeto}, {widgets}");
 
         // Os widgets dividem a leitura, mas uma mudança do Crivo aparece na hora.
         assert_eq!(resumo_dividido(&dir).unwrap().tasks.len(), 6);

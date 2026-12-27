@@ -167,7 +167,7 @@ pub fn bloco_para_prompt(no_ar: &ProjetoNoAr, navegador: Navegador) -> String {
 }
 
 /// A configuração do Playwright MCP, em JSON (`--mcp-config` no Claude Code; o
-/// `copilot.rs` adapta para o `--additional-mcp-config`).
+/// `copilot/` adapta para o `--additional-mcp-config`).
 /// Perfil isolado: o navegador nunca usa o seu perfil, seus logins ou cookies.
 pub fn mcp_navegador(cfg: &QaRodando, pasta_evidencias: &Path) -> String {
     let mut args = vec!["-y".to_string(), "@playwright/mcp@latest".into(), "--isolated".into(), "--output-dir".into(), pasta_evidencias.display().to_string()];
