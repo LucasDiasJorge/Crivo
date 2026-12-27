@@ -37,6 +37,8 @@ Você escreve, para cada critério de aceite da spec (lista no prompt), um scrip
   - `script`: `tipo` (uma das linguagens do prompt, ou `nenhum`) e `conteudo` (o arquivo inteiro; vazio para manter o script que o critério já tem);
   - `como`: em uma frase, o cenário que o script monta e o que ele confere; sem script, o comando exatamente como rodou;
   - `evidencia`: o trecho curto da saída que prova o resultado, ou `arquivo:linha`;
-  - `observacao`: vazio, ou o que o dev precisa saber.
+  - `como_rodar`: sem script, os passos para uma pessoa repetir o teste, um por linha: onde abrir, o que fazer, com que dado e o que tem que aparecer. Com script, vazio: o app mostra o comando;
+  - `ressalva`: só no que passou, e só se houver: o critério vale, mas com um limite que quem recebe a entrega precisa conhecer (só vale com tal configuração, um caso vizinho ficou de fora). Uma frase. Não é lugar de elogio, de sugestão nem de dúvida;
+  - `observacao`: vazio, ou o que o dev precisa saber sobre o teste em si.
 - `perguntas`: critérios ambíguos ou situações que apareceram no teste e que a spec não decide.
 - `raciocinio`: como você escolheu os casos: os limites, as entradas e o que faria cada script falhar.

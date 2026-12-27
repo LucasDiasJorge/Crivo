@@ -61,6 +61,7 @@ export interface TaskNoPainel {
   pendentes: number;
   proxima: string | null;
   custo_usd: number;
+  custo_incompleto?: boolean;
   mexida_em: string;
 }
 
@@ -124,6 +125,14 @@ export type AjusteCriterio = "nenhum" | "conferido_a_mao" | "adiado";
 /** De onde vem uma pendência: algo de fora ou uma decisão de negócio. */
 export type TipoPendencia = "externa" | "negocio";
 export type StatusCriterio = "passou" | "falhou" | "nao_testado";
+/** A sua marca num critério, na tabela do QA. `nenhuma` = desfazer. */
+export type Marca = "passou" | "ressalva" | "nao_passou" | "nenhuma";
+/** O que acompanha a marca. `como_rodar: null` deixa os passos que a linha já tinha. */
+export interface ProvaDaMarca {
+  evidencia: string;
+  ressalva: string;
+  como_rodar: string | null;
+}
 export type TipoMemoria = "decisao" | "aprendizado";
 /** Espelho de `modelo::Ferramenta`. */
 export type Ferramenta = "claude_code" | "copilot_cli" | "copilot_vscode";
@@ -268,6 +277,13 @@ export interface ResultadoCriterio {
   ajuste: AjusteCriterio;
   /** A sua prova (conferido à mão) ou o motivo (adiado). */
   nota_ajuste: string;
+  // Ausentes num PC com um Crivo anterior à tabela com marcas.
+  /** Sem script: os passos para uma pessoa repetir o teste, um por linha. */
+  como_rodar?: string;
+  /** Passou, mas quem recebe a entrega precisa saber disto. */
+  ressalva?: string;
+  /** Como a linha era antes da sua marca. */
+  antes_da_marca?: ResultadoCriterio;
 }
 
 export interface RodadaQa {
@@ -314,6 +330,11 @@ export interface Execucao {
   tokens_saida: number;
   duracao_ms: number;
   erro: string;
+}
+
+/** O custo da task é só uma parte? (Uma ferramenta que não é o Claude Code não diz quanto gastou.) */
+export function custoIncompleto(task: { execucoes: Pick<Execucao, "ferramenta" | "custo_usd">[] }): boolean {
+  return task.execucoes.some((e) => (e.ferramenta ?? "claude_code") !== "claude_code" && e.custo_usd === 0);
 }
 
 export interface Evento {
@@ -568,6 +589,10 @@ export interface TaskDeOutroProjeto {
   pequena: boolean;
   papel: string;
   tags?: string[];
+  criada_em?: string;
+  custo_usd?: number;
+  custo_incompleto?: boolean;
+  perguntas?: number;
 }
 
 // --- Visões montadas pelo Rust ---------------------------------------------------
@@ -645,6 +670,16 @@ export interface VisaoTask {
   partes_seguintes?: { id: string; titulo: string; etapa: Etapa }[];
   branch_sugerida?: string;
   branch_base?: string;
+  // Ausentes num PC com um Crivo anterior a elas.
+  /** O que mudou no código, em todos os projetos da task (o `diff_estatistica`, arquivo por arquivo). */
+  mudancas?: ListaDiff;
+  /** O comando que roda à mão o script de cada critério do último QA, e em que pasta. */
+  comandos_qa?: Record<string, string>;
+  pasta_dos_testes?: string;
+  /** O reinício que ainda dá para desfazer (reinicio.rs). */
+  reinicio?: { em: string; etapa: Etapa; codigo: boolean } | null;
+  /** O que "Reiniciar" pode devolver do código. */
+  codigo_inicial?: { total: number; arquivos: string[] } | null;
 }
 
 /** Uma parte de uma task dividida: a primeira continua na própria task. */
@@ -849,6 +884,8 @@ export interface ItemTask {
   etapa: Etapa;
   criada_em: string;
   custo_usd: number;
+  /** Alguma execução foi por uma ferramenta que não diz quanto custou (o Copilot). */
+  custo_incompleto?: boolean;
   /** Perguntas dos agentes esperando a sua resposta. */
   perguntas: number;
   /** Sem a etapa Planejar. */
@@ -1046,6 +1083,8 @@ export interface ArquivoMudado {
   situacao: "novo" | "alterado" | "apagado";
   mais: number;
   menos: number;
+  /** Só na lista da task: foi o Desenvolvedor que mudou. */
+  do_agente?: boolean;
 }
 
 export interface ListaDiff {

@@ -56,8 +56,10 @@ export const botaoDiff = h("button", { class: "icone-botao botao-diff", title: t
 /** Há um projeto para comparar? (O diff não passa pela rede: não vale para outro PC.) */
 export const podeVerDiff = (): boolean => estado.projeto !== null && estado.outroPc === null;
 
-export function abrirDiff(): void {
+/** Com um `arquivo`, já abre nele. */
+export function abrirDiff(arquivo?: ArquivoMudado): void {
   if (!podeVerDiff()) return;
+  if (arquivo) escolhido = arquivo;
   mostrar(true);
   void atualizar();
 }
@@ -168,25 +170,28 @@ function desenharLista(): void {
     arquivos.map((a) => {
       const titulo = varios && a.projeto !== projeto ? h("div", { class: "lateral-titulo" }, a.projeto_nome) : null;
       projeto = a.projeto;
-      const corte = a.caminho.lastIndexOf("/") + 1;
-      const [letra, dica] = LETRAS[a.situacao];
-      return [
-        titulo,
-        h(
-          "button",
-          { class: `diff-arquivo ${escolhido && mesmo(a, escolhido) ? "ativo" : ""}`, title: `${a.caminho}\n${dica}`, onclick: () => escolher(a) },
-          h("span", { class: "nome" }, a.caminho.slice(corte), h("small", null, a.caminho.slice(0, Math.max(0, corte - 1)))),
-          contagem(a.mais, a.menos),
-          h("span", { class: `diff-letra ${a.situacao}`, "aria-label": dica }, letra),
-        ),
-      ];
+      return [titulo, linhaDoArquivo(a, { class: escolhido && mesmo(a, escolhido) ? "ativo" : "", onclick: () => escolher(a) })];
     }),
     lista?.omitidos ? h("p", { class: "pequeno-texto" }, t("E mais {n} arquivo(s), que não cabem aqui.", { n: lista.omitidos })) : null,
   );
   nomes.scrollTop = rolagem;
 }
 
-function contagem(mais: number, menos: number): HTMLElement {
+/** Um arquivo mudado: nome, pasta, linhas e situação. Também no cartão "Mudanças no código". */
+export function linhaDoArquivo(a: ArquivoMudado, props: { class?: string; disabled?: boolean; onclick: () => void }, extra: HTMLElement | null = null): HTMLElement {
+  const corte = a.caminho.lastIndexOf("/") + 1;
+  const [letra, dica] = LETRAS[a.situacao];
+  return h(
+    "button",
+    { type: "button", ...props, class: `diff-arquivo ${props.class ?? ""}`, title: `${a.caminho}\n${dica}` },
+    h("span", { class: "nome" }, a.caminho.slice(corte), h("small", null, a.caminho.slice(0, Math.max(0, corte - 1)))),
+    extra,
+    contagem(a.mais, a.menos),
+    h("span", { class: `diff-letra ${a.situacao}`, "aria-label": dica }, letra),
+  );
+}
+
+export function contagem(mais: number, menos: number): HTMLElement {
   return h("span", { class: "diff-contagem" }, mais ? h("span", { class: "mais" }, `+${mais}`) : null, menos ? h("span", { class: "menos" }, `−${menos}`) : null);
 }
 

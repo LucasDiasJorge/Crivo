@@ -10,8 +10,12 @@
 //! todos: se um deles foi editado depois, ou se a branch é outra, nada acontece e o
 //! app diz por quê. Refazer é o mesmo caminho, ao contrário.
 //!
-//! Só a última execução fica guardada. O que não dá para desfazer: arquivos
-//! ignorados pelo Git, submódulos e projetos sem Git.
+//! Da última execução fica tudo, para desfazer e refazer. Das outras fica só o **início**:
+//! como estava cada arquivo antes de o Desenvolvedor tocar nele pela primeira vez. É para
+//! lá que "Reiniciar" pode devolver o código (`voltar_ao_inicio`), e dali sai também
+//! quais arquivos são dele na lista "Mudanças no código".
+//!
+//! O que não dá para desfazer: arquivos ignorados pelo Git, submódulos e projetos sem Git.
 
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -38,6 +42,9 @@ const MAXIMO_DE_BYTES: u64 = 300 * 1024 * 1024;
 
 /// Quantos nomes de arquivo vão para a tela e para as mensagens.
 const NOMES: usize = 8;
+
+/// A `acao` do ponto que "Reiniciar" deixa: desfazê-lo traz o código de volta.
+pub const REINICIAR: &str = "reiniciar";
 
 /// A última execução que mudou o código, pronta para desfazer (ou refazer).
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -67,6 +74,15 @@ struct Guardado {
     mudou: Vec<String>,
 }
 
+/// Os arquivos que uma execução mudou e nenhuma antes dela tinha mudado, com o retrato de
+/// antes. O início de uma task é uma lista destes, da primeira execução à última.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+struct Inicial {
+    /// Os objetos do retrato, dentro de `voltar/` (`1766812345678/0`).
+    objetos: String,
+    repo: Guardado,
+}
+
 /// O que a tela mostra.
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Resumo {
@@ -80,13 +96,20 @@ pub struct Resumo {
 
 impl Ponto {
     pub fn resumo(&self) -> Resumo {
-        let varios = self.repos.len() > 1;
-        let nomes = self.repos.iter().flat_map(|r| {
-            let de = if varios { format!("{}/", crate::workspace::nome(&r.raiz)) } else { String::new() };
-            r.mudou.iter().map(move |f| format!("{de}{f}"))
-        });
-        Resumo { acao: self.acao.clone(), em: self.em.clone(), desfeito: self.desfeito, total: self.repos.iter().map(|r| r.mudou.len()).sum(), arquivos: nomes.take(NOMES).collect() }
+        let (total, arquivos) = nomes(self.repos.iter());
+        Resumo { acao: self.acao.clone(), em: self.em.clone(), desfeito: self.desfeito, total, arquivos }
     }
+}
+
+/// Quantos arquivos mudaram e os primeiros nomes (com o do repositório, se há mais de um).
+fn nomes<'a>(repos: impl Iterator<Item = &'a Guardado> + Clone) -> (usize, Vec<String>) {
+    let varios = repos.clone().map(|r| &r.raiz).collect::<HashSet<_>>().len() > 1;
+    let total = repos.clone().map(|r| r.mudou.len()).sum();
+    let nomes = repos.flat_map(|r| {
+        let de = if varios { format!("{}/", crate::workspace::nome(&r.raiz)) } else { String::new() };
+        r.mudou.iter().map(move |f| format!("{de}{f}"))
+    });
+    (total, nomes.take(NOMES).collect())
 }
 
 // ---------------------------------------------------------------------------
@@ -308,6 +331,13 @@ fn repositorios(pastas: &[PathBuf]) -> Vec<(PathBuf, Vec<String>)> {
 /// Tira o retrato de antes. `None` se nenhuma pasta tem Git. O ponto anterior
 /// continua valendo até esta execução mudar alguma coisa.
 pub fn antes(projeto: &Path, id: &str, pastas: &[PathBuf]) -> Resultado<Option<Antes>> {
+    retratar(projeto, id, pastas).inspect_err(|_| {
+        // A execução vai mudar o código sem retrato: o ponto antigo já não serve.
+        esquecer(projeto, id);
+    })
+}
+
+fn retratar(projeto: &Path, id: &str, pastas: &[PathBuf]) -> Resultado<Option<Antes>> {
     let achados = repositorios(pastas);
     if achados.is_empty() {
         return Ok(None);
@@ -332,8 +362,7 @@ pub fn antes(projeto: &Path, id: &str, pastas: &[PathBuf]) -> Resultado<Option<A
     match tirar() {
         Ok(repos) => Ok(Some(Antes { casa, nome, repos })),
         Err(e) => {
-            // A execução vai mudar o código sem retrato: o ponto antigo já não serve.
-            esquecer(projeto, id);
+            let _ = std::fs::remove_dir_all(&casa);
             Err(e)
         }
     }
@@ -341,7 +370,8 @@ pub fn antes(projeto: &Path, id: &str, pastas: &[PathBuf]) -> Resultado<Option<A
 
 impl Antes {
     /// Tira o retrato de depois e guarda o ponto. Se nada mudou, fica o anterior.
-    pub fn guardar(self, projeto: &Path, id: &str, acao: &str, relato_antes: Option<RelatoImplementacao>, relato_depois: Option<RelatoImplementacao>) -> Resultado<()> {
+    /// `primeira`: o Desenvolvedor ainda não tinha mexido no código desta task.
+    pub fn guardar(self, projeto: &Path, id: &str, acao: &str, relato_antes: Option<RelatoImplementacao>, relato_depois: Option<RelatoImplementacao>, primeira: bool) -> Resultado<()> {
         let Antes { casa, nome, repos } = self;
         let mudados = repos
             .into_iter()
@@ -364,16 +394,118 @@ impl Antes {
             let _ = std::fs::remove_dir_all(casa);
             return Ok(());
         }
+        // Sem o começo, não há início: uma task de antes desta função só tem o último ponto.
+        let mut inicio = ler_inicio(projeto, id, INICIO);
+        if primeira || !inicio.is_empty() {
+            for (i, g) in repos.iter().enumerate() {
+                let ja: HashSet<&String> = inicio.iter().filter(|x| x.repo.raiz == g.raiz).flat_map(|x| &x.repo.mudou).collect();
+                let mudou: Vec<String> = g.mudou.iter().filter(|f| !ja.contains(f)).cloned().collect();
+                if !mudou.is_empty() {
+                    inicio.push(Inicial { objetos: format!("{nome}/{i}"), repo: Guardado { mudou, ..g.clone() } });
+                }
+            }
+            armazem::gravar(&pasta(projeto, id)?.join(INICIO), &serde_json::to_string_pretty(&inicio)?)?;
+            let _ = std::fs::remove_file(pasta(projeto, id)?.join(INICIO_DE_ANTES));
+        }
         // A posição na lista é a pasta dos objetos: ficam todos, mesmo os sem mudança.
         gravar(projeto, id, &Ponto { acao: acao.into(), em: agora(), desfeito: false, relato_antes, relato_depois, pasta: nome.clone(), repos })?;
-        // Só a última execução fica.
+        // Ficam só a última execução e os retratos do início.
+        let usados: HashSet<&str> = inicio.iter().filter_map(|x| x.objetos.split('/').next()).chain([nome.as_str()]).collect();
         for e in std::fs::read_dir(pasta(projeto, id)?).into_iter().flatten().flatten() {
-            if e.file_type().is_ok_and(|t| t.is_dir()) && e.file_name().to_string_lossy() != nome {
+            if e.file_type().is_ok_and(|t| t.is_dir()) && !usados.contains(e.file_name().to_string_lossy().as_ref()) {
                 let _ = std::fs::remove_dir_all(e.path());
             }
         }
         Ok(())
     }
+
+    /// Volta ao retrato de antes, arquivo por arquivo (algo falhou no meio).
+    fn devolver(&self) {
+        for (repo, g, _) in &self.repos {
+            if let Ok(mudou) = repo.fotografar().and_then(|agora| repo.diferencas(&g.antes, &agora)) {
+                let _ = repo.aplicar(&g.antes, &mudou);
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// O início: antes de o Desenvolvedor começar
+// ---------------------------------------------------------------------------
+
+const INICIO: &str = "inicio.json";
+/// O início que "Reiniciar" usou, para o caso de você desfazer o reinício.
+const INICIO_DE_ANTES: &str = "inicio-de-antes.json";
+
+fn ler_inicio(projeto: &Path, id: &str, arquivo: &str) -> Vec<Inicial> {
+    pasta(projeto, id).ok().and_then(|p| serde_json::from_str(&armazem::ler_ou_vazio(&p.join(arquivo))).ok()).unwrap_or_default()
+}
+
+/// O que `voltar_ao_inicio` devolveria. `None`: não há início guardado.
+pub fn inicio(projeto: &Path, id: &str) -> Option<Resumo> {
+    let inicio = ler_inicio(projeto, id, INICIO);
+    let (total, arquivos) = nomes(inicio.iter().map(|x| &x.repo));
+    (total > 0).then(|| Resumo { acao: REINICIAR.into(), em: String::new(), desfeito: false, total, arquivos })
+}
+
+/// Todos os arquivos que o Desenvolvedor já mudou nesta task (caminhos inteiros).
+pub fn mudados_pelo_agente(projeto: &Path, id: &str) -> Vec<PathBuf> {
+    ler_inicio(projeto, id, INICIO).iter().flat_map(|x| x.repo.mudou.iter().map(|f| x.repo.raiz.join(f))).collect()
+}
+
+/// Devolve cada arquivo que o Desenvolvedor mudou ao que era antes de ele tocar nele, e
+/// diz quantos eram diferentes. O que você tiver mudado nesses arquivos vai junto: por
+/// isso fica um ponto, e "Desfazer" traz tudo de volta. Ou muda tudo, ou nada.
+pub fn voltar_ao_inicio(projeto: &Path, id: &str, pastas: &[PathBuf], relato: Option<RelatoImplementacao>) -> Resultado<usize> {
+    let inicio = ler_inicio(projeto, id, INICIO);
+    if inicio.is_empty() {
+        return Err(regra!("O app não tem o código de antes da implementação para devolver."));
+    }
+    for x in &inicio {
+        conferir_lugar(&x.repo)?;
+    }
+    let retrato = retratar(projeto, id, pastas)?.ok_or_else(|| regra!("O app não tem o código de antes da implementação para devolver."))?;
+    let voltar = pasta(projeto, id)?;
+    // Da última para a primeira: uma pode ter criado um arquivo onde a outra tirou uma pasta.
+    for x in inicio.iter().rev() {
+        let feito = Repo::abrir(&x.repo.raiz, &x.repo.fora, voltar.join(&x.objetos)).and_then(|repo| repo.aplicar(&x.repo.antes, &x.repo.mudou));
+        if let Err(e) = feito {
+            retrato.devolver();
+            return Err(regra!("Não consegui terminar, e o código voltou ao que estava: {e}"));
+        }
+    }
+    let nome = retrato.nome.clone();
+    retrato.guardar(projeto, id, REINICIAR, relato, None, false)?;
+    std::fs::rename(voltar.join(INICIO), voltar.join(INICIO_DE_ANTES))?;
+    // Se nada era diferente, não ficou ponto deste reinício.
+    Ok(ler(projeto, id).filter(|p| p.pasta == nome).map(|p| p.resumo().total).unwrap_or(0))
+}
+
+/// Você desfez o reinício: o código (se `com_codigo`) e o início de antes voltam.
+pub fn desfazer_volta_ao_inicio(projeto: &Path, id: &str, com_codigo: bool) -> Resultado<()> {
+    if com_codigo {
+        trocar(projeto, id, false)?;
+        // O ponto era do reinício, que não existe mais.
+        let _ = std::fs::remove_file(arquivo(projeto, id)?);
+    }
+    let voltar = pasta(projeto, id)?;
+    if voltar.join(INICIO_DE_ANTES).is_file() {
+        std::fs::rename(voltar.join(INICIO_DE_ANTES), voltar.join(INICIO))?;
+    }
+    Ok(())
+}
+
+/// A pasta existe, na mesma branch da execução?
+fn conferir_lugar(g: &Guardado) -> Resultado<()> {
+    if !g.raiz.is_dir() {
+        return Err(regra!("A pasta não existe mais: {}", g.raiz.display()));
+    }
+    let branch = git::branch_atual(&g.raiz);
+    if branch != g.branch {
+        let nome = crate::workspace::nome(&g.raiz);
+        return Err(regra!("{nome} está na branch {}, e a execução foi na {}. Volte para ela antes.", branch.unwrap_or_default(), g.branch.clone().unwrap_or_default()));
+    }
+    Ok(())
 }
 
 fn arquivo(projeto: &Path, id: &str) -> Resultado<PathBuf> {
@@ -413,14 +545,7 @@ pub fn trocar(projeto: &Path, id: &str, refazer: bool) -> Resultado<Ponto> {
     let mut repos = Vec::new();
     let mut editados = Vec::new();
     for (i, g) in ponto.repos.iter().enumerate().filter(|(_, g)| !g.mudou.is_empty()) {
-        let nome = crate::workspace::nome(&g.raiz);
-        if !g.raiz.is_dir() {
-            return Err(regra!("A pasta não existe mais: {}", g.raiz.display()));
-        }
-        let branch = git::branch_atual(&g.raiz);
-        if branch != g.branch {
-            return Err(regra!("{nome} está na branch {}, e a execução foi na {}. Volte para ela antes.", branch.unwrap_or_default(), g.branch.clone().unwrap_or_default()));
-        }
+        conferir_lugar(g)?;
         let repo = Repo::abrir(&g.raiz, &g.fora, casa.join(i.to_string()))?;
         let (de, para) = lados(g);
         let atual = repo.fotografar()?;
@@ -500,7 +625,12 @@ mod testes {
         fn executar(&self, mexer: impl FnOnce()) {
             let retrato = antes(&self.p(), "001-t", &[self.p()]).unwrap().unwrap();
             mexer();
-            retrato.guardar(&self.p(), "001-t", "implementar", None, Some(RelatoImplementacao::default())).unwrap();
+            // Como em `fluxo::executar`: a primeira é a que acha a pasta sem nada.
+            let primeira = super::ler(&self.p(), "001-t").is_none();
+            retrato.guardar(&self.p(), "001-t", "implementar", None, Some(RelatoImplementacao::default()), primeira).unwrap();
+        }
+        fn ao_inicio(&self) -> Resultado<usize> {
+            voltar_ao_inicio(&self.p(), "001-t", &[self.p()], Some(RelatoImplementacao::default()))
         }
         fn trocar(&self, refazer: bool) -> Resultado<Ponto> {
             trocar(&self.p(), "001-t", refazer)
@@ -601,10 +731,11 @@ mod testes {
         });
         assert_eq!(c.resumo().unwrap().arquivos, ["p/a.txt", "servico/s.txt"]);
         let voltar = pasta(&c.p(), "001-t").unwrap();
-        assert_eq!(std::fs::read_dir(&voltar).unwrap().count(), 2, "o ponto.json e uma pasta só");
+        let quantos = || std::fs::read_dir(&voltar).unwrap().count();
+        assert_eq!(quantos(), 4, "o ponto.json, o inicio.json, a pasta da última e a do início");
         // Uma execução que não muda nada deixa o ponto como estava.
         c.executar(|| {});
-        assert_eq!((c.resumo().unwrap().total, std::fs::read_dir(&voltar).unwrap().count()), (2, 2));
+        assert_eq!((c.resumo().unwrap().total, quantos()), (2, 4));
 
         c.trocar(false).unwrap();
         assert_eq!((c.ler("p/a.txt").unwrap(), c.ler("p/servico/s.txt").unwrap()), ("primeira\n".into(), "s\n".into()));
@@ -649,6 +780,67 @@ mod testes {
         c.apagar("p/pasta");
         c.trocar(false).unwrap();
         assert_eq!((c.ler("p/a.txt").unwrap(), c.ler("p/pasta/x.txt").unwrap(), c.ler("p/novo.txt")), ("a\n".into(), "x\n".into(), None));
+    }
+
+    #[test]
+    fn volta_a_antes_de_o_desenvolvedor_tocar_em_cada_arquivo() {
+        let c = Cenario::novo("inicio");
+        c.escrever("p/meu.txt", "meu\n");
+        c.executar(|| {
+            c.escrever("p/a.txt", "primeira\n");
+            c.escrever("p/criado.txt", "n\n");
+            c.apagar("p/b.txt");
+        });
+        // Entre uma execução e outra, um arquivo seu, que a segunda também muda.
+        c.escrever("p/entre.txt", "seu\n");
+        c.executar(|| {
+            c.escrever("p/a.txt", "segunda\n");
+            c.escrever("p/entre.txt", "do agente\n");
+        });
+        assert_eq!(inicio(&c.p(), "001-t").unwrap().total, 4);
+        assert_eq!(mudados_pelo_agente(&c.p(), "001-t").len(), 4);
+        // Depois dela, você mexe num arquivo dele e em outro que não é.
+        c.escrever("p/a.txt", "segunda, e minha\n");
+        c.escrever("p/meu.txt", "meu, depois\n");
+
+        assert_eq!(c.ao_inicio().unwrap(), 4);
+        assert_eq!((c.ler("p/a.txt").unwrap(), c.ler("p/b.txt").unwrap(), c.ler("p/criado.txt"), c.ler("p/entre.txt").unwrap()), ("a\n".into(), "b\n".into(), None, "seu\n".into()));
+        assert_eq!(c.ler("p/meu.txt").unwrap(), "meu, depois\n", "o que não é dele fica");
+        assert!(inicio(&c.p(), "001-t").is_none() && c.ao_inicio().is_err());
+
+        // Desfazer traz tudo, com a sua edição, e o início volta a valer.
+        desfazer_volta_ao_inicio(&c.p(), "001-t", true).unwrap();
+        assert_eq!((c.ler("p/a.txt").unwrap(), c.ler("p/b.txt"), c.ler("p/entre.txt").unwrap()), ("segunda, e minha\n".into(), None, "do agente\n".into()));
+        assert!(c.resumo().is_none());
+        assert_eq!(c.ao_inicio().unwrap(), 4);
+        // Dali, uma implementação nova tem o seu próprio início, e os retratos velhos saem.
+        let retrato = antes(&c.p(), "001-t", &[c.p()]).unwrap().unwrap();
+        c.escrever("p/a.txt", "de novo\n");
+        retrato.guardar(&c.p(), "001-t", "implementar", None, None, true).unwrap();
+        assert_eq!(inicio(&c.p(), "001-t").unwrap().arquivos, ["a.txt"]);
+        let pastas = std::fs::read_dir(pasta(&c.p(), "001-t").unwrap()).unwrap().flatten().filter(|e| e.path().is_dir()).count();
+        assert_eq!(pastas, 1);
+    }
+
+    #[test]
+    fn se_nao_der_para_voltar_ao_inicio_nada_muda() {
+        let c = Cenario::novo("inicio-meio");
+        c.executar(|| c.escrever("p/b.txt", "do agente\n"));
+        c.executar(|| {
+            c.apagar("p/a.txt");
+            c.escrever("p/novo.txt", "n\n");
+        });
+        // Uma pasta sua no lugar de um arquivo que voltaria.
+        c.escrever("p/a.txt/.env", "SENHA=1\n");
+        assert!(c.ao_inicio().unwrap_err().to_string().contains("a.txt"));
+        assert_eq!((c.ler("p/b.txt").unwrap(), c.ler("p/novo.txt").unwrap(), c.ler("p/a.txt/.env").unwrap()), ("do agente\n".into(), "n\n".into(), "SENHA=1\n".into()));
+        c.apagar("p/a.txt/.env");
+        std::fs::remove_dir(c.p().join("a.txt")).unwrap();
+        // Em outra branch também não.
+        c.git("p", &["checkout", "-q", "-b", "outra"]);
+        assert!(c.ao_inicio().unwrap_err().to_string().contains("outra"));
+        c.git("p", &["checkout", "-q", "main"]);
+        assert_eq!(c.ao_inicio().unwrap(), 3);
     }
 
     #[test]

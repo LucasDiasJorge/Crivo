@@ -11,6 +11,8 @@
           "como": { "type": "string" },
           "evidencia": { "type": "string" },
           "observacao": { "type": "string" },
+          "como_rodar": { "type": "string", "description": "Sem script: os passos para uma pessoa repetir este teste, um por linha. Com script, vazio: o app mostra o comando" },
+          "ressalva": { "type": "string", "description": "Só se passou: o que quem recebe a entrega precisa saber apesar disso. Vazio se não há" },
           "script": {
             "type": "object",
             "description": "O teste deste critério em um arquivo. O app grava, roda duas vezes e decide pelo código de saída: 0 passou, 1 falhou, 2 não deu para testar",
@@ -22,7 +24,7 @@
             "additionalProperties": false
           }
         },
-        "required": ["id", "status", "como", "evidencia", "observacao", "script"],
+        "required": ["id", "status", "como", "evidencia", "observacao", "como_rodar", "ressalva", "script"],
         "additionalProperties": false
       }
     },

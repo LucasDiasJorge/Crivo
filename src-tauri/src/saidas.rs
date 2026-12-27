@@ -96,6 +96,10 @@ struct ResultadoBruto {
     evidencia: String,
     #[serde(default)]
     observacao: String,
+    #[serde(default)]
+    como_rodar: String,
+    #[serde(default)]
+    ressalva: String,
     /// Não vem do agente: `scripts_qa.rs` preenche com o script que gravou e rodou.
     #[serde(default)]
     arquivo_script: String,
@@ -238,17 +242,21 @@ fn aplicar_resposta(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> 
                 .map(|r| {
                     // Guarda o texto do critério junto: a spec pode mudar depois.
                     let criterio = spec.criterios.iter().find(|k| k.id == r.id).map(|k| k.texto.clone()).unwrap_or_default();
+                    // Só o que passou tem ressalva: a de um reprovado explica a falha.
+                    let passou = r.status == StatusCriterio::Passou;
+                    let (ressalva, sobra) = if passou { (r.ressalva, String::new()) } else { (String::new(), r.ressalva) };
                     ResultadoCriterio {
                         id: r.id,
                         criterio,
                         status: r.status,
                         como: r.como,
                         evidencia: r.evidencia,
-                        observacao: r.observacao,
+                        observacao: format!("{} {}", r.observacao, sobra).trim().to_string(),
+                        // Com script, é o comando dele que repete o teste.
+                        como_rodar: if r.arquivo_script.is_empty() { r.como_rodar.trim().to_string() } else { String::new() },
                         script: r.arquivo_script,
-                        orientacao: String::new(),
-                        ajuste: Default::default(),
-                        nota_ajuste: String::new(),
+                        ressalva: ressalva.trim().to_string(),
+                        ..Default::default()
                     }
                 })
                 .collect();

@@ -117,20 +117,14 @@ fn rodador() -> Resultado<String> {
 #[cfg(test)]
 mod testes {
     use super::*;
-    use crate::modelo::{AjusteCriterio, ResultadoCriterio, RodadaQa};
+    use crate::modelo::{ResultadoCriterio, RodadaQa};
 
     fn resultado(id: &str, status: StatusCriterio, script: &str) -> ResultadoCriterio {
         ResultadoCriterio {
             id: id.into(),
-            criterio: String::new(),
             status,
-            como: String::new(),
-            evidencia: String::new(),
             script: script.into(),
-            observacao: String::new(),
-            orientacao: String::new(),
-            ajuste: AjusteCriterio::Nenhum,
-            nota_ajuste: String::new(),
+            ..Default::default()
         }
     }
 

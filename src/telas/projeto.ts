@@ -21,7 +21,7 @@ import { icone } from "../componentes/icones.js";
 import { secaoCopias } from "../componentes/copias.js";
 import { filtroDeTags } from "../componentes/tags.js";
 import { menuDoWorkspace, secaoProjetos } from "../componentes/workspaces.js";
-import { custo, dataCurta, h } from "../dom.js";
+import { custoDaTask, dataCurta, dicaDoCusto, h } from "../dom.js";
 import { definir, estado } from "../estado.js";
 import type { Etapa, ItemTask, ResumoProjeto } from "../tipos.js";
 import { ETAPAS, etapasDa, nomeEtapa } from "../tipos.js";
@@ -83,6 +83,7 @@ interface TaskNaLista {
   perguntas: number;
   criada_em?: string;
   custo_usd?: number;
+  custo_incompleto?: boolean;
   tags?: string[];
   /** Onde ela mora, se não for aqui. */
   de?: { nome: string; pasta: string; dica: string };
@@ -103,7 +104,10 @@ function juntarTasks(p: ResumoProjeto): TaskNaLista[] {
     etapa: i.etapa,
     pequena: i.pequena,
     tags: i.tags,
-    perguntas: 0,
+    perguntas: i.perguntas ?? 0,
+    criada_em: i.criada_em,
+    custo_usd: i.custo_usd,
+    custo_incompleto: i.custo_incompleto,
     de: {
       nome: `${i.projeto_nome}${i.papel ? t(" · aqui: {papel}", { papel: i.papel }) : ""}`,
       pasta: i.projeto_pasta,
@@ -117,7 +121,8 @@ function juntarTasks(p: ResumoProjeto): TaskNaLista[] {
 function numeros(p: ResumoProjeto, tasks: TaskNaLista[]): HTMLElement {
   const concluidas = tasks.filter((i) => i.etapa === "concluida").length;
   const perguntas = tasks.reduce((soma, i) => soma + i.perguntas, 0);
-  const um = (valor: string | number, rotulo: string, classe = "") => h("div", { class: classe }, h("dt", null, rotulo), h("dd", null, valor));
+  const um = (valor: string | number, rotulo: string, classe = "", title: string | null = null) => h("div", { class: classe, title }, h("dt", null, rotulo), h("dd", null, valor));
+  const incompleto = tasks.some((i) => i.custo_incompleto);
   return h(
     "dl",
     { class: "visao-numeros" },
@@ -125,7 +130,12 @@ function numeros(p: ResumoProjeto, tasks: TaskNaLista[]): HTMLElement {
     um(perguntas, t("Perguntas para você"), perguntas ? "atencao" : ""),
     um(concluidas, t("Concluídas")),
     um(p.decisoes, t("Decisões na memória")),
-    um(custo(tasks.reduce((soma, i) => soma + (i.custo_usd ?? 0), 0)), t("Custo das tasks")),
+    um(
+      custoDaTask(tasks.reduce((soma, i) => soma + (i.custo_usd ?? 0), 0), incompleto),
+      t("Custo somado das tasks"),
+      "",
+      incompleto ? t("A soma de todas as tasks da lista. O Copilot não informa quanto custou, então falta a parte dele.") : t("A soma de todas as tasks da lista. O de cada uma está na linha dela."),
+    ),
   );
 }
 
@@ -185,7 +195,7 @@ function linhaTask(i: TaskNaLista): HTMLElement {
       ),
       i.perguntas ? h("span", { class: "selo aviso" }, t("{perguntas} pergunta(s)", { perguntas: i.perguntas })) : null,
       andamento(i),
-      h("span", { class: "valor" }, i.custo_usd === undefined ? "" : custo(i.custo_usd)),
+      i.custo_usd === undefined ? h("span", { class: "valor" }) : h("span", { class: "valor", title: dicaDoCusto(i.custo_incompleto) }, custoDaTask(i.custo_usd, i.custo_incompleto)),
     ),
     // A que mora em outro lugar se exclui lá.
     i.de

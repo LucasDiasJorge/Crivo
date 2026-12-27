@@ -11,6 +11,8 @@ import type {
   AparelhoConectado,
   ConteudoDiff,
   ListaDiff,
+  Marca,
+  ProvaDaMarca,
   Etapa,
   EstadoDiario,
   IndiceDaBusca,
@@ -245,6 +247,10 @@ export const api = {
     chamar<VisaoTask>("ver_etapa", { pasta, task_id, etapa }),
   /** Desfaz (ou refaz) o que a última execução do Desenvolvedor mudou no código. */
   voltarAtras: (pasta: string, task_id: string, refazer: boolean) => chamar<VisaoTask>("voltar_atras", { pasta, task_id, refazer }),
+  /** Recomeça a partir de uma etapa; desde `especificar`, a task inteira. */
+  reiniciar: (pasta: string, task_id: string, etapa: Etapa, com_codigo: boolean, spec_do_zero: boolean) =>
+    chamar<VisaoTask>("reiniciar", { pasta, task_id, etapa, com_codigo, spec_do_zero }),
+  desfazerReinicio: (pasta: string, task_id: string) => chamar<VisaoTask>("desfazer_reinicio", { pasta, task_id }),
   definirTags: (pasta: string, task_id: string, tags: string[]) => chamar<VisaoTask>("definir_tags", { pasta, task_id, tags }),
   definirPequena: (pasta: string, task_id: string, pequena: boolean) => chamar<VisaoTask>("definir_pequena", { pasta, task_id, pequena }),
   definirTipo: (pasta: string, task_id: string, tipo: TipoDaTask) => chamar<VisaoTask>("definir_tipo", { pasta, task_id, tipo }),
@@ -285,8 +291,9 @@ export const api = {
     executarLongo("rodar_script", { pasta, task_id, nome, valores, simular }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
   apagarScript: (pasta: string, task_id: string, nome: string) => chamar<VisaoTask>("apagar_script", { pasta, task_id, nome }),
   /** Roda de novo os scripts do último QA (sem IA). */
-  rodarScriptsQa: (pasta: string, task_id: string) =>
-    executarLongo("rodar_scripts_qa", { pasta, task_id }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
+  /** Com `criterio_id`, só o script dele. */
+  rodarScriptsQa: (pasta: string, task_id: string, criterio_id = "") =>
+    executarLongo("rodar_scripts_qa", { pasta, task_id, criterio_id }, () => chamar<VisaoTask>("abrir_task", { pasta, task_id })),
 
   // Propostas, revisão e memória
   aplicarProposta: (pasta: string, task_id: string) =>
@@ -321,6 +328,8 @@ export const api = {
     chamar<VisaoTask>("nova_pendencia", { pasta, task_id, tipo, texto }),
   resolverPendencia: (pasta: string, task_id: string, pendencia_id: string, resolucao: string) =>
     chamar<VisaoTask>("resolver_pendencia", { pasta, task_id, pendencia_id, resolucao }),
+  marcarCriterio: (pasta: string, task_id: string, criterio_id: string, marca: Marca, prova: ProvaDaMarca) =>
+    chamar<VisaoTask>("marcar_criterio", { pasta, task_id, criterio_id, marca, ...prova }),
   registrarReject: (pasta: string, task_id: string, texto: string, criterio_id: string, esperado: string) =>
     chamar<VisaoTask>("registrar_reject", { pasta, task_id, texto, criterio_id, esperado }),
   intervir: (pasta: string, task_id: string, texto: string, na_spec: boolean) =>

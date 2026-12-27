@@ -12,12 +12,13 @@ import { confirmar, perguntar, perguntarMais } from "./componentes/dialogo.js";
 import { salvarSpecPendente } from "./componentes/editor.js";
 import { abrirPainel, fecharPainel } from "./componentes/execucao.js";
 import { abrirReject } from "./componentes/reject.js";
+import { abrirReiniciar } from "./componentes/reiniciar.js";
 import { perguntarTeto } from "./componentes/teto.js";
 import { avisoDosTestes } from "./componentes/verificacao.js";
 import { definir, estado, pastaAtual, type Tela, visaoAtual } from "./estado.js";
-import type { Acao, AjusteCriterio, CriterioEmCampos, DecisaoAchado, Exportados, ItemMemoria, Papel, ParteDaTask, ProjetoAtualizado, RespostaPergunta, ScriptDaTask, TipoDaTask, TipoPendencia, VisaoTask } from "./tipos.js";
+import type { Acao, AjusteCriterio, CriterioEmCampos, DecisaoAchado, Exportados, ItemMemoria, Marca, Papel, ParteDaTask, ProjetoAtualizado, ProvaDaMarca, RespostaPergunta, ScriptDaTask, TipoDaTask, TipoPendencia, VisaoTask } from "./tipos.js";
 import type { Etapa } from "./tipos.js";
-import { etapaVizinha, indiceEtapa, NOME_TIPO, nomeEtapa } from "./tipos.js";
+import { custoIncompleto, etapaVizinha, indiceEtapa, NOME_TIPO, nomeEtapa } from "./tipos.js";
 import { esquecerTask } from "./navegacao.js";
 import { t, traduzir } from "./i18n.js";
 
@@ -210,6 +211,7 @@ function porNaLista(visao: VisaoTask): void {
   if (!item) return;
   item.etapa = visao.task.etapa;
   item.custo_usd = visao.custo_usd;
+  item.custo_incompleto = custoIncompleto(visao.task);
   item.perguntas = perguntasAbertas(visao);
   item.pequena = visao.task.pequena;
   item.tags = visao.task.tags;
@@ -437,22 +439,40 @@ export async function voltarAtras(): Promise<void> {
     );
     if (!ok) return;
   }
-  definir({ executando: refazer ? t("Refazendo") : t("Desfazendo") });
+  await trocarDeEstado(refazer ? t("Refazendo") : t("Desfazendo"), () => api.voltarAtras(pastaAtual(), task.id, refazer), refazer ? t("Execução refeita.") : t("Execução desfeita."));
+}
+
+/** Recomeça uma etapa ou a task inteira, depois de você escolher o que sai. */
+export function reiniciar(): void {
+  const id = visaoAtual().task.id;
+  abrirReiniciar(visaoAtual(), (p) => trocarDeEstado(t("Reiniciando"), () => api.reiniciar(pastaAtual(), id, p.etapa, p.comCodigo, p.specDoZero), t("Reiniciada. Dá para desfazer no alto da task.")));
+}
+
+export async function desfazerReinicio(): Promise<void> {
+  const id = visaoAtual().task.id;
+  await trocarDeEstado(t("Desfazendo"), () => api.desfazerReinicio(pastaAtual(), id), t("Reinício desfeito."));
+}
+
+/** Uma mudança que mexe no código: enquanto ela dura, nada mais roda. Diz se deu certo. */
+async function trocarDeEstado(titulo: string, fazer: () => Promise<VisaoTask>, aviso: string): Promise<boolean> {
+  definir({ executando: titulo });
   try {
-    const visao = await api.voltarAtras(pastaAtual(), task.id, refazer);
+    const visao = await fazer();
     definir({ executando: null }, false);
     mostrarTask(visao);
-    avisar(refazer ? t("Execução refeita.") : t("Execução desfeita."));
+    avisar(aviso);
+    return true;
   } catch (erro) {
     definir({ executando: null });
     avisarErro(erro);
+    return false;
   }
 }
 
-/** Roda de novo os scripts do último QA: sem IA e sem custo. */
-export async function rodarScriptsQa(): Promise<void> {
+/** Roda de novo os scripts do último QA, ou só o de um critério: sem IA e sem custo. */
+export async function rodarScriptsQa(criterioId = ""): Promise<void> {
   const visao = visaoAtual();
-  await comPainel(t("Rodando os scripts do QA"), () => api.rodarScriptsQa(pastaAtual(), visao.task.id));
+  await comPainel(criterioId ? t("Rodando o script de {id}", { id: criterioId }) : t("Rodando os scripts do QA"), () => api.rodarScriptsQa(pastaAtual(), visao.task.id, criterioId));
 }
 
 /** Traz a branch principal do remoto para estes repositórios da pasta aberta. */
@@ -606,6 +626,11 @@ export async function ajustarCriterio(criterioId: string, ajuste: AjusteCriterio
   await tentar(async () => mostrarTask(await api.ajustarCriterio(pastaAtual(), visaoAtual().task.id, criterioId, ajuste, texto, tipo)));
 }
 
+/** A sua marca na tabela do QA (a prova já veio do diálogo). */
+export async function marcarCriterio(criterioId: string, marca: Marca, prova: ProvaDaMarca): Promise<void> {
+  await tentar(async () => mostrarTask(await api.marcarCriterio(pastaAtual(), visaoAtual().task.id, criterioId, marca, prova)));
+}
+
 /** O QA do time devolveu a entrega: registra e, se você pedir, já manda corrigir. */
 export function registrarReject(): void {
   abrirReject(visaoAtual(), async (r, corrigir) => {
@@ -695,6 +720,13 @@ export async function gravarMemoria(itens: ItemMemoria[]): Promise<boolean> {
   avisar(t("Gravado na memória do projeto."));
   await recarregarProjeto();
   return true;
+}
+
+export async function copiarComando(comando: string): Promise<void> {
+  await tentar(async () => {
+    await navigator.clipboard.writeText(comando);
+    avisar(t("Comando copiado."));
+  });
 }
 
 export async function copiarEvidencias(): Promise<void> {

@@ -187,19 +187,6 @@ pub fn diff_da_task(pasta: &Path, base: &str, limite: usize) -> Resultado<Diff> 
     Ok(Diff { texto, estatistica, novos, truncado })
 }
 
-/// Só o `--stat` do diff da task (barato: para a tela). `""` fora do Git.
-pub fn estatistica(pasta: &Path, base: &str) -> String {
-    if !eh_repositorio(pasta) {
-        return String::new();
-    }
-    let ponto = ponto_de_partida(pasta, base);
-    let mut texto = git(pasta, &["diff", "--stat", "--no-color", &ponto, "--", ".", FORA_DA_MEMORIA]).unwrap_or_default();
-    for arquivo in arquivos_novos(pasta).unwrap_or_default() {
-        texto.push_str(&format!(" {arquivo} (novo)\n"));
-    }
-    texto
-}
-
 /// Os arquivos que a task mudou (commitados ou não, e os novos), fora a `.memoria`.
 /// Vazio fora de um repositório.
 ///
@@ -288,7 +275,6 @@ mod testes {
         rodar(&["add", "app/solto.sql"]);
         assert_eq!(arquivos_alterados(&app, "main"), ["migrações/001.sql", "nova função.txt", "solto.sql"]);
         assert_eq!(arquivos_novos(&app).unwrap(), ["nova função.txt"]);
-        assert!(estatistica(&app, "main").contains(" nova função.txt (novo)"));
         std::fs::remove_dir_all(&raiz).unwrap();
     }
 

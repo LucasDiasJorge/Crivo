@@ -9,6 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::equipe::REGRAS;
+use crate::fluxo::faltam_no_qa;
 use crate::git::Diff;
 use crate::modelo::{
     ConfigProjeto, DecisaoAchado, Etapa, Interrompida, Papel, Pergunta, Proposta, Reject, ResultadoCriterio, SituacaoPergunta, StatusCriterio, Task, TipoDaTask,
@@ -242,6 +243,9 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
                 // Só o que ainda precisa: o que você conferiu à mão ou adiou fica de fora.
                 for res in r.resultados.iter().filter(|r| r.precisa_correcao()) {
                     m.push_str(&format!("- {}: {}\n  Como testou: {}\n  Evidência: {}\n  Obs.: {}\n", res.id, res.criterio, res.como, res.evidencia, res.observacao));
+                    if !res.como_rodar.is_empty() {
+                        m.push_str(&format!("  Para repetir: {}\n", res.como_rodar.replace('\n', " / ")));
+                    }
                     for reject in ctx.task.rejects_abertos(&res.id) {
                         rejeitado = true;
                         // Até o QA do app testar de novo, o relato já é a evidência.
@@ -280,11 +284,11 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
                 let qual = if i.correcao { "última correção" } else { "implementação" };
                 m.push_str(&format!("Arquivos que a {qual} mudou: {}\n\n", i.arquivos_alterados.join(", ")));
             }
-            // No reteste, só os critérios que ainda precisam (os outros já têm prova).
-            let precisam: Vec<&str> = if acao == Acao::RetestarQa {
-                ctx.task.qa.last().map(|r| r.resultados.iter().filter(|x| x.precisa_correcao()).map(|x| x.id.as_str()).collect()).unwrap_or_default()
-            } else {
-                Vec::new()
+            // No reteste, só os critérios que ainda precisam (os outros já têm prova) e os
+            // que não entraram na rodada, porque você marcou só alguns.
+            let precisam: Vec<&str> = match ctx.task.qa.last() {
+                Some(r) if acao == Acao::RetestarQa => r.resultados.iter().filter(|x| x.precisa_correcao()).map(|x| x.id.as_str()).chain(faltam_no_qa(ctx.spec, r)).collect(),
+                _ => Vec::new(),
             };
             m.push_str("## Critérios a testar\n\n");
             let entra = |id: &str| precisam.is_empty() || precisam.contains(&id);
