@@ -36,8 +36,11 @@ use comando::{sem_acesso, Comando, Pedido};
 /// Uma resposta já em JSON, pronta para a janela ou para a rede.
 pub type Json = String;
 
-static TABELA: LazyLock<HashMap<&'static str, Comando>> =
-    LazyLock::new(|| [task::comandos(), projeto::comandos(), integracoes::comandos(), app::comandos()].into_iter().flatten().map(|c| (c.nome, c)).collect());
+static TABELA: LazyLock<HashMap<&'static str, Comando>> = LazyLock::new(|| todos().map(|c| (c.nome, c)).collect());
+
+fn todos() -> impl Iterator<Item = Comando> {
+    [task::comandos(), projeto::comandos(), integracoes::comandos(), app::comandos()].into_iter().flatten()
+}
 
 /// O único comando do Tauri. Fora da thread da janela, para a tela nunca travar.
 #[tauri::command]
@@ -66,3 +69,6 @@ fn da_janela(janela: &WebviewWindow, nome: &str, args: &Value) -> Resultado<Json
 pub fn da_rede(app: &AppHandle, nome: &str, args: &Value) -> Resultado<Json> {
     TABELA.get(nome).ok_or_else(|| sem_acesso(nome))?.atender(&Pedido::novo(app, None, args)?)
 }
+
+#[cfg(test)]
+mod testes;

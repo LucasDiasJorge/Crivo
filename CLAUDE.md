@@ -13,7 +13,7 @@ O onboard é o guia do Crivo dentro do app: `src/componentes/onboard.ts`. Uma fu
 Não entram: correção de bug, refatoração e mudança que quem usa o app não percebe.
 
 ## Como rodar e testar
-- Tipos e testes do Rust: `npm run check`
+- Tipos e todos os testes (tela e Rust): `npm run check`; só os da tela: `npm test`
 - Frases sem tradução: `npm run i18n` (tem que dar "faltam 0")
 
 ## Convenções
