@@ -15,9 +15,12 @@ import type {
   Acao,
   AjusteCriterio,
   DecisaoAchado,
+  Etapa,
   ItemExterno,
   ItemMemoria,
   ItemWorkspace,
+  Marca,
+  ProvaDaMarca,
   RespostaPergunta,
   ResumoProjeto,
   TipoPendencia,
@@ -218,7 +221,10 @@ export const pc = {
   voltar: (pasta: string, task_id: string) => chamar<VisaoTask>("voltar", { pasta, task_id }),
   executar: (pasta: string, task_id: string, acao: Acao, instrucao: string) => chamar<{ iniciado: boolean }>("executar", { pasta, task_id, acao, instrucao }),
   rodarVerificacao: (pasta: string, task_id: string) => chamar<{ iniciado: boolean }>("rodar_verificacao", { pasta, task_id }),
-  rodarScriptsQa: (pasta: string, task_id: string) => chamar<{ iniciado: boolean }>("rodar_scripts_qa", { pasta, task_id }),
+  rodarScriptsQa: (pasta: string, task_id: string, criterio_id = "") => chamar<{ iniciado: boolean }>("rodar_scripts_qa", { pasta, task_id, criterio_id }),
+  reiniciar: (pasta: string, task_id: string, etapa: Etapa, com_codigo: boolean, spec_do_zero: boolean) =>
+    chamar<VisaoTask>("reiniciar", { pasta, task_id, etapa, com_codigo, spec_do_zero }),
+  desfazerReinicio: (pasta: string, task_id: string) => chamar<VisaoTask>("desfazer_reinicio", { pasta, task_id }),
   seguirSozinho: (pasta: string, task_id: string) => chamar<{ iniciado: boolean }>("seguir_sozinho", { pasta, task_id }),
   liberarTeto: (pasta: string, task_id: string, teto_usd: number) => chamar<VisaoTask>("liberar_teto", { pasta, task_id, teto_usd }),
   esquecerInterrompida: (pasta: string, task_id: string) => chamar<VisaoTask>("esquecer_interrompida", { pasta, task_id }),
@@ -236,6 +242,8 @@ export const pc = {
   novaPendencia: (pasta: string, task_id: string, tipo: TipoPendencia, texto: string) => chamar<VisaoTask>("nova_pendencia", { pasta, task_id, tipo, texto }),
   resolverPendencia: (pasta: string, task_id: string, pendencia_id: string, resolucao: string) =>
     chamar<VisaoTask>("resolver_pendencia", { pasta, task_id, pendencia_id, resolucao }),
+  marcarCriterio: (pasta: string, task_id: string, criterio_id: string, marca: Marca, prova: ProvaDaMarca) =>
+    chamar<VisaoTask>("marcar_criterio", { pasta, task_id, criterio_id, marca, ...prova }),
   registrarReject: (pasta: string, task_id: string, texto: string, criterio_id: string, esperado: string) =>
     chamar<VisaoTask>("registrar_reject", { pasta, task_id, texto, criterio_id, esperado }),
   intervir: (pasta: string, task_id: string, texto: string, na_spec: boolean) => chamar<VisaoTask>("intervir", { pasta, task_id, texto, na_spec }),

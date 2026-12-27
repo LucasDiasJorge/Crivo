@@ -11,8 +11,9 @@
  * fechado, num cartão só: é onde estão também as execuções de IA, uma a uma.
  */
 
-import { custo, duracao, h, tokens } from "../dom.js";
+import { custoDaTask, duracao, h, tokens } from "../dom.js";
 import type { Task } from "../tipos.js";
+import { custoIncompleto } from "../tipos.js";
 import { localDoIdioma, numero, t, traduzir } from "../i18n.js";
 
 /** O nome de cada ação, para tabelas e histórico (o id vem do Rust, ex.: "corrigir_revisao"). */
@@ -68,7 +69,7 @@ export function eventosDaTask(item: Task): Item[] {
       em: e.em,
       tipo: "ia",
       titulo: `${nomeDaAcao(e.acao)} · ${NOME_FERRAMENTA[e.ferramenta] ?? e.ferramenta}${e.modelo ? ` · ${e.modelo}` : ""}`,
-      detalhe: [custo(e.custo_usd), tokens(e.tokens_entrada + e.tokens_saida), duracao(e.duracao_ms), e.ok ? "" : t("falhou: {erro}", { erro: traduzir(e.erro) })].filter(Boolean).join(" · "),
+      detalhe: [custoDaTask(e.custo_usd, custoIncompleto({ execucoes: [e] })), tokens(e.tokens_entrada + e.tokens_saida), duracao(e.duracao_ms), e.ok ? "" : t("falhou: {erro}", { erro: traduzir(e.erro) })].filter(Boolean).join(" · "),
       erro: !e.ok,
     });
   }

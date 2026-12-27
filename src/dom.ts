@@ -86,6 +86,20 @@ export function custo(usd: number): string {
   return usd.toLocaleString(localDoIdioma(), { style: "currency", currency: "USD" });
 }
 
+/**
+ * O custo de uma task. O Copilot não diz quanto gastou: sem o aviso, a task pareceria de
+ * graça. `incompleto`: "não informado" ou, se uma parte é conhecida, "US$ 0,42+".
+ */
+export function custoDaTask(usd: number, incompleto = false): string {
+  if (!incompleto) return custo(usd);
+  return usd ? `${custo(usd)}+` : t("custo não informado");
+}
+
+/** A explicação, para o `title` de quem mostra o custo de uma task. */
+export function dicaDoCusto(incompleto = false): string {
+  return incompleto ? t("O que os agentes gastaram nesta task. O Copilot não informa quanto custou, então falta a parte dele.") : t("O que os agentes gastaram nesta task");
+}
+
 /** 128400 → "128,4 mil tokens". */
 export function tokens(n: number): string {
   if (n < 1000) return `${n} tokens`;

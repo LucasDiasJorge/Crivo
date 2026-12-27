@@ -469,6 +469,17 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             &arg::<String>(args, "pendencia_id")?,
             &arg::<String>(args, "resolucao").unwrap_or_default(),
         )),
+        "marcar_criterio" => json_de(fluxo::marcar_criterio(
+            &projeto_permitido(app, args)?,
+            &task_id,
+            &arg::<String>(args, "criterio_id")?,
+            arg::<crate::modelo::Marca>(args, "marca")?,
+            &fluxo::ProvaDaMarca {
+                evidencia: arg(args, "evidencia").unwrap_or_default(),
+                ressalva: arg(args, "ressalva").unwrap_or_default(),
+                como_rodar: arg(args, "como_rodar").ok(),
+            },
+        )),
         "registrar_reject" => json_de(fluxo::registrar_reject(&projeto_permitido(app, args)?, &task_id, &arg::<String>(args, "texto")?, &arg::<String>(args, "criterio_id")?, &arg::<String>(args, "esperado").unwrap_or_default())),
         "intervir" => json_de(fluxo::intervir(&projeto_permitido(app, args)?, &task_id, &arg::<String>(args, "texto")?, arg::<bool>(args, "na_spec").unwrap_or(false))),
         "responder_perguntas" => json_de(fluxo::responder_perguntas(&projeto_permitido(app, args)?, &task_id, &arg::<Vec<RespostaPergunta>>(args, "respostas")?)),
@@ -518,6 +529,15 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
             json_de(fluxo::adicionar_pacote(&app.path().app_config_dir()?, projeto.as_deref()))
         }
         "voltar_atras" => json_de(comandos::desfazer_bloqueando(app, &projeto_permitido(app, args)?, &task_id, arg(args, "refazer")?)),
+        "reiniciar" => json_de(comandos::reiniciar_bloqueando(
+            app,
+            &projeto_permitido(app, args)?,
+            &task_id,
+            arg::<crate::modelo::Etapa>(args, "etapa")?,
+            arg::<bool>(args, "com_codigo").unwrap_or(false),
+            arg::<bool>(args, "spec_do_zero").unwrap_or(false),
+        )),
+        "desfazer_reinicio" => json_de(comandos::desfazer_reinicio_bloqueando(app, &projeto_permitido(app, args)?, &task_id)),
         "definir_tipo" => json_de(fluxo::definir_tipo(&projeto_permitido(app, args)?, &task_id, arg(args, "tipo")?)),
         "gravar_criterio" => json_de(fluxo::gravar_criterio(
             &projeto_permitido(app, args)?,
@@ -619,8 +639,9 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         "rodar_scripts_qa" => {
             let projeto = projeto_permitido(app, args)?;
             let (app2, id) = (app.clone(), task_id.clone());
+            let criterio = arg::<String>(args, "criterio_id").unwrap_or_default();
             std::thread::spawn(move || {
-                let _ = comandos::scripts_bloqueando(&app2, &projeto, &id, "celular");
+                let _ = comandos::scripts_bloqueando(&app2, &projeto, &id, &criterio, "celular");
             });
             Ok(json!({ "iniciado": true }))
         }

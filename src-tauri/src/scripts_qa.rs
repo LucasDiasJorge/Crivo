@@ -148,13 +148,15 @@ impl Rodador<'_> {
         let Some(anterior) = anterior.filter(|_| retestando) else { return };
         for r in anterior.resultados.iter().filter(|r| !testados.contains(&r.id) && !r.script.is_empty() && r.ajuste == AjusteCriterio::Nenhum) {
             let r = self.repetir(r, anterior, spec, ao_progresso);
-            resultados.push(json!({ "id": r.id, "status": r.status, "como": r.como, "evidencia": r.evidencia, "observacao": r.observacao, "arquivo_script": r.script }));
+            resultados.push(json!({ "id": r.id, "status": r.status, "como": r.como, "evidencia": r.evidencia, "observacao": r.observacao, "ressalva": r.ressalva, "arquivo_script": r.script }));
         }
     }
 
-    /// Roda de novo o script de um critério que já tinha resultado.
-    fn repetir(&self, r: &ResultadoCriterio, anterior: &RodadaQa, spec: &Spec, ao_progresso: &mut dyn FnMut(String)) -> ResultadoCriterio {
-        let mut novo = r.clone();
+    /// Roda de novo o script de um critério que já tinha resultado. A sua marca sai: quem
+    /// decide agora é o script. A ressalva fica, se ele passar.
+    pub fn repetir(&self, r: &ResultadoCriterio, anterior: &RodadaQa, spec: &Spec, ao_progresso: &mut dyn FnMut(String)) -> ResultadoCriterio {
+        let original = r.antes_da_marca.as_deref().unwrap_or(r);
+        let mut novo = ResultadoCriterio { como: original.como.clone(), ajuste: AjusteCriterio::Nenhum, nota_ajuste: String::new(), antes_da_marca: None, ..r.clone() };
         let mudou = spec.criterios.iter().find(|k| k.id == r.id).is_some_and(|k| k.texto != r.criterio);
         let v = if mudou {
             Veredito { status: StatusCriterio::NaoTestado, evidencia: String::new(), aviso: "O critério mudou depois do script: peça ao QA para testar de novo.".into() }
@@ -164,6 +166,9 @@ impl Rodador<'_> {
         novo.observacao = juntar(&v.aviso, &provou_a_correcao(anterior, r, v.status));
         novo.status = v.status;
         novo.evidencia = v.evidencia;
+        if novo.status != StatusCriterio::Passou {
+            novo.ressalva.clear();
+        }
         novo
     }
 
@@ -181,15 +186,33 @@ impl Rodador<'_> {
                 if !r.script.is_empty() {
                     return self.repetir(r, anterior, spec, ao_progresso);
                 }
-                let mut copia = saidas::copiar_da_rodada(r, anterior.rodada);
-                if codigo_mudou && r.status == StatusCriterio::Passou {
-                    copia.status = StatusCriterio::NaoTestado;
-                    copia.observacao = "O código mudou e este critério não tem script: peça ao QA para testar de novo.".into();
-                }
-                copia
+                if codigo_mudou { sem_prova(r, anterior.rodada) } else { saidas::copiar_da_rodada(r, anterior.rodada) }
             })
             .collect()
     }
+}
+
+/// A linha de uma rodada, depois que o código mudou: o que tinha passado precisa de outra prova.
+pub fn sem_prova(r: &ResultadoCriterio, rodada: u32) -> ResultadoCriterio {
+    let mut copia = saidas::copiar_da_rodada(r, rodada);
+    // Nem desfazendo a sua marca a prova velha volta a valer.
+    copia.antes_da_marca = r.antes_da_marca.as_ref().map(|o| Box::new(sem_prova(o, rodada)));
+    if r.status == StatusCriterio::Passou && r.ajuste == AjusteCriterio::Nenhum {
+        copia.antes_da_marca = None;
+        copia.status = StatusCriterio::NaoTestado;
+        copia.ressalva.clear();
+        copia.observacao = if r.script.is_empty() {
+            "O código mudou e este critério não tem script: peça ao QA para testar de novo.".into()
+        } else {
+            "O código mudou depois deste teste: rode o script de novo.".into()
+        };
+    }
+    copia
+}
+
+/// A rodada que você abre ao marcar um critério depois de o código mudar.
+pub fn depois_da_mudanca(anterior: &RodadaQa) -> Vec<ResultadoCriterio> {
+    anterior.resultados.iter().map(|r| sem_prova(r, anterior.rodada)).collect()
 }
 
 /// O mesmo script falhava e agora passa: é a prova de que a correção funciona.

@@ -1,13 +1,15 @@
-//! POC: o diff no painel da direita (`src/componentes/diff.ts`), desenhado pelo
-//! editor do VS Code (Monaco).
+//! O que mudou no código: a lista "Mudanças no código" da task
+//! (`src/componentes/mudancas.ts`) e o diff no painel da direita
+//! (`src/componentes/diff.ts`), desenhado pelo editor do VS Code (Monaco).
 //!
 //! Aqui só se lê: quais arquivos mudaram desde que a branch saiu da base (as
 //! mesmas contas do Revisor, em `git.rs`) e o texto de um arquivo antes e depois.
 //! Quem compara e pinta é o editor.
 //!
-//! Não passa pelo acesso remoto (`remoto.rs`): o código do projeto não sai em HTTP.
+//! O texto dos arquivos não passa pelo acesso remoto (`remoto.rs`): o código do
+//! projeto não sai em HTTP. Os nomes e as contagens, sim.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -22,6 +24,8 @@ use crate::workspace;
 
 /// Uma pasta grande fora do `.gitignore` não pode travar a tela.
 const MAX_ARQUIVOS: usize = 1000;
+/// Na tela da task a lista vai junto de todo o resto: menos ainda.
+const MAX_NA_TASK: usize = 400;
 /// Acima disto o arquivo não abre no painel (nem tem as linhas contadas).
 const MAX_BYTES: u64 = 2_000_000;
 
@@ -45,6 +49,9 @@ pub struct ArquivoMudado {
     /// Linhas que entraram e que saíram (0 em arquivo binário).
     pub mais: usize,
     pub menos: usize,
+    /// Só na tela da task: uma execução do Desenvolvedor mudou este arquivo. Os outros
+    /// foram você, ou já estavam assim.
+    pub do_agente: bool,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -80,40 +87,72 @@ pub fn listar(pasta: &Path, task_id: Option<&str>) -> Resultado<ListaDiff> {
     }
     let mut lista = ListaDiff::default();
     for m in &no_git {
-        do_projeto(m, &mut lista)?;
+        do_projeto(m, MAX_ARQUIVOS, &mut lista)?;
     }
     Ok(lista)
 }
 
-fn do_projeto(m: &Membro, lista: &mut ListaDiff) -> Resultado<()> {
+/// O que mudou em cada projeto da task, para a tela dela. `do_agente`: os arquivos que o
+/// Desenvolvedor mudou (`voltar_atras::mudados_pelo_agente`). Um projeto fora do Git
+/// fica de fora, sem erro.
+pub fn da_task(membros: &[Membro], do_agente: &[PathBuf]) -> ListaDiff {
+    let mut lista = ListaDiff::default();
+    for m in membros.iter().filter(|m| !m.so_memoria && git::eh_repositorio(&m.pasta)) {
+        let _ = do_projeto(m, MAX_NA_TASK, &mut lista);
+    }
+    let dele: HashSet<String> = do_agente.iter().map(|p| multiprojeto::normalizar(p)).collect();
+    for a in &mut lista.arquivos {
+        a.do_agente = dele.contains(&multiprojeto::normalizar(&Path::new(&a.projeto).join(&a.caminho)));
+    }
+    lista
+}
+
+impl ListaDiff {
+    /// A mesma lista em texto, uma linha por arquivo: é o que um celular ou outro PC com
+    /// um Crivo de antes sabe mostrar. `projeto`: a pasta de um só.
+    pub fn em_texto(&self, projeto: &Path) -> String {
+        let deste = projeto.display().to_string();
+        let linha = |a: &ArquivoMudado| match a.situacao {
+            Situacao::Novo => format!(" {} (novo)\n", a.caminho),
+            Situacao::Apagado => format!(" {} (apagado)\n", a.caminho),
+            Situacao::Alterado => format!(" {} | +{} -{}\n", a.caminho, a.mais, a.menos),
+        };
+        self.arquivos.iter().filter(|a| a.projeto == deste).map(linha).collect()
+    }
+}
+
+fn do_projeto(m: &Membro, limite: usize, lista: &mut ListaDiff) -> Resultado<()> {
     let ponto = git::ponto_de_partida(&m.pasta, &m.config.branch_base);
     let fora = ":(exclude).memoria";
     // `-z`: nomes crus, sem aspas nem escapes. `--relative`: a partir da pasta do
-    // projeto, que pode ser uma subpasta do repositório.
-    let comparar = |formato: &str| git(&m.pasta, &["diff", "--no-renames", "--no-ext-diff", "--relative", "-z", formato, &ponto, "--", ".", fora]);
+    // projeto, que pode ser uma subpasta do repositório. `--raw` diz a situação de cada
+    // arquivo e `--numstat`, as linhas: os dois num processo só.
+    let saida = match git(&m.pasta, &["diff", "--no-renames", "--no-ext-diff", "--relative", "-z", "--raw", "--numstat", &ponto, "--", ".", fora]) {
+        Ok(s) => s,
+        Err(e) if git::existe(&m.pasta, "HEAD") => return Err(e),
+        Err(_) => String::new(), // Sem nenhum commit ainda: todo arquivo é novo.
+    };
 
-    // "10\t2\tcaminho" (ou "-\t-\tcaminho" em arquivo binário).
-    let numeros = comparar("--numstat")?;
-    let linhas: HashMap<&str, (usize, usize)> = numeros
-        .split('\0')
-        .filter_map(|item| {
-            let mut partes = item.splitn(3, '\t');
-            let (mais, menos, caminho) = (partes.next()?, partes.next()?, partes.next()?);
-            Some((caminho, (mais.parse().unwrap_or(0), menos.parse().unwrap_or(0))))
-        })
-        .collect();
-
-    // "M", "caminho", "A", "caminho"…
-    let situacoes = comparar("--name-status")?;
-    let mut partes = situacoes.split('\0');
+    let mut linhas: HashMap<&str, (usize, usize)> = HashMap::new();
     let mut arquivos: Vec<(String, Situacao)> = Vec::new();
-    while let (Some(letra), Some(caminho)) = (partes.next(), partes.next()) {
-        let situacao = match letra {
-            "A" => Situacao::Novo,
-            "D" => Situacao::Apagado,
-            _ => Situacao::Alterado,
-        };
-        arquivos.push((caminho.to_string(), situacao));
+    let mut partes = saida.split('\0');
+    while let Some(item) = partes.next() {
+        if item.starts_with(':') {
+            // ":100644 100644 1a2b3c4 0000000 M", e o caminho na parte seguinte.
+            let Some(caminho) = partes.next() else { break };
+            let situacao = match item.chars().next_back() {
+                Some('A') => Situacao::Novo,
+                Some('D') => Situacao::Apagado,
+                _ => Situacao::Alterado,
+            };
+            arquivos.push((caminho.to_string(), situacao));
+        } else {
+            // "10\t2\tcaminho" (ou "-\t-\tcaminho" em arquivo binário).
+            let mut campos = item.splitn(3, '\t');
+            if let (Some(mais), Some(menos), Some(caminho)) = (campos.next(), campos.next(), campos.next()) {
+                linhas.insert(caminho, (mais.parse().unwrap_or(0), menos.parse().unwrap_or(0)));
+            }
+        }
     }
     for novo in git::arquivos_novos(&m.pasta)? {
         match arquivos.iter_mut().find(|(caminho, _)| *caminho == novo) {
@@ -125,7 +164,7 @@ fn do_projeto(m: &Membro, lista: &mut ListaDiff) -> Resultado<()> {
     arquivos.sort_by(|a, b| a.0.cmp(&b.0));
 
     for (caminho, situacao) in arquivos {
-        if lista.arquivos.len() >= MAX_ARQUIVOS {
+        if lista.arquivos.len() >= limite {
             lista.omitidos += 1;
             continue;
         }
@@ -133,7 +172,7 @@ fn do_projeto(m: &Membro, lista: &mut ListaDiff) -> Resultado<()> {
             // O Git ainda não conhece o arquivo: conta aqui.
             (no_disco(&m.pasta.join(&caminho)).map(|texto| texto.lines().count()).unwrap_or(0), 0)
         });
-        lista.arquivos.push(ArquivoMudado { projeto: m.pasta.display().to_string(), projeto_nome: m.nome.clone(), caminho, situacao, mais, menos });
+        lista.arquivos.push(ArquivoMudado { projeto: m.pasta.display().to_string(), projeto_nome: m.nome.clone(), caminho, situacao, mais, menos, do_agente: false });
     }
     Ok(())
 }
@@ -250,6 +289,30 @@ mod testes {
         assert_eq!(ler(&r.0, None, &p, "sai.txt").unwrap().depois, "");
         let novo = ler(&r.0, None, &p, "src/ação nova.rs").unwrap();
         assert_eq!((novo.antes.as_str(), novo.depois.as_str()), ("", "1\n2\n3\n"));
+    }
+
+    fn membro(pasta: &Path) -> Membro {
+        multiprojeto::membros(pasta, &Default::default()).remove(0)
+    }
+
+    #[test]
+    fn a_task_ve_todos_os_projetos_e_o_que_e_do_agente() {
+        let (a, b) = (Repo::novo("task-a"), Repo::novo("task-b"));
+        for r in [&a, &b] {
+            r.escrever("x.txt", "1\n");
+            r.commitar();
+        }
+        a.escrever("x.txt", "2\n");
+        a.escrever("meu.md", "m\n");
+        b.escrever("img.png", [0u8, 159, 146, 150]);
+        let sem_commit = Repo::novo("task-c");
+        sem_commit.escrever("y.txt", "1\n");
+        let membros: Vec<Membro> = [&a, &b, &sem_commit].into_iter().map(|r| membro(&r.0)).collect();
+        let l = da_task(&membros, &[a.0.join("x.txt"), b.0.join("img.png")]);
+        let quais: Vec<_> = l.arquivos.iter().map(|x| (x.caminho.as_str(), x.situacao, x.do_agente)).collect();
+        assert_eq!(quais, [("meu.md", Situacao::Novo, false), ("x.txt", Situacao::Alterado, true), ("img.png", Situacao::Novo, true), ("y.txt", Situacao::Novo, false)]);
+        assert_eq!(l.em_texto(&a.0), " meu.md (novo)\n x.txt | +1 -1\n");
+        assert_eq!(l.em_texto(&sem_commit.0), " y.txt (novo)\n");
     }
 
     #[test]

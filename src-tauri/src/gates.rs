@@ -492,6 +492,11 @@ fn gate_qa(task: &Task, spec: &Spec, fatos: &Fatos) -> Vec<Checagem> {
         .collect();
     c.push(bloqueia("Toda linha tem evidência", sem_prova.is_empty(), format!("Sem evidência: {}.", sem_prova.join(", "))));
 
+    let com_ressalva: Vec<&str> = ultima.resultados.iter().filter(|r| r.passou() && !r.ressalva.is_empty()).map(|r| r.id.as_str()).collect();
+    if !com_ressalva.is_empty() {
+        c.push(aviso("Critérios sem ressalva", false, format!("Com ressalva: {}. Vai junto na descrição do PR.", com_ressalva.join(", "))));
+    }
+
     let mudou = mudou_depois(Conferencia::Qa, &ultima.em, task, fatos);
     c.push(bloqueia(
         "QA depois da última mudança",
@@ -661,16 +666,16 @@ mod testes {
             status: StatusCriterio::Falhou,
             como: "cargo test".into(),
             evidencia: "assert falhou".into(),
-            script: String::new(),
-            observacao: String::new(),
-            orientacao: String::new(),
-            ajuste: AjusteCriterio::Nenhum,
-            nota_ajuste: String::new(),
+            ..Default::default()
         };
         t.qa.push(RodadaQa { rodada: 1, em: "x".into(), resultados: vec![r] });
         assert!(!avaliar(&t, &spec_boa(), &ConfigProjeto::default(), &Fatos::default()).passou);
         t.qa[0].resultados[0].status = StatusCriterio::Passou;
         assert!(avaliar(&t, &spec_boa(), &ConfigProjeto::default(), &Fatos::default()).passou);
+        // Uma ressalva não trava: avisa.
+        t.qa[0].resultados[0].ressalva = "só no Chrome".into();
+        let g = avaliar(&t, &spec_boa(), &ConfigProjeto::default(), &Fatos::default());
+        assert!(g.passou && g.checagens.iter().any(|c| !c.ok && c.detalhe.contains("CA-01")), "{:?}", g.checagens);
     }
 
     #[test]
@@ -696,11 +701,8 @@ mod testes {
                 status: StatusCriterio::Falhou,
                 como: "teste".into(),
                 evidencia: "falhou".into(),
-                script: String::new(),
-                observacao: String::new(),
-                orientacao: String::new(),
                 ajuste: AjusteCriterio::ConferidoAMao,
-                nota_ajuste: String::new(),
+                ..Default::default()
             }],
         });
         let g = avaliar(&t, &spec_boa(), &ConfigProjeto::default(), &Fatos::default());

@@ -50,6 +50,7 @@ pub struct TaskNoPainel {
     /// A próxima etapa (para o botão "Avançar"), se houver.
     pub proxima: Option<String>,
     pub custo_usd: f64,
+    pub custo_incompleto: bool,
     /// Quando algo aconteceu nela pela última vez (para ordenar).
     pub mexida_em: String,
 }
@@ -116,6 +117,7 @@ fn montar(projeto: &Path) -> Resultado<ResumoPainel> {
             pendentes: gate.checagens.iter().filter(|c| !c.ok && c.nivel == crate::gates::Nivel::Bloqueia).count(),
             proxima: t.proxima_etapa().map(|e| e.nome().to_string()),
             custo_usd: t.custo_total(),
+            custo_incompleto: t.custo_incompleto(),
             mexida_em: ultima_data(t),
         });
     }

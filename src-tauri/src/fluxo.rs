@@ -19,6 +19,7 @@ use crate::claude;
 use crate::conferido;
 use crate::constituicao::{self, Constituicao};
 use crate::copia;
+use crate::diff::{self, ListaDiff};
 use crate::exportar;
 use crate::ferramentas;
 use crate::equipe::{self, VisaoAgente};
@@ -29,16 +30,18 @@ use crate::git;
 use crate::memoria;
 use crate::multiprojeto::{self, Membro};
 use crate::modelo::{
-    agora, AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, Execucao, Interrompida, ItemMemoria, Nota, Papel, ProjetoDaTask, Proposta, Reject,
-    RespostaPergunta, ResultadoCriterio, RodadaQa, SituacaoPergunta, StatusCriterio, Task, TipoDaTask, TipoPendencia, REJEITADO,
+    agora, AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, Execucao, Interrompida, ItemMemoria, Marca, Nota, Papel, ProjetoDaTask, Proposta, Reject,
+    RespostaPergunta, ResultadoCriterio, RodadaQa, SituacaoPergunta, StatusCriterio, Task, TipoDaTask, TipoPendencia, CONFERIDO_A_MAO, REJEITADO,
 };
 use crate::prompts::{self, Acao, Contexto, PartesDoSistema};
 use crate::regra;
+use crate::reinicio::{self, Reinicio};
 use crate::rodando;
 use crate::saidas;
 use crate::piloto::{self, Passo};
 use crate::scripts::{self, Playwright, Rodador};
 use crate::scripts_da_task;
+use crate::scripts_qa;
 use crate::spec::{self, Criterio, CriterioEmCampos};
 use crate::tags;
 use crate::tentativas;
@@ -59,11 +62,22 @@ pub struct VisaoTask {
     pub custo_usd: f64,
     pub tokens: u64,
     pub branch: Option<String>,
-    /// `git diff --stat` da task (vazio antes de Implementar ou fora do Git).
+    /// As mudanças da task em texto (vazio antes de Implementar ou fora do Git). Só para
+    /// quem ainda não conhece `mudancas`.
     pub diff_estatistica: String,
     pub comando_teste: String,
     /// Variáveis de ambiente da task: só nome, se é segredo e de onde vem (sem valor).
     pub ambiente: Vec<NomeVariavel>,
+    /// O mesmo que `diff_estatistica`, arquivo por arquivo e em todos os projetos.
+    pub mudancas: ListaDiff,
+    /// Como rodar à mão o script de cada critério do último QA (`CA-01` → comando)…
+    pub comandos_qa: BTreeMap<String, String>,
+    /// …e em que pasta.
+    pub pasta_dos_testes: String,
+    /// O reinício que ainda dá para desfazer.
+    pub reinicio: Option<Reinicio>,
+    /// O que "Reiniciar" pode devolver do código: antes de o Desenvolvedor começar.
+    pub codigo_inicial: Option<voltar_atras::Resumo>,
     /// Dados de teste da task e do projeto.
     pub dados: Vec<ArquivoDado>,
     /// Os outros projetos da task, com a branch e o que mudou em cada um.
@@ -140,6 +154,8 @@ fn montar_visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
         .map(|v| NomeVariavel { da_task: da_task.iter().any(|t| t.nome == v.nome), nome: v.nome, segredo: v.segredo })
         .collect();
     let dados = ambiente::listar_dados(projeto, Some(&task.id))?;
+    // O diff só interessa depois que há código.
+    let mudancas = if task.etapa >= Etapa::Implementar { diff::da_task(&membros, &voltar_atras::mudados_pelo_agente(projeto, &task.id)) } else { ListaDiff::default() };
     let projetos: Vec<VisaoProjetoDaTask> = task
         .projetos
         .iter()
@@ -151,23 +167,19 @@ fn montar_visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
                 papel: p.papel.clone(),
                 existe: m.is_some(),
                 branch: m.and_then(|m| git::branch_atual(&m.pasta)),
-                diff_estatistica: match m {
-                    Some(m) if task.etapa >= Etapa::Implementar => multiprojeto::estatistica(m),
-                    _ => String::new(),
-                },
+                diff_estatistica: m.map(|m| mudancas.em_texto(&m.pasta)).unwrap_or_default(),
                 comando_teste: m.map(|m| m.config.comando_teste.clone()).unwrap_or_default(),
             }
         })
         .collect();
-    // O diff só interessa depois que há código. O de um workspace é o dos projetos dele.
+    // O diff de um workspace é o dos projetos dele.
     let so_memoria = membros[0].so_memoria;
     let diff_estatistica = if so_memoria {
         projetos.iter().filter(|p| !p.diff_estatistica.trim().is_empty()).map(|p| format!("{}\n{}", p.nome, p.diff_estatistica.trim_end())).collect::<Vec<_>>().join("\n\n")
-    } else if task.etapa >= Etapa::Implementar {
-        git::estatistica(&membros[0].pasta, &config.branch_base)
     } else {
-        String::new()
+        mudancas.em_texto(&membros[0].pasta)
     };
+    let reinicio = reinicio::ultimo(projeto, &task, &spec_md);
     let erros_repetidos = if task.etapa == Etapa::Revisar {
         erros_repetidos::repetidos(projeto).into_iter().filter(|e| e.casos.iter().any(|c| c.task == task.id)).collect()
     } else {
@@ -175,7 +187,16 @@ fn montar_visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
     };
     let mexe_no_codigo = (Etapa::Implementar..=Etapa::Qa).contains(&task.etapa);
     Ok(VisaoTask {
-        voltar_atras: if mexe_no_codigo { voltar_atras::ler(projeto, &task.id).map(|p| p.resumo()) } else { None },
+        // O ponto de um reinício se desfaz junto dele, enquanto ele ainda puder.
+        voltar_atras: if mexe_no_codigo && reinicio.is_none() { voltar_atras::ler(projeto, &task.id).map(|p| p.resumo()) } else { None },
+        reinicio,
+        codigo_inicial: voltar_atras::inicio(projeto, &task.id),
+        comandos_qa: task
+            .qa
+            .last()
+            .map(|q| q.resultados.iter().filter(|r| !r.script.is_empty()).map(|r| (r.id.clone(), scripts::comando_em(projeto, &membros[0].pasta, &task.id, scripts_qa::PASTA, &r.script))).collect())
+            .unwrap_or_default(),
+        pasta_dos_testes: membros[0].pasta.display().to_string(),
         erros_repetidos,
         destinos_da_memoria: destinos_da_memoria(projeto, &task),
         custo_usd: task.custo_total(),
@@ -197,6 +218,7 @@ fn montar_visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
         spec_md,
         gate,
         diff_estatistica,
+        mudancas,
         ambiente: ambiente_da_task,
         dados,
         projetos,
@@ -558,6 +580,58 @@ pub fn voltar_para(projeto: &Path, id: &str, etapa: Etapa) -> Resultado<VisaoTas
     visao(projeto, task)
 }
 
+/// Reinicia a partir de `etapa` (`reinicio.rs`): a task volta para lá, e o que ela e as
+/// seguintes produziram sai. Desde Especificar, é a task inteira. Dá para desfazer.
+///
+/// `com_codigo`: os arquivos que o Desenvolvedor mudou voltam ao que eram antes dele.
+/// `spec_do_zero`: a spec volta ao modelo em branco (só desde Especificar).
+pub fn reiniciar(projeto: &Path, id: &str, etapa: Etapa, com_codigo: bool, spec_do_zero: bool) -> Resultado<VisaoTask> {
+    let antes = armazem::ler_task(projeto, id)?;
+    if etapa > antes.etapa {
+        return Err(regra!("{} ainda não foi feita: não há o que reiniciar.", etapa.nome()));
+    }
+    if etapa == Etapa::Concluida || (antes.pequena && etapa == Etapa::Planejar) {
+        return Err(regra!("Esta task não recomeça em {}: escolha outra etapa.", etapa.nome()));
+    }
+    if com_codigo && etapa > Etapa::Implementar {
+        return Err(regra!("O código só volta reiniciando em Implementar ou antes."));
+    }
+    let spec = armazem::ler_spec(projeto, id)?;
+    let mut task = antes.clone();
+    reinicio::limpar(&mut task, etapa);
+    let spec_nova = if spec_do_zero && etapa == Etapa::Especificar {
+        // Sem os critérios, as respostas e os rejects não têm mais a que se referir.
+        task.perguntas.clear();
+        task.rejects.clear();
+        modelo_da_spec(&task)
+    } else if etapa <= Etapa::Planejar && !spec::analisar(&spec).texto_da_secao(spec::PLANO).is_empty() {
+        spec::substituir_secao(&spec, "Plano", "")
+    } else {
+        spec.clone()
+    };
+    task.registrar(if etapa == Etapa::Especificar { "Task reiniciada.".to_string() } else { format!("Reiniciada a partir de {}.", etapa.nome()) });
+
+    // O código primeiro: se ele não puder voltar, nada muda.
+    let mut voltaram = 0;
+    if com_codigo {
+        copia::conferir(&antes)?;
+        let pastas: Vec<PathBuf> = multiprojeto::membros(projeto, &antes).into_iter().filter(|m| !m.so_memoria).map(|m| m.pasta).collect();
+        voltaram = voltar_atras::voltar_ao_inicio(projeto, id, &pastas, antes.implementacao.clone())?;
+        task.codigo_alterado_em = None;
+        task.registrar(format!("O código voltou ao que era antes da implementação: {voltaram} arquivo(s)."));
+    }
+    reinicio::gravar(projeto, antes, spec, &task, &spec_nova, voltaram > 0)?;
+    visao(projeto, task)
+}
+
+/// Desfaz o último reinício, se nada aconteceu depois dele.
+pub fn desfazer_reinicio(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
+    let task = armazem::ler_task(projeto, id)?;
+    let spec = armazem::ler_spec(projeto, id)?;
+    let antes = reinicio::desfazer(projeto, &task, &spec, |com_codigo| voltar_atras::desfazer_volta_ao_inicio(projeto, id, com_codigo))?;
+    visao(projeto, antes.ok_or_else(|| regra!("Não dá mais para desfazer o reinício: a task já andou depois dele."))?)
+}
+
 /// Como a task fica numa etapa que já passou: a mesma visão, com a etapa trocada
 /// só em memória (nada é gravado) e o gate daquela etapa avaliado agora.
 /// A tela mostra isso só para ler; a task continua onde está.
@@ -757,6 +831,7 @@ pub fn executar(
     // (decidido um achado, editado a spec). Aplicamos a resposta sobre o atual.
     let mut task = armazem::ler_task(projeto, id)?;
     let spec = spec::analisar(&armazem::ler_spec(projeto, id)?);
+    let primeira = task.codigo_alterado_em.is_none();
     if perfil.edita_codigo {
         // Mesmo que falhe no meio, o Desenvolvedor pode ter mexido no código.
         task.codigo_alterado_em = Some(agora());
@@ -767,7 +842,7 @@ pub fn executar(
     let em_antes = voltar_atras::ler(projeto, id).map(|p| p.em);
     let guardar_retrato = |task: &Task, ao_progresso: &mut dyn FnMut(String)| {
         if let Some(r) = retrato {
-            if let Err(e) = r.guardar(projeto, id, acao.id(), relato_antes, task.implementacao.clone()) {
+            if let Err(e) = r.guardar(projeto, id, acao.id(), relato_antes, task.implementacao.clone(), primeira) {
                 ao_progresso(format!("Não vai dar para desfazer esta execução: {e}"));
             }
         }
@@ -900,7 +975,7 @@ pub fn seguir_sozinho(projeto: &Path, dir_app: &Path, id: &str, ao_iniciar: impl
             }
             Passo::RepetirScripts => {
                 ao_progresso("Próximo passo: rodar de novo os scripts do QA.".into());
-                rodar_scripts_qa(projeto, id, &ao_iniciar, &deve_parar, &mut ao_progresso)
+                rodar_scripts_qa(projeto, id, "", &ao_iniciar, &deve_parar, &mut ao_progresso)
             }
         };
         if let Err(e) = resultado {
@@ -1063,7 +1138,12 @@ pub fn desfazer_execucao(projeto: &Path, id: &str, refazer: bool) -> Resultado<V
     let ponto = voltar_atras::trocar(projeto, id, refazer)?;
     let mut task = armazem::ler_task(projeto, id)?;
     let n = ponto.resumo().total;
-    task.registrar(if refazer { format!("Última execução do Desenvolvedor refeita: {n} arquivo(s).") } else { format!("Última execução do Desenvolvedor desfeita: {n} arquivo(s) voltaram ao que eram.") });
+    task.registrar(match (ponto.acao == voltar_atras::REINICIAR, refazer) {
+        (true, true) => format!("O código de antes da implementação voltou de novo: {n} arquivo(s)."),
+        (true, false) => format!("O código que o reinício tinha tirado voltou: {n} arquivo(s)."),
+        (false, true) => format!("Última execução do Desenvolvedor refeita: {n} arquivo(s)."),
+        (false, false) => format!("Última execução do Desenvolvedor desfeita: {n} arquivo(s) voltaram ao que eram."),
+    });
     task.implementacao = if refazer { ponto.relato_depois } else { ponto.relato_antes };
     task.codigo_alterado_em = Some(agora());
     // Desfeita, ela não deixou nada de onde continuar.
@@ -1082,12 +1162,19 @@ fn subir_para_o_qa(codigo: &Path, config: &ConfigProjeto, vars: &[Variavel], dev
 
 /// Roda de novo os scripts do último QA, sem IA e sem custo: uma rodada nova, com
 /// o que cada um mostrou. É o caminho depois de uma correção.
-pub fn rodar_scripts_qa(projeto: &Path, id: &str, ao_iniciar: impl Fn(u32), deve_parar: impl Fn() -> bool, mut ao_progresso: impl FnMut(String)) -> Resultado<VisaoTask> {
+///
+/// Com um `criterio`, roda só o dele, e o resultado entra na própria rodada: se o código
+/// mudou depois dela, os outros continuam velhos, e o gate continua pedindo todos.
+pub fn rodar_scripts_qa(projeto: &Path, id: &str, criterio: &str, ao_iniciar: impl Fn(u32), deve_parar: impl Fn() -> bool, mut ao_progresso: impl FnMut(String)) -> Resultado<VisaoTask> {
     let task = armazem::ler_task(projeto, id)?;
     if task.etapa != Etapa::Qa {
         return Err(regra!("Os scripts do QA rodam na etapa QA; a task está em {}.", task.etapa.nome()));
     }
     let anterior = task.qa.last().filter(|r| r.resultados.iter().any(|x| !x.script.is_empty())).ok_or_else(|| regra!("Nenhum critério do último QA tem script."))?;
+    let so_este = anterior.resultados.iter().find(|x| x.id == criterio);
+    if !criterio.is_empty() && so_este.is_none_or(|x| x.script.is_empty()) {
+        return Err(regra!("{criterio} não tem script no último QA."));
+    }
     let spec = spec::analisar(&armazem::ler_spec(projeto, id)?);
     let membros = multiprojeto::membros(projeto, &task);
     let config = multiprojeto::config_da_task(&membros);
@@ -1100,7 +1187,10 @@ pub fn rodar_scripts_qa(projeto: &Path, id: &str, ao_iniciar: impl Fn(u32), deve
     let no_ar = subir_para_o_qa(codigo, &config, &vars, &deve_parar, &mut ao_progresso)?;
     let playwright = Playwright::achar(projeto, &membros, &config.qa_rodando.url);
     let rodador = Rodador { projeto, codigo, playwright, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
-    let resultados = rodador.repetir_rodada(anterior, &spec, codigo_mudou, &mut ao_progresso);
+    let resultados = match so_este {
+        Some(r) => vec![rodador.repetir(r, anterior, &spec, &mut ao_progresso)],
+        None => rodador.repetir_rodada(anterior, &spec, codigo_mudou, &mut ao_progresso),
+    };
     drop(no_ar);
     // Sem IA não há gasto a registrar: parar no meio não deixa uma rodada pela metade.
     if deve_parar() {
@@ -1108,6 +1198,25 @@ pub fn rodar_scripts_qa(projeto: &Path, id: &str, ao_iniciar: impl Fn(u32), deve
     }
 
     let mut task = armazem::ler_task(projeto, id)?;
+    if !criterio.is_empty() {
+        let novo = resultados.into_iter().next();
+        if let (Some(novo), Some(r)) = (novo, task.qa.last_mut().and_then(|q| q.resultados.iter_mut().find(|r| r.id == criterio))) {
+            // A frase inteira em cada caso: assim a tela consegue traduzir.
+            let frase = match novo.status {
+                StatusCriterio::Passou => format!("Script de {criterio} de novo: passou."),
+                StatusCriterio::Falhou => format!("Script de {criterio} de novo: falhou."),
+                StatusCriterio::NaoTestado => format!("Script de {criterio} de novo: não conseguiu testar."),
+            };
+            let adiado = r.ajuste == AjusteCriterio::Adiado;
+            *r = novo;
+            if adiado {
+                encerrar_pendencias(&mut task, criterio, "o critério foi testado de novo");
+            }
+            task.registrar(frase);
+        }
+        armazem::gravar_task(projeto, &task)?;
+        return visao(projeto, task);
+    }
     let rodada = task.qa.len() as u32 + 1;
     let passaram = resultados.iter().filter(|r| r.status == StatusCriterio::Passou).count();
     task.registrar(format!("Scripts do QA de novo, rodada {rodada}: {passaram} de {} critério(s) passaram.", resultados.len()));
@@ -1318,6 +1427,11 @@ pub fn adicionar_pacote(dir_app: &Path, projeto: Option<&Path>) -> Resultado<Vis
     Ok(listar_biblioteca(dir_app))
 }
 
+/// Os critérios da spec que não têm resultado nesta rodada.
+pub(crate) fn faltam_no_qa<'a>(spec: &'a spec::Spec, rodada: &RodadaQa) -> Vec<&'a str> {
+    spec.criterios.iter().map(|c| c.id.as_str()).filter(|id| !rodada.resultados.iter().any(|r| r.id == *id)).collect()
+}
+
 /// O que precisa existir antes de cada ação (falhar aqui não gasta token).
 fn conferir_pre_condicoes(acao: Acao, task: &Task, spec: &spec::Spec) -> Resultado<()> {
     match acao {
@@ -1333,6 +1447,8 @@ fn conferir_pre_condicoes(acao: Acao, task: &Task, spec: &spec::Spec) -> Resulta
                 Ok(())
             }
         }
+        // Um critério que ainda não entrou em nenhuma rodada também é para testar.
+        Acao::RetestarQa if task.qa.last().is_some_and(|q| !faltam_no_qa(spec, q).is_empty()) => Ok(()),
         Acao::CorrigirQa | Acao::RetestarQa => {
             let falhas = task.qa.last().map(|r| r.resultados.iter().any(|x| x.precisa_correcao())).unwrap_or(false);
             if falhas {
@@ -1535,6 +1651,12 @@ pub fn ajustar_criterio(projeto: &Path, id: &str, criterio_id: &str, ajuste: Aju
     }
     let r = task.qa.last_mut().and_then(|q| q.resultados.iter_mut().find(|r| r.id == criterio_id)).ok_or_else(|| regra!("{criterio_id} não está no último QA."))?;
     let antes = r.ajuste;
+    // A sua marca se desfaz inteira. Um adiamento, só ele: a marca de baixo continua.
+    if ajuste == AjusteCriterio::Nenhum && antes == AjusteCriterio::ConferidoAMao {
+        if let Some(original) = r.antes_da_marca.take() {
+            *r = *original;
+        }
+    }
     r.ajuste = ajuste;
     r.nota_ajuste = texto.trim().to_string();
     let texto_hist = match ajuste {
@@ -1550,6 +1672,120 @@ pub fn ajustar_criterio(projeto: &Path, id: &str, criterio_id: &str, ajuste: Aju
         encerrar_pendencias(&mut task, criterio_id, "ajuste desfeito");
     }
     task.registrar(texto_hist);
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// O que acompanha uma marca sua na tabela do QA.
+#[derive(Debug, Default)]
+pub struct ProvaDaMarca {
+    pub evidencia: String,
+    pub ressalva: String,
+    /// Os passos para alguém repetir o teste. `None`: ficam os que a linha já tinha.
+    pub como_rodar: Option<String>,
+}
+
+/// A sua marca num critério, na tabela do QA: passou, passou com uma ressalva ou não
+/// passou. Vale com o QA ou sem ele: a primeira marca abre uma rodada. "Nenhuma" devolve o
+/// que a linha dizia antes.
+///
+/// A `evidencia` (como você conferiu, ou o que aconteceu) só é dispensada quando a linha
+/// já tem uma: o teste já tinha passado, e você só acrescenta a ressalva.
+pub fn marcar_criterio(projeto: &Path, id: &str, criterio_id: &str, marca: Marca, prova: &ProvaDaMarca) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if task.etapa != Etapa::Qa {
+        return Err(regra!("Os critérios são marcados na etapa QA; a task está em {}.", task.etapa.nome()));
+    }
+    let spec = spec::analisar(&armazem::ler_spec(projeto, id)?);
+    let texto = spec.criterios.iter().find(|c| c.id == criterio_id).map(|c| c.texto.clone());
+    let linha = task.qa.last().and_then(|q| q.resultados.iter().find(|r| r.id == criterio_id)).cloned();
+    if texto.is_none() && linha.is_none() {
+        return Err(regra!("O critério {criterio_id} não está na spec."));
+    }
+
+    let membros = multiprojeto::membros(projeto, &task);
+    // Sem rodada, ou com o código diferente do que a última viu, a marca abre outra.
+    let velha = task.qa.last().is_some() && avaliar_gate(projeto, &task, &spec, &armazem::ler_config(projeto))?.qa_velho;
+    let abre = marca != Marca::Nenhuma && (task.qa.is_empty() || velha);
+
+    // A linha sem a sua marca, e a nova a partir dela: uma marca não se soma à outra.
+    let atual = linha.unwrap_or_else(|| ResultadoCriterio { id: criterio_id.into(), criterio: texto.unwrap_or_default(), ..Default::default() });
+    let mut original = atual.antes_da_marca.clone().map(|o| *o).unwrap_or_else(|| ResultadoCriterio { ajuste: AjusteCriterio::Nenhum, nota_ajuste: String::new(), ..atual.clone() });
+    if abre && velha {
+        // A prova era de outro código.
+        original = scripts_qa::sem_prova(&original, task.qa.len() as u32);
+    }
+    let ja_provou = original.status == StatusCriterio::Passou;
+    let evidencia = match prova.evidencia.trim() {
+        "" if marca != Marca::NaoPassou && atual.ajuste == AjusteCriterio::ConferidoAMao => atual.nota_ajuste.clone(),
+        e => e.to_string(),
+    };
+    let ressalva = prova.ressalva.trim();
+    if marca == Marca::Ressalva && ressalva.is_empty() {
+        return Err(regra!("Diga qual é a ressalva."));
+    }
+    if matches!(marca, Marca::Passou | Marca::Ressalva) && !ja_provou && evidencia.is_empty() {
+        return Err(regra!("Diga como você conferiu (vai na tabela de evidências)."));
+    }
+    if marca == Marca::NaoPassou && evidencia.is_empty() {
+        return Err(regra!("Diga o que aconteceu (vai na tabela de evidências)."));
+    }
+    let mut nova = ResultadoCriterio { orientacao: atual.orientacao.clone(), antes_da_marca: Some(Box::new(original.clone())), ..original.clone() };
+    match marca {
+        Marca::Passou | Marca::Ressalva => {
+            nova.ressalva = if marca == Marca::Ressalva { ressalva.to_string() } else { String::new() };
+            if !ja_provou {
+                nova.ajuste = AjusteCriterio::ConferidoAMao;
+                nova.nota_ajuste = evidencia;
+            }
+        }
+        Marca::NaoPassou => {
+            nova.status = StatusCriterio::Falhou;
+            nova.como = CONFERIDO_A_MAO.into();
+            nova.evidencia = evidencia;
+            nova.ressalva.clear();
+            nova.observacao.clear();
+            // Passava com o defeito: não serve de prova, e o QA escreve outro.
+            if ja_provou {
+                nova.script.clear();
+            }
+        }
+        Marca::Nenhuma => nova = ResultadoCriterio { orientacao: atual.orientacao.clone(), ..original },
+    }
+    // Com script, quem diz como rodar é o comando dele.
+    if marca != Marca::Nenhuma && nova.script.is_empty() {
+        nova.como_rodar = prova.como_rodar.as_deref().unwrap_or(&atual.como_rodar).trim().to_string();
+    }
+    // Uma linha que só existia pela marca sai com ela.
+    let vazia = marca == Marca::Nenhuma && nova.status == StatusCriterio::NaoTestado && nova.como.is_empty() && nova.evidencia.is_empty() && nova.observacao.is_empty();
+
+    let conferencia = abre.then(|| conferido::antes(&membros));
+    if abre {
+        let resultados = task.qa.last().map(scripts_qa::depois_da_mudanca).unwrap_or_default();
+        task.qa.push(RodadaQa { rodada: task.qa.len() as u32 + 1, em: agora(), resultados });
+    }
+    if let Some(q) = task.qa.last_mut() {
+        q.resultados.retain(|r| r.id != criterio_id);
+        if !vazia {
+            q.resultados.push(nova);
+        }
+        q.resultados.sort_by_key(|r| spec.criterios.iter().position(|c| c.id == r.id).unwrap_or(usize::MAX));
+    }
+    if task.qa.last().is_some_and(|q| q.resultados.is_empty()) {
+        task.qa.pop();
+    }
+    if atual.ajuste == AjusteCriterio::Adiado {
+        encerrar_pendencias(&mut task, criterio_id, "você marcou o critério");
+    }
+    task.registrar(match marca {
+        Marca::Passou => format!("Você marcou {criterio_id}: passou."),
+        Marca::Ressalva => format!("Você marcou {criterio_id}: passou com ressalva. {ressalva}"),
+        Marca::NaoPassou => format!("Você marcou {criterio_id}: não passou."),
+        Marca::Nenhuma => format!("Marca de {criterio_id} desfeita."),
+    });
+    if let Some(c) = conferencia {
+        c.guardar(&membros, &task, Conferencia::Qa);
+    }
     armazem::gravar_task(projeto, &task)?;
     visao(projeto, task)
 }
@@ -1590,7 +1826,7 @@ pub fn registrar_reject(projeto: &Path, id: &str, texto: &str, criterio_id: &str
     // O primeiro reject abre uma rodada: a última, com o critério reprovado. Os seguintes
     // entram nela. A data continua sendo a do teste, porque o código testado é aquele.
     let ultima = task.qa.last().map(|q| q.rodada).unwrap_or(0);
-    if !task.rodada_de_reject(ultima) {
+    if task.qa.is_empty() || !task.rodada_de_reject(ultima) {
         let (em, resultados) = match task.qa.last() {
             Some(q) => (q.em.clone(), q.resultados.iter().map(|r| saidas::copiar_da_rodada(r, q.rodada)).collect()),
             None => (agora(), Vec::new()),
@@ -1610,11 +1846,7 @@ pub fn registrar_reject(projeto: &Path, id: &str, texto: &str, criterio_id: &str
         status: StatusCriterio::Falhou,
         como: REJEITADO.into(),
         evidencia: relatos.join("\n"),
-        script: String::new(),
-        observacao: String::new(),
-        orientacao: String::new(),
-        ajuste: AjusteCriterio::Nenhum,
-        nota_ajuste: String::new(),
+        ..Default::default()
     };
     if let Some(q) = task.qa.last_mut() {
         q.resultados.retain(|r| r.id != criterio.id);
@@ -1826,15 +2058,30 @@ fn tabela_markdown(task: &Task, rodada: &RodadaQa) -> String {
     for r in &rodada.resultados {
         let status = match (r.ajuste, r.status) {
             // O seu ajuste aparece como tal: honesto com quem lê o PR.
+            (AjusteCriterio::ConferidoAMao, _) if !r.ressalva.is_empty() => "⚠️ Conferido à mão, com ressalva",
             (AjusteCriterio::ConferidoAMao, _) => "✅ Conferido à mão",
             (AjusteCriterio::Adiado, _) => "⏸ Pendente (depende de fora)",
+            (_, StatusCriterio::Passou) if !r.ressalva.is_empty() => "⚠️ Passou com ressalva",
             (_, StatusCriterio::Passou) => "✅ Passou",
-            (_, StatusCriterio::Falhou) => "❌ Falhou",
+            (_, StatusCriterio::Falhou) => "❌ Não passou",
             (_, StatusCriterio::NaoTestado) => "⚪ Não testado",
         };
-        let evidencia = if r.ajuste == AjusteCriterio::Nenhum { r.evidencia.clone() } else { format!("{} (QA: {})", r.nota_ajuste, r.evidencia) };
-        let script = if r.script.is_empty() { String::new() } else { format!(" (script `{}`, 2 execuções iguais)", r.script) };
-        t.push_str(&format!("| **{}** {} | {status} | `{}`{} | {} |\n", r.id, celula(&r.criterio), celula(&r.como), if r.status == StatusCriterio::NaoTestado { "" } else { &script }, celula(&evidencia)));
+        let mut evidencia = match r.ajuste {
+            AjusteCriterio::Nenhum => r.evidencia.clone(),
+            _ if r.evidencia.is_empty() => r.nota_ajuste.clone(),
+            _ => format!("{} (QA: {})", r.nota_ajuste, r.evidencia),
+        };
+        if !r.ressalva.is_empty() {
+            evidencia.push_str(&format!(" **Ressalva:** {}", r.ressalva));
+        }
+        let mut como = if r.como.is_empty() { String::new() } else { format!("`{}`", celula(&r.como)) };
+        if !r.script.is_empty() && r.status != StatusCriterio::NaoTestado {
+            como.push_str(&format!(" (script `{}`, 2 execuções iguais)", r.script));
+        }
+        if !r.como_rodar.is_empty() {
+            como.push_str(&format!(" **Para repetir:** {}", celula(&r.como_rodar)));
+        }
+        t.push_str(&format!("| **{}** {} | {status} | {} | {} |\n", r.id, celula(&r.criterio), como.trim(), celula(&evidencia)));
     }
     let abertas: Vec<&crate::modelo::Pendencia> = task.pendencias.iter().filter(|p| p.aberta()).collect();
     if !abertas.is_empty() {
@@ -2058,6 +2305,10 @@ pub fn salvar_config(projeto: &Path, config: ConfigProjeto) -> Resultado<ConfigP
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    fn prova(evidencia: &str, ressalva: &str) -> ProvaDaMarca {
+        ProvaDaMarca { evidencia: evidencia.into(), ressalva: ressalva.into(), como_rodar: None }
+    }
 
     /// Um projeto preparado numa pasta temporária, apagado no fim (Drop).
     struct ProjetoTeste(PathBuf);
@@ -2397,6 +2648,17 @@ mod testes {
         // Nasce com todos os projetos, e não dá para ficar sem nenhum.
         let v = criar_task(&w.0, "Frete grátis").unwrap();
         let id = v.task.id.clone();
+        // Vista de um projeto, ela traz o que é dela: o custo, as perguntas e a data.
+        let mut t = v.task.clone();
+        let execucao = |ferramenta, custo_usd| Execucao {
+            papel: Papel::Especificador, ferramenta, acao: "especificar".into(), em: agora(), modelo: String::new(), ok: true, custo_usd, tokens_entrada: 0, tokens_saida: 0, duracao_ms: 0, erro: String::new(),
+        };
+        t.execucoes = vec![execucao(crate::modelo::Ferramenta::ClaudeCode, 0.5), execucao(crate::modelo::Ferramenta::CopilotCli, 0.0)];
+        t.nova_pergunta(Papel::Especificador, "Qual o limite?", "", vec![]);
+        armazem::gravar_task(&w.0, &t).unwrap();
+        let de_fora = multiprojeto::tasks_relacionadas(&std::env::temp_dir().join("crivo-sem-recentes"), &api.0);
+        assert_eq!((de_fora.len(), de_fora[0].custo_usd, de_fora[0].custo_incompleto, de_fora[0].perguntas, &de_fora[0].criada_em), (1, 0.5, true, 1, &t.criada_em));
+        armazem::gravar_task(&w.0, &v.task).unwrap();
         assert_eq!(v.projetos.len(), 2);
         assert!(v.comando_teste.contains("exit 0 · ") && v.comando_teste.ends_with("exit 3"), "{}", v.comando_teste);
         assert!(definir_projetos_da_task(&w.0, &id, vec![]).is_err());
@@ -2464,11 +2726,7 @@ mod testes {
                 status: StatusCriterio::Passou,
                 como: "cargo test".into(),
                 evidencia: "ok".into(),
-                script: String::new(),
-                observacao: String::new(),
-                orientacao: String::new(),
-                ajuste: Default::default(),
-                nota_ajuste: String::new(),
+                ..Default::default()
             }],
         };
         let t = tabela_markdown(&task, &rodada);
@@ -2491,11 +2749,7 @@ mod testes {
                 status: StatusCriterio::Falhou,
                 como: "x".into(),
                 evidencia: "y".into(),
-                script: String::new(),
-                observacao: String::new(),
-                orientacao: String::new(),
-                ajuste: AjusteCriterio::Nenhum,
-                nota_ajuste: String::new(),
+                ..Default::default()
             }],
         });
         armazem::gravar_task(&p.0, &t).unwrap();
@@ -2607,10 +2861,7 @@ mod testes {
                 como: "fecha um pedido".into(),
                 evidencia: "15".into(),
                 script: "ca-01.sh".into(),
-                observacao: String::new(),
-                orientacao: String::new(),
-                ajuste: Default::default(),
-                nota_ajuste: String::new(),
+                ..Default::default()
             }],
         });
         t.codigo_alterado_em = Some("2026-01-01T11:00:00-03:00".into());
@@ -2623,19 +2874,222 @@ mod testes {
         assert!(prompts::mensagem(Acao::CorrigirQa, &ctx).contains(&format!("`bash .memoria/tasks/{id}/testes/ca-01.sh`")));
 
         // Ainda com o defeito: outra rodada, e continua reprovado.
-        let v = rodar_scripts_qa(&p.0, &id, |_| {}, || false, |_| {}).unwrap();
+        let v = rodar_scripts_qa(&p.0, &id, "", |_| {}, || false, |_| {}).unwrap();
         assert!(!v.gate.passou && v.task.qa[1].resultados[0].status == StatusCriterio::Falhou);
         // Corrigido: o mesmo script passa, e o gate também.
         std::fs::write(p.0.join("frete.txt"), "0\n").unwrap();
-        let v = rodar_scripts_qa(&p.0, &id, |_| {}, || false, |_| {}).unwrap();
+        let v = rodar_scripts_qa(&p.0, &id, "", |_| {}, || false, |_| {}).unwrap();
         let r = &v.task.qa[2].resultados[0];
         assert!(v.gate.passou, "{:?}", v.gate.checagens);
         assert_eq!((r.evidencia.as_str(), r.observacao.as_str()), ("0", "Este mesmo script falhou na rodada 2 e agora passa."));
         assert!(tabela_evidencias(&p.0, &id).unwrap().contains("(script `ca-01.sh`, 2 execuções iguais)"));
         assert!(v.task.execucoes.is_empty(), "sem IA");
         // Parar não deixa uma rodada pela metade.
-        assert!(rodar_scripts_qa(&p.0, &id, |_| {}, || true, |_| {}).is_err());
+        assert!(rodar_scripts_qa(&p.0, &id, "", |_| {}, || true, |_| {}).is_err());
         assert_eq!(armazem::ler_task(&p.0, &id).unwrap().qa.len(), 3);
+    }
+
+    /// A tabela do QA é sua também: você marca sem o agente, por cima dele, e desfaz.
+    #[test]
+    fn voce_marca_cada_criterio_passou_com_ressalva_ou_nao() {
+        let p = ProjetoTeste::novo("marcas");
+        let id = criar_task(&p.0, "Frete").unwrap().task.id;
+        salvar_spec(&p.0, &id, "# Frete\n\n## Critérios de aceite\n- CA-01: Dado R$ 100, então o frete é 0\n- CA-02: Dado R$ 99, então o frete é 15\n").unwrap();
+        let marcar = |criterio: &str, marca, evidencia: &str, ressalva: &str| marcar_criterio(&p.0, &id, criterio, marca, &prova(evidencia, ressalva));
+        assert!(marcar("CA-01", Marca::Passou, "vi", "").unwrap_err().to_string().contains("Especificar"));
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.etapa = Etapa::Qa;
+        armazem::gravar_task(&p.0, &t).unwrap();
+
+        // Sem rodada nenhuma, a primeira marca abre uma. Toda marca tem a sua prova.
+        for (criterio, marca, evidencia, ressalva) in [("CA-01", Marca::Passou, " ", ""), ("CA-01", Marca::NaoPassou, "", ""), ("CA-01", Marca::Ressalva, "vi", " "), ("CA-09", Marca::Passou, "vi", "")] {
+            assert!(marcar(criterio, marca, evidencia, ressalva).is_err(), "{criterio} {marca:?}");
+        }
+        let v = marcar("CA-02", Marca::Passou, "Fechei um pedido de R$ 99.", "").unwrap();
+        assert_eq!((v.task.qa.len(), v.task.qa[0].resultados.len(), v.gate.passou), (1, 1, false));
+        // Os passos vão junto, e só saem se você os apagar.
+        for (passos, esperado) in [(Some(" 1. Abra /frete "), "1. Abra /frete"), (None, "1. Abra /frete"), (Some(""), "")] {
+            let v = marcar_criterio(&p.0, &id, "CA-02", Marca::Passou, &ProvaDaMarca { como_rodar: passos.map(Into::into), ..prova("Fechei um pedido de R$ 99.", "") }).unwrap();
+            assert_eq!(v.task.qa[0].resultados[0].como_rodar, esperado);
+        }
+        // O critério que ainda não entrou na rodada também é para o QA testar.
+        let s = spec::analisar(&v.spec_md);
+        assert!(conferir_pre_condicoes(Acao::RetestarQa, &v.task, &s).is_ok() && conferir_pre_condicoes(Acao::CorrigirQa, &v.task, &s).is_err());
+        let v = marcar("CA-01", Marca::Ressalva, "Vi na tela.", "Só com o cache limpo.").unwrap();
+        let r = &v.task.qa[0].resultados;
+        assert_eq!((v.task.qa.len(), r[0].id.as_str(), r[0].ajuste, r[0].ressalva.as_str()), (1, "CA-01", AjusteCriterio::ConferidoAMao, "Só com o cache limpo."));
+        assert!(v.gate.passou && v.gate.checagens.iter().any(|c| c.detalhe.contains("Com ressalva: CA-01")), "{:?}", v.gate.checagens);
+        let tabela = tabela_evidencias(&p.0, &id).unwrap();
+        assert!(tabela.contains("| ⚠️ Conferido à mão, com ressalva |  | Vi na tela. **Ressalva:** Só com o cache limpo. |"), "{tabela}");
+
+        // Uma marca troca a outra, e desfazer devolve a linha (aqui, nenhuma).
+        let v = marcar("CA-01", Marca::NaoPassou, "O frete veio 15.", "").unwrap();
+        let r = &v.task.qa[0].resultados[0];
+        assert_eq!((r.status, r.ajuste, r.como.as_str(), r.evidencia.as_str(), r.ressalva.as_str()), (StatusCriterio::Falhou, AjusteCriterio::Nenhum, CONFERIDO_A_MAO, "O frete veio 15.", ""));
+        assert!(!v.gate.passou && conferir_pre_condicoes(Acao::CorrigirQa, &v.task, &s).is_ok());
+        assert_eq!(marcar("CA-01", Marca::Nenhuma, "", "").unwrap().task.qa[0].resultados.len(), 1);
+        assert!(marcar("CA-02", Marca::Nenhuma, "", "").unwrap().task.qa.is_empty());
+
+        // Por cima do agente: o que já passou aceita uma ressalva sem outra prova…
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        let resposta = serde_json::json!({"resultados": [
+            {"id": "CA-01", "status": "passou", "como": "fecha um pedido", "evidencia": "frete 0", "arquivo_script": "ca-01.sh", "como_rodar": "sobra"},
+            {"id": "CA-02", "status": "passou", "como": "tela", "evidencia": "15", "como_rodar": "1. Abra /frete\n2. Digite 99", "ressalva": "Sem cupom."},
+        ]});
+        saidas::aplicar(Acao::Qa, &resposta, &mut t, &s).unwrap();
+        armazem::gravar_task(&p.0, &t).unwrap();
+        let v = abrir_task(&p.0, &id).unwrap();
+        assert_eq!(v.comandos_qa["CA-01"], format!("bash .memoria/tasks/{id}/testes/ca-01.sh"));
+        assert_eq!((v.comandos_qa.len(), v.task.qa[0].resultados[0].como_rodar.as_str(), v.task.qa[0].resultados[1].ressalva.as_str()), (1, "", "Sem cupom."));
+        assert!(tabela_evidencias(&p.0, &id).unwrap().contains("| ⚠️ Passou com ressalva | `tela` **Para repetir:** 1. Abra /frete 2. Digite 99 | 15 **Ressalva:** Sem cupom. |"), "{}", tabela_evidencias(&p.0, &id).unwrap());
+        let v = marcar("CA-01", Marca::Ressalva, "", "Só em reais.").unwrap();
+        let r = &v.task.qa[0].resultados[0];
+        assert_eq!((r.ajuste, r.evidencia.as_str(), r.script.as_str(), r.ressalva.as_str()), (AjusteCriterio::Nenhum, "frete 0", "ca-01.sh", "Só em reais."));
+        // …e se você viu falhar, o script que passava não serve mais de prova.
+        let r = marcar("CA-01", Marca::NaoPassou, "Deu 15.", "").unwrap().task.qa[0].resultados[0].clone();
+        assert_eq!((r.status, r.script.as_str()), (StatusCriterio::Falhou, ""));
+        // Adiar e voltar atrás não apaga a sua marca. Marcar de novo encerra a pendência.
+        ajustar_criterio(&p.0, &id, "CA-01", AjusteCriterio::Adiado, "o outro time", TipoPendencia::Externa).unwrap();
+        let v = ajustar_criterio(&p.0, &id, "CA-01", AjusteCriterio::Nenhum, "", TipoPendencia::Externa).unwrap();
+        assert_eq!(v.task.qa[0].resultados[0].evidencia, "Deu 15.");
+        ajustar_criterio(&p.0, &id, "CA-01", AjusteCriterio::Adiado, "o outro time", TipoPendencia::Externa).unwrap();
+        let v = marcar("CA-01", Marca::Nenhuma, "", "").unwrap();
+        assert!(v.gate.passou && v.task.pendencias.iter().all(|p| !p.aberta()));
+        assert_eq!((v.task.qa[0].resultados[0].evidencia.as_str(), v.task.qa[0].resultados[0].script.as_str()), ("frete 0", "ca-01.sh"));
+    }
+
+    /// O código mudou depois do QA: marcar um critério não faz os outros valerem.
+    #[test]
+    fn marcar_depois_de_o_codigo_mudar_abre_outra_rodada() {
+        let p = ProjetoTeste::novo("marcas-velhas");
+        let id = criar_task(&p.0, "Frete").unwrap().task.id;
+        salvar_spec(&p.0, &id, "# Frete\n\n## Critérios de aceite\n- CA-01: um\n- CA-02: dois\n- CA-03: três\n").unwrap();
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.etapa = Etapa::Qa;
+        let linha = |id: &str, status, script: &str| ResultadoCriterio { id: id.into(), status, como: "c".into(), evidencia: "e".into(), script: script.into(), ressalva: "r".into(), ..Default::default() };
+        t.qa.push(RodadaQa { rodada: 1, em: "2026-01-01T10:00:00-03:00".into(), resultados: vec![linha("CA-01", StatusCriterio::Passou, "ca-01.sh"), linha("CA-02", StatusCriterio::Passou, ""), linha("CA-03", StatusCriterio::Falhou, "")] });
+        armazem::gravar_task(&p.0, &t).unwrap();
+        marcar_criterio(&p.0, &id, "CA-01", Marca::Ressalva, &prova("", "minha")).unwrap();
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.codigo_alterado_em = Some("2026-01-01T11:00:00-03:00".into());
+        armazem::gravar_task(&p.0, &t).unwrap();
+
+        // A prova de antes era de outro código: só com a ressalva, não dá.
+        assert!(marcar_criterio(&p.0, &id, "CA-02", Marca::Ressalva, &prova("", "x")).is_err());
+        let v = marcar_criterio(&p.0, &id, "CA-02", Marca::Passou, &prova("Testei de novo.", "")).unwrap();
+        assert_eq!((v.task.qa.len(), v.gate.qa_velho, v.gate.passou), (2, false, false));
+        let r = &v.task.qa[1].resultados;
+        assert_eq!((r[0].status, r[0].ressalva.as_str(), r[1].ajuste, r[2].status), (StatusCriterio::NaoTestado, "", AjusteCriterio::ConferidoAMao, StatusCriterio::Falhou));
+        assert!(r[0].observacao.contains("rode o script de novo"), "{}", r[0].observacao);
+        assert_eq!(v.task.qa[0].resultados[0].ressalva, "minha", "a rodada de antes fica como estava");
+        // Desfazer não traz a prova velha de volta.
+        for criterio in ["CA-01", "CA-02"] {
+            let v = marcar_criterio(&p.0, &id, criterio, Marca::Nenhuma, &prova("", "")).unwrap();
+            assert!(v.task.qa[1].resultados.iter().filter(|r| r.id == criterio).all(|r| r.status == StatusCriterio::NaoTestado), "{criterio}");
+        }
+    }
+
+    /// "Rodar" numa linha da tabela: só aquele script, na mesma rodada.
+    #[cfg(not(windows))]
+    #[test]
+    fn roda_o_script_de_um_criterio_so() {
+        let p = ProjetoTeste::novo("um-script");
+        let id = criar_task(&p.0, "Frete").unwrap().task.id;
+        salvar_spec(&p.0, &id, "# Frete\n\n## Critérios de aceite\n- CA-01: um\n- CA-02: dois\n").unwrap();
+        for n in ["01", "02"] {
+            armazem::gravar(&armazem::pasta_task(&p.0, &id).unwrap().join(format!("testes/ca-{n}.sh")), &format!("echo rodou >> rodou-{n}.txt; echo saida; test -f certo.txt")).unwrap();
+        }
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.etapa = Etapa::Qa;
+        let linha = |n: &str, texto: &str| ResultadoCriterio { id: format!("CA-{n}"), criterio: texto.into(), status: StatusCriterio::Falhou, como: "c".into(), evidencia: "e".into(), script: format!("ca-{n}.sh"), ..Default::default() };
+        t.qa.push(RodadaQa { rodada: 1, em: "2026-01-01T10:00:00-03:00".into(), resultados: vec![linha("01", "um"), linha("02", "dois")] });
+        t.codigo_alterado_em = Some("2026-01-01T11:00:00-03:00".into());
+        armazem::gravar_task(&p.0, &t).unwrap();
+        std::fs::write(p.0.join("certo.txt"), "").unwrap();
+        marcar_criterio(&p.0, &id, "CA-02", Marca::NaoPassou, &prova("Vi falhar.", "")).unwrap();
+        let rodar = |criterio: &str, parou: bool| rodar_scripts_qa(&p.0, &id, criterio, |_| {}, || parou, |_| {});
+
+        assert!(rodar("CA-09", false).is_err() && rodar("CA-01", true).is_err());
+        let v = rodar("CA-02", false).unwrap();
+        let q = v.task.qa.last().unwrap();
+        assert!(!p.0.join("rodou-01.txt").exists() && p.0.join("rodou-02.txt").exists());
+        // Quem decide agora é o script: a sua marca sai.
+        let r = &q.resultados[1];
+        assert_eq!((v.task.qa.len(), r.status, r.como.as_str(), r.evidencia.as_str()), (2, StatusCriterio::Passou, "c", "saida"));
+        assert!(r.antes_da_marca.is_none() && q.resultados[0].status == StatusCriterio::Falhou && !v.gate.passou);
+        // Se o código mudou depois da rodada, um script só não a renova.
+        let mut t = v.task;
+        t.codigo_alterado_em = Some("2099-01-01T11:00:00-03:00".into());
+        armazem::gravar_task(&p.0, &t).unwrap();
+        let v = rodar("CA-01", false).unwrap();
+        assert!(v.task.qa[1].resultados[0].status == StatusCriterio::Passou && v.gate.qa_velho && !v.gate.passou);
+    }
+
+    /// Reiniciar limpa a etapa e as seguintes, devolve o código se você pedir, e se desfaz.
+    #[cfg(not(windows))]
+    #[test]
+    fn reiniciar_volta_a_etapa_e_o_codigo_e_da_para_desfazer() {
+        let (p, id) = projeto_com_teste("reiniciar");
+        let ler = |arquivo: &str| std::fs::read_to_string(p.0.join(arquivo)).ok();
+        agente(&p, &id, Acao::Implementar, "echo 'certo, com a mudança' > soma.txt; echo novo > novo.txt", relato());
+        let v = abrir_task(&p.0, &id).unwrap();
+        assert!(v.mudancas.arquivos.len() == 2 && v.mudancas.arquivos.iter().all(|a| a.do_agente), "{:?}", v.mudancas);
+        assert_eq!(v.diff_estatistica, " novo.txt (novo)\n soma.txt | +1 -1\n");
+        assert_eq!(v.codigo_inicial.as_ref().map(|c| c.total), Some(2));
+        avancar(&p.0, &id, "").unwrap();
+        agente(&p, &id, Acao::Revisar, "", serde_json::json!({"nota": 9, "resumo": "", "achados": [], "perguntas": []}));
+        avancar(&p.0, &id, "").unwrap();
+        let script = serde_json::json!({"tipo": "sh", "conteudo": "grep certo soma.txt"});
+        let antes = agente(&p, &id, Acao::Qa, "", serde_json::json!({"resultados": [{"id": "CA-01", "status": "passou", "como": "c", "evidencia": "e", "observacao": "", "script": script}], "perguntas": []}));
+        definir_tags(&p.0, &id, &["frete".into()]).unwrap();
+        let testes = armazem::pasta_task(&p.0, &id).unwrap().join("testes");
+        assert!(testes.is_dir());
+
+        // Só o QA: a revisão e o código ficam.
+        assert!(reiniciar(&p.0, &id, Etapa::Concluida, false, false).is_err() && reiniciar(&p.0, &id, Etapa::Qa, true, false).is_err());
+        let v = reiniciar(&p.0, &id, Etapa::Qa, false, false).unwrap();
+        assert!(v.task.qa.is_empty() && v.task.revisoes.len() == 1 && v.task.implementacao.is_some() && !testes.exists());
+        assert_eq!(v.reinicio.as_ref().map(|r| (r.etapa, r.codigo)), Some((Etapa::Qa, false)));
+        // Trocar as tags não impede de desfazer, e elas ficam.
+        definir_tags(&p.0, &id, &["outra".into()]).unwrap();
+        let v = desfazer_reinicio(&p.0, &id).unwrap();
+        assert!(v.gate.passou && testes.is_dir() && v.reinicio.is_none(), "{:?}", v.gate.checagens);
+        assert_eq!((v.task.qa.len(), v.task.tags, v.task.execucoes.len()), (1, vec!["outra".to_string()], antes.task.execucoes.len()));
+
+        // Desde Implementar, com o código: a sua mudança num arquivo dele vai e volta junto.
+        std::fs::write(p.0.join("soma.txt"), "certo, e meu\n").unwrap();
+        let v = reiniciar(&p.0, &id, Etapa::Implementar, true, false).unwrap();
+        assert_eq!((ler("soma.txt").unwrap(), ler("novo.txt")), ("certo\n".to_string(), None));
+        assert!(v.task.etapa == Etapa::Implementar && v.task.implementacao.is_none() && v.task.revisoes.is_empty() && v.mudancas.arquivos.is_empty());
+        assert!(v.reinicio.as_ref().is_some_and(|r| r.codigo) && v.voltar_atras.is_none() && v.codigo_inicial.is_none());
+        assert_eq!(v.task.execucoes.len(), antes.task.execucoes.len(), "o que já foi gasto continua contando");
+        let v = desfazer_reinicio(&p.0, &id).unwrap();
+        assert_eq!((ler("soma.txt").unwrap(), ler("novo.txt").unwrap(), v.task.etapa), ("certo, e meu\n".into(), "novo\n".into(), Etapa::Qa));
+        assert_eq!(v.codigo_inicial.map(|c| c.total), Some(2));
+
+        // A task inteira. Depois que ela anda, não se desfaz mais; o código ainda sim.
+        let v = reiniciar(&p.0, &id, Etapa::Especificar, true, false).unwrap();
+        assert!(v.task.etapa == Etapa::Especificar && v.spec_md.contains("CA-01") && v.reinicio.is_some());
+        nova_pendencia(&p.0, &id, TipoPendencia::Externa, "x").unwrap();
+        assert!(abrir_task(&p.0, &id).unwrap().reinicio.is_none() && desfazer_reinicio(&p.0, &id).is_err());
+        // Spec do zero: volta o modelo em branco.
+        let v = reiniciar(&p.0, &id, Etapa::Especificar, false, true).unwrap();
+        assert!(!v.spec_md.contains("CA-01: Dado dois números") && v.spec_md.contains("## Critérios de aceite"), "{}", v.spec_md);
+        assert!(desfazer_reinicio(&p.0, &id).unwrap().spec_md.contains("CA-01: Dado dois números"));
+        assert!(reiniciar(&p.0, &id, Etapa::Qa, false, false).unwrap_err().to_string().contains("ainda não foi feita"));
+    }
+
+    /// Reiniciada, a task ainda aceita um reject, e o de antes segue como caso de teste.
+    #[test]
+    fn reject_depois_de_reiniciar_o_qa() {
+        let p = ProjetoTeste::novo("reject-reinicio");
+        let id = task_concluida(&p, "Frete").id;
+        salvar_spec(&p.0, &id, "# Frete\n\n## Critérios de aceite\n- CA-01: um\n").unwrap();
+        registrar_reject(&p.0, &id, "Quebrou.", "CA-01", "").unwrap();
+        let v = reiniciar(&p.0, &id, Etapa::Qa, false, false).unwrap();
+        assert!(v.task.qa.is_empty() && v.task.rejects_abertos("CA-01").len() == 1);
+        let v = registrar_reject(&p.0, &id, "De novo.", "CA-01", "").unwrap();
+        assert_eq!((v.task.qa.len(), v.task.qa[0].resultados[0].evidencia.as_str()), (1, "RJ1: Quebrou.\nRJ2: De novo."));
     }
 
     /// Um projeto no Git com um teste de verdade (passa enquanto soma.txt disser
@@ -2722,11 +3176,11 @@ mod testes {
         assert!(v.task.qa[0].resultados[0].status == StatusCriterio::Falhou && !v.gate.falta_verificar && !v.gate.qa_velho);
         let v = agente(&p, &id, Acao::CorrigirQa, "sleep 1.1; echo 'errado, com o total' > soma.txt", relato());
         assert!(v.gate.falta_verificar && v.gate.qa_velho, "{:?}", v.gate.checagens);
-        let v = rodar_scripts_qa(&p.0, &id, |_| {}, || false, |_| {}).unwrap();
+        let v = rodar_scripts_qa(&p.0, &id, "", |_| {}, || false, |_| {}).unwrap();
         assert!(v.task.qa[1].resultados[0].status == StatusCriterio::Passou && !v.gate.qa_velho && avancar(&p.0, &id, "").is_err(), "{:?}", v.gate.checagens);
         let v = agente(&p, &id, Acao::CorrigirVerificacao, "echo 'certo, com o total' > soma.txt", relato());
         assert!(!v.gate.falta_verificar && v.gate.qa_velho, "{:?}", v.gate.checagens);
-        assert!(rodar_scripts_qa(&p.0, &id, |_| {}, || false, |_| {}).unwrap().gate.passou);
+        assert!(rodar_scripts_qa(&p.0, &id, "", |_| {}, || false, |_| {}).unwrap().gate.passou);
         assert_eq!(avancar(&p.0, &id, "").unwrap().task.etapa, Etapa::Concluida);
     }
 
@@ -3258,7 +3712,7 @@ mod testes {
 
         // Corrige à mão: os mesmos scripts, sem IA, agora passam.
         std::fs::write(p.0.join("frete.js"), "export function frete(total) {\n  return total >= 100 ? 0 : 15;\n}\n").unwrap();
-        let v = rodar_scripts_qa(&p.0, &id, |_| {}, || false, |_| {}).unwrap();
+        let v = rodar_scripts_qa(&p.0, &id, "", |_| {}, || false, |_| {}).unwrap();
         assert!(v.gate.passou, "{:?}", v.gate.checagens);
     }
 

@@ -31,6 +31,8 @@ interface OpcoesMais extends OpcoesPergunta {
   marcar?: { texto: string; inicial?: boolean }[];
   /** Um título acima das caixas de marcar. */
   rotuloMarcar?: string;
+  /** Outros textos, embaixo do primeiro. */
+  outros?: { campo: string; valorInicial?: string; opcional?: boolean }[];
 }
 
 export interface RespostaMais {
@@ -38,6 +40,7 @@ export interface RespostaMais {
   escolha: string;
   lista: string;
   marcados: boolean[];
+  outros: string[];
 }
 
 /** Pergunta um texto. Resolve com o texto, ou `null` se cancelar. */
@@ -52,7 +55,7 @@ export function perguntarMais(opcoes: OpcoesMais): Promise<RespostaMais | null> 
   return new Promise((resolver) => {
     const entrada = opcoes.campo
       ? opcoes.multilinha
-        ? h("textarea", { rows: 8, class: "mono", value: opcoes.valorInicial ?? "" })
+        ? h("textarea", { rows: opcoes.outros ? 4 : 8, class: "mono", value: opcoes.valorInicial ?? "" })
         : h("input", { type: "text", value: opcoes.valorInicial ?? "" })
       : null;
 
@@ -83,6 +86,7 @@ export function perguntarMais(opcoes: OpcoesMais): Promise<RespostaMais | null> 
           ),
         )
       : null;
+    const outros = (opcoes.outros ?? []).map((o) => ({ ...o, entrada: h("textarea", { rows: 3, value: o.valorInicial ?? "" }) }));
     const lista = opcoes.lista
       ? h(
           "select",
@@ -101,6 +105,7 @@ export function perguntarMais(opcoes: OpcoesMais): Promise<RespostaMais | null> 
       h("h2", null, opcoes.titulo),
       opcoes.texto ? h("p", { class: "suave-texto" }, opcoes.texto) : null,
       entrada ? h("label", { class: "campo" }, h("span", null, opcoes.campo), entrada) : null,
+      outros.map((o) => h("label", { class: "campo" }, h("span", null, o.campo), o.entrada)),
       lista ? h("label", { class: "campo" }, h("span", null, opcoes.lista?.rotulo), lista) : null,
       escolha,
       opcoes.rotuloMarcar && caixas.length ? h("span", { class: "rotulo" }, opcoes.rotuloMarcar) : null,
@@ -113,7 +118,7 @@ export function perguntarMais(opcoes: OpcoesMais): Promise<RespostaMais | null> 
       if (respondeu) return;
       respondeu = true;
       dialogo.close();
-      resolver(valor === null ? null : { texto: valor, escolha: escolhida, lista: lista?.value ?? "", marcados: caixas.map((c) => c.checked) });
+      resolver(valor === null ? null : { texto: valor, escolha: escolhida, lista: lista?.value ?? "", marcados: caixas.map((c) => c.checked), outros: outros.map((o) => o.entrada.value.trim()) });
     };
 
     formulario.addEventListener("submit", (evento) => {
@@ -121,6 +126,11 @@ export function perguntarMais(opcoes: OpcoesMais): Promise<RespostaMais | null> 
       const valor = entrada ? entrada.value.trim() : "ok";
       if (entrada && !valor && !opcoes.opcional) {
         entrada.focus();
+        return;
+      }
+      const falta = outros.find((o) => !o.opcional && !o.entrada.value.trim());
+      if (falta) {
+        falta.entrada.focus();
         return;
       }
       responder(valor);

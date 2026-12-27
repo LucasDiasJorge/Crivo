@@ -33,7 +33,7 @@ use crate::diff;
 use crate::equipe::VisaoAgente;
 use crate::erro::{Erro, Resultado};
 use crate::fluxo::{self, ParteDaTask, VisaoTask};
-use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ItemMemoria, Papel, ProjetoDaTask, RespostaPergunta, TipoDaTask, TipoPendencia};
+use crate::modelo::{AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, ItemMemoria, Marca, Papel, ProjetoDaTask, RespostaPergunta, TipoDaTask, TipoPendencia};
 use crate::processo::ProcessoAtual;
 use crate::projeto::{self, ResumoProjeto};
 use crate::prompts::Acao;
@@ -551,21 +551,21 @@ pub fn verificar_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, orig
     resultado
 }
 
-/// Roda de novo os scripts do último QA (sem IA).
+/// Roda de novo os scripts do último QA (sem IA): todos, ou só o de um critério.
 #[tauri::command(rename_all = "snake_case")]
-pub async fn rodar_scripts_qa(app: AppHandle, pasta: String, task_id: String) -> Resultado<VisaoTask> {
+pub async fn rodar_scripts_qa(app: AppHandle, pasta: String, task_id: String, criterio_id: Option<String>) -> Resultado<VisaoTask> {
     let projeto = armazem::validar_projeto(&pasta)?;
-    tauri::async_runtime::spawn_blocking(move || scripts_bloqueando(&app, &projeto, &task_id, "pc"))
+    tauri::async_runtime::spawn_blocking(move || scripts_bloqueando(&app, &projeto, &task_id, &criterio_id.unwrap_or_default(), "pc"))
         .await
         .map_err(|e| regra!("Os scripts do QA falharam: {e}"))?
 }
 
 /// Igual a `executar_bloqueando`, para os scripts do QA.
-pub fn scripts_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, origem: &str) -> Resultado<VisaoTask> {
+pub fn scripts_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, criterio_id: &str, origem: &str) -> Resultado<VisaoTask> {
     let processos = app.state::<ProcessoAtual>();
     let reserva = processos.reservar("scripts do QA")?;
     comecar(app, "Scripts do QA", task_id, origem);
-    let resultado = fluxo::rodar_scripts_qa(projeto, task_id, |pid| reserva.definir_pid(pid), || reserva.cancelado(), |linha| {
+    let resultado = fluxo::rodar_scripts_qa(projeto, task_id, criterio_id, |pid| reserva.definir_pid(pid), || reserva.cancelado(), |linha| {
         app.state::<Diario>().linha(&linha);
         let _ = app.emit(EVENTO_PROGRESSO, Progresso { linha });
     });
@@ -587,6 +587,37 @@ pub fn desfazer_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, refaz
     let processos = app.state::<ProcessoAtual>();
     let _reserva = processos.reservar("desfazer")?;
     fluxo::desfazer_execucao(projeto, task_id, refazer)
+}
+
+/// Reinicia a task a partir de uma etapa (desde Especificar, a task inteira).
+#[tauri::command(rename_all = "snake_case")]
+pub async fn reiniciar(app: AppHandle, pasta: String, task_id: String, etapa: Etapa, com_codigo: bool, spec_do_zero: bool) -> Resultado<VisaoTask> {
+    let projeto = armazem::validar_projeto(&pasta)?;
+    tauri::async_runtime::spawn_blocking(move || reiniciar_bloqueando(&app, &projeto, &task_id, etapa, com_codigo, spec_do_zero))
+        .await
+        .map_err(|e| regra!("Não consegui reiniciar: {e}"))?
+}
+
+/// Ocupa a vaga dos agentes, como `desfazer_bloqueando`.
+pub fn reiniciar_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str, etapa: Etapa, com_codigo: bool, spec_do_zero: bool) -> Resultado<VisaoTask> {
+    let processos = app.state::<ProcessoAtual>();
+    let _reserva = processos.reservar("reiniciar")?;
+    fluxo::reiniciar(projeto, task_id, etapa, com_codigo, spec_do_zero)
+}
+
+/// Desfaz o último reinício, com o código que ele tirou.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn desfazer_reinicio(app: AppHandle, pasta: String, task_id: String) -> Resultado<VisaoTask> {
+    let projeto = armazem::validar_projeto(&pasta)?;
+    tauri::async_runtime::spawn_blocking(move || desfazer_reinicio_bloqueando(&app, &projeto, &task_id))
+        .await
+        .map_err(|e| regra!("Não consegui desfazer: {e}"))?
+}
+
+pub fn desfazer_reinicio_bloqueando(app: &AppHandle, projeto: &Path, task_id: &str) -> Resultado<VisaoTask> {
+    let processos = app.state::<ProcessoAtual>();
+    let _reserva = processos.reservar("desfazer")?;
+    fluxo::desfazer_reinicio(projeto, task_id)
 }
 
 /// Roda (ou simula) um script que você pediu no fim da task.
@@ -707,6 +738,11 @@ pub fn nova_pendencia(pasta: String, task_id: String, tipo: Option<TipoPendencia
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn resolver_pendencia(pasta: String, task_id: String, pendencia_id: String, resolucao: String) -> Resultado<VisaoTask> {
     fluxo::resolver_pendencia(&armazem::validar_projeto(&pasta)?, &task_id, &pendencia_id, &resolucao)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn marcar_criterio(pasta: String, task_id: String, criterio_id: String, marca: Marca, evidencia: String, ressalva: String, como_rodar: Option<String>) -> Resultado<VisaoTask> {
+    fluxo::marcar_criterio(&armazem::validar_projeto(&pasta)?, &task_id, &criterio_id, marca, &fluxo::ProvaDaMarca { evidencia, ressalva, como_rodar })
 }
 
 #[tauri::command(async, rename_all = "snake_case")]

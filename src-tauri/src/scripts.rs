@@ -136,6 +136,24 @@ pub fn comando(task_id: &str, subpasta: &str, arquivo: &str) -> String {
     [programa, argumentos, caminho_relativo(task_id, subpasta, arquivo)].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
+/// O comando para você rodar um script na mão, a partir de `codigo` (a pasta em que o app
+/// o roda). Com uma cópia do código, a `.memoria` está em outro lugar: vai o caminho inteiro.
+pub fn comando_em(projeto: &Path, codigo: &Path, task_id: &str, subpasta: &str, arquivo: &str) -> String {
+    let comando = comando(task_id, subpasta, arquivo);
+    if projeto == codigo {
+        return comando;
+    }
+    let casa = projeto.display().to_string().replace('\\', "/");
+    comando
+        .split(' ')
+        .map(|p| match p.strip_prefix(".memoria/") {
+            Some(resto) => format!("\"{casa}/.memoria/{resto}\""),
+            None => p.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// As linguagens de script que este PC roda, com o programa: `mjs` (node).
 pub fn tipos_disponiveis() -> Vec<(&'static str, String)> {
     TIPOS.iter().filter_map(|t| Some((t.extensao, t.programa()?.file_stem()?.to_string_lossy().into_owned()))).collect()

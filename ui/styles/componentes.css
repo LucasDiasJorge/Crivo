@@ -422,6 +422,237 @@ fieldset.somente-leitura :is(button, input, textarea, select):disabled {
   white-space: pre-wrap;
 }
 
+/* --- A tabela do QA (componentes/criterios-qa.ts) --------------------------- */
+
+/* Quem manda na largura é o cartão, não a janela: o diff aberto ao lado também estreita. */
+.qa-envoltorio {
+  container-type: inline-size;
+}
+
+.tabela-qa {
+  table-layout: fixed;
+}
+
+.tabela-qa th:nth-child(1) {
+  width: 27%;
+}
+
+.tabela-qa th:nth-child(2) {
+  width: 132px;
+}
+
+.tabela-qa th:nth-child(4) {
+  width: 31%;
+}
+
+.tabela-qa td {
+  overflow-wrap: anywhere;
+}
+
+.tabela-qa tr.com-ajuste > td {
+  border-bottom: none;
+}
+
+.tabela-qa .ajuste > td {
+  padding-top: 0;
+}
+
+.tabela-qa ol {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.qa-placar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qa-celula,
+.qa-resultado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.qa-celula > * {
+  max-width: 100%;
+}
+
+.qa-marcas {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.qa-marcas button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p);
+  background: var(--superficie);
+  color: var(--texto-3);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.qa-marcas button:hover:not(:disabled) {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+
+.qa-marcas button:disabled {
+  cursor: default;
+}
+
+.qa-marcas button:disabled:not(.marcada) {
+  opacity: 0.5;
+}
+
+.qa-marcas .marcada,
+.qa-marcas .marcada:hover:not(:disabled) {
+  border-color: currentColor;
+}
+
+.qa-marcas .marcada.ok,
+.qa-marcas .marcada.ok:hover:not(:disabled) {
+  background: var(--ok-suave);
+  color: var(--ok);
+}
+
+.qa-marcas .marcada.aviso,
+.qa-marcas .marcada.aviso:hover:not(:disabled) {
+  background: var(--aviso-suave);
+  color: var(--aviso);
+}
+
+.qa-marcas .marcada.erro,
+.qa-marcas .marcada.erro:hover:not(:disabled) {
+  background: var(--erro-suave);
+  color: var(--erro);
+}
+
+.qa-situacao {
+  font-weight: 500;
+  color: var(--texto-2);
+}
+
+.qa-situacao.ok {
+  color: var(--ok);
+}
+
+.qa-situacao.erro {
+  color: var(--erro);
+}
+
+.qa-ressalva {
+  padding-left: var(--e2);
+  border-left: 3px solid var(--sinal-aviso, var(--aviso));
+}
+
+/* A saída inteira pode ser longa: rola aqui dentro, sem esticar a linha. */
+.tabela-qa .evidencia {
+  max-height: 11em;
+  overflow-y: auto;
+}
+
+.qa-comando {
+  padding: 4px 8px;
+  border-radius: var(--raio-p);
+  background: var(--superficie-2);
+}
+
+.qa-ajuste {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+}
+
+.qa-ajuste .campo-dica {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Sem largura para quatro colunas: cada critério vira um bloco, com o nome de cada parte. */
+@container (max-width: 680px) {
+  .tabela-qa thead {
+    display: none;
+  }
+
+  .tabela-qa,
+  .tabela-qa tbody,
+  .tabela-qa tr,
+  .tabela-qa td {
+    display: block;
+  }
+
+  .tabela-qa tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--borda);
+  }
+
+  .tabela-qa tr.com-ajuste,
+  .tabela-qa tr:last-child {
+    border-bottom: none;
+  }
+
+  .tabela-qa .ajuste {
+    padding-top: 0;
+  }
+
+  .tabela-qa td,
+  .tabela-qa tr:last-child td {
+    padding: 4px 0;
+    border: none;
+  }
+
+  .tabela-qa td:nth-child(n + 3)::before {
+    content: attr(data-coluna);
+    display: block;
+    margin-bottom: 2px;
+    font-size: var(--tamanho-pp);
+    color: var(--texto-3);
+  }
+
+  .tabela-qa td:has(> .vazio) {
+    display: none;
+  }
+
+  .qa-resultado {
+    flex-flow: row wrap;
+    align-items: center;
+  }
+}
+
+/* --- Mudanças no código (componentes/mudancas.ts) --------------------------- */
+
+.mudancas-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--e3);
+}
+
+.mudancas-lista {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0 calc(-1 * var(--e2));
+}
+
+.mudancas-lista > .botao {
+  align-self: flex-start;
+  margin-top: var(--e1);
+}
+
+.mudancas-projeto {
+  padding: var(--e2) var(--e2) 2px;
+  font-size: var(--tamanho-pp);
+  font-weight: 600;
+  color: var(--texto-3);
+}
+
 /* --- Achados do code review ------------------------------------------------ */
 
 .achado {

@@ -8,7 +8,7 @@
  */
 
 import { api } from "../api.js";
-import { abrirTask, avancar, clicarEtapa, definirTags, esquecerInterrompida, executarAcao, liberarTeto, seguirSozinho, desativarNota, intervir, novaPendencia, resolverPendencia, responderPerguntas, rotuloAvancar, rotuloVoltar, voltar, voltarPara } from "../acoes.js";
+import { abrirTask, avancar, clicarEtapa, definirTags, desfazerReinicio, esquecerInterrompida, executarAcao, liberarTeto, seguirSozinho, desativarNota, intervir, novaPendencia, reiniciar, resolverPendencia, responderPerguntas, rotuloAvancar, rotuloVoltar, voltar, voltarPara } from "../acoes.js";
 import { codigoDaTask } from "../componentes/branch-task.js";
 import { barraEtapas } from "../componentes/etapas.js";
 import { faixaPendencias } from "../componentes/pendencias.js";
@@ -16,8 +16,9 @@ import { cartaoPerguntas } from "../componentes/perguntas.js";
 import { barraProjetos } from "../componentes/projetos-task.js";
 import { cartaoRaciocinio } from "../componentes/raciocinio.js";
 import { tagsDaTask } from "../componentes/tags.js";
+import { podeReiniciar } from "../componentes/reiniciar.js";
 import { situacaoDaTask } from "../componentes/situacao-task.js";
-import { custo, h, tokens } from "../dom.js";
+import { custo, custoDaTask, dicaDoCusto, h, tokens } from "../dom.js";
 import { definir, estado, pastaAtual } from "../estado.js";
 import { desenharConcluida } from "../etapas/concluida.js";
 import { desenharEspecificar } from "../etapas/especificar.js";
@@ -26,7 +27,7 @@ import { desenharPlanejar } from "../etapas/planejar.js";
 import { desenharQa } from "../etapas/qa.js";
 import { desenharRevisar } from "../etapas/revisar.js";
 import type { ItemTask, VisaoTask } from "../tipos.js";
-import { nomeEtapa } from "../tipos.js";
+import { custoIncompleto, nomeEtapa } from "../tipos.js";
 import { t } from "../i18n.js";
 
 export function desenharTask(): HTMLElement {
@@ -57,8 +58,8 @@ export function desenharTask(): HTMLElement {
           : null,
         h(
           "span",
-          null,
-          t("{custo} · {tokens} · {length} execução(ões)", { custo: custo(v.custo_usd), tokens: tokens(v.tokens), length: v.task.execucoes.length }),
+          { title: dicaDoCusto(custoIncompleto(v.task)) },
+          t("{custo} · {tokens} · {length} execução(ões)", { custo: custoDaTask(v.custo_usd, custoIncompleto(v.task)), tokens: tokens(v.tokens), length: v.task.execucoes.length }),
           v.teto_usd ? t(" · teto {teto}", { teto: custo(v.teto_usd) }) : null,
         ),
         tagsDaTask(v.task.tags, tasksDaqui(), definirTags),
@@ -70,7 +71,7 @@ export function desenharTask(): HTMLElement {
       aoClicar: estado.executando ? undefined : (etapa) => void clicarEtapa(etapa),
     }),
     barraProjetos(v),
-    situacaoDaTask(v, { liberarTeto: () => void liberarTeto(), continuar: (acao) => void executarAcao(acao), esquecer: () => void esquecerInterrompida(), abrir: (id) => void abrirTask(id) }, estado.executando !== null),
+    situacaoDaTask(v, { liberarTeto: () => void liberarTeto(), continuar: (acao) => void executarAcao(acao), esquecer: () => void esquecerInterrompida(), desfazerReinicio: () => void desfazerReinicio(), abrir: (id) => void abrirTask(id) }, estado.executando !== null),
     faixaPendencias(v, { intervir, novaPendencia, resolver: resolverPendencia, tirarNota: desativarNota }, estado.executando !== null),
     cartaoPerguntas(v, { responder: (r, continuar) => void responderPerguntas(r, continuar), nomeDoAgente: (papel) => estado.equipe.find((f) => f.papel === papel)?.nome ?? papel }, estado.executando !== null),
     cartaoRaciocinio((vista ?? v).task),
@@ -102,7 +103,7 @@ async function porGateEmDia(): Promise<void> {
   if (!v || !naMesma() || !["implementar", "revisar", "qa"].includes(v.task.etapa)) return;
   const nova = await api.abrirTask(pastaAtual(), v.task.id).catch(() => null);
   if (!nova || !naMesma()) return;
-  if (JSON.stringify(nova.gate) === JSON.stringify(v.gate) && nova.diff_estatistica === v.diff_estatistica) return;
+  if (JSON.stringify(nova.gate) === JSON.stringify(v.gate) && JSON.stringify(nova.mudancas) === JSON.stringify(v.mudancas) && nova.diff_estatistica === v.diff_estatistica) return;
   // Troca só os pedaços que dependem disso: o que você estiver escrevendo continua lá.
   definir({ visao: nova }, false);
   const tela = desenharTask();
@@ -156,13 +157,12 @@ function rodape(v: VisaoTask): HTMLElement {
   return h(
     "footer",
     { class: "rodape-etapa" },
-    voltarRotulo
-      ? h(
-          "button",
-          { class: "botao fantasma", disabled: ocupado, onclick: voltar },
-          `← ${voltarRotulo}`,
-        )
-      : h("span"),
+    h(
+      "div",
+      { class: "esquerda" },
+      voltarRotulo ? h("button", { class: "botao fantasma", disabled: ocupado, onclick: voltar }, `← ${voltarRotulo}`) : null,
+      podeReiniciar(v) ? h("button", { class: "botao fantasma", disabled: ocupado, title: t("Recomeçar uma etapa ou a task inteira"), onclick: reiniciar }, t("Reiniciar…")) : null,
+    ),
     h(
       "div",
       { class: "direita" },

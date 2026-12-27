@@ -45,14 +45,14 @@ Sem o segredo, cada APK sai com uma chave nova, e as notas da release avisam que
 
 ## Telas
 
-Os prints usam um projeto de exemplo (uma lojinha em Python) com três tasks em etapas diferentes.
+Os prints usam um projeto de exemplo (uma lojinha), com tasks em etapas diferentes.
 
 ### Desktop
 
 | | |
 |---|---|
 | ![Task no QA](docs/prints/desktop-qa.png) | ![Tabela de evidências](docs/prints/desktop-evidencias.png) |
-| **Task no QA.** A faixa de pendências e intervenções, o agente da etapa e o gate (com "Não travar…" em cada checagem que trava) | **Evidências do QA.** Critério, status, como foi testado e a prova; a coluna Ajustar tem dica, "Conferi à mão…" e "Adiar…" |
+| **Task no QA.** A faixa de pendências e intervenções, a tabela dos critérios e, embaixo, o agente da etapa e o gate (com "Não travar…" em cada checagem que trava) | **Critérios de aceite.** O resultado (✓ passou, ! com ressalva, ✕ não passou), a evidência e como rodar cada teste; no que não passou, a dica para a correção e "Adiar…" |
 | ![Code review](docs/prints/desktop-revisao.png) | ![Ajustes do projeto](docs/prints/desktop-ajustes.png) |
 | **Code review.** Cada achado com o cenário de falha e a sua decisão: aceito (com dica para a correção), corrigido à mão, não procede | **Ajustes do projeto.** Comando de teste, nota mínima e o QA com o projeto rodando (e um navegador isolado) |
 | ![Acesso pelo celular](docs/prints/desktop-celular.png) | ![Tema Preto e branco](docs/prints/desktop-preto-e-branco.png) |
@@ -122,7 +122,7 @@ Pular um gate é possível, com **justificativa escrita**, que fica no históric
 
 **Voltar atrás.** Em Implementar, Revisar e QA, a linha **Última execução** diz quantos arquivos o Desenvolvedor mudou da última vez, e **Desfazer…** devolve todos ao que eram antes, inclusive o que você tinha sem commit. O relato volta junto, e o gate pede para conferir de novo. **Refazer** traz a execução de volta.
 - **Se você editou um desses arquivos depois, nada é mudado**, e o app diz quais são. O mesmo vale se o projeto está em outra branch. O que você mudou em outros arquivos fica.
-- **Seu Git não é tocado**: nem índice, nem branches, nem histórico. O antes e o depois ficam em `.memoria/tasks/<id>/voltar/`, só da última execução, e são apagados quando a task chega à Concluída.
+- **Seu Git não é tocado**: nem índice, nem branches, nem histórico. O antes e o depois ficam em `.memoria/tasks/<id>/voltar/`, da última execução e de antes da primeira (para o [Reiniciar](#reiniciar-uma-etapa-ou-a-task)), e são apagados quando a task chega à Concluída.
 - **Não volta** o que o Git ignora (`node_modules`, `.env`…), o que está em submódulos e projetos sem Git. Com mais de 300 MB de arquivos novos ou mudados fora de commit, o app avisa no progresso que aquela execução não vai poder ser desfeita.
 
 ## Perguntas sobre o escopo
@@ -159,11 +159,12 @@ A checagem presa a uma pendência vira **aviso** (com o selo P1, P2…), na etap
 
 Há também **Aceitar os N sem decisão**, para aceitar de uma vez os que sobraram.
 
-**Rejeições do QA**, critério por critério (só nos que falharam ou não foram testados):
-- **Dica para a correção**;
-- **Conferi à mão…**, com a sua prova, que vai para a tabela como "✅ Conferido à mão";
-- **Adiar…**, que vira pendência;
-- **Desfazer**.
+**A tabela do QA** tem uma linha por critério de aceite, antes mesmo de o QA rodar: o resultado, a evidência e como rodar aquele teste (o comando do script, com **Rodar** e **Copiar**, ou os passos para uma pessoa). As três marcas mostram o que o QA achou e aceitam a sua, por cima dele ou sem ele:
+- **✓ passou**: se o QA ainda não provou, diga como você conferiu;
+- **! passou com ressalva**: diga qual é. Não trava o gate, vira um aviso e vai na descrição do PR;
+- **✕ não passou**: diga o que aconteceu e o que era esperado. O critério volta para a correção.
+
+Uma marca sua pode levar também os passos para repetir o teste, e **Desfazer** devolve o que a linha dizia antes. No que não passou, dê uma **dica para a correção** ou use **Adiar…**, que vira pendência.
 
 Depois, **Corrigir N critérios com o Desenvolvedor** ou **Testar de novo só esses N**. Nessa nova rodada, o QA testa só o que faltava. Os que já tinham passado rodam de novo pelo script (a correção pode ter quebrado algum) ou, sem script, mantêm a prova da rodada anterior.
 
@@ -171,6 +172,15 @@ Depois, **Corrigir N critérios com o Desenvolvedor** ou **Testar de novo só es
 - **Registrar e corrigir** já chama o Desenvolvedor. Ele recebe o relato e a ordem de reproduzir o caso, achar a causa e escrever o teste que faltava, antes de mudar o código. **Só registrar** serve para juntar vários rejects e corrigir todos de uma vez.
 - **Testar de novo** só aprova o critério com um script que reproduz o caso do relato: o script antigo passava com o defeito, e por isso não vale mais. Para ver o defeito acontecer antes de corrigir, teste de novo primeiro.
 - Cada reject (RJ1, RJ2…) fica no histórico, embaixo do critério e na tabela para o PR, e continua sendo testado nas próximas rodadas.
+
+## Reiniciar uma etapa ou a task
+
+No pé da task, **Reiniciar…** recomeça de onde você escolher: a etapa atual, uma que já passou ou a task inteira. Sai o que a etapa escolhida e as seguintes fizeram (plano, relato, revisões, rodadas do QA e scripts); ficam as tags, as notas, o histórico e o custo. Duas opções, quando fazem sentido:
+
+- **Voltar o código ao que era antes do Desenvolvedor**: só nos arquivos que ele mudou nesta task, com a lista à vista. O que você mudou neles depois também sai.
+- **Apagar a spec também**, para a task inteira: ela volta ao modelo em branco.
+
+**Desfazer**, no alto da task, traz tudo de volta, o código inclusive, enquanto a task não andar depois do reinício. Seu Git não é tocado. O código está em `reinicio.rs` e `voltar_atras.rs`.
 
 ## Aprender com a IA
 
@@ -208,9 +218,9 @@ O QA escreve **um script de teste por critério de aceite**, e quem roda e decid
 
 - **O resultado é o código de saída**, e não a opinião da IA: 0 passou, 1 falhou, outro = não deu para testar. A evidência da tabela é o que o script imprimiu.
 - **Cada script roda duas vezes**, no mesmo ambiente (fuso UTC, por exemplo). Se os resultados forem diferentes, ele é instável e o critério volta como "não testado".
-- **Rodar os scripts de novo** cria uma rodada nova sem IA e sem custo. É o que fazer depois de uma correção: o mesmo script que falhou tem que passar, e a tabela diz isso ("falhou na rodada 1 e agora passa").
+- **Rodar**, na linha do critério, repete só o script dele. **Rodar os scripts de novo** repete todos e cria uma rodada nova, sem IA e sem custo. É o que fazer depois de uma correção: o mesmo script que falhou tem que passar, e a tabela diz isso ("falhou na rodada 1 e agora passa").
 - **O Desenvolvedor recebe o comando do script que reprovou**, para ver a falha antes de corrigir.
-- **O QA continua sem editar arquivos.** O script vem na resposta, e o app o grava em `.memoria/tasks/<id>/testes/` (`ca-01.mjs`, `ca-02.py`…), fora do Git. Na última rodada, o nome do script na tabela abre o arquivo.
+- **O QA continua sem editar arquivos.** O script vem na resposta, e o app o grava em `.memoria/tasks/<id>/testes/` (`ca-01.mjs`, `ca-02.py`…), fora do Git. Na última rodada, a tabela mostra o comando de cada um, e **Abrir o script** abre o arquivo.
 - **Linguagens**: Node (`mjs`), Python, Bash (menos no Windows), PowerShell, PHP e Ruby, conforme o que o PC tiver. Em outra linguagem, o script chama o teste do projeto (ex.: `cargo test nome_do_teste`) e repassa o resultado. O limite é de 5 minutos por execução.
 - **Playwright**: se o projeto tem o `@playwright/test` instalado, um critério de tela vira um teste dele (`ca-01.spec.ts`), que o app roda sem janela, com a configuração do Crivo (não a do projeto). O endereço é o do [projeto rodando](#qa-com-o-projeto-rodando). Falta o navegador? `npx playwright install chromium`. Um erro para abrir o navegador ou ler o arquivo volta como "não testado", e não como reprovado.
 - **Levar para o projeto**: na Concluída, os scripts que passaram vão para uma pasta de testes do projeto (padrão `tests/crivo`), com um `rodar.mjs` que roda todos sem o Crivo, no CI inclusive. O app não grava um script com o valor de um segredo nem escreve por cima de um arquivo que não é dele.
@@ -469,7 +479,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
       conferido.json         o resumo dos arquivos que a verificação, a revisão e o QA viram
       testes/                os scripts do QA, um por critério
       scripts/               os scripts que você pediu no fim da task
-      voltar/                o código antes e depois da última execução (para desfazer)
+      voltar/                o código antes da primeira execução, e antes e depois da última (para desfazer e reiniciar)
 ```
 
 - **A `.memoria/` nunca vai para o Git.** O app grava um `.memoria/.gitignore` com `*` ao preparar o projeto, ao abri-lo e em toda gravação lá dentro, sem mexer no `.gitignore` do projeto. Se a pasta já tinha arquivos commitados (de antes dessa regra), a Visão geral avisa e mostra o comando que os tira do Git sem apagar do disco (`git rm -r --cached .memoria`); o app não roda nada no Git, só lê. O `CLAUDE.md` fica na raiz e é versionado normalmente.
@@ -691,7 +701,7 @@ src-tauri/      backend em Rust
                   integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
                   constituicao.rs + anexos.rs,
                   rodando.rs (o projeto no ar para o QA), sincronizar.rs (atualizar com a branch principal), scripts.rs (o motor dos scripts) + scripts_qa.rs (os testes do QA) + scripts_da_task.rs (os que você pede) + exportar.rs (levar os do QA para o projeto),
-                  migracoes.rs + contrato.rs (checagens sem IA), piloto.rs (seguir sozinho), tentativas.rs (rede e limite),
+                  migracoes.rs + contrato.rs (checagens sem IA), piloto.rs (seguir sozinho), reinicio.rs (reiniciar a task), tentativas.rs (rede e limite),
                   copia.rs (a branch e a cópia do código da task), copia_da_memoria.rs (cópia de segurança), avisos.rs (Slack, Teams e celular),
                   aparelhos.rs (manter conectado),
                   widget.rs + painel.rs (o widget), aviso_do_sistema.rs, outro_pc.rs, i18n.rs,

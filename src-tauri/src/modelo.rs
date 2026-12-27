@@ -811,16 +811,17 @@ pub struct Revisao {
 
 // --- QA --------------------------------------------------------------------
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum StatusCriterio {
     Passou,
     Falhou,
+    #[default]
     NaoTestado,
 }
 
 /// Uma linha da tabela de evidências: um critério de aceite em uma rodada.
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct ResultadoCriterio {
     /// `CA-01`…
     pub id: String,
@@ -846,7 +847,33 @@ pub struct ResultadoCriterio {
     /// A evidência que você conferiu à mão, ou o motivo do adiamento.
     #[serde(default)]
     pub nota_ajuste: String,
+    /// Como uma pessoa repete este teste (os passos, um por linha). Com `script`, basta
+    /// rodar o comando dele, e isto vem vazio.
+    #[serde(default)]
+    pub como_rodar: String,
+    /// Passou, mas com isto: o que quem recebe a entrega precisa saber.
+    #[serde(default)]
+    pub ressalva: String,
+    /// Como a linha estava antes de você marcar (veja `fluxo::marcar_criterio`): é o que
+    /// "Desfazer" devolve.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub antes_da_marca: Option<Box<ResultadoCriterio>>,
 }
+
+/// A sua marca num critério, na tabela do QA.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Marca {
+    Passou,
+    /// Passou, com uma ressalva: não trava o gate e segue na descrição do PR.
+    Ressalva,
+    NaoPassou,
+    /// Tira a sua marca: volta o que valia antes dela.
+    Nenhuma,
+}
+
+/// O que vai em "Como foi testado" no critério que você reprovou à mão.
+pub const CONFERIDO_A_MAO: &str = "Conferido à mão";
 
 /// O que você decidiu sobre um critério que o QA não aprovou.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -865,6 +892,15 @@ impl ResultadoCriterio {
     /// Ainda precisa de correção? (Reprovado e sem ajuste seu.)
     pub fn precisa_correcao(&self) -> bool {
         self.status != StatusCriterio::Passou && self.ajuste == AjusteCriterio::Nenhum
+    }
+
+    /// Passou no teste, ou você conferiu à mão.
+    pub fn passou(&self) -> bool {
+        match self.ajuste {
+            AjusteCriterio::Nenhum => self.status == StatusCriterio::Passou,
+            AjusteCriterio::ConferidoAMao => true,
+            AjusteCriterio::Adiado => false,
+        }
     }
 }
 
@@ -968,6 +1004,12 @@ pub fn agora() -> String {
     chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
 }
 
+/// O número depois do maior que já existe: a lista pode ter buracos (uma etapa
+/// reiniciada tira as perguntas dela), e um id não se repete.
+fn proximo_numero<'a>(letra: &str, ids: impl Iterator<Item = &'a str>) -> u32 {
+    ids.filter_map(|id| id.strip_prefix(letra)?.parse::<u32>().ok()).max().unwrap_or(0) + 1
+}
+
 impl Task {
     /// Acrescenta uma linha ao histórico, com a hora de agora.
     pub fn registrar(&mut self, texto: impl Into<String>) {
@@ -976,7 +1018,7 @@ impl Task {
 
     /// Cria uma pendência e devolve o id (`P<n>`).
     pub fn nova_pendencia(&mut self, tipo: TipoPendencia, texto: &str, refere: &str) -> String {
-        let id = format!("P{}", self.pendencias.len() + 1);
+        let id = format!("P{}", proximo_numero("P", self.pendencias.iter().map(|p| p.id.as_str())));
         self.pendencias.push(Pendencia {
             id: id.clone(),
             tipo,
@@ -1017,7 +1059,7 @@ impl Task {
             return false;
         }
         self.perguntas.push(Pergunta {
-            id: format!("Q{}", self.perguntas.len() + 1),
+            id: format!("Q{}", proximo_numero("Q", self.perguntas.iter().map(|p| p.id.as_str()))),
             papel,
             etapa: self.etapa,
             texto,
@@ -1034,6 +1076,12 @@ impl Task {
     /// Soma do custo de todas as execuções, em dólares.
     pub fn custo_total(&self) -> f64 {
         self.execucoes.iter().map(|e| e.custo_usd).sum()
+    }
+
+    /// Alguma execução foi por uma ferramenta que não diz quanto custou (o Copilot)? Então
+    /// `custo_total` é só uma parte.
+    pub fn custo_incompleto(&self) -> bool {
+        self.execucoes.iter().any(|e| e.ferramenta != Ferramenta::ClaudeCode && e.custo_usd == 0.0)
     }
 
     /// Soma dos tokens (entrada + saída) de todas as execuções.

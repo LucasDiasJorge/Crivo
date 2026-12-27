@@ -13,7 +13,7 @@ import { aoEventoCom, api } from "./api.js";
 import { avisarErro } from "./componentes/avisos.js";
 import { icone } from "./componentes/icones.js";
 import { pensamentoDa } from "./componentes/pensamento.js";
-import { custo, h, porId, trocar } from "./dom.js";
+import { custoDaTask, dicaDoCusto, h, porId, trocar } from "./dom.js";
 import { inline } from "./markdown.js";
 import type { ContextoAtual, ResumoPainel, TaskNoPainel } from "./tipos.js";
 import { etapasDa } from "./tipos.js";
@@ -132,7 +132,7 @@ function qualTask(r: ResumoPainel, item: TaskNoPainel): HTMLElement[] {
     r.tasks.length > 1
       ? h("select", { class: "widget-task", "aria-label": t("Task"), onchange: escolher }, r.tasks.map((x) => h("option", { value: x.id, selected: x.id === item.id }, x.titulo)))
       : h("strong", { class: "widget-task", title: item.titulo }, item.titulo),
-    h("div", { class: "widget-etapa-atual" }, miniEtapas(item), h("span", null, traduzir(item.nome_etapa)), linhaGate(item), h("span", { class: "pequeno-texto widget-custo" }, custo(item.custo_usd))),
+    h("div", { class: "widget-etapa-atual" }, miniEtapas(item), h("span", null, traduzir(item.nome_etapa)), linhaGate(item), h("span", { class: "pequeno-texto widget-custo", title: dicaDoCusto(item.custo_incompleto) }, custoDaTask(item.custo_usd, item.custo_incompleto))),
   ];
 }
 

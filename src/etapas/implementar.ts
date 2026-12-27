@@ -8,10 +8,9 @@ import { adiarChecagem, executarAcao, irPara, rodarVerificacao } from "../acoes.
 import { cartaoAmbienteTask } from "../componentes/ambiente-task.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
-import { abrirDiff, podeVerDiff } from "../componentes/diff.js";
 import { cartaoGate } from "../componentes/gate.js";
+import { cartaoMudancas } from "../componentes/mudancas.js";
 import { cartaoVerificacao } from "../componentes/verificacao.js";
-import { linhaVoltarAtras } from "../componentes/voltar-atras.js";
 import { dataCurta, h } from "../dom.js";
 import { estado, noWorkspace } from "../estado.js";
 import type { VisaoTask } from "../tipos.js";
@@ -85,22 +84,4 @@ export function lugarDaVerificacao(v: VisaoTask): HTMLElement {
       : [t("Sem comando de teste configurado. "), h("a", { href: "#", onclick: (e: Event) => (e.preventDefault(), irPara("equipe")) }, t("Configurar"))],
     ocupado: estado.executando !== null,
   });
-}
-
-/** `git diff --stat` da task. */
-export function cartaoMudancas(v: VisaoTask): HTMLElement {
-  return h(
-    "section",
-    { class: "cartao suave", id: "cartao-mudancas" },
-    h(
-      "div",
-      { class: "cartao-topo" },
-      h("span", { class: "rotulo" }, t("Mudanças no código")),
-      podeVerDiff() ? h("button", { class: "botao fantasma pequeno", onclick: abrirDiff }, t("Ver o diff")) : null,
-    ),
-    v.diff_estatistica.trim()
-      ? h("pre", { class: "mono estatistica" }, v.diff_estatistica.trim())
-      : h("p", { class: "vazio" }, t("Nenhuma mudança (ou a pasta não é um repositório Git).")),
-    linhaVoltarAtras(v),
-  );
 }

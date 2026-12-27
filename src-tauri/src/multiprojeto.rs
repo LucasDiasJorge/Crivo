@@ -227,11 +227,6 @@ pub fn diff_combinado(membros: &[Membro], limite: usize) -> Resultado<Diff> {
     Ok(total)
 }
 
-/// O `--stat` de cada projeto, para a tela.
-pub fn estatistica(membro: &Membro) -> String {
-    git::estatistica(&membro.pasta, &membro.config.branch_base)
-}
-
 /// Os fatos do gate em todos os projetos: protegidos (pela Constituição de cada
 /// um) e segredos no código. Com mais de um projeto, o arquivo leva o nome dele.
 pub fn fatos(membros: &[Membro], vars: &[Variavel]) -> Fatos {
@@ -365,6 +360,11 @@ pub struct TaskDeOutroProjeto {
     /// O papel deste projeto naquela task.
     pub papel: String,
     pub tags: Vec<String>,
+    // O mesmo que a lista mostra das tasks daqui (veja `projeto::ItemTask`).
+    pub criada_em: String,
+    pub custo_usd: f64,
+    pub custo_incompleto: bool,
+    pub perguntas: usize,
 }
 
 /// Procura nos projetos recentes e nos workspaces de `pasta` as tasks que a
@@ -385,6 +385,10 @@ pub fn tasks_relacionadas(dir_app: &Path, pasta: &Path) -> Vec<TaskDeOutroProjet
                     projeto_pasta: r.clone(),
                     projeto_nome: nome_da_pasta(&outro),
                     papel: ligacao.papel.clone(),
+                    custo_usd: t.custo_total(),
+                    custo_incompleto: t.custo_incompleto(),
+                    perguntas: t.perguntas_abertas(),
+                    criada_em: t.criada_em,
                     id: t.id,
                     titulo: t.titulo,
                     etapa: t.etapa,

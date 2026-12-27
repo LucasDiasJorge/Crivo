@@ -55,6 +55,8 @@ pub struct ItemTask {
     pub etapa: Etapa,
     pub criada_em: String,
     pub custo_usd: f64,
+    /// Parte das execuções não disse quanto custou (Copilot).
+    pub custo_incompleto: bool,
     /// Perguntas dos agentes esperando a sua resposta.
     pub perguntas: usize,
     /// Sem a etapa Planejar.
@@ -196,7 +198,7 @@ pub fn indice(dir_app: &Path) -> Indice {
 fn itens_das_tasks(pasta: &Path) -> Vec<ItemTask> {
     armazem::listar_tasks(pasta)
         .into_iter()
-        .map(|t| ItemTask { custo_usd: t.custo_total(), perguntas: t.perguntas_abertas(), pequena: t.pequena, tags: t.tags, id: t.id, titulo: t.titulo, etapa: t.etapa, criada_em: t.criada_em })
+        .map(|t| ItemTask { custo_usd: t.custo_total(), custo_incompleto: t.custo_incompleto(), perguntas: t.perguntas_abertas(), pequena: t.pequena, tags: t.tags, id: t.id, titulo: t.titulo, etapa: t.etapa, criada_em: t.criada_em })
         .collect()
 }
 

@@ -4,10 +4,12 @@
  */
 
 import { executarAcao, exportarScripts, gravarMemoria } from "../acoes.js";
-import { custo, duracao, h, tokens } from "../dom.js";
+import { custoDaTask, duracao, h, tokens } from "../dom.js";
+import { passou } from "../componentes/criterios-qa.js";
 import { historicoRecolhido } from "../componentes/historico.js";
 import { definir, estado, noWorkspace, pastaAtual } from "../estado.js";
 import type { DestinoMemoria, Exportados, ItemMemoria, TipoMemoria, VisaoTask } from "../tipos.js";
+import { custoIncompleto } from "../tipos.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoScripts } from "../componentes/scripts.js";
 import { botaoReject, tabelaEvidencias } from "./qa.js";
@@ -22,7 +24,7 @@ const rascunhos = new Map<string, ItemMemoria[]>();
 export function desenharConcluida(v: VisaoTask): HTMLElement {
   const item = v.task;
   const ultimoQa = item.qa[item.qa.length - 1];
-  const passaram = ultimoQa?.resultados.filter((r) => r.status === "passou").length ?? 0;
+  const passaram = ultimoQa?.resultados.filter(passou).length ?? 0;
   const ultimaRevisao = item.revisoes[item.revisoes.length - 1];
   const tempoIa = item.execucoes.reduce((soma, e) => soma + e.duracao_ms, 0);
 
@@ -42,7 +44,7 @@ export function desenharConcluida(v: VisaoTask): HTMLElement {
         { class: "grade-cartoes", style: "grid-template-columns:repeat(4,1fr)" },
         numero(ultimoQa ? `${passaram}/${ultimoQa.resultados.length}` : "—", t("critérios aprovados no QA")),
         numero(ultimaRevisao ? formatarNumero(ultimaRevisao.nota, 1) : "—", t("nota do code review")),
-        numero(custo(v.custo_usd), tokens(v.tokens)),
+        numero(custoDaTask(v.custo_usd, custoIncompleto(item)), tokens(v.tokens)),
         numero(duracao(tempoIa), t("de IA em {length} execução(ões)", { length: item.execucoes.length })),
       ),
     ),

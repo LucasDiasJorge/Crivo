@@ -65,6 +65,7 @@ mod processo;
 mod projeto;
 mod prompts;
 mod rede;
+mod reinicio;
 mod relatorio;
 mod remoto;
 mod rodando;
@@ -197,6 +198,8 @@ fn main() {
             comandos::avancar,
             comandos::voltar,
             comandos::voltar_para,
+            comandos::reiniciar,
+            comandos::desfazer_reinicio,
             comandos::outro_pc_situacao,
             comandos::outro_pc_conectar,
             comandos::outro_pc_desconectar,
@@ -247,6 +250,7 @@ fn main() {
             comandos::resolver_pendencia,
             comandos::intervir,
             comandos::registrar_reject,
+            comandos::marcar_criterio,
             comandos::desativar_nota,
             comandos::responder_perguntas,
             comandos::ler_analises,

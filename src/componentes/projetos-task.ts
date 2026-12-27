@@ -2,7 +2,7 @@
  * Os projetos de uma task (task que mexe em mais de um projeto).
  *
  * - A barra, logo abaixo das etapas: o principal e os outros, com a branch e o
- *   papel de cada um. Na Implementação em diante, o que mudou em cada um. Numa
+ *   papel de cada um. Do QA em diante, o que mudou em cada um. Numa
  *   task de workspace não há principal: só os projetos dele.
  * - O diálogo "Projetos da task": incluir um projeto (dos recentes ou outra
  *   pasta), dizer o papel dele, tirar.
@@ -17,6 +17,7 @@ import { estado, noWorkspace, pastaAtual } from "../estado.js";
 import type { VisaoTask } from "../tipos.js";
 import { avisar, avisarErro } from "./avisos.js";
 import { editorDeProjetos } from "./lista-projetos.js";
+import { listaDeArquivos } from "./mudancas.js";
 import { t } from "../i18n.js";
 
 export function barraProjetos(v: VisaoTask): HTMLElement {
@@ -42,15 +43,15 @@ export function barraProjetos(v: VisaoTask): HTMLElement {
       ),
       h("button", { class: "botao fantasma pequeno", disabled: estado.executando !== null, onclick: () => void abrirDialogo(v) }, v.projetos.length ? t("Gerenciar") : t("+ outro projeto")),
     ),
-    v.projetos.some((p) => p.diff_estatistica.trim())
-      ? h(
-          "details",
-          null,
-          h("summary", null, noWorkspace() ? t("O que mudou em cada projeto") : t("O que mudou nos outros projetos")),
-          v.projetos.filter((p) => p.diff_estatistica.trim()).map((p) => h("div", null, h("strong", null, p.nome), h("pre", { class: "mono estatistica" }, p.diff_estatistica.trim()))),
-        )
-      : null,
+    oQueMudou(v),
   );
+}
+
+/** Em Implementar e Revisar, o cartão "Mudanças no código" já mostra todos os projetos. */
+function oQueMudou(v: VisaoTask): HTMLElement | null {
+  const arquivos = v.mudancas?.arquivos ?? [];
+  if (!v.projetos.length || !arquivos.length || ["implementar", "revisar"].includes(v.task.etapa)) return null;
+  return h("details", null, h("summary", null, t("O que mudou em cada projeto")), listaDeArquivos(v, arquivos, true));
 }
 
 async function abrirDialogo(v: VisaoTask): Promise<void> {

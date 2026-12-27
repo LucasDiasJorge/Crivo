@@ -47,9 +47,18 @@
     flex-wrap: wrap;
     padding-inline: 28px;
   }
+
+  .rodape-etapa .direita {
+    flex-wrap: wrap;
+  }
 }
 
 .conteudo.apertado {
+  /* O gate já está na tela, e o botão ao lado diz se ele passou. */
+  .rodape-etapa .direita > .pequeno-texto:not(:first-child) {
+    display: none;
+  }
+
   .etapa:not(.atual) .nome-etapa,
   .etapa .quem {
     display: none;
@@ -139,7 +148,12 @@
   cursor: pointer;
 }
 
-.diff-arquivo:hover,
+/* O código de outro PC não vem para cá: a lista só mostra. */
+.diff-arquivo:disabled {
+  cursor: default;
+}
+
+.diff-arquivo:hover:not(:disabled),
 .diff-arquivo.ativo {
   background: var(--superficie-3);
   color: var(--texto);

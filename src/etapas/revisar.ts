@@ -12,11 +12,12 @@ import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoErroRepetido } from "../componentes/erros-repetidos.js";
 import { cartaoGate } from "../componentes/gate.js";
+import { cartaoMudancas } from "../componentes/mudancas.js";
 import { dataCurta, h } from "../dom.js";
 import { estado } from "../estado.js";
 import type { Achado, Revisao, Severidade, VisaoTask } from "../tipos.js";
 import { NOME_SEVERIDADE } from "../tipos.js";
-import { cartaoMudancas, lugarDaVerificacao } from "./implementar.js";
+import { lugarDaVerificacao } from "./implementar.js";
 import { numero, t } from "../i18n.js";
 
 const ORDEM: Severidade[] = ["bloqueia", "importante", "sugestao"];
@@ -44,6 +45,7 @@ export function desenharRevisar(v: VisaoTask): HTMLElement {
       }),
       ultima ? cartaoRevisao(ultima, aceitos) : null,
       (v.erros_repetidos ?? []).map((e) => cartaoErroRepetido(e, { depois: () => abrirTask(v.task.id) })),
+      cartaoMudancas(v),
       anteriores.length
         ? h(
             "details",
@@ -53,7 +55,7 @@ export function desenharRevisar(v: VisaoTask): HTMLElement {
           )
         : null,
     ),
-    h("aside", { class: "coluna coluna-lateral" }, cartaoGate(v.gate, adiarChecagem), cartaoMudancas(v)),
+    h("aside", { class: "coluna coluna-lateral" }, cartaoGate(v.gate, adiarChecagem)),
   );
 }
 

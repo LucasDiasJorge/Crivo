@@ -835,6 +835,7 @@
   z-index: 5;
 }
 
+.rodape-etapa .esquerda,
 .rodape-etapa .direita {
   display: flex;
   align-items: center;
@@ -861,6 +862,20 @@
   }
 
   .pagina {
-    padding: 32px 28px 140px;
+    padding: 32px 28px 180px;
+  }
+
+  .rodape-etapa,
+  .rodape-etapa .direita {
+    flex-wrap: wrap;
+  }
+
+  .rodape-etapa {
+    padding-inline: 28px;
+  }
+
+  /* O gate já está na tela, e o botão ao lado diz se ele passou. */
+  .rodape-etapa .direita > .pequeno-texto:not(:first-child) {
+    display: none;
   }
 }

@@ -2,6 +2,7 @@
  * O que está segurando a task, logo abaixo das etapas, só quando há algo:
  * - ela gastou o que o teto deixa: "Liberar mais…";
  * - a última execução parou no meio: "Continuar" ou "Começar do zero";
+ * - você a reiniciou, e ainda dá para desfazer;
  * - ela é parte de uma task dividida: a que vem antes e as que vêm depois.
  *
  * Quem usa diz o que cada botão faz, para servir ao PC e ao celular.
@@ -17,6 +18,7 @@ export interface AcoesSituacao {
   liberarTeto: () => void;
   continuar: (acao: Acao) => void;
   esquecer: () => void;
+  desfazerReinicio: () => void;
   abrir: (taskId: string) => void;
 }
 
@@ -26,7 +28,22 @@ export const noTeto = (v: VisaoTask): boolean => Boolean(v.teto_usd) && v.custo_
 export function situacaoDaTask(v: VisaoTask, a: AcoesSituacao, ocupado: boolean): HTMLElement | null {
   const { interrompida: i, depende_de: antes, etapa } = v.task;
   const seguintes = v.partes_seguintes ?? [];
+  const r = v.reinicio;
   const linhas = [
+    r
+      ? h(
+          "li",
+          null,
+          h("span", { class: "selo" }, t("reiniciada")),
+          h(
+            "span",
+            { class: "texto" },
+            r.etapa === "especificar" ? t("Você reiniciou a task inteira em {quando}.", { quando: dataCurta(r.em) }) : t("Você reiniciou a partir de {etapa} em {quando}.", { etapa: nomeEtapa(r.etapa), quando: dataCurta(r.em) }),
+            r.codigo ? ` ${t("O código também voltou.")}` : "",
+          ),
+          h("div", { class: "botoes" }, h("button", { class: "botao secundario pequeno", disabled: ocupado, title: t("Traz de volta o que o reinício tirou"), onclick: a.desfazerReinicio }, t("Desfazer"))),
+        )
+      : null,
     noTeto(v) && etapa !== "concluida"
       ? h(
           "li",
