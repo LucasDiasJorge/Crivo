@@ -51,7 +51,7 @@ fn problema_nos_argumentos(argumentos: &[ArgumentoScript]) -> String {
 
 /// Grava os scripts da resposta do Roteirista e anota, no JSON, o que só o app
 /// sabe: o arquivo, se dá para simular e o que está errado com ele.
-pub fn gravar_resposta(r: &Rodador, valor: &mut Value, ao_progresso: &mut dyn FnMut(String)) -> Resultado<()> {
+pub fn gravar_resposta(r: &Rodador, valor: &mut Value) -> Resultado<()> {
     let Some(lista) = valor.get_mut("scripts").and_then(Value::as_array_mut) else { return Ok(()) };
     for s in lista.iter_mut().filter(|s| s.is_object()) {
         let nome = armazem::slug(s["nome"].as_str().unwrap_or_default());
@@ -61,7 +61,7 @@ pub fn gravar_resposta(r: &Rodador, valor: &mut Value, ao_progresso: &mut dyn Fn
             return Err(regra!("O Roteirista mandou um script sem nome ou vazio."));
         }
         let arquivo = r.gravar(PASTA, &nome, tipo, &conteudo)?;
-        ao_progresso(format!("Conferindo a sintaxe de {arquivo}"));
+        r.andamento.conta(format!("Conferindo a sintaxe de {arquivo}"));
         let argumentos: Vec<ArgumentoScript> = serde_json::from_value(s["argumentos"].clone()).unwrap_or_default();
         let mut problema = problema_nos_argumentos(&argumentos);
         if problema.is_empty() {
@@ -129,8 +129,8 @@ pub fn rodar(r: &Rodador, script: &ScriptDaTask, valores: &BTreeMap<String, Stri
         em: agora(),
         simulacao: simular,
         valores: valores.clone(),
-        ok: v.ok && !(r.deve_parar)(),
-        parada: (r.deve_parar)(),
+        ok: v.ok && !r.andamento.parou(),
+        parada: r.andamento.parou(),
         codigo_saida: v.codigo_saida,
         saida: ambiente::mascarar(&v.saida, r.vars),
         duracao_ms: v.duracao_ms,

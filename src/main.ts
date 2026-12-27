@@ -13,9 +13,10 @@
  * O "roteamento" é só o campo `estado.tela`: sem URL, sem biblioteca.
  */
 
-import { aoEventoCom, aoProgresso, outroPcAtual } from "./api.js";
+import { api, ouvir } from "./api.js";
 import { iniciarAparencia } from "./componentes/aparencia.js";
 import { iniciarAtualizacao } from "./componentes/atualizacao.js";
+import { avisarErro } from "./componentes/avisos.js";
 import { desenharBarraTitulo, iniciarBarraTitulo } from "./componentes/barra-titulo.js";
 import { iniciarCelular } from "./componentes/celular.js";
 import { iniciarDiff } from "./componentes/diff.js";
@@ -25,30 +26,50 @@ import { manterTela } from "./componentes/nao-salvo.js";
 import { iniciarPrincipais } from "./componentes/principais.js";
 import { iniciarLateral } from "./componentes/recolher-lateral.js";
 import { h, porId, trocar } from "./dom.js";
-import { aoMudar, definir, estado } from "./estado.js";
-import { anotarLugar, iniciarNavegacao } from "./navegacao.js";
+import { aoMudar, definir, estado, type Tela } from "./estado.js";
+import { anotarLugar } from "./lugares.js";
+import { iniciarNavegacao } from "./navegacao.js";
 import { iniciarContextoDoWidget } from "./componentes/widget-do-pc.js";
 import { iniciarPaleta } from "./componentes/paleta.js";
-import { abrirTaskDe } from "./acoes.js";
-import { desenharAmbiente } from "./telas/ambiente.js";
-import { desenharBiblioteca } from "./telas/biblioteca.js";
-import { desenharConstituicao } from "./telas/constituicao.js";
-import { desenharEquipe } from "./telas/equipe.js";
-import { desenharIntegracoes, iniciarEntrada } from "./telas/integracoes.js";
-import { desenharAnalises } from "./telas/analises.js";
-import { desenharAgente } from "./telas/agente.js";
+import { abrirTaskDe } from "./acoes/task.js";
+import { iniciarEntrada } from "./componentes/entrada.js";
 import { desenharInicio } from "./telas/inicio.js";
 import { abasAjustes, desenharLateral } from "./telas/lateral.js";
-import { desenharProjeto } from "./telas/projeto.js";
-import { desenharTask, iniciarGateEmDia } from "./telas/task.js";
+import { type Desenho, TelasSobDemanda } from "./telas/sob-demanda.js";
 
 const lateral = porId("lateral");
 const conteudo = porId("conteudo");
 let ultimaTela = "";
 
+/** As telas de Ajustes do projeto ganham as abas no topo da página. */
+const comAbas = (desenho: Desenho): Desenho =>
+  // Fora da página: quase toda tela dessas busca os dados e a redesenha inteira
+  // quando eles chegam, e as abas iriam embora junto.
+  () => h("div", null, h("div", { class: "pagina-abas" }, abasAjustes()), desenho());
+
+const telas = new TelasSobDemanda<Tela>({
+  inicio: async () => desenharInicio,
+  projeto: async () => (await import("./telas/projeto.js")).desenharProjeto,
+  biblioteca: async () => (await import("./telas/biblioteca.js")).desenharBiblioteca,
+  task: async () => {
+    const { desenharTask, iniciarGateEmDia } = await import("./telas/task.js");
+    iniciarGateEmDia();
+    return desenharTask;
+  },
+  // Os Ajustes do projeto
+  equipe: async () => comAbas((await import("./telas/equipe.js")).desenharEquipe),
+  agente: async () => comAbas((await import("./telas/agente.js")).desenharAgente),
+  constituicao: async () => comAbas((await import("./telas/constituicao.js")).desenharConstituicao),
+  ambiente: async () => comAbas((await import("./telas/ambiente.js")).desenharAmbiente),
+  integracoes: async () => comAbas((await import("./telas/integracoes.js")).desenharIntegracoes),
+  analises: async () => comAbas((await import("./telas/analises.js")).desenharAnalises),
+});
+
 function desenhar(): void {
   desenharBarraTitulo();
   desenharLateral(lateral);
+  const desenho = telas.pronta(estado.tela);
+  if (!desenho) return void telas.trazer(estado.tela).then(desenhar, avisarErro);
 
   // Mesma tela (ex.: a task foi atualizada): mantém a rolagem onde estava.
   const chave = `${estado.tela}:${estado.projeto?.pasta ?? ""}:${estado.visao?.task.id ?? estado.agente ?? ""}`;
@@ -56,47 +77,8 @@ function desenhar(): void {
   if (chave === ultimaTela && manterTela(conteudo)) return;
   const rolagem = chave === ultimaTela ? conteudo.scrollTop : 0;
   ultimaTela = chave;
-
-  switch (estado.tela) {
-    case "inicio":
-      trocar(conteudo, desenharInicio());
-      break;
-    case "projeto":
-      trocar(conteudo, desenharProjeto());
-      break;
-    case "equipe":
-      trocar(conteudo, comAbas(desenharEquipe()));
-      break;
-    case "agente":
-      trocar(conteudo, comAbas(desenharAgente()));
-      break;
-    case "biblioteca":
-      trocar(conteudo, desenharBiblioteca());
-      break;
-    case "analises":
-      trocar(conteudo, comAbas(desenharAnalises()));
-      break;
-    case "integracoes":
-      trocar(conteudo, comAbas(desenharIntegracoes()));
-      break;
-    case "constituicao":
-      trocar(conteudo, comAbas(desenharConstituicao()));
-      break;
-    case "ambiente":
-      trocar(conteudo, comAbas(desenharAmbiente()));
-      break;
-    case "task":
-      trocar(conteudo, desenharTask());
-      break;
-  }
+  trocar(conteudo, desenho());
   conteudo.scrollTop = rolagem;
-}
-
-/** As telas de Ajustes do projeto ganham as abas no topo da página. */
-function comAbas(pagina: HTMLElement): HTMLElement {
-  // Fora da `pagina`: quase toda tela dessas busca os dados e redesenha a página
-  // inteira quando eles chegam, e as abas iriam embora junto.
-  return h("div", null, h("div", { class: "pagina-abas" }, abasAjustes()), pagina);
 }
 
 // Primeiro anota o lugar (voltar/avançar), depois desenha (os botões ‹ › já veem a pilha nova).
@@ -106,15 +88,14 @@ iniciarNavegacao();
 iniciarPrincipais();
 iniciarLateral();
 iniciarDiff();
-iniciarGateEmDia();
 // Conectado a outro PC? A barra de título e o Início mostram; conectar ou
 // desconectar recarrega a página (tudo passa a vir do outro lado).
-void outroPcAtual().then((s) => definir({ outroPc: s }));
-void aoEventoCom("outro-pc", () => location.reload());
+api.outroPcSituacao().then((outroPc) => definir({ outroPc }), () => {});
+void ouvir("outro-pc", () => location.reload());
 // O widget mostra o projeto e a task daqui; o "Abrir no Crivo" dele abre a task aqui.
 void iniciarContextoDoWidget(abrirTaskDe);
 iniciarPaleta();
-void aoProgresso(adicionarLinha);
+void ouvir<{ linha: string }>("progresso", (p) => adicionarLinha(p.linha));
 void iniciarAparencia();
 void iniciarCelular();
 void iniciarEntrada();
@@ -122,3 +103,4 @@ void iniciarBarraTitulo();
 desenhar();
 iniciarOnboard();
 iniciarAtualizacao();
+telas.trazerTodas();

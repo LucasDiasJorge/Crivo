@@ -4,7 +4,7 @@
  *
  * Os repositórios são a pasta aberta e os que estão dentro dela ou, num workspace,
  * os de cada projeto. As regras (nunca envia, desfaz o merge com conflito, não toca
- * em mudanças sem commit) estão no Rust: sincronizar.rs.
+ * em mudanças sem commit) estão no Rust: sincronizar/.
  *
  * A pílula é discreta de propósito: a cor fica só no ponto, e o texto é curto.
  *
@@ -12,7 +12,7 @@
  * só ele muda. Redesenhar a tela apagaria o que está digitado e ainda não foi salvo.
  */
 
-import { atualizarComAPrincipal } from "../acoes.js";
+import { atualizarComAPrincipal } from "../acoes/codigo.js";
 import { api } from "../api.js";
 import { h, porId, trocar } from "../dom.js";
 import { aoMudar, estado } from "../estado.js";
@@ -58,7 +58,7 @@ async function conferir(buscar: boolean): Promise<void> {
   conferindo = true;
   desenhar();
   for (const remoto of buscar ? [false, true] : [false]) {
-    // Erro aqui (o outro PC tem um Crivo antigo, por exemplo): fica o que já havia.
+    // Erro aqui (o remoto não responde, por exemplo): fica o que já havia.
     const lista = await api.situacaoDasPrincipais(desta, remoto).catch(() => null);
     if (pasta !== desta) return; // abriu outro projeto no meio do caminho
     if (lista) repositorios = lista;

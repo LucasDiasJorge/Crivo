@@ -9,14 +9,14 @@
  * aparecer, se atualiza. Os dados vêm de um comando só: `painel_do_projeto`.
  */
 
-import { aoEventoCom, api } from "./api.js";
+import { api, ouvir } from "./api.js";
 import { avisarErro } from "./componentes/avisos.js";
 import { icone } from "./componentes/icones.js";
 import { pensamentoDa } from "./componentes/pensamento.js";
 import { custoDaTask, dicaDoCusto, h, porId, trocar } from "./dom.js";
 import { inline } from "./markdown.js";
 import type { ContextoAtual, ResumoPainel, TaskNoPainel } from "./tipos.js";
-import { etapasDa } from "./tipos.js";
+import { etapasDa } from "./nomes.js";
 import { t, traduzir } from "./i18n.js";
 
 let contexto: ContextoAtual = { pasta: null, task_id: null };
@@ -104,9 +104,9 @@ function rodando(r: ResumoPainel): HTMLElement | null {
   );
 }
 
-const pensamentos = (r: ResumoPainel) => (r.pensamentos ?? []).map((texto) => h("p", null, inline(texto)));
+const pensamentos = (r: ResumoPainel) => r.pensamentos.map((texto) => h("p", null, inline(texto)));
 
-/** Quantos ficam na tela (o mesmo que o Rust guarda: remoto.rs › PENSAMENTOS). */
+/** Quantos ficam na tela (o mesmo que o Rust guarda: diario.rs › PENSAMENTOS). */
 const MAXIMO_DE_PENSAMENTOS = 5;
 
 /** Uma linha de progresso: troca só o pedaço dela, sem ler tudo de novo. */
@@ -118,7 +118,7 @@ function aoProgresso(linha: string): void {
     alvo.textContent = traduzir(linha);
     return;
   }
-  resumo.pensamentos = [pensamento, ...(resumo.pensamentos ?? [])].slice(0, MAXIMO_DE_PENSAMENTOS);
+  resumo.pensamentos = [pensamento, ...resumo.pensamentos].slice(0, MAXIMO_DE_PENSAMENTOS);
   trocar(porId("pensamentos"), pensamentos(resumo));
 }
 
@@ -159,7 +159,7 @@ function linhaGate(item: TaskNoPainel): HTMLElement {
 function avanco(r: ResumoPainel, item: TaskNoPainel): HTMLElement {
   const avancar = async (justificativa: string) => {
     try {
-      await api.widgetAvancar(r.pasta, item.id, justificativa);
+      await api.avancar(r.pasta, item.id, justificativa);
       pedindoMotivo = false;
       desenhado = ""; // some com o campo do motivo, mesmo se a leitura vier igual
       await carregar();
@@ -210,16 +210,16 @@ async function iniciar(): Promise<void> {
     // Fora do app: fica o padrão.
   }
   await carregar();
-  await aoEventoCom("contexto", () => void carregar());
-  await aoEventoCom("outro-pc", () => location.reload());
-  await aoEventoCom("remoto", () => void carregar());
-  await aoEventoCom<Aparencia>("aparencia", (a) => {
+  await ouvir("contexto", () => void carregar());
+  await ouvir("outro-pc", () => location.reload());
+  await ouvir("remoto", () => void carregar());
+  await ouvir<Aparencia>("aparencia", (a) => {
     lembrarAparenciaNaSessao(a); // o recarregamento abaixo já nasce com ela
     // Outro idioma: recarrega (o dicionário é carregado na abertura da página).
     if ((a.idioma ?? "pt") !== (window.__IDIOMA__ ?? "pt")) location.reload();
     else aplicarAparenciaNaPagina(a);
   });
-  await aoEventoCom<{ linha: string }>("progresso", (p) => aoProgresso(p.linha));
+  await ouvir<{ linha: string }>("progresso", (p) => aoProgresso(p.linha));
   document.addEventListener("visibilitychange", () => void (document.hidden || carregar()));
   agendar();
 }

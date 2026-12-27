@@ -32,6 +32,12 @@ const SOMAS: &str = "SHA256SUMS.txt";
 /// O instalador tem uns 3 MB: isto é só para não encher o disco se algo der errado.
 const MAXIMO_DE_BYTES: u64 = 100 * 1024 * 1024;
 
+/// A versão deste app.
+pub const ATUAL: &str = env!("CARGO_PKG_VERSION");
+
+/// O cabeçalho HTTP em que PC, celular e outro PC dizem a versão deles.
+pub const CABECALHO: &str = "Crivo-Versao";
+
 /// O que interessa da resposta do GitHub.
 #[derive(Deserialize)]
 pub struct Release {
@@ -62,6 +68,17 @@ fn numeros(versao: &str) -> Option<[u64; 3]> {
         [a, b, c] => Some([a.parse().ok()?, b.parse().ok()?, c.parse().ok()?]),
         _ => None,
     }
+}
+
+/// PC, celular e outro PC só conversam na mesma versão (2.0.1 fala com 2.0.3; com 2.1,
+/// não). Antes da 2.0, nenhum dizia a sua.
+pub fn conversa_com(outra: &str) -> Resultado<()> {
+    let familia = |v: &str| numeros(v).map(|[maior, menor, _]| (maior, menor));
+    if familia(outra) == familia(ATUAL) {
+        return Ok(());
+    }
+    let outra = if outra.is_empty() { "1.x" } else { outra };
+    Err(regra!("As versões do Crivo são diferentes ({ATUAL} e {outra}). Atualize os dois lados para a mesma."))
 }
 
 /// O instalador e o arquivo de hashes da release, se os dois existirem.
@@ -163,6 +180,15 @@ mod testes {
         assert_eq!(comparar(&release("1.0.1"), "1.0.2", true), None);
         assert!(comparar(&release("1.0.10"), "1.0.9", true).is_some());
         assert!(comparar(&release("2.0.0"), "1.9.9", true).is_some());
+    }
+
+    #[test]
+    fn so_conversa_com_a_mesma_versao_menos_a_correcao() {
+        let [maior, menor, correcao] = numeros(ATUAL).unwrap();
+        assert!(conversa_com(&format!("{maior}.{menor}.{}", correcao + 1)).is_ok());
+        for outra in [format!("{maior}.{}.0", menor + 1), format!("{}.{menor}.0", maior + 1), "1.x".into(), String::new()] {
+            assert!(conversa_com(&outra).unwrap_err().to_string().contains("Atualize os dois lados"), "{outra}");
+        }
     }
 
     #[test]

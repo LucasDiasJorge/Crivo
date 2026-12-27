@@ -8,28 +8,21 @@
  * cursor não pula).
  */
 
-import { adiarChecagem } from "../acoes.js";
+import { adiarChecagem } from "../acoes/task.js";
 import { api } from "../api.js";
 import { h } from "../dom.js";
 import { definir, estado, pastaAtual } from "../estado.js";
+import { definirSpecPendente } from "../spec-pendente.js";
 import type { VisaoTask } from "../tipos.js";
 import { avisarErro } from "./avisos.js";
 import { renderizarMarkdown } from "../markdown.js";
 import { editorMarkdown } from "./editor-markdown.js";
-import { atalhosDaSpec } from "./editor-visual.js";
+import { atalhosDaSpec } from "./editor-visual/secoes.js";
 import { cartaoCriterios } from "./criterios.js";
 import { cartaoGate } from "./gate.js";
 import { t } from "../i18n.js";
 
 const ESPERA_MS = 700;
-
-/** Salva agora o que o editor aberto ainda não salvou (`null` = nada pendente). */
-let salvarAgora: (() => Promise<void>) | null = null;
-
-/** Antes de algo mudar o spec.md por fora do editor: o que você digitou vai primeiro. */
-export async function salvarSpecPendente(): Promise<void> {
-  await salvarAgora?.();
-}
 
 export function editorSpec(visao: VisaoTask): HTMLElement {
   const caminho = h("span", { class: "caminho" }, t(".memoria/tasks/{id}/spec.md", { id: visao.task.id }));
@@ -44,7 +37,7 @@ export function editorSpec(visao: VisaoTask): HTMLElement {
   const salvar = async () => {
     clearTimeout(cronometro);
     cronometro = undefined;
-    salvarAgora = null;
+    definirSpecPendente(null);
     situacao.textContent = t("salvando…");
     try {
       const nova = await api.salvarSpec(pastaAtual(), visao.task.id, editor.texto());
@@ -68,7 +61,7 @@ export function editorSpec(visao: VisaoTask): HTMLElement {
       situacao.textContent = t("editando…");
       clearTimeout(cronometro);
       cronometro = window.setTimeout(salvar, ESPERA_MS);
-      salvarAgora = salvar;
+      definirSpecPendente(salvar);
     },
     aoSalvar: () => void salvar(), // Ctrl+S salva na hora
     ajudaMarkdown: h(

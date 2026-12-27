@@ -4,7 +4,7 @@
 // edite sempre os originais em ui/styles/ e ui/i18n/.
 import { cpSync, mkdirSync, readdirSync } from "node:fs";
 
-const arquivos = ["tokens.css", "temas.css", "base.css", "componentes.css"];
+const arquivos = ["tokens.css", "temas.css", "base.css", "componentes.css", "texto.css", "task.css", "qa.css"];
 mkdirSync("mobile/ui/base", { recursive: true });
 for (const arquivo of arquivos) {
   cpSync(`ui/styles/${arquivo}`, `mobile/ui/base/${arquivo}`);

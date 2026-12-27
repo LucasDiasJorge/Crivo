@@ -10,24 +10,23 @@
 
 import { custo, dataCurta, h } from "../dom.js";
 import type { Acao, VisaoTask } from "../tipos.js";
-import { nomeEtapa } from "../tipos.js";
+import { nomeEtapa } from "../nomes.js";
 import { t, traduzir } from "../i18n.js";
 import { nomeDaAcao } from "./historico.js";
 
 export interface AcoesSituacao {
-  liberarTeto: () => void;
-  continuar: (acao: Acao) => void;
-  esquecer: () => void;
-  desfazerReinicio: () => void;
-  abrir: (taskId: string) => void;
+  liberarTeto: () => unknown;
+  continuar: (acao: Acao) => unknown;
+  esquecer: () => unknown;
+  desfazerReinicio: () => unknown;
+  abrir: (taskId: string) => unknown;
 }
 
 /** A task já gastou o que o teto deixa? Então nenhum agente roda até você liberar. */
-export const noTeto = (v: VisaoTask): boolean => Boolean(v.teto_usd) && v.custo_usd >= (v.teto_usd ?? 0);
+const noTeto = (v: VisaoTask): boolean => v.teto_usd > 0 && v.custo_usd >= v.teto_usd;
 
 export function situacaoDaTask(v: VisaoTask, a: AcoesSituacao, ocupado: boolean): HTMLElement | null {
   const { interrompida: i, depende_de: antes, etapa } = v.task;
-  const seguintes = v.partes_seguintes ?? [];
   const r = v.reinicio;
   const linhas = [
     r
@@ -49,7 +48,7 @@ export function situacaoDaTask(v: VisaoTask, a: AcoesSituacao, ocupado: boolean)
           "li",
           null,
           h("span", { class: "selo aviso" }, t("teto")),
-          h("span", { class: "texto" }, t("A task gastou {custo}, e o teto dela é {teto}. Os agentes esperam você liberar mais.", { custo: custo(v.custo_usd), teto: custo(v.teto_usd ?? 0) })),
+          h("span", { class: "texto" }, t("A task gastou {custo}, e o teto dela é {teto}. Os agentes esperam você liberar mais.", { custo: custo(v.custo_usd), teto: custo(v.teto_usd) })),
           h("div", { class: "botoes" }, h("button", { class: "botao secundario pequeno", disabled: ocupado, onclick: a.liberarTeto }, t("Liberar mais…"))),
         )
       : null,
@@ -82,7 +81,7 @@ export function situacaoDaTask(v: VisaoTask, a: AcoesSituacao, ocupado: boolean)
           h("div", { class: "botoes" }, h("button", { class: "botao fantasma pequeno", disabled: ocupado, onclick: () => a.abrir(antes) }, t("Abrir"))),
         )
       : null,
-    seguintes.map((s) =>
+    v.partes_seguintes.map((s) =>
       h(
         "li",
         null,

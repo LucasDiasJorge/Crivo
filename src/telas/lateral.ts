@@ -13,7 +13,8 @@
  * Harness) viraram abas da página "Ajustes do projeto" (veja `abasAjustes`).
  */
 
-import { abrirProjeto, abrirTask, escolherProjeto, irPara, novaTask } from "../acoes.js";
+import { abrirProjeto, escolherProjeto, irPara } from "../acoes/projeto.js";
+import { abrirTask, novaTask } from "../acoes/task.js";
 import { abrirAparencia } from "../componentes/aparencia.js";
 import { avisoDeVersao, versaoDoApp } from "../componentes/atualizacao.js";
 import { abrirCelular } from "../componentes/celular.js";
@@ -23,11 +24,12 @@ import { abrirListaDeWorkspaces } from "../componentes/workspaces.js";
 import { icone, type NomeIcone } from "../componentes/icones.js";
 import { type Filho, h, trocar } from "../dom.js";
 import { definir, estado, noWorkspace, type Tela } from "../estado.js";
-import { nomeEtapa, type ItemTask, type ResumoProjeto } from "../tipos.js";
+import { nomeEtapa } from "../nomes.js";
+import type { ItemTask, ResumoProjeto } from "../tipos.js";
 import { t } from "../i18n.js";
 
 /** As telas que são abas de "Ajustes do projeto", na ordem das abas. */
-export const ABAS_AJUSTES: { tela: Tela; rotulo: string }[] = [
+const ABAS_AJUSTES: { tela: Tela; rotulo: string }[] = [
   { tela: "equipe", rotulo: t("Equipe") },
   { tela: "constituicao", rotulo: t("Constituição") },
   { tela: "ambiente", rotulo: t("Ambiente e dados") },
@@ -89,7 +91,7 @@ function doProjeto(projeto: ResumoProjeto): Filho[] {
       { class: "lateral-grupo" },
       item("visao", t("Visão geral"), estado.tela === "projeto", () => irPara("projeto")),
       item("ajustes", rotuloAjustes(), emAjustes(), () => irPara("equipe")),
-      (projeto.workspaces ?? []).map((w) =>
+      projeto.workspaces.map((w) =>
         h(
           "button",
           { class: "lateral-item", onclick: () => void abrirProjeto(w.pasta), title: t("Abrir o workspace {nome}", { nome: w.nome }) },

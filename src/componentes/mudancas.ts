@@ -9,7 +9,8 @@
 import { h } from "../dom.js";
 import { t } from "../i18n.js";
 import type { ArquivoMudado, VisaoTask } from "../tipos.js";
-import { abrirDiff, contagem, linhaDoArquivo, podeVerDiff } from "./diff.js";
+import { abrirDiff, podeVerDiff } from "./diff.js";
+import { contagem, linhaDoArquivo } from "./diff/arquivo.js";
 import { linhaVoltarAtras } from "./voltar-atras.js";
 
 /** Quantas linhas aparecem antes de "Mostrar todos". */
@@ -19,14 +20,12 @@ const PRIMEIROS = 12;
 const inteiras = new Set<string>();
 
 export function cartaoMudancas(v: VisaoTask): HTMLElement {
-  const lista = v.mudancas;
-  const arquivos = lista?.arquivos ?? [];
+  const { arquivos, omitidos } = v.mudancas;
   const dele = arquivos.filter((a) => a.do_agente);
-  // Sem saber o que é dele (você implementou, ou foi num Crivo anterior), a lista é uma só.
+  // Sem saber o que é dele (foi você quem implementou, por exemplo), a lista é uma só.
   const principais = dele.length ? dele : arquivos;
   const outros = dele.length ? arquivos.filter((a) => !a.do_agente) : [];
   const soma = (campo: "mais" | "menos") => principais.reduce((total, a) => total + a[campo], 0);
-  const textoAntigo = lista ? "" : v.diff_estatistica.trim(); // outro PC, com um Crivo anterior à lista
 
   return h(
     "section",
@@ -42,8 +41,7 @@ export function cartaoMudancas(v: VisaoTask): HTMLElement {
       ),
       podeVerDiff() && arquivos.length ? h("button", { class: "botao secundario pequeno", onclick: () => abrirDiff() }, t("Ver o diff")) : null,
     ),
-    textoAntigo ? h("pre", { class: "mono estatistica" }, textoAntigo) : null,
-    !textoAntigo && !arquivos.length ? h("p", { class: "vazio" }, t("Nenhuma mudança (ou a pasta não é um repositório Git).")) : null,
+    !arquivos.length ? h("p", { class: "vazio" }, t("Nenhuma mudança (ou a pasta não é um repositório Git).")) : null,
     principais.length ? listaDeArquivos(v, principais, true) : null,
     outros.length
       ? h(
@@ -53,7 +51,7 @@ export function cartaoMudancas(v: VisaoTask): HTMLElement {
           listaDeArquivos(v, outros, false),
         )
       : null,
-    lista?.omitidos ? h("p", { class: "pequeno-texto" }, t("E mais {n} arquivo(s), que não cabem aqui.", { n: lista.omitidos })) : null,
+    omitidos ? h("p", { class: "pequeno-texto" }, t("E mais {n} arquivo(s), que não cabem aqui.", { n: omitidos })) : null,
     linhaVoltarAtras(v),
   );
 }
@@ -61,7 +59,7 @@ export function cartaoMudancas(v: VisaoTask): HTMLElement {
 /** Os arquivos, separados por projeto quando há mais de um. */
 export function listaDeArquivos(v: VisaoTask, arquivos: ArquivoMudado[], cortar: boolean): HTMLElement {
   const chave = v.task.id;
-  const varios = new Set(v.mudancas?.arquivos.map((a) => a.projeto)).size > 1;
+  const varios = new Set(v.mudancas.arquivos.map((a) => a.projeto)).size > 1;
   const visiveis = cortar && !inteiras.has(chave) && arquivos.length > PRIMEIROS + 2 ? arquivos.slice(0, PRIMEIROS) : arquivos;
   const lugar = h("div", { class: "mudancas-lista" });
   let projeto = "";

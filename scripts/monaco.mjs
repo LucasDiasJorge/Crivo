@@ -1,4 +1,4 @@
-// POC do diff: copia o Monaco (o editor do VS Code) do node_modules para
+// Copia o Monaco (o editor do VS Code) do node_modules para
 // ui/vendor/monaco/, de onde src/componentes/diff.ts o carrega. Rodado por
 // `npm run build:ts` e `npm run watch`. A pasta de destino é gerada.
 //

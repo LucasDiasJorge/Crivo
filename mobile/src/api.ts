@@ -7,39 +7,12 @@
  * - **num navegador** (para testar no PC, ou abrir no celular sem instalar):
  *   `fetch` direto no PC, com a conexão guardada no localStorage.
  *
- * Os comandos têm os mesmos nomes e argumentos do app de mesa (src/api.ts);
- * o PC só aceita a lista fechada de src-tauri/src/remoto.rs › despachar.
+ * Os comandos são os mesmos do app de mesa (src/comandos.ts).
  */
 
-import type {
-  Acao,
-  AjusteCriterio,
-  DecisaoAchado,
-  Etapa,
-  ItemExterno,
-  ItemMemoria,
-  ItemWorkspace,
-  Marca,
-  ProvaDaMarca,
-  RespostaPergunta,
-  ResumoProjeto,
-  TipoPendencia,
-  VisaoAnalises,
-  VisaoConstituicao,
-  VisaoEntrada,
-  VisaoAgente,
-  VisaoTask,
-} from "../../src/tipos.js";
+import { comandos } from "../../src/comandos.js";
 import { t } from "../../src/i18n.js";
-
-/** A aparência do PC (aparencia.rs): o celular fica igual. */
-export interface AparenciaPc {
-  tema: "preto_branco" | "minimo_plus" | "vidro" | "aurora";
-  modo: "sistema" | "claro" | "escuro";
-  efeito: string;
-  /** O idioma do PC: o celular usa o mesmo. */
-  idioma?: "pt" | "en" | "es" | "de";
-}
+import type { EstadoDiario } from "../../src/tipos.js";
 
 export interface Conexao {
   endereco: string;
@@ -49,16 +22,9 @@ export interface Conexao {
   manter?: boolean;
 }
 
-/** O diário das execuções no PC (remoto.rs › EstadoDiario). */
-export interface EstadoDiario {
-  executando: string | null;
-  task_id: string;
-  linhas: string[];
-  erro: string;
-  geracao: number;
-}
-
 const CHAVE_NAVEGADOR = "crivo-conexao";
+/** A versão desta tela: PC e celular só conversam na mesma (quem compara é o PC). No app, quem diz é o cliente.rs. */
+const VERSAO = "2.0.0";
 
 /** O que o PC responde quando o código não confere (remoto.rs, status 401). */
 const CODIGO_RECUSADO = "Código de pareamento errado."; // a mensagem do PC, em português: não traduzir
@@ -124,12 +90,13 @@ async function http<T>(metodo: "GET" | "POST", caminho: string, corpo?: unknown,
   try {
     resposta = await fetch(base(conexao) + caminho, {
       method: metodo,
-      headers: { Authorization: `Bearer ${conexao.codigo.trim()}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${conexao.codigo.trim()}`, "Content-Type": "application/json", "Crivo-Versao": VERSAO },
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   } catch {
     throw new Error(t("Não alcancei o PC. Confira: o Crivo está aberto no PC, com Celular › Ligar, e os dois estão no mesmo Wi-Fi."));
   }
+  if (!resposta.headers.has("Crivo-Versao")) throw new Error(t("O Crivo do PC é de uma versão antiga. Atualize o PC e o celular para a mesma versão."));
   const json = (await resposta.json().catch(() => ({}))) as { erro?: string };
   if (!resposta.ok) throw new Error(json.erro ?? t("O PC respondeu com erro {status}.", { status: resposta.status }));
   return json as T;
@@ -176,7 +143,7 @@ export async function contextoWidget(pasta: string | null, taskId: string | null
   if (noApp()) await invocar("contexto_widget", { pasta, task_id: taskId }).catch(() => {});
 }
 
-/** As notificações deste celular (Avisos.kt). `null` = não há aqui (navegador, ou app antigo). */
+/** As notificações deste celular (Avisos.kt). `null` = não há aqui (navegador). */
 export interface SituacaoAvisos {
   ligado: boolean;
   /** O Android deixa o app notificar? */
@@ -205,55 +172,5 @@ export async function progresso(desde: number): Promise<EstadoDiario> {
   return comCodigoValido(noApp() ? invocar<EstadoDiario>("progresso", { desde }) : http<EstadoDiario>("GET", `/api/progresso?desde=${desde}`));
 }
 
-/** Os comandos do PC, tipados (mesmos nomes do app de mesa). */
-export const pc = {
-  listarWorkspaces: () => chamar<ItemWorkspace[]>("listar_workspaces"),
-  projetosRecentes: () => chamar<string[]>("projetos_recentes"),
-  abrirProjeto: (pasta: string) => chamar<ResumoProjeto>("abrir_projeto", { pasta }),
-  listarEquipe: (pasta: string) => chamar<VisaoAgente[]>("listar_equipe", { pasta }),
-  lerConstituicao: (pasta: string) => chamar<VisaoConstituicao>("ler_constituicao", { pasta }),
-  criarTask: (pasta: string, titulo: string) => chamar<VisaoTask>("criar_task", { pasta, titulo }),
-  abrirTask: (pasta: string, task_id: string) => chamar<VisaoTask>("abrir_task", { pasta, task_id }),
-  definirTags: (pasta: string, task_id: string, tags: string[]) => chamar<VisaoTask>("definir_tags", { pasta, task_id, tags }),
-  salvarSpec: (pasta: string, task_id: string, texto: string) => chamar<VisaoTask>("salvar_spec", { pasta, task_id, texto }),
-  aprovarPlano: (pasta: string, task_id: string, aprovado: boolean) => chamar<VisaoTask>("aprovar_plano", { pasta, task_id, aprovado }),
-  avancar: (pasta: string, task_id: string, justificativa: string) => chamar<VisaoTask>("avancar", { pasta, task_id, justificativa }),
-  voltar: (pasta: string, task_id: string) => chamar<VisaoTask>("voltar", { pasta, task_id }),
-  executar: (pasta: string, task_id: string, acao: Acao, instrucao: string) => chamar<{ iniciado: boolean }>("executar", { pasta, task_id, acao, instrucao }),
-  rodarVerificacao: (pasta: string, task_id: string) => chamar<{ iniciado: boolean }>("rodar_verificacao", { pasta, task_id }),
-  rodarScriptsQa: (pasta: string, task_id: string, criterio_id = "") => chamar<{ iniciado: boolean }>("rodar_scripts_qa", { pasta, task_id, criterio_id }),
-  reiniciar: (pasta: string, task_id: string, etapa: Etapa, com_codigo: boolean, spec_do_zero: boolean) =>
-    chamar<VisaoTask>("reiniciar", { pasta, task_id, etapa, com_codigo, spec_do_zero }),
-  desfazerReinicio: (pasta: string, task_id: string) => chamar<VisaoTask>("desfazer_reinicio", { pasta, task_id }),
-  seguirSozinho: (pasta: string, task_id: string) => chamar<{ iniciado: boolean }>("seguir_sozinho", { pasta, task_id }),
-  liberarTeto: (pasta: string, task_id: string, teto_usd: number) => chamar<VisaoTask>("liberar_teto", { pasta, task_id, teto_usd }),
-  esquecerInterrompida: (pasta: string, task_id: string) => chamar<VisaoTask>("esquecer_interrompida", { pasta, task_id }),
-  pararExecucao: () => chamar<boolean>("parar_execucao"),
-  aplicarProposta: (pasta: string, task_id: string) => chamar<VisaoTask>("aplicar_proposta", { pasta, task_id }),
-  descartarProposta: (pasta: string, task_id: string) => chamar<VisaoTask>("descartar_proposta", { pasta, task_id }),
-  decidirAchado: (pasta: string, task_id: string, achado_id: string, decisao: DecisaoAchado, motivo: string, tipo: TipoPendencia = "externa") =>
-    chamar<VisaoTask>("decidir_achado", { pasta, task_id, achado_id, decisao, motivo, tipo }),
-  // Ajustes das rejeições, pendências e intervenções (os mesmos do PC)
-  orientar: (pasta: string, task_id: string, item_id: string, texto: string) => chamar<VisaoTask>("orientar", { pasta, task_id, item_id, texto }),
-  ajustarCriterio: (pasta: string, task_id: string, criterio_id: string, ajuste: AjusteCriterio, texto: string, tipo: TipoPendencia = "externa") =>
-    chamar<VisaoTask>("ajustar_criterio", { pasta, task_id, criterio_id, ajuste, texto, tipo }),
-  adiarChecagem: (pasta: string, task_id: string, descricao: string, tipo: TipoPendencia, texto: string) =>
-    chamar<VisaoTask>("adiar_checagem", { pasta, task_id, descricao, tipo, texto }),
-  novaPendencia: (pasta: string, task_id: string, tipo: TipoPendencia, texto: string) => chamar<VisaoTask>("nova_pendencia", { pasta, task_id, tipo, texto }),
-  resolverPendencia: (pasta: string, task_id: string, pendencia_id: string, resolucao: string) =>
-    chamar<VisaoTask>("resolver_pendencia", { pasta, task_id, pendencia_id, resolucao }),
-  marcarCriterio: (pasta: string, task_id: string, criterio_id: string, marca: Marca, prova: ProvaDaMarca) =>
-    chamar<VisaoTask>("marcar_criterio", { pasta, task_id, criterio_id, marca, ...prova }),
-  registrarReject: (pasta: string, task_id: string, texto: string, criterio_id: string, esperado: string) =>
-    chamar<VisaoTask>("registrar_reject", { pasta, task_id, texto, criterio_id, esperado }),
-  intervir: (pasta: string, task_id: string, texto: string, na_spec: boolean) => chamar<VisaoTask>("intervir", { pasta, task_id, texto, na_spec }),
-  responderPerguntas: (pasta: string, task_id: string, respostas: RespostaPergunta[]) => chamar<VisaoTask>("responder_perguntas", { pasta, task_id, respostas }),
-  desativarNota: (pasta: string, task_id: string, nota_id: string) => chamar<VisaoTask>("desativar_nota", { pasta, task_id, nota_id }),
-  // O projeto: Entrada (Jira/GitHub), análises e a aparência do PC
-  /** A Entrada (Jira/GitHub) deste projeto; o PC busca na hora se a janela dele estiver em outro. */
-  lerEntrada: (pasta: string) => chamar<VisaoEntrada>("ler_entrada", { pasta }),
-  criarTaskDeItem: (pasta: string, item: ItemExterno) => chamar<VisaoTask>("criar_task_de_item", { pasta, item }),
-  lerAnalises: (pasta: string) => chamar<VisaoAnalises>("ler_analises", { pasta }),
-  lerAparencia: () => chamar<AparenciaPc>("ler_aparencia"),
-  gravarMemoria: (pasta: string, task_id: string, itens: ItemMemoria[]) => chamar<VisaoTask>("gravar_memoria", { pasta, task_id, itens }),
-};
+/** Os comandos do PC. O que demora só começa: quem espera o fim é o progresso.ts. */
+export const pc = comandos(chamar);

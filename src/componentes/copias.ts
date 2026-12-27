@@ -5,12 +5,13 @@
  * O lado do Rust: copia_da_memoria.rs. As variáveis de ambiente não entram na cópia.
  */
 
-import { recarregarProjeto } from "../acoes.js";
+import { recarregarProjeto } from "../acoes/projeto.js";
 import { api } from "../api.js";
 import { dataCurta, h, trocar } from "../dom.js";
 import { estado } from "../estado.js";
 import type { ConfigCopia, VisaoCopias } from "../tipos.js";
-import { avisar, avisarErro } from "./avisos.js";
+import { avisar, avisarErro, tentar } from "./avisos.js";
+import { caixa } from "./campos.js";
 import { confirmar } from "./dialogo.js";
 import { numero, t } from "../i18n.js";
 
@@ -22,15 +23,12 @@ export function secaoCopias(pasta: string): HTMLElement {
 
 function conteudo(pasta: string, corpo: HTMLElement, v: VisaoCopias): HTMLElement {
   const { config, copias } = v;
-  const fazer = async (acao: () => Promise<VisaoCopias>, pronto = "") => {
-    try {
+  const fazer = (acao: () => Promise<VisaoCopias>, pronto = "") =>
+    tentar(async () => {
       const nova = await acao();
       if (pronto) avisar(pronto);
       trocar(corpo, conteudo(pasta, corpo, nova));
-    } catch (erro) {
-      avisarErro(erro);
-    }
-  };
+    });
   const mudar = (mudanca: Partial<ConfigCopia>, pronto = "") => fazer(() => api.salvarCopias(pasta, { ...config, ...mudanca }), pronto);
   const escolher = async () => {
     const nova = await api.escolherPasta().catch(() => null);
@@ -52,24 +50,19 @@ function conteudo(pasta: string, corpo: HTMLElement, v: VisaoCopias): HTMLElemen
       "div",
       { class: "coluna" },
       h("p", { class: "secao-vazia" }, t("A pasta .memoria fica fora do Git e só existe neste disco. Escolha uma pasta (de preferência sincronizada, como a do OneDrive) para o Crivo guardar uma cópia por dia.")),
-      h("div", { class: "botoes" }, h("button", { class: "botao secundario pequeno", onclick: () => void escolher() }, t("Escolher a pasta…"))),
+      h("div", { class: "botoes" }, h("button", { class: "botao secundario pequeno", onclick: escolher }, t("Escolher a pasta…"))),
     );
   }
   return h(
     "div",
     { class: "coluna" },
     h("p", { class: "pequeno-texto quebra" }, copias.length ? t("Última: {quando}.", { quando: dataCurta(copias[0].em) }) : t("Nenhuma cópia deste projeto ainda."), " ", h("span", { class: "mono" }, config.pasta)),
-    h(
-      "label",
-      { class: "opcao" },
-      h("input", { type: "checkbox", checked: config.automatica, onchange: (e: Event) => void mudar({ automatica: (e.target as HTMLInputElement).checked }) }),
-      h("span", null, t("Uma cópia por dia, ao abrir o projeto. Vale para todos os projetos.")),
-    ),
+    caixa(t("Uma cópia por dia, ao abrir o projeto. Vale para todos os projetos."), config.automatica, (automatica) => mudar({ automatica })),
     h(
       "div",
       { class: "botoes" },
-      h("button", { class: "botao secundario pequeno", onclick: () => void fazer(() => api.copiarMemoria(pasta), t("Cópia feita.")) }, t("Copiar agora")),
-      h("button", { class: "botao fantasma pequeno", onclick: () => void escolher() }, t("Trocar a pasta…")),
+      h("button", { class: "botao secundario pequeno", onclick: () => fazer(() => api.copiarMemoria(pasta), t("Cópia feita.")) }, t("Copiar agora")),
+      h("button", { class: "botao fantasma pequeno", onclick: escolher }, t("Trocar a pasta…")),
     ),
     copias.length
       ? h(

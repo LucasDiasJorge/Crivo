@@ -13,19 +13,24 @@
 //! crates separados, então o código é repetido de propósito, curto e igual.
 //! O que nunca passa: variáveis de ambiente e o token do Jira (o servidor recusa).
 
+use std::io::Read;
 use std::path::Path;
-use std::sync::Mutex;
-use std::time::Duration;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::atualizacao::{self, CABECALHO};
+use crate::comandos::Json;
+use crate::diario::EstadoDiario;
 use crate::erro::Resultado;
-use crate::{armazem, regra};
+use crate::{armazem, regra, remoto};
 
 const ARQUIVO: &str = "outro-pc.json";
-/// Porta padrão do servidor (a mesma de `remoto::PORTA`).
-const PORTA: u16 = 7420;
+/// De quanto em quanto tempo ler o diário de lá.
+const ENTRE_LEITURAS: Duration = Duration::from_millis(1200);
+const ESPERA_COMECAR: Duration = Duration::from_secs(20);
 
 /// Onde está o outro PC e o código de pareamento.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -38,46 +43,55 @@ pub struct Conexao {
 #[derive(Serialize, Clone, Debug)]
 pub struct SituacaoOutroPc {
     pub endereco: String,
-    /// A versão do Crivo do outro PC.
-    pub versao: String,
 }
 
 impl Conexao {
     /// `192.168.0.12` → `http://192.168.0.12:7420/api/ping`.
     fn url(&self, caminho: &str) -> String {
         let e = self.endereco.trim().trim_start_matches("http://").trim_end_matches('/');
-        let com_porta = if e.contains(':') { e.to_string() } else { format!("{e}:{PORTA}") };
+        let com_porta = if e.contains(':') { e.to_string() } else { format!("{e}:{}", remoto::PORTA) };
         format!("http://{com_porta}{caminho}")
     }
 
-    fn autorizacao(&self) -> String {
-        format!("Bearer {}", self.codigo.trim())
+    fn pedir(&self, metodo: &str, caminho: &str, segundos: u64) -> ureq::Request {
+        ureq::request(metodo, &self.url(caminho)).set("Authorization", &format!("Bearer {}", self.codigo.trim())).set(CABECALHO, atualizacao::ATUAL).timeout(Duration::from_secs(segundos))
     }
 
-    pub fn get(&self, caminho: &str) -> Resultado<Value> {
-        tratar(ureq::get(&self.url(caminho)).set("Authorization", &self.autorizacao()).timeout(Duration::from_secs(10)).call())
+    fn get(&self, caminho: &str) -> Resultado<Json> {
+        tratar(self.pedir("GET", caminho, 10).call())
     }
 
-    pub fn post(&self, caminho: &str, corpo: &Value) -> Resultado<Value> {
-        // As execuções de IA respondem "iniciado" na hora e seguem lá.
-        tratar(ureq::post(&self.url(caminho)).set("Authorization", &self.autorizacao()).timeout(Duration::from_secs(60)).send_json(corpo))
+    fn post(&self, caminho: &str, corpo: &Value) -> Resultado<Json> {
+        tratar(self.pedir("POST", caminho, 60).send_json(corpo))
+    }
+
+    /// O diário da execução que roda lá (as linhas a partir de `desde`).
+    fn diario(&self, desde: usize) -> Resultado<EstadoDiario> {
+        Ok(serde_json::from_str(&self.get(&format!("/api/progresso?desde={desde}"))?)?)
     }
 }
 
 /// Resposta → JSON, ou uma mensagem que diz o que fazer.
-fn tratar(resultado: Result<ureq::Response, ureq::Error>) -> Resultado<Value> {
-    match resultado {
-        Ok(resposta) => resposta.into_json::<Value>().map_err(|e| regra!("Resposta inválida do outro PC: {e}")),
-        // 4xx/5xx: o servidor manda {"erro": "..."} com a mensagem pronta.
-        Err(ureq::Error::Status(codigo, resposta)) => {
-            let corpo: Value = resposta.into_json().unwrap_or(Value::Null);
-            Err(regra!("{}", corpo["erro"].as_str().map(str::to_string).unwrap_or_else(|| format!("O outro PC respondeu com erro {codigo}."))))
+fn tratar(resultado: Result<ureq::Response, ureq::Error>) -> Resultado<Json> {
+    let (codigo, resposta) = match resultado {
+        Ok(resposta) => (200, resposta),
+        Err(ureq::Error::Status(codigo, resposta)) => (codigo, resposta),
+        Err(ureq::Error::Transport(t)) => {
+            return Err(regra!(
+                "Não alcancei o outro PC ({}). Confira: o Crivo está aberto lá, com Celular › Ligar, e as duas máquinas estão na mesma rede.",
+                t.kind()
+            ))
         }
-        Err(ureq::Error::Transport(t)) => Err(regra!(
-            "Não alcancei o outro PC ({}). Confira: o Crivo está aberto lá, com Celular › Ligar, e as duas máquinas estão na mesma rede.",
-            t.kind()
-        )),
+    };
+    let versao = resposta.header(CABECALHO).unwrap_or_default().to_string();
+    let mut corpo = String::new();
+    resposta.into_reader().read_to_string(&mut corpo).map_err(|e| regra!("Resposta inválida do outro PC: {e}"))?;
+    if codigo == 200 {
+        return atualizacao::conversa_com(&versao).map(|_| corpo);
     }
+    // 4xx/5xx: o servidor manda {"erro": "..."} com a mensagem pronta.
+    let corpo: Value = serde_json::from_str(&corpo).unwrap_or_default();
+    Err(regra!("{}", corpo["erro"].as_str().map_or_else(|| format!("O outro PC respondeu com erro {codigo}."), str::to_string)))
 }
 
 /// Aceita o endereço digitado ou o link do QR code (`crivo://conectar?e=…&c=…`).
@@ -104,11 +118,16 @@ pub struct OutroPc(Mutex<Option<Conexao>>);
 
 impl OutroPc {
     pub fn atual(&self) -> Option<Conexao> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// O que a tela pergunta ao abrir.
+    pub fn situacao(&self) -> Option<SituacaoOutroPc> {
+        self.atual().map(|c| SituacaoOutroPc { endereco: c.endereco })
     }
 
     fn definir(&self, conexao: Option<Conexao>) {
-        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = conexao;
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = conexao;
     }
 
     /// Na abertura do app: volta a conexão salva, se houver.
@@ -118,15 +137,14 @@ impl OutroPc {
     }
 
     /// Confere com o outro PC (ping) e só então guarda.
-    pub fn conectar(&self, dir_app: &Path, conexao: Conexao) -> Resultado<SituacaoOutroPc> {
+    pub fn conectar(&self, dir_app: &Path, conexao: Conexao) -> Resultado<()> {
         if conexao.endereco.trim().is_empty() || conexao.codigo.trim().is_empty() {
             return Err(regra!("Preencha o endereço e o código (aparecem no outro PC, em Celular › Ligar)."));
         }
-        let ping = conexao.get("/api/ping")?;
+        conexao.get("/api/ping")?;
         armazem::gravar(&dir_app.join(ARQUIVO), &serde_json::to_string_pretty(&conexao)?)?;
-        let situacao = SituacaoOutroPc { endereco: conexao.endereco.clone(), versao: ping["versao"].as_str().unwrap_or("").to_string() };
         self.definir(Some(conexao));
-        Ok(situacao)
+        Ok(())
     }
 
     pub fn desconectar(&self, dir_app: &Path) {
@@ -138,17 +156,35 @@ impl OutroPc {
         self.atual().ok_or_else(|| regra!("Não há outro PC conectado."))
     }
 
-    /// Um comando no outro PC (a mesma lista fechada do celular, em remoto.rs).
-    pub fn chamar(&self, comando: &str, args: &Value) -> Resultado<Value> {
-        if !comando.chars().all(|c| c.is_ascii_lowercase() || c == '_') {
-            return Err(regra!("Comando inválido: {comando}"));
-        }
+    /// Um comando no outro PC (a mesma tabela do celular; remoto.rs).
+    pub fn chamar(&self, comando: &str, args: &Value) -> Resultado<Json> {
         self.conexao()?.post(&format!("/api/{comando}"), args)
     }
 
-    /// O diário da execução que roda lá (as linhas a partir de `desde`).
-    pub fn progresso(&self, desde: usize) -> Resultado<Value> {
-        self.conexao()?.get(&format!("/api/progresso?desde={desde}"))
+    /// Uma execução longa lá: começa, conta cada linha aqui e devolve o que ela devolveu.
+    pub fn seguir(&self, comando: &str, args: &Value, conta: impl Fn(&str)) -> Resultado<Json> {
+        let conexao = self.conexao()?;
+        let antes = conexao.diario(usize::MAX)?.geracao;
+        self.chamar(comando, args)?;
+        let inicio = Instant::now();
+        let mut lidas = 0;
+        loop {
+            std::thread::sleep(ENTRE_LEITURAS);
+            let diario = conexao.diario(lidas)?;
+            if diario.geracao <= antes {
+                if inicio.elapsed() > ESPERA_COMECAR {
+                    return Err(regra!("O outro PC não começou a execução."));
+                }
+                continue;
+            }
+            diario.linhas.iter().for_each(|linha| conta(linha));
+            lidas += diario.linhas.len();
+            match (diario.executando, diario.erro.as_str()) {
+                (Some(_), _) => {}
+                (None, "") => return conexao.get("/api/resultado"),
+                (None, erro) => return Err(regra!("{erro}")),
+            }
+        }
     }
 }
 
@@ -172,5 +208,47 @@ mod testes {
         outro.definir(Some(Conexao { endereco: "127.0.0.1:9".into(), codigo: "X".into() }));
         assert!(outro.chamar("abrir_task", &Value::Null).unwrap_err().to_string().contains("Não alcancei"));
         assert!(outro.chamar("../x", &Value::Null).is_err(), "só nomes de comando");
+    }
+
+    /// Um PC que responde `respostas` em ordem, com a versão `versao`, e conta o que foi pedido.
+    fn pc_de_mentira(versao: &'static str, respostas: Vec<String>) -> (OutroPc, std::thread::JoinHandle<Vec<String>>) {
+        let servidor = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let outro = OutroPc::default();
+        outro.definir(Some(Conexao { endereco: servidor.server_addr().to_string(), codigo: "ABCD".into() }));
+        let pedidos = std::thread::spawn(move || {
+            let responder = |corpo: String| {
+                let pedido = servidor.recv().unwrap();
+                let url = pedido.url().to_string();
+                let cabecalho = tiny_http::Header::from_bytes(CABECALHO, versao).unwrap();
+                pedido.respond(tiny_http::Response::from_string(corpo).with_header(cabecalho)).unwrap();
+                url
+            };
+            respostas.into_iter().map(responder).collect()
+        });
+        (outro, pedidos)
+    }
+
+    #[test]
+    fn outra_versao_nao_conversa() {
+        let (outro, _) = pc_de_mentira("1.0.0", vec!["{}".into()]);
+        let erro = outro.chamar("abrir_task", &Value::Null).unwrap_err().to_string();
+        assert!(erro.contains("Atualize os dois lados"), "{erro}");
+    }
+
+    #[test]
+    fn segue_uma_execucao_ate_o_fim_e_devolve_o_resultado() {
+        let diario = |geracao: u32, executando: Option<&str>, linhas: &[&str]| {
+            serde_json::json!({ "executando": executando, "task_id": "001", "linhas": linhas, "erro": "", "geracao": geracao }).to_string()
+        };
+        let (outro, pedidos) = pc_de_mentira(
+            atualizacao::ATUAL,
+            vec![diario(3, None, &[]), "{\"iniciado\":true}".into(), diario(4, Some("QA"), &["leu", "testou"]), diario(4, None, &["pronto"]), "{\"ok\":1}".into()],
+        );
+        let linhas = Mutex::new(Vec::new());
+        let resultado = outro.seguir("executar", &Value::Null, |l| linhas.lock().unwrap().push(l.to_string())).unwrap();
+        assert_eq!(resultado, "{\"ok\":1}");
+        assert_eq!(linhas.into_inner().unwrap(), ["leu", "testou", "pronto"]);
+        let pedidos = pedidos.join().unwrap();
+        assert_eq!(pedidos[1..], ["/api/executar", "/api/progresso?desde=0", "/api/progresso?desde=2", "/api/resultado"]);
     }
 }

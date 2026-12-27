@@ -8,12 +8,13 @@
  * O servidor em si é do Rust (src-tauri/src/remoto.rs).
  */
 
-import { abrirTask, aoSairTask, recarregarProjeto } from "../acoes.js";
-import { aoEventoRemoto, api } from "../api.js";
+import { recarregarProjeto } from "../acoes/projeto.js";
+import { abrirTask, aoSairTask, intervir } from "../acoes/task.js";
+import { api, ouvir } from "../api.js";
 import { dataCurta, h, porId, trocar } from "../dom.js";
 import { definir, estado } from "../estado.js";
 import type { AparelhoConectado, EventoRemoto, SituacaoRemoto } from "../tipos.js";
-import { avisar, avisarErro } from "./avisos.js";
+import { avisar, avisarErro, tentar } from "./avisos.js";
 import { abrirPainel, fecharPainel } from "./execucao.js";
 import { t, traduzir } from "../i18n.js";
 
@@ -22,7 +23,7 @@ let atualizarDialogo: (() => void) | null = null;
 
 /** Liga a escuta dos eventos do celular (uma vez, em main.ts). */
 export async function iniciarCelular(): Promise<void> {
-  await aoEventoRemoto((e) => void reagir(e));
+  await ouvir<EventoRemoto>("remoto", (e) => void reagir(e));
 }
 
 async function reagir(e: EventoRemoto): Promise<void> {
@@ -30,7 +31,7 @@ async function reagir(e: EventoRemoto): Promise<void> {
   switch (e.tipo) {
     case "inicio":
       definir({ executando: t("{titulo} (pelo celular)", { titulo: traduzir(e.titulo ?? "") }) });
-      abrirPainel(t("{titulo} · pelo celular", { titulo: traduzir(e.titulo ?? "") }));
+      abrirPainel(t("{titulo} · pelo celular", { titulo: traduzir(e.titulo ?? "") }), estado.visao ? intervir : undefined);
       break;
     case "fim":
       fecharPainel();
@@ -64,22 +65,13 @@ export function abrirCelular(): void {
 
   const desenhar = (s: SituacaoRemoto) => {
     situacao = s;
-    const agir = async (acao: () => Promise<SituacaoRemoto>) => {
-      try {
-        desenhar(await acao());
-      } catch (erro) {
-        avisarErro(erro);
-      }
-    };
-    const desconectar = async (a: AparelhoConectado) => {
-      try {
+    const agir = (acao: () => Promise<SituacaoRemoto>) => tentar(async () => desenhar(await acao()));
+    const desconectar = (a: AparelhoConectado) =>
+      tentar(async () => {
         aparelhos = await api.aparelhosEsquecer(a.id);
         desenhar(situacao);
         avisar(t("{nome} desconectado.", { nome: a.nome }));
-      } catch (erro) {
-        avisarErro(erro);
-      }
-    };
+      });
     trocar(
       dialogo,
       h(
@@ -125,7 +117,7 @@ export function abrirCelular(): void {
                       h("strong", null, a.nome),
                       h("div", { class: "pequeno-texto" }, t("Conectado em {criado} · último uso {usado}", { criado: dataCurta(a.criado_em), usado: dataCurta(a.usado_em) })),
                     ),
-                    h("button", { type: "button", class: "botao secundario pequeno", onclick: () => void desconectar(a) }, t("Desconectar")),
+                    h("button", { type: "button", class: "botao secundario pequeno", onclick: () => desconectar(a) }, t("Desconectar")),
                   ),
                 ),
               )

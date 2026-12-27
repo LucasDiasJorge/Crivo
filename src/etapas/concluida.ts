@@ -3,13 +3,14 @@
  * que você pedir para rodar junto dela (componentes/scripts.ts) e o único lugar onde a memória do projeto pode crescer, se você pedir.
  */
 
-import { executarAcao, exportarScripts, gravarMemoria } from "../acoes.js";
+import { exportarScripts } from "../acoes/codigo.js";
+import { executar, gravarMemoria } from "../acoes/task.js";
 import { custoDaTask, duracao, h, tokens } from "../dom.js";
 import { passou } from "../componentes/criterios-qa.js";
 import { historicoRecolhido } from "../componentes/historico.js";
 import { definir, estado, noWorkspace, pastaAtual } from "../estado.js";
 import type { DestinoMemoria, Exportados, ItemMemoria, TipoMemoria, VisaoTask } from "../tipos.js";
-import { custoIncompleto } from "../tipos.js";
+import { custoIncompleto } from "../nomes.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoScripts } from "../componentes/scripts.js";
 import { botaoReject, tabelaEvidencias } from "./qa.js";
@@ -37,7 +38,7 @@ export function desenharConcluida(v: VisaoTask): HTMLElement {
     h(
       "section",
       { class: "cartao" },
-      h("div", { class: "cartao-topo" }, h("h2", null, t("Pronta para o seu commit.")), botaoReject(v)),
+      h("div", { class: "cartao-topo" }, h("h2", null, t("Pronta para o seu commit.")), botaoReject()),
       h("p", { class: "suave-texto" }, t("O Crivo não commita nem abre PR. Use a tabela de evidências na descrição do PR.")),
       h(
         "div",
@@ -110,7 +111,7 @@ function cartaoMemoria(v: VisaoTask): HTMLElement {
 
   const redesenhar = () => cartao.replaceWith(cartaoMemoria(v));
   const adicionar = () => {
-    rascunhos.set(id, [...itens, { tipo: "decisao", titulo: "", texto: "", motivo: "" }]);
+    rascunhos.set(id, [...itens, { tipo: "decisao", titulo: "", texto: "", motivo: "", destino: "" }]);
     redesenhar();
   };
   const gravar = async () => {
@@ -126,7 +127,7 @@ function cartaoMemoria(v: VisaoTask): HTMLElement {
       { class: "suave-texto" },
       t("Só agora, e só se você quiser. Decisões vão para .memoria/decisoes.md; aprendizados para a seção Aprendizados do CLAUDE.md (que a IA lê em toda execução, então seja breve)."),
     ),
-    v.destinos_da_memoria?.length
+    v.destinos_da_memoria.length
       ? h("p", { class: "pequeno-texto" }, t("Em cada item, escolha onde gravar: o que fica no workspace vale para todos os projetos dele."))
       : null,
     itens.length
@@ -134,7 +135,7 @@ function cartaoMemoria(v: VisaoTask): HTMLElement {
           "div",
           { class: "coluna" },
           itens.map((item, i) =>
-            editorItem(item, v.destinos_da_memoria ?? [], () => {
+            editorItem(item, v.destinos_da_memoria, () => {
               itens.splice(i, 1);
               redesenhar();
             }),
@@ -144,7 +145,7 @@ function cartaoMemoria(v: VisaoTask): HTMLElement {
     h(
       "div",
       { class: "botoes" },
-      h("button", { class: "botao secundario", disabled: ocupado, onclick: () => executarAcao("memoria") }, t("Pedir sugestões ao Arquivista")),
+      h("button", { class: "botao secundario", disabled: ocupado, onclick: () => executar("memoria") }, t("Pedir sugestões ao Arquivista")),
       h("button", { class: "botao fantasma", onclick: adicionar }, t("+ Adicionar à mão")),
       itens.length ? h("button", { class: "botao primario", disabled: ocupado, onclick: gravar }, t("Gravar {length} item(ns)", { length: itens.length })) : null,
     ),

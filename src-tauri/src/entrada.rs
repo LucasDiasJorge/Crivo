@@ -62,7 +62,7 @@ struct Interno {
 
 impl Interno {
     fn hora_de_buscar(&self, intervalo: Duration) -> bool {
-        self.pasta.is_some() && (self.forcar || self.ultima.map_or(true, |u| u.elapsed() >= intervalo))
+        self.pasta.is_some() && (self.forcar || self.ultima.is_none_or(|u| u.elapsed() >= intervalo))
     }
 }
 
@@ -89,7 +89,7 @@ impl Entrada {
             i.visao = VisaoEntrada { pasta: pasta.display().to_string(), ..Default::default() };
             i.ultima = None;
         }
-        i.forcar |= i.ultima.map_or(true, |u| u.elapsed() >= RECENTE);
+        i.forcar |= i.ultima.is_none_or(|u| u.elapsed() >= RECENTE);
         drop(i);
         self.acordar.notify_one();
     }

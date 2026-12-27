@@ -5,14 +5,12 @@
  * As linhas chegam pelo evento "progresso" que o Rust emite (veja `main.ts`).
  */
 
-import { intervir } from "../acoes.js";
 import { api } from "../api.js";
 import { duracao, h, porId, trocar } from "../dom.js";
-import { estado } from "../estado.js";
 import type { EsperaVsCode } from "../tipos.js";
-import { avisar, avisarErro } from "./avisos.js";
+import { avisar, tentar } from "./avisos.js";
 import { perguntar } from "./dialogo.js";
-import { linhaDaExecucao } from "./pensamento.js";
+import { linhaDaExecucao, topoDaExecucao } from "./pensamento.js";
 import { t } from "../i18n.js";
 
 let inicio = 0;
@@ -23,36 +21,18 @@ let tempo: HTMLSpanElement | null = null;
 let blocoVsCode: HTMLElement | null = null;
 let ultimaEspera = "";
 
-/** Abre o painel para uma execução nova. */
-export function abrirPainel(titulo: string): void {
+/** Abre o painel para uma execução nova. Só a de uma task tem em que `intervir`. */
+export function abrirPainel(titulo: string, intervir?: () => void): void {
   const painel = porId("execucao");
   inicio = Date.now();
   log = h("ol", { class: "execucao-log" });
   tempo = h("span", { class: "pequeno-texto" }, t("0s"));
-  const parar = h(
-    "button",
-    {
-      class: "botao perigo pequeno",
-      onclick: async () => {
-        if (await api.pararExecucao()) avisar(t("Execução interrompida."));
-      },
-    },
-    t("Parar"),
-  );
+  const parar = async () => {
+    if (await api.pararExecucao()) avisar(t("Execução interrompida."));
+  };
   trocar(
     painel,
-    h(
-      "div",
-      { class: "execucao-topo" },
-      h("div", { class: "botoes" }, h("span", { class: "giro" }), h("strong", null, titulo), tempo),
-      h(
-        "div",
-        { class: "botoes" },
-        // Só faz sentido dentro de uma task (a análise do projeto não tem task).
-        estado.visao ? h("button", { class: "botao secundario pequeno", onclick: intervir, title: t("Mudou algo? Para, registra e roda de novo com isso") }, t("Intervir")) : null,
-        parar,
-      ),
-    ),
+    topoDaExecucao(titulo, tempo, () => void parar(), intervir),
     (blocoVsCode = h("div")),
     log,
   );
@@ -85,14 +65,11 @@ async function atualizarVsCode(): Promise<void> {
 }
 
 function desenharEsperaVsCode(e: EsperaVsCode): HTMLElement {
-  const agir = (fazer: () => Promise<unknown>, ok?: string) => async () => {
-    try {
+  const agir = (fazer: () => Promise<unknown>, ok?: string) => () =>
+    tentar(async () => {
       await fazer();
       if (ok) avisar(ok);
-    } catch (erro) {
-      avisarErro(erro);
-    }
-  };
+    });
   const colar = async () => {
     const texto = await perguntar({
       titulo: t("Colar a resposta do Copilot"),

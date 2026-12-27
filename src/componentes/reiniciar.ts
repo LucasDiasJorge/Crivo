@@ -3,13 +3,15 @@
  * diz o que sai e o que fica, e o reinício se desfaz enquanto nada acontecer depois dele
  * (reinicio.rs; o "Desfazer" fica em componentes/situacao-task.ts).
  *
- * Serve ao PC (acoes.ts) e ao celular: quem chama diz o que "reiniciar" faz.
+ * Serve ao PC e ao celular: quem chama diz o que "reiniciar" faz.
  */
 
-import { h, porId, trocar } from "../dom.js";
+import { h } from "../dom.js";
 import { t } from "../i18n.js";
+import { etapasDa, indiceEtapa } from "../nomes.js";
 import type { Etapa, VisaoTask } from "../tipos.js";
-import { etapasDa, indiceEtapa } from "../tipos.js";
+import { caixa } from "./campos.js";
+import { abrirFormulario } from "./dialogo.js";
 
 export interface PedidoDeReinicio {
   etapa: Etapa;
@@ -32,30 +34,24 @@ const reiniciaveis = (v: VisaoTask) =>
     .filter((e) => e.id !== "concluida" && indiceEtapa(e.id) <= indiceEtapa(v.task.etapa))
     .reverse();
 
-/** O PC já sabe reiniciar? (Pode ser outro PC, ou o do celular, com um Crivo anterior.) */
-export const podeReiniciar = (v: VisaoTask): boolean => v.comandos_qa !== undefined;
-
 /** Pergunta e reinicia. `reiniciar` diz se deu certo: num erro, o diálogo continua aberto. */
 export function abrirReiniciar(v: VisaoTask, reiniciar: (pedido: PedidoDeReinicio) => Promise<boolean>): void {
-  const dialogo = porId<HTMLDialogElement>("dialogo");
   const etapas = reiniciaveis(v);
   let etapa = etapas[0].id;
 
-  const caixa = (texto: string, detalhe: string) => {
-    const entrada = h("input", { type: "checkbox" });
-    return { entrada, linha: h("label", { class: "opcao" }, entrada, h("span", null, texto, h("div", { class: "pequeno-texto" }, detalhe))) };
-  };
+  const marcar = (texto: string, detalhe: string) => caixa([texto, h("div", { class: "pequeno-texto" }, detalhe)], false, () => {});
+  const marcada = (linha: HTMLElement) => !linha.hidden && linha.querySelector("input")!.checked;
   const inicial = v.codigo_inicial;
   const nomes = inicial ? inicial.arquivos.join(", ") + (inicial.total > inicial.arquivos.length ? "…" : "") : "";
-  const codigo = caixa(
+  const codigo = marcar(
     t("Voltar o código ao que era antes do Desenvolvedor"),
     t("{n} arquivo(s): {nomes}. O que você mudou neles depois também sai.", { n: inicial?.total ?? 0, nomes }),
   );
-  const spec = caixa(t("Apagar a spec também"), t("Ela volta ao modelo em branco, sem os critérios, as respostas e os rejects."));
+  const spec = marcar(t("Apagar a spec também"), t("Ela volta ao modelo em branco, sem os critérios, as respostas e os rejects."));
 
   const porEmDia = () => {
-    codigo.linha.hidden = !inicial || indiceEtapa(etapa) > indiceEtapa("implementar");
-    spec.linha.hidden = etapa !== "especificar";
+    codigo.hidden = !inicial || indiceEtapa(etapa) > indiceEtapa("implementar");
+    spec.hidden = etapa !== "especificar";
   };
   const opcoes = h(
     "div",
@@ -71,33 +67,12 @@ export function abrirReiniciar(v: VisaoTask, reiniciar: (pedido: PedidoDeReinici
   );
   porEmDia();
 
-  let enviando = false;
-  const enviar = async () => {
-    if (enviando) return;
-    enviando = true;
-    const certo = await reiniciar({ etapa, comCodigo: !codigo.linha.hidden && codigo.entrada.checked, specDoZero: !spec.linha.hidden && spec.entrada.checked });
-    enviando = false;
-    if (certo) dialogo.close();
-  };
-
-  trocar(
-    dialogo,
-    h(
-      "form",
-      { method: "dialog", onsubmit: (e: Event) => (e.preventDefault(), void enviar()) },
-      h("h2", null, t("Reiniciar")),
-      h("p", { class: "suave-texto" }, t("A task volta para a etapa escolhida, e sai o que ela e as seguintes fizeram. Ficam as tags, as notas, o histórico e o custo. Dá para desfazer enquanto a task não andar.")),
-      opcoes,
-      codigo.linha,
-      spec.linha,
-      h(
-        "div",
-        { class: "botoes", style: "justify-content:flex-end" },
-        h("button", { type: "button", class: "botao secundario", onclick: () => dialogo.close() }, t("Cancelar")),
-        h("button", { type: "submit", class: "botao primario" }, t("Reiniciar")),
-      ),
-    ),
-  );
-  dialogo.showModal();
+  abrirFormulario({
+    titulo: t("Reiniciar"),
+    texto: t("A task volta para a etapa escolhida, e sai o que ela e as seguintes fizeram. Ficam as tags, as notas, o histórico e o custo. Dá para desfazer enquanto a task não andar."),
+    corpo: [opcoes, codigo, spec],
+    enviar: t("Reiniciar"),
+    aoEnviar: () => reiniciar({ etapa, comCodigo: marcada(codigo), specDoZero: marcada(spec) }),
+  });
   opcoes.querySelector("input")?.focus();
 }

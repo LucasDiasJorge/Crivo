@@ -7,13 +7,15 @@
  * do workspace, e uma task, pelas tags. Setas escolhem, Enter abre, Esc fecha.
  */
 
-import { abrirProjeto, abrirTaskDe, escolherProjeto, intervir, irPara, novaTask } from "../acoes.js";
+import { abrirProjeto, escolherProjeto, irPara } from "../acoes/projeto.js";
+import { abrirTaskDe, intervir, novaTask } from "../acoes/task.js";
 import { api } from "../api.js";
 import { h, trocar } from "../dom.js";
 import { estado } from "../estado.js";
 import { abasDaqui } from "../telas/lateral.js";
 import { palavrasDe, semAcento, temTodasAsPalavras } from "../texto.js";
-import { nomeEtapa, type IndiceDaBusca, type ProjetoConhecido } from "../tipos.js";
+import { nomeEtapa } from "../nomes.js";
+import type { IndiceDaBusca, ProjetoConhecido } from "../tipos.js";
 import { t } from "../i18n.js";
 import { abrirAparencia } from "./aparencia.js";
 import { abrirCelular } from "./celular.js";
@@ -63,12 +65,12 @@ function tasks(pesquisa: string): Item[] {
 function projetos(): Item[] {
   const aberto = estado.projeto;
   const daqui = aberto?.workspace ? [aberto.nome] : (aberto?.workspaces ?? []).map((w) => w.nome);
-  const longe = (p: ProjetoConhecido) => ([p.workspace ? p.nome : "", ...(p.workspaces ?? []).map((w) => w.nome)].some((nome) => daqui.includes(nome)) ? 0 : 1);
+  const longe = (p: ProjetoConhecido) => ([p.workspace ? p.nome : "", ...p.workspaces.map((w) => w.nome)].some((nome) => daqui.includes(nome)) ? 0 : 1);
   return indice.projetos
     .filter((p) => p.pasta !== aberto?.pasta)
     .sort((a, b) => longe(a) - longe(b))
     .map((p) => {
-      const chaves = (p.workspaces ?? []).flatMap((w) => [w.papel, w.nome]).filter(Boolean);
+      const chaves = p.workspaces.flatMap((w) => [w.papel, w.nome]).filter(Boolean);
       return { icone: p.workspace ? "camadas" : "pasta", titulo: p.nome, detalhe: [p.workspace ? t("Workspace") : t("Projeto"), ...chaves].join(" · "), chaves, abrir: () => abrirProjeto(p.pasta) };
     });
 }

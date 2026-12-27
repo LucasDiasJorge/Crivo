@@ -5,13 +5,12 @@
  * (e com o dicionário do idioma carregado).
  */
 
-import type { AparenciaPc } from "./api.js";
 import { pc } from "./api.js";
 
 const CHAVE = "crivo-aparencia";
 
 /** Aplica no <html> e guarda. O Vidro depende do efeito do Windows: aqui vira Mínimo Plus. */
-export function aplicarAparencia(a: AparenciaPc): void {
+function aplicarAparencia(a: Aparencia): void {
   const tema = a.tema === "vidro" ? "minimo_plus" : a.tema;
   localStorage.setItem(CHAVE, JSON.stringify({ ...a, tema }));
   const escuro = a.modo === "escuro" || (a.modo === "sistema" && window.matchMedia("(prefers-color-scheme: dark)").matches);

@@ -55,7 +55,7 @@ impl Idioma {
 
 static ATUAL: Mutex<Idioma> = Mutex::new(Idioma::Pt);
 
-/// O idioma da Aparência (main.rs define ao abrir; comandos.rs quando muda).
+/// O idioma da Aparência (main.rs define ao abrir; comandos/ quando muda).
 pub fn definir(idioma: Idioma) {
     *ATUAL.lock().unwrap_or_else(|e| e.into_inner()) = idioma;
 }

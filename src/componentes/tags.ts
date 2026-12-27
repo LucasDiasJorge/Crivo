@@ -9,14 +9,13 @@ import { semAcento } from "../texto.js";
 import { t } from "../i18n.js";
 
 interface ComTags {
-  /** Ausente num PC com um Crivo anterior. */
-  tags?: string[];
+  tags: string[];
 }
 
 /** As categorias em uso, com quantas tasks cada uma tem, da maior para a menor. */
 function categorias(tasks: ComTags[]): { chave: string; nome: string; n: number }[] {
   const todas = new Map<string, { chave: string; nome: string; n: number }>();
-  for (const nome of tasks.flatMap((x) => x.tags ?? [])) {
+  for (const nome of tasks.flatMap((x) => x.tags)) {
     // Num workspace, cada projeto pode escrever de um jeito: é a mesma categoria.
     const chave = semAcento(nome);
     const c = todas.get(chave) ?? { chave, nome, n: 0 };
@@ -45,7 +44,7 @@ export function filtroDeTags<T extends ComTags>(pasta: string, tasks: T[], redes
   };
   return {
     fileira: todas.length ? h("div", { class: "filtros filtro-tags", role: "group", "aria-label": t("Filtrar por tag") }, todas.map(botao)) : null,
-    tasks: escolhida.chave ? tasks.filter((x) => x.tags?.some((tag) => semAcento(tag) === escolhida.chave)) : tasks,
+    tasks: escolhida.chave ? tasks.filter((x) => x.tags.some((tag) => semAcento(tag) === escolhida.chave)) : tasks,
   };
 }
 
@@ -53,8 +52,7 @@ export function filtroDeTags<T extends ComTags>(pasta: string, tasks: T[], redes
  * As tags de uma task, para pôr e tirar. `outras` são as tasks de onde vêm as sugestões.
  * `salvar` devolve a lista como ficou, ou `null` se não deu.
  */
-export function tagsDaTask(tags: string[] | undefined, outras: ComTags[], salvar: (tags: string[]) => Promise<string[] | null>): HTMLElement | null {
-  if (!tags) return null;
+export function tagsDaTask(tags: string[], outras: ComTags[], salvar: (tags: string[]) => Promise<string[] | null>): HTMLElement {
   let atuais = tags;
   const chips = h("div", { class: "tags" });
   const desenhar = () =>

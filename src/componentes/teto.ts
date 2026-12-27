@@ -8,9 +8,8 @@ import { t } from "../i18n.js";
 
 /** Pergunta o teto novo desta task, em dólares. `null` se você cancelou. */
 export async function perguntarTeto(v: VisaoTask): Promise<number | null> {
-  const teto = v.teto_usd ?? 0;
   // Sugere o teto de novo em cima do que já foi: quem não quiser pensar só confirma.
-  const sugestao = Math.ceil(v.custo_usd + teto);
+  const sugestao = Math.ceil(v.custo_usd + v.teto_usd);
   const r = await perguntar({
     titulo: t("Liberar mais gasto"),
     texto: t("A task já gastou {custo}. O teto novo vale só para ela.", { custo: custo(v.custo_usd) }),

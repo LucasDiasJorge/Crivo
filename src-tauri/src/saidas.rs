@@ -11,15 +11,14 @@ use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::equipe;
 use crate::erro::Resultado;
 use crate::modelo::{
     agora, Achado, DecisaoAchado, Explicacao, ItemMemoria, Proposta, Raciocinio, RelatoImplementacao, ResultadoCriterio, Revisao,
-    RodadaQa, ScriptDaTask, Severidade, StatusCriterio, Task,
+    ScriptDaTask, Severidade, StatusCriterio, Task,
 };
 use crate::prompts::Acao;
-use crate::regra;
 use crate::spec::Spec;
+use crate::{equipe, erros_repetidos, regra};
 
 /// Uma pergunta de escopo, como o agente mandou (`perguntas` no schema de todos
 /// os que trabalham nas etapas).
@@ -171,132 +170,133 @@ pub fn copiar_da_rodada(r: &ResultadoCriterio, rodada: u32) -> ResultadoCriterio
     copia
 }
 
+/// Cada resposta sabe entrar na task e dizer, numa frase, o que mudou.
 fn aplicar_resposta(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> Resultado<String> {
+    let quem = equipe::perfil(acao.papel()).nome;
     match acao {
         Acao::Perguntar => {
-            let s: SaidaEntrevistador = ler(valor, "Entrevistador")?;
-            task.entendimento = s.entendimento.trim().to_string();
+            task.entendimento = ler::<SaidaEntrevistador>(valor, quem)?.entendimento.trim().to_string();
             Ok(String::new()) // a frase depende de quantas perguntas entraram
         }
-        Acao::Especificar => {
-            let s: SaidaEspecificador = ler(valor, "Especificador")?;
-            if s.spec.trim().is_empty() {
-                return Err(regra!("O Especificador devolveu uma spec vazia."));
-            }
-            task.proposta = Some(Proposta::Spec { texto: s.spec, mudancas: s.mudancas });
-            Ok("Especificador propôs uma nova versão da spec.".into())
-        }
+        Acao::Especificar => ler::<SaidaEspecificador>(valor, quem)?.propor(task),
         Acao::Planejar => {
-            let s: SaidaPlanejador = ler(valor, "Planejador")?;
-            task.proposta = Some(Proposta::Plano { texto: s.plano });
+            task.proposta = Some(Proposta::Plano { texto: ler::<SaidaPlanejador>(valor, quem)?.plano });
             Ok("Planejador propôs um plano.".into())
         }
-        Acao::Implementar | Acao::CorrigirVerificacao | Acao::CorrigirRevisao | Acao::CorrigirQa => {
-            let s: SaidaDesenvolvedor = ler(valor, "Desenvolvedor")?;
-            let correcao = acao != Acao::Implementar;
-            task.implementacao = Some(RelatoImplementacao {
-                resumo: s.resumo,
-                arquivos_alterados: s.arquivos_alterados,
-                testes_rodados: s.testes_rodados,
-                pendencias: s.pendencias,
-                correcao,
-                em: agora(),
-            });
-            // O código mudou: verificação, revisão e QA anteriores ficam velhos.
-            task.codigo_alterado_em = Some(agora());
-            Ok(if correcao { "Desenvolvedor aplicou correções." } else { "Desenvolvedor implementou." }.into())
-        }
-        Acao::Revisar => {
-            let s: SaidaRevisor = ler(valor, "Revisor")?;
-            let rodada = task.revisoes.len() as u32 + 1;
-            let achados = s
-                .achados
-                .into_iter()
-                .enumerate()
-                .map(|(i, a)| Achado {
-                    id: format!("R{rodada}-{:02}", i + 1),
-                    severidade: a.severidade,
-                    arquivo: a.arquivo,
-                    linha: (a.linha > 0).then_some(a.linha),
-                    problema: a.problema,
-                    cenario: a.cenario,
-                    sugestao: a.sugestao,
-                    regra: a.regra,
-                    tipo: crate::erros_repetidos::normalizar_tipo(&a.tipo),
-                    licao: a.licao,
-                    decisao: DecisaoAchado::Pendente,
-                    motivo_descarte: String::new(),
-                    orientacao: String::new(),
-                })
-                .collect::<Vec<_>>();
-            let n = achados.len();
-            task.revisoes.push(Revisao { rodada, em: agora(), nota: s.nota.clamp(0.0, 10.0), resumo: s.resumo, achados });
-            Ok(format!("Revisor fez a rodada {rodada}: nota {:.1}, {n} achado(s).", s.nota))
-        }
-        Acao::Qa | Acao::RetestarQa => {
-            let s: SaidaQa = ler(valor, "QA")?;
-            let rodada = task.qa.len() as u32 + 1;
-            let mut resultados: Vec<ResultadoCriterio> = s
-                .resultados
-                .into_iter()
-                .map(|r| {
-                    // Guarda o texto do critério junto: a spec pode mudar depois.
-                    let criterio = spec.criterios.iter().find(|k| k.id == r.id).map(|k| k.texto.clone()).unwrap_or_default();
-                    // Só o que passou tem ressalva: a de um reprovado explica a falha.
-                    let passou = r.status == StatusCriterio::Passou;
-                    let (ressalva, sobra) = if passou { (r.ressalva, String::new()) } else { (String::new(), r.ressalva) };
-                    ResultadoCriterio {
-                        id: r.id,
-                        criterio,
-                        status: r.status,
-                        como: r.como,
-                        evidencia: r.evidencia,
-                        observacao: format!("{} {}", r.observacao, sobra).trim().to_string(),
-                        // Com script, é o comando dele que repete o teste.
-                        como_rodar: if r.arquivo_script.is_empty() { r.como_rodar.trim().to_string() } else { String::new() },
-                        script: r.arquivo_script,
-                        ressalva: ressalva.trim().to_string(),
-                        ..Default::default()
-                    }
-                })
-                .collect();
-            // Reteste: os critérios que não foram testados de novo vêm da rodada
-            // anterior, como estavam (a prova continua valendo).
-            if acao == Acao::RetestarQa {
-                if let Some(anterior) = task.qa.last() {
-                    // Os ids testados agora (a lista muda dentro do laço).
-                    let testados: Vec<String> = resultados.iter().map(|n| n.id.clone()).collect();
-                    for r in anterior.resultados.iter().filter(|r| !testados.contains(&r.id)) {
-                        resultados.push(copiar_da_rodada(r, anterior.rodada));
-                    }
-                    // Na ordem da spec.
-                    resultados.sort_by_key(|r| spec.criterios.iter().position(|k| k.id == r.id).unwrap_or(usize::MAX));
-                }
-            }
-            let passaram = resultados.iter().filter(|r| r.status == StatusCriterio::Passou).count();
-            let total = resultados.len();
-            task.qa.push(RodadaQa { rodada, em: agora(), resultados });
-            Ok(format!("QA fez a rodada {rodada}: {passaram} de {total} critério(s) passaram."))
-        }
+        Acao::Implementar | Acao::CorrigirVerificacao | Acao::CorrigirRevisao | Acao::CorrigirQa => Ok(ler::<SaidaDesenvolvedor>(valor, quem)?.relatar(task, acao != Acao::Implementar)),
+        Acao::Revisar => Ok(ler::<SaidaRevisor>(valor, quem)?.abrir_rodada(task)),
+        Acao::Qa | Acao::RetestarQa => Ok(ler::<SaidaQa>(valor, quem)?.abrir_rodada(task, spec, acao == Acao::RetestarQa)),
         Acao::Memoria => {
-            let s: SaidaArquivista = ler(valor, "Arquivista")?;
-            let n = s.itens.len();
-            task.proposta = Some(Proposta::Memoria { itens: s.itens });
+            let itens = ler::<SaidaArquivista>(valor, quem)?.itens;
+            let n = itens.len();
+            task.proposta = Some(Proposta::Memoria { itens });
             Ok(format!("Arquivista propôs {n} item(ns) para a memória."))
         }
-        Acao::Scripts => {
-            let s: SaidaRoteirista = ler(valor, "Roteirista")?;
-            let nomes: Vec<String> = s.scripts.iter().map(|x| x.nome.clone()).collect();
-            for mut novo in s.scripts {
-                novo.criado_em = agora();
-                novo.ultima = None; // o que rodou antes era outro texto
-                match task.scripts.iter_mut().find(|x| x.nome == novo.nome) {
-                    Some(antigo) => *antigo = novo,
-                    None => task.scripts.push(novo),
-                }
-            }
-            Ok(format!("Roteirista escreveu: {}.", nomes.join(", ")))
+        Acao::Scripts => Ok(ler::<SaidaRoteirista>(valor, quem)?.guardar(task)),
+    }
+}
+
+impl SaidaEspecificador {
+    fn propor(self, task: &mut Task) -> Resultado<String> {
+        if self.spec.trim().is_empty() {
+            return Err(regra!("O Especificador devolveu uma spec vazia."));
         }
+        task.proposta = Some(Proposta::Spec { texto: self.spec, mudancas: self.mudancas });
+        Ok("Especificador propôs uma nova versão da spec.".into())
+    }
+}
+
+impl SaidaDesenvolvedor {
+    fn relatar(self, task: &mut Task, correcao: bool) -> String {
+        task.implementacao = Some(RelatoImplementacao {
+            resumo: self.resumo,
+            arquivos_alterados: self.arquivos_alterados,
+            testes_rodados: self.testes_rodados,
+            pendencias: self.pendencias,
+            correcao,
+            em: agora(),
+        });
+        // O código mudou: verificação, revisão e QA anteriores ficam velhos.
+        task.codigo_alterado_em = Some(agora());
+        if correcao { "Desenvolvedor aplicou correções." } else { "Desenvolvedor implementou." }.into()
+    }
+}
+
+impl SaidaRevisor {
+    fn abrir_rodada(self, task: &mut Task) -> String {
+        let rodada = task.revisoes.len() as u32 + 1;
+        let n = self.achados.len();
+        let achado = |(i, a): (usize, AchadoBruto)| Achado {
+            id: format!("R{rodada}-{:02}", i + 1),
+            severidade: a.severidade,
+            arquivo: a.arquivo,
+            linha: (a.linha > 0).then_some(a.linha),
+            problema: a.problema,
+            cenario: a.cenario,
+            sugestao: a.sugestao,
+            regra: a.regra,
+            tipo: erros_repetidos::normalizar_tipo(&a.tipo),
+            licao: a.licao,
+            decisao: DecisaoAchado::Pendente,
+            motivo_descarte: String::new(),
+            orientacao: String::new(),
+        };
+        let achados = self.achados.into_iter().enumerate().map(achado).collect();
+        task.revisoes.push(Revisao { rodada, em: agora(), nota: self.nota.clamp(0.0, 10.0), resumo: self.resumo, achados });
+        format!("Revisor fez a rodada {rodada}: nota {:.1}, {n} achado(s).", self.nota)
+    }
+}
+
+impl SaidaQa {
+    fn abrir_rodada(self, task: &mut Task, spec: &Spec, reteste: bool) -> String {
+        let mut resultados: Vec<ResultadoCriterio> = self.resultados.into_iter().map(|r| r.na_tabela(spec)).collect();
+        // Reteste: os critérios que não foram testados de novo vêm da rodada anterior, como
+        // estavam (a prova continua valendo), na ordem da spec.
+        if let Some(anterior) = task.qa.last().filter(|_| reteste) {
+            let copias: Vec<_> = anterior.resultados.iter().filter(|r| !resultados.iter().any(|n| n.id == r.id)).map(|r| copiar_da_rodada(r, anterior.rodada)).collect();
+            resultados.extend(copias);
+            resultados.sort_by_key(|r| spec.criterios.iter().position(|k| k.id == r.id).unwrap_or(usize::MAX));
+        }
+        let passaram = resultados.iter().filter(|r| r.status == StatusCriterio::Passou).count();
+        let total = resultados.len();
+        let rodada = task.abrir_rodada(agora(), resultados);
+        format!("QA fez a rodada {rodada}: {passaram} de {total} critério(s) passaram.")
+    }
+}
+
+impl ResultadoBruto {
+    fn na_tabela(self, spec: &Spec) -> ResultadoCriterio {
+        // Só o que passou tem ressalva: a de um reprovado explica a falha.
+        let (ressalva, sobra) = if self.status == StatusCriterio::Passou { (self.ressalva, String::new()) } else { (String::new(), self.ressalva) };
+        ResultadoCriterio {
+            // Guarda o texto do critério junto: a spec pode mudar depois.
+            criterio: spec.criterios.iter().find(|k| k.id == self.id).map(|k| k.texto.clone()).unwrap_or_default(),
+            id: self.id,
+            status: self.status,
+            como: self.como,
+            evidencia: self.evidencia,
+            observacao: format!("{} {sobra}", self.observacao).trim().to_string(),
+            // Com script, é o comando dele que repete o teste.
+            como_rodar: if self.arquivo_script.is_empty() { self.como_rodar.trim().to_string() } else { String::new() },
+            script: self.arquivo_script,
+            ressalva: ressalva.trim().to_string(),
+            ..Default::default()
+        }
+    }
+}
+
+impl SaidaRoteirista {
+    fn guardar(self, task: &mut Task) -> String {
+        let nomes: Vec<String> = self.scripts.iter().map(|x| x.nome.clone()).collect();
+        for mut novo in self.scripts {
+            novo.criado_em = agora();
+            novo.ultima = None; // o que rodou antes era outro texto
+            match task.scripts.iter_mut().find(|x| x.nome == novo.nome) {
+                Some(antigo) => *antigo = novo,
+                None => task.scripts.push(novo),
+            }
+        }
+        format!("Roteirista escreveu: {}.", nomes.join(", "))
     }
 }
 

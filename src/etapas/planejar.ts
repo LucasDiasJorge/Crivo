@@ -3,7 +3,7 @@
  * critério); você lê, ajusta no editor e aprova. O aprovo é um gate humano.
  */
 
-import { adiarChecagem, aprovarPlano } from "../acoes.js";
+import { adiarChecagem, aprovarPlano } from "../acoes/task.js";
 import { editorSpec } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";

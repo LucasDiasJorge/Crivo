@@ -1,0 +1,623 @@
+/*
+ * task.css: o que só aparece dentro de uma task: etapas, gate, achados, perguntas, histórico.
+ */
+
+/* --- Etapas (stepper) ------------------------------------------------------ */
+
+.etapas {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  list-style: none;
+  margin: var(--e4) 0 var(--e6);
+  padding: 0;
+}
+
+.etapa {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-right: var(--e3);
+}
+
+/* A linha que liga uma etapa à seguinte. */
+.etapa::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: 34px;
+  right: 8px;
+  height: 1px;
+  background: var(--borda-forte);
+}
+
+.etapa:last-child::after {
+  display: none;
+}
+
+.etapa .bolinha {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: var(--tamanho-p);
+  font-weight: 600;
+  border: 1px solid var(--borda-forte);
+  background: var(--superficie);
+  color: var(--texto-3);
+}
+
+.etapa.feita .bolinha {
+  background: var(--superficie-3);
+  border-color: var(--superficie-3);
+  color: var(--texto-2);
+}
+
+.etapa.atual .bolinha {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--sobre-destaque);
+  box-shadow: 0 0 0 4px var(--destaque-suave);
+}
+
+.etapa .nome-etapa {
+  font-weight: 500;
+}
+
+.etapa.futura .nome-etapa {
+  color: var(--texto-3);
+}
+
+.etapa .quem {
+  font-size: var(--tamanho-pp);
+  color: var(--texto-3);
+}
+
+/* Etapa clicável (feitas, a atual e a próxima). */
+.etapa-botao {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--raio-m);
+}
+
+.etapa-botao:hover .bolinha {
+  border-color: var(--destaque);
+}
+
+.etapa-botao:hover .nome-etapa {
+  color: var(--texto);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.etapa-botao:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 4px;
+}
+
+/* A etapa aberta para ver (diferente da atual). */
+.etapa.vista .bolinha {
+  border-color: var(--destaque);
+  box-shadow: 0 0 0 3px var(--destaque-suave);
+}
+
+.etapa.vista .nome-etapa {
+  color: var(--destaque);
+}
+
+/* O painel de uma etapa passada: só leitura (o fieldset desliga os controles). */
+fieldset.somente-leitura {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+fieldset.somente-leitura :is(button, input, textarea, select):disabled {
+  cursor: not-allowed;
+}
+
+.rodape-etapa.vendo {
+  border-top-color: var(--destaque);
+}
+
+/* --- Gate ------------------------------------------------------------------ */
+
+.checagens {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.checagem {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.checagem .icone {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  margin-top: 1px;
+}
+
+.checagem.ok .icone {
+  background: var(--ok-suave);
+  color: var(--ok);
+}
+
+.checagem.falha .icone {
+  background: var(--erro-suave);
+  color: var(--erro);
+}
+
+.checagem.alerta .icone {
+  background: var(--aviso-suave);
+  color: var(--aviso);
+}
+
+.checagem .detalhe {
+  display: block;
+  font-size: var(--tamanho-p);
+  color: var(--texto-2);
+}
+
+/* --- Mudanças no código (componentes/mudancas.ts) --------------------------- */
+
+.mudancas-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--e3);
+}
+
+.mudancas-lista {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0 calc(-1 * var(--e2));
+}
+
+.mudancas-lista > .botao {
+  align-self: flex-start;
+  margin-top: var(--e1);
+}
+
+.mudancas-projeto {
+  padding: var(--e2) var(--e2) 2px;
+  font-size: var(--tamanho-pp);
+  font-weight: 600;
+  color: var(--texto-3);
+}
+
+/* --- Achados do code review ------------------------------------------------ */
+
+.achado {
+  border: 1px solid var(--borda);
+  border-left: 3px solid var(--borda-forte);
+  border-radius: var(--raio-m);
+  padding: var(--e3) var(--e4);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--superficie);
+}
+
+.achado.bloqueia {
+  border-left-color: var(--erro);
+}
+
+.achado.importante {
+  border-left-color: var(--aviso);
+}
+
+.achado.descartado {
+  opacity: 0.55;
+}
+
+.achado .linha-topo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2);
+  align-items: center;
+}
+
+.achado dl {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 2px var(--e3);
+  margin: 0;
+  font-size: var(--tamanho-p);
+}
+
+.achado dt {
+  color: var(--texto-3);
+}
+
+.achado dd {
+  margin: 0;
+}
+
+/* Botões soltos dentro de um achado não esticam na largura toda. */
+.achado > .botao,
+.achado > .botoes {
+  align-self: flex-start;
+}
+
+/* --- Painel de execução (canto inferior direito) --------------------------- */
+
+.execucao {
+  position: fixed;
+  right: var(--e5);
+  bottom: 76px;
+  width: 460px;
+  max-height: 46vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--superficie-flutuante);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+  z-index: 20;
+  overflow: hidden;
+}
+
+.execucao-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+  padding: var(--e3) var(--e4);
+  border-bottom: 1px solid var(--borda);
+}
+
+.execucao-log {
+  list-style: none;
+  margin: 0;
+  padding: var(--e3) var(--e4);
+  overflow-y: auto;
+  font-family: var(--fonte-mono);
+  font-size: 11.5px;
+  color: var(--texto-2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* O que o agente pensa, no meio do que ele faz. */
+.execucao-log .pensamento {
+  font-family: var(--fonte);
+  font-size: var(--tamanho-p);
+  line-height: 1.45;
+  color: var(--texto);
+  padding: var(--e1) 0;
+}
+
+.giro {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--destaque-suave);
+  border-top-color: var(--destaque);
+  animation: girar 0.8s linear infinite;
+  display: inline-block;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* As tags de uma task (componentes/tags.ts). */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tags .chip {
+  background: var(--superficie-3);
+}
+
+.tags .chip button:hover {
+  background: var(--superficie);
+}
+
+.tags .chip > span {
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tags input {
+  width: 140px;
+  padding: 3px 10px;
+  font-size: var(--tamanho-p);
+}
+
+/* O raciocínio da IA (componentes/raciocinio.ts). */
+.pagina > .raciocinio {
+  margin-bottom: var(--e4);
+}
+
+.raciocinio > :not(summary) + details,
+.raciocinio details > :not(summary),
+.estudo > * + * {
+  margin-top: var(--e3);
+}
+
+.estudo {
+  max-width: 80ch;
+}
+
+.estudo textarea {
+  display: block;
+  width: 100%;
+}
+
+.estudo :is(ol, ul) {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+/* Faixa "Pendências e intervenções" (componentes/pendencias.ts) */
+.faixa-pendencias {
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: var(--e3) var(--e4);
+  margin: var(--e4) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+}
+
+.faixa-pendencias.vazia {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  border-style: dashed;
+  padding: var(--e2) var(--e4);
+}
+
+.lista-pendencias {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lista-pendencias li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--e3);
+  align-items: center;
+}
+
+/* Cartão "Perguntas sobre o escopo" (componentes/perguntas.ts) */
+.perguntas {
+  margin: 0 0 var(--e4);
+}
+
+.perguntas .entendimento {
+  margin: 0;
+  color: var(--texto-2);
+}
+
+.lista-perguntas,
+.lista-respondidas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lista-perguntas > li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--e4) 0;
+  border-top: 1px solid var(--borda);
+}
+
+.lista-perguntas textarea {
+  width: 100%;
+  min-height: 0;
+  resize: vertical;
+  field-sizing: content;
+}
+
+.opcoes-pergunta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.opcoes-pergunta .filtro {
+  text-align: left;
+}
+
+/* Deixar com o agente não é uma resposta: aparece como uma saída à parte. */
+.opcoes-pergunta .delegar:not(.escolhido) {
+  border-style: dashed;
+}
+
+.lista-respondidas > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--e3);
+  padding: var(--e2) 0;
+}
+
+.lista-respondidas strong {
+  display: block;
+}
+
+/* Quantas perguntas esperam você, na lista de tasks. */
+.conta-perguntas {
+  flex-shrink: 0;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--destaque-suave);
+  color: var(--texto);
+  font-size: var(--tamanho-pp);
+  line-height: 18px;
+  text-align: center;
+}
+
+/* O que saber antes de rodar um script da task. */
+.aviso-script {
+  color: var(--aviso);
+  font-size: var(--tamanho-p);
+  overflow-wrap: anywhere;
+}
+
+.aviso-script.erro {
+  color: var(--erro);
+}
+
+.historico-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e4);
+}
+
+.historico-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e1);
+}
+
+.historico-dia {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.historico-item {
+  display: grid;
+  grid-template-columns: 44px 14px minmax(0, 1fr);
+  gap: var(--e2);
+  align-items: start;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--borda);
+  font-size: var(--tamanho-p);
+}
+
+.historico-item:last-child {
+  border-bottom: none;
+}
+
+.historico-item .hora {
+  color: var(--texto-3);
+}
+
+/* O marcador diz o tipo: etapa, IA, revisão/QA, pendência; erro em destaque. */
+.historico-item .marcador {
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--texto-3);
+}
+
+.historico-item.tipo-etapa .marcador {
+  background: var(--destaque);
+}
+
+.historico-item.tipo-ia .marcador {
+  border-radius: 2px;
+  background: var(--texto-2);
+}
+
+.historico-item.tipo-revisao_qa .marcador {
+  background: var(--ok);
+}
+
+.historico-item.tipo-pendencia .marcador {
+  background: var(--aviso);
+  transform: rotate(45deg);
+  border-radius: 1px;
+}
+
+.historico-item.erro .marcador {
+  background: var(--erro);
+}
+
+.historico-item.erro .titulo-item {
+  color: var(--erro);
+}
+
+.historico-item .titulo-item {
+  overflow-wrap: anywhere;
+}
+
+/* O bloco do Copilot no VS Code, no painel de progresso. */
+.vscode-espera {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--e3);
+  margin-bottom: var(--e2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+  background: var(--superficie-2);
+}
+
+.aviso-texto {
+  color: var(--aviso);
+}
+
+/* Um critério por linha: o texto ocupa o que sobra, e o botão fica no alto. */
+.lista-criterios li {
+  align-items: flex-start;
+}
+
+.lista-criterios li > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Os testes e cada checagem, com o resultado (componentes/verificacao.ts). */
+.partes-verificacao {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2) var(--e4);
+}
+
+.partes-verificacao li {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+}

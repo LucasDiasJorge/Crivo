@@ -84,6 +84,22 @@ pub struct ItemDoPacote {
     pub conceitos: Vec<String>,
 }
 
+/// O que a tela da biblioteca mostra.
+#[derive(Serialize, Clone, Debug)]
+pub struct VisaoBiblioteca {
+    pub conceitos: Vec<Conceito>,
+    /// Os exemplos que ainda não estão na sua biblioteca.
+    pub exemplos: Vec<Conceito>,
+    /// O pacote inicial: que conceitos cada agente recebe.
+    pub pacote: Vec<ItemDoPacote>,
+}
+
+pub fn visao(dir_app: &Path) -> VisaoBiblioteca {
+    let conceitos = listar(dir_app);
+    let exemplos = exemplos().into_iter().filter(|e| !conceitos.iter().any(|c| c.id == e.id)).collect();
+    VisaoBiblioteca { conceitos, exemplos, pacote: pacote() }
+}
+
 pub fn pasta(dir_app: &Path) -> PathBuf {
     dir_app.join("biblioteca")
 }
@@ -216,9 +232,13 @@ pub fn pacote() -> Vec<ItemDoPacote> {
         .collect()
 }
 
-/// Copia para a biblioteca os conceitos do pacote que faltam nela. O que já
-/// existe (talvez editado por você) fica como está.
-pub fn adicionar_pacote(dir_app: &Path) -> Resultado<()> {
+/// Copia para a biblioteca os conceitos do pacote que faltam nela (o que já existe,
+/// talvez editado por você, fica como está) e, com um projeto, dá a cada agente dele os
+/// conceitos sugeridos.
+pub fn adicionar_pacote(dir_app: &Path, projeto: Option<&Path>) -> Resultado<VisaoBiblioteca> {
+    if projeto.is_some_and(|p| !armazem::pasta_memoria(p).is_dir()) {
+        return Err(regra!("Prepare o projeto antes de dar o pacote à equipe."));
+    }
     let do_pacote = |id: &str| PACOTE.iter().any(|(_, ids)| ids.contains(&id));
     for c in exemplos().iter().filter(|c| do_pacote(&c.id)) {
         let caminho = pasta(dir_app).join(format!("{}.md", c.id));
@@ -226,12 +246,17 @@ pub fn adicionar_pacote(dir_app: &Path) -> Resultado<()> {
             armazem::gravar(&caminho, &formatar(c))?;
         }
     }
-    Ok(())
+    if let Some(projeto) = projeto {
+        let mut config = armazem::ler_config(projeto);
+        dar_pacote_a_equipe(&mut config);
+        armazem::gravar_config(projeto, &config)?;
+    }
+    Ok(visao(dir_app))
 }
 
 /// Dá a cada agente os conceitos do pacote que ele ainda não tem. Só acrescenta:
 /// modelo, artigos e os conceitos que você escolheu continuam iguais.
-pub fn dar_pacote_a_equipe(config: &mut ConfigProjeto) {
+fn dar_pacote_a_equipe(config: &mut ConfigProjeto) {
     for (papel, ids) in PACOTE {
         let mut ajustes = equipe::config_de(*papel, config);
         for id in *ids {
@@ -315,8 +340,8 @@ mod testes {
         let dir = std::env::temp_dir().join(format!("tfl-pacote-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         salvar(&dir, Conceito { id: "revisao-risco".into(), titulo: "Meu".into(), texto: "do meu jeito".into(), ..Default::default() }).unwrap();
-        adicionar_pacote(&dir).unwrap();
-        adicionar_pacote(&dir).unwrap();
+        adicionar_pacote(&dir, None).unwrap();
+        adicionar_pacote(&dir, None).unwrap();
         let ids: Vec<String> = pacote().into_iter().flat_map(|i| i.conceitos).collect();
         let (achados, faltando) = buscar(&dir, &ids);
         assert!(faltando.is_empty(), "{faltando:?}");

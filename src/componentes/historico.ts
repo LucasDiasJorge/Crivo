@@ -13,7 +13,7 @@
 
 import { custoDaTask, duracao, h, tokens } from "../dom.js";
 import type { Task } from "../tipos.js";
-import { custoIncompleto } from "../tipos.js";
+import { custoIncompleto } from "../nomes.js";
 import { localDoIdioma, numero, t, traduzir } from "../i18n.js";
 
 /** O nome de cada ação, para tabelas e histórico (o id vem do Rust, ex.: "corrigir_revisao"). */
@@ -60,7 +60,7 @@ const FILTROS: [Tipo | "tudo", string][] = [
 const NOME_FERRAMENTA: Record<string, string> = { claude_code: t("Claude Code"), copilot_cli: t("Copilot CLI"), copilot_vscode: t("Copilot VS Code") };
 
 /** Tudo o que aconteceu na task, como itens com data. */
-export function eventosDaTask(item: Task): Item[] {
+function eventosDaTask(item: Task): Item[] {
   const itens: Item[] = [];
   itens.push({ em: item.criada_em, tipo: "etapa", titulo: t("Task criada") });
   for (const e of item.historico) itens.push({ em: e.em, tipo: "etapa", titulo: traduzir(e.texto) });
@@ -84,7 +84,7 @@ export function eventosDaTask(item: Task): Item[] {
   }
   for (const q of item.qa) {
     // A rodada que um reject abriu não é um teste: o reject já tem a linha dele.
-    if (item.rejects?.some((r) => r.rodada === q.rodada)) continue;
+    if (item.rejects.some((r) => r.rodada === q.rodada)) continue;
     const passaram = q.resultados.filter((r) => r.status === "passou").length;
     itens.push({ em: q.em, tipo: "revisao_qa", titulo: t("QA, rodada {rodada}: {passaram} de {length} critério(s) passaram", { rodada: q.rodada, passaram, length: q.resultados.length }) });
   }

@@ -107,20 +107,6 @@ pub fn da_task(membros: &[Membro], do_agente: &[PathBuf]) -> ListaDiff {
     lista
 }
 
-impl ListaDiff {
-    /// A mesma lista em texto, uma linha por arquivo: é o que um celular ou outro PC com
-    /// um Crivo de antes sabe mostrar. `projeto`: a pasta de um só.
-    pub fn em_texto(&self, projeto: &Path) -> String {
-        let deste = projeto.display().to_string();
-        let linha = |a: &ArquivoMudado| match a.situacao {
-            Situacao::Novo => format!(" {} (novo)\n", a.caminho),
-            Situacao::Apagado => format!(" {} (apagado)\n", a.caminho),
-            Situacao::Alterado => format!(" {} | +{} -{}\n", a.caminho, a.mais, a.menos),
-        };
-        self.arquivos.iter().filter(|a| a.projeto == deste).map(linha).collect()
-    }
-}
-
 fn do_projeto(m: &Membro, limite: usize, lista: &mut ListaDiff) -> Resultado<()> {
     let ponto = git::ponto_de_partida(&m.pasta, &m.config.branch_base);
     let fora = ":(exclude).memoria";
@@ -311,8 +297,6 @@ mod testes {
         let l = da_task(&membros, &[a.0.join("x.txt"), b.0.join("img.png")]);
         let quais: Vec<_> = l.arquivos.iter().map(|x| (x.caminho.as_str(), x.situacao, x.do_agente)).collect();
         assert_eq!(quais, [("meu.md", Situacao::Novo, false), ("x.txt", Situacao::Alterado, true), ("img.png", Situacao::Novo, true), ("y.txt", Situacao::Novo, false)]);
-        assert_eq!(l.em_texto(&a.0), " meu.md (novo)\n x.txt | +1 -1\n");
-        assert_eq!(l.em_texto(&sem_commit.0), " y.txt (novo)\n");
     }
 
     #[test]

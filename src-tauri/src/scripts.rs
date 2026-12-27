@@ -9,6 +9,7 @@ use std::time::Duration;
 use serde_json::json;
 
 use crate::ambiente::Variavel;
+use crate::andamento::{Andamento, Mudo};
 use crate::armazem;
 use crate::copilot::no_path;
 use crate::erro::Resultado;
@@ -111,7 +112,7 @@ impl Tipo {
         if !self.conferir.contains(&"-Command") {
             cmd.arg(caminho);
         }
-        match verificacao::rodar_processo(cmd, "sintaxe", Some(Duration::from_secs(30)), |_| {}) {
+        match verificacao::rodar_processo(cmd, "sintaxe", Some(Duration::from_secs(30)), &Mudo) {
             Ok(v) if v.codigo_saida.is_some_and(|c| c != 0) => verificacao::final_do_texto(&v.saida, 400),
             _ => String::new(),
         }
@@ -165,6 +166,7 @@ pub fn ler(caminho: &Path) -> Option<String> {
 }
 
 /// O `@playwright/test` que os testes de uma task usam.
+#[derive(Clone)]
 pub struct Playwright {
     cli: PathBuf,
     /// A pasta `node_modules` em que ele está.
@@ -244,8 +246,7 @@ impl Playwright {
     }
 }
 
-/// Quem roda os scripts de uma task: a pasta, o ambiente e os ganchos da execução
-/// (o PID para o "Parar" e se pediram para parar).
+/// Quem roda os scripts de uma task: a pasta, o ambiente e quem acompanha.
 pub struct Rodador<'a> {
     /// Onde está a `.memoria` da task.
     pub projeto: &'a Path,
@@ -255,8 +256,7 @@ pub struct Rodador<'a> {
     pub playwright: Option<Playwright>,
     pub task_id: &'a str,
     pub vars: &'a [Variavel],
-    pub ao_iniciar: &'a dyn Fn(u32),
-    pub deve_parar: &'a dyn Fn() -> bool,
+    pub andamento: &'a dyn Andamento,
 }
 
 impl Rodador<'_> {
@@ -279,7 +279,7 @@ impl Rodador<'_> {
             .current_dir(self.codigo)
             .envs(AMBIENTE_FIXO.iter().copied())
             .envs(self.vars.iter().map(|v| (v.nome.as_str(), v.valor.as_str())));
-        verificacao::rodar_processo(cmd, &comando(self.task_id, subpasta, arquivo), limite, self.ao_iniciar)
+        verificacao::rodar_processo(cmd, &comando(self.task_id, subpasta, arquivo), limite, self.andamento)
     }
 
     /// Grava um script. O nome do arquivo é do app (`ca-01.mjs`): o agente só escolhe

@@ -18,14 +18,16 @@ import java.net.URL
  * - `widget.json`: o projeto (e a task) abertos por último no app.
  *
  * A conversa é a mesma do app: `POST http://<pc>/api/<comando>` com o código no
- * cabeçalho `Authorization` (veja src-tauri/src/remoto.rs no app de mesa).
+ * cabeçalho `Authorization` e a versão do app em `Crivo-Versao` (veja
+ * src-tauri/src/remoto.rs no app de mesa).
  */
 object Crivo {
     const val ACAO_ATUALIZAR = "dev.crivo.widgets.ATUALIZAR"
     const val ACAO_AVANCAR = "dev.crivo.widgets.AVANCAR"
     private const val PORTA = 7420
+    private const val VERSAO = "Crivo-Versao"
 
-    data class Conexao(val endereco: String, val codigo: String)
+    data class Conexao(val endereco: String, val codigo: String, val versao: String)
 
     /** O resumo do projeto (painel.rs no PC) ou, se não deu, o que falta. */
     data class Dados(val painel: JSONObject?, val erro: String, val taskAberta: String?)
@@ -39,7 +41,8 @@ object Crivo {
 
     fun conexao(context: Context): Conexao? {
         val j = lerJson(context, "conexao.json") ?: return null
-        val c = Conexao(j.optString("endereco"), j.optString("codigo"))
+        val versao = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
+        val c = Conexao(j.optString("endereco"), j.optString("codigo"), versao)
         return if (c.endereco.isBlank() || c.codigo.isBlank()) null else c
     }
 
@@ -61,9 +64,12 @@ object Crivo {
             con.readTimeout = 20000
             con.doOutput = true
             con.setRequestProperty("Authorization", "Bearer ${c.codigo.trim()}")
+            con.setRequestProperty(VERSAO, c.versao)
             con.setRequestProperty("Content-Type", "application/json")
             con.outputStream.use { it.write(corpo.toString().toByteArray()) }
             val ok = con.responseCode in 200..299
+            // Quem compara as versões é o PC. O que não diz a dele é de antes da 2.0.
+            if (con.getHeaderField(VERSAO) == null) throw Exception("Atualize o Crivo do PC.")
             val resposta = (if (ok) con.inputStream else con.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
             if (!ok) {
                 val msg = try { JSONObject(resposta).optString("erro") } catch (e: Exception) { "" }

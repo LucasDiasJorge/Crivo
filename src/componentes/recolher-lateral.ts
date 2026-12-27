@@ -3,12 +3,13 @@
  * (o atalho do VS Code).
  *
  * Minimizada, ela vira uma coluna de ícones, com o nome de cada um na dica. É
- * só CSS: o atributo `data-lateral` do <html> diz como ela está, e o layout.css
- * faz o resto. A escolha fica no localStorage: é só desta janela.
+ * só CSS: o atributo `data-lateral` do <html> diz como ela está, e o lateral.css
+ * faz o resto. A escolha fica em lembranca.ts: é só desta janela.
  */
 
 import { h } from "../dom.js";
 import { t } from "../i18n.js";
+import { lembrado, lembrar } from "../lembranca.js";
 import { icone } from "./icones.js";
 
 const CHAVE = "crivo-lateral";
@@ -26,11 +27,7 @@ function aplicar(minimizar: boolean): void {
 
 export function alternarLateral(): void {
   aplicar(!minimizada());
-  try {
-    localStorage.setItem(CHAVE, raiz.dataset.lateral ?? "");
-  } catch {
-    // Sem localStorage: vale só até fechar.
-  }
+  lembrar(CHAVE, raiz.dataset.lateral ?? "");
 }
 
 /** É um elemento só: a barra de título o reaproveita a cada redesenho. */
@@ -38,13 +35,7 @@ export const botaoLateral = h("button", { class: "icone-botao botao-lateral", "a
 
 /** Chamado uma vez, no main.ts, antes do primeiro desenho. */
 export function iniciarLateral(): void {
-  let guardada: string | null = null;
-  try {
-    guardada = localStorage.getItem(CHAVE);
-  } catch {
-    // Sem localStorage: começa expandida.
-  }
-  aplicar(guardada === "minimizada");
+  aplicar(lembrado(CHAVE) === "minimizada");
 
   window.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "b") return;

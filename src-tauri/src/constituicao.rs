@@ -15,7 +15,7 @@
 //! |---|---|---|
 //! | Prompt | A Constituição inteira vai no prompt de sistema de todo agente | `prompts::sistema` |
 //! | Bloqueio | O CLI recusa `Edit`/`Write` nos arquivos protegidos e na `.memoria` | `regras_de_bloqueio` → `--disallowedTools` |
-//! | Gate | Se um arquivo protegido mudou mesmo assim (ex.: via Bash), a etapa não passa | `violacoes` → `gates.rs` |
+//! | Gate | Se um arquivo protegido mudou mesmo assim (ex.: via Bash), a etapa não passa | `violacoes` → `gates/` |
 //!
 //! Tudo aqui é puro (texto entra, dados saem) e testado no fim do arquivo.
 
@@ -23,7 +23,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::spec;
+use crate::{armazem, spec};
 
 /// Os artigos fixos: (id, texto, garantido pelo app?).
 pub const ARTIGOS_FIXOS: &[(&str, &str, bool)] = &[
@@ -107,6 +107,11 @@ pub fn texto_para_prompt(c: &Constituicao, workspaces: &[(String, Constituicao)]
     }
     t.push_str("\nSe algo no pedido contrariar a Constituição, não faça: diga na resposta qual artigo impede.\n");
     t
+}
+
+/// A Constituição de um projeto (vazia se o arquivo não existe).
+pub fn do_projeto(projeto: &Path) -> Constituicao {
+    analisar(&armazem::ler_ou_vazio(&armazem::arquivo_constituicao(projeto)))
 }
 
 /// As regras de `--disallowedTools` que impedem editar os protegidos (e a `.memoria`).

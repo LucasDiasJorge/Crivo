@@ -10,7 +10,7 @@ import { api } from "../api.js";
 import { h, trocar } from "../dom.js";
 import { t } from "../i18n.js";
 import type { NovaVersao } from "../tipos.js";
-import { avisar, avisarErro } from "./avisos.js";
+import { avisar, avisarErro, tentar } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
 import { icone } from "./icones.js";
 
@@ -71,7 +71,7 @@ function mostrar(nova: NovaVersao): void {
 
   const principal = h(
     "button",
-    { class: "botao primario pequeno", onclick: () => void (nova.instala ? instalar() : abrirPagina()) },
+    { class: "botao primario pequeno", onclick: () => void (nova.instala ? instalar() : tentar(api.abrirPaginaDaVersao)) },
     nova.instala ? t("Atualizar") : t("Baixar"),
   );
 
@@ -111,15 +111,7 @@ function mostrar(nova: NovaVersao): void {
   trocar(
     avisoDeVersao,
     h("div", { class: "topo" }, h("strong", null, t("Nova versão {versao}", { versao: nova.versao })), depois),
-    h("div", { class: "botoes" }, principal, h("button", { class: "link", onclick: () => void abrirPagina() }, t("Ver o que mudou"))),
+    h("div", { class: "botoes" }, principal, h("button", { class: "link", onclick: () => tentar(api.abrirPaginaDaVersao) }, t("Ver o que mudou"))),
   );
   avisoDeVersao.hidden = false;
-}
-
-async function abrirPagina(): Promise<void> {
-  try {
-    await api.abrirPaginaDaVersao();
-  } catch (erro) {
-    avisarErro(erro);
-  }
 }

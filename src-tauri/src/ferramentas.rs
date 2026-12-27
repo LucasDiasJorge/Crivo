@@ -13,14 +13,93 @@
 //! Para incluir outra ferramenta: uma variante em `modelo::Ferramenta`, um item
 //! em `CATALOGO` e um braço em `executar`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+use serde_json::Value;
 
-use crate::claude::{self, Pedido, Saida};
-use crate::copilot;
+use crate::andamento::Andamento;
+use crate::constituicao::{self, Constituicao};
+use crate::equipe::{self, Perfil};
 use crate::erro::Resultado;
-use crate::modelo::Ferramenta;
+use crate::modelo::{ConfigAgente, ConfigProjeto, Ferramenta};
+use crate::{claude, copilot};
+
+/// O pedido de uma execução. `Pedido::novo` põe o que é de todas; quem chama, o resto.
+#[derive(Clone)]
+pub struct Pedido {
+    pub pasta: PathBuf,
+    /// Caminho do executável escolhido pelo dev (vazio = procurar no PATH).
+    pub executavel: String,
+    pub modelo: String,
+    pub esforco: String,
+    pub sistema: String,
+    pub mensagem: String,
+    pub ferramentas: Vec<String>,
+    pub negar: Vec<String>,
+    /// Pode editar arquivos sem pedir permissão?
+    pub edita: bool,
+    /// JSON Schema da resposta (uma linha).
+    pub schema: String,
+    /// Variáveis de ambiente do processo (do `.memoria/ambiente`). Os comandos que
+    /// a IA roda no terminal as herdam; o prompt só leva os nomes.
+    pub ambiente: Vec<(String, String)>,
+    /// Outros projetos da task (`--add-dir`): a IA pode ler e editar neles também.
+    pub diretorios_extras: Vec<PathBuf>,
+    /// Servidores MCP só desta execução (JSON do `--mcp-config`), ex.: o
+    /// navegador do QA. `None` = nenhum MCP do app (o padrão: menos tokens).
+    pub mcp: Option<String>,
+    /// Ferramentas a mais já liberadas (ex.: `mcp__playwright`).
+    pub permitir_extra: Vec<String>,
+}
+
+impl Pedido {
+    /// O que toda execução tem: o perfil do agente, os ajustes dele e o que o CLI recusa
+    /// (os comandos de Git proibidos e o que a Constituição protege).
+    pub fn novo(perfil: &Perfil, ajustes: &ConfigAgente, config: &ConfigProjeto, pasta: &Path, constituicao: &Constituicao) -> Resultado<Self> {
+        let textos = |lista: &[&str]| lista.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        Ok(Pedido {
+            pasta: pasta.to_path_buf(),
+            executavel: if ajustes.ferramenta == Ferramenta::CopilotCli { &config.executavel_copilot } else { &config.executavel_claude }.clone(),
+            modelo: ajustes.modelo.clone(),
+            esforco: ajustes.esforco.clone(),
+            sistema: String::new(),
+            mensagem: String::new(),
+            ferramentas: textos(perfil.ferramentas),
+            negar: textos(equipe::PROIBIDOS).into_iter().chain(constituicao::regras_de_bloqueio(constituicao)).collect(),
+            edita: false,
+            schema: serde_json::to_string(&serde_json::from_str::<Value>(perfil.schema)?)?,
+            ambiente: Vec::new(),
+            diretorios_extras: Vec::new(),
+            mcp: None,
+            permitir_extra: Vec::new(),
+        })
+    }
+}
+
+/// O que voltou da execução.
+#[derive(Debug, Clone, Default)]
+pub struct Saida {
+    pub ok: bool,
+    pub estruturado: Option<Value>,
+    pub texto: String,
+    pub custo_usd: f64,
+    pub tokens_entrada: u64,
+    pub tokens_saida: u64,
+    pub duracao_ms: u64,
+    pub erro: String,
+}
+
+impl Saida {
+    /// Com o que uma tentativa anterior já tinha gastado.
+    pub fn somada_a(mut self, outra: &Saida) -> Self {
+        self.custo_usd += outra.custo_usd;
+        self.tokens_entrada += outra.tokens_entrada;
+        self.tokens_saida += outra.tokens_saida;
+        self.duracao_ms += outra.duracao_ms;
+        self
+    }
+}
 
 /// O que a tela mostra de cada ferramenta.
 #[derive(Serialize, Clone, Debug)]
@@ -81,24 +160,13 @@ pub fn catalogo(executavel_claude: &str, executavel_copilot: &str) -> Vec<InfoFe
     ]
 }
 
-/// Roda o pedido na ferramenta escolhida.
-///
-/// - `arquivo_resposta`: onde o chat do VS Code grava o JSON (as outras ignoram);
-/// - `ao_iniciar(pid)`: para o botão Parar matar o processo;
-/// - `deve_parar()`: para quem espera sem processo (o VS Code);
-/// - `ao_progresso(linha)`: cada passo, para a tela.
-pub fn executar(
-    ferramenta: Ferramenta,
-    pedido: Pedido,
-    arquivo_resposta: &Path,
-    ao_iniciar: impl FnOnce(u32),
-    deve_parar: impl Fn() -> bool,
-    ao_progresso: impl FnMut(String),
-) -> Resultado<Saida> {
+/// Roda o pedido na ferramenta escolhida. `arquivo_resposta`: onde o chat do VS Code
+/// grava o JSON (as outras ignoram).
+pub fn executar(ferramenta: Ferramenta, pedido: Pedido, arquivo_resposta: &Path, andamento: &dyn Andamento) -> Resultado<Saida> {
     match ferramenta {
-        Ferramenta::ClaudeCode => claude::executar(pedido, ao_iniciar, ao_progresso),
-        Ferramenta::CopilotCli => copilot::executar_cli(pedido, ao_iniciar, ao_progresso),
-        Ferramenta::CopilotVscode => copilot::executar_vscode(pedido, arquivo_resposta, deve_parar, ao_progresso),
+        Ferramenta::ClaudeCode => claude::executar(pedido, andamento),
+        Ferramenta::CopilotCli => copilot::executar_cli(pedido, andamento),
+        Ferramenta::CopilotVscode => copilot::executar_vscode(pedido, arquivo_resposta, andamento),
     }
 }
 

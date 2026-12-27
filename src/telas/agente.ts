@@ -7,14 +7,15 @@
  * projeto). O texto dos conceitos fica na biblioteca pessoal (tela Biblioteca).
  */
 
-import { irPara, recarregarProjeto } from "../acoes.js";
+import { irPara, recarregarProjeto } from "../acoes/projeto.js";
 import { api } from "../api.js";
-import { avisar, avisarErro } from "../componentes/avisos.js";
-import { formulario, guardado, redesenhar } from "../componentes/nao-salvo.js";
-import { h, trocar } from "../dom.js";
+import { avisar, tentar } from "../componentes/avisos.js";
+import { formulario, guardado } from "../componentes/nao-salvo.js";
+import { cabecalho, paginaQueBusca, paginaVazia } from "../componentes/pagina.js";
+import { botoesDaSkill } from "../componentes/skill.js";
+import { type Filho, h, trocar } from "../dom.js";
 import { estado, pastaAtual } from "../estado.js";
-import type { Conceito, ConfigProjeto, Papel, PromptMontado, VisaoAgente } from "../tipos.js";
-import { personalizar, restaurar } from "./equipe.js";
+import type { Conceito, Papel, PromptMontado, VisaoAgente } from "../tipos.js";
 import { localDoIdioma, t, traduzir } from "../i18n.js";
 
 /** Exemplos de artigo por papel, para o campo vazio dar uma ideia. */
@@ -33,16 +34,9 @@ const EXEMPLOS_DE_ARTIGO: Record<Papel, string> = {
 
 export function desenharAgente(): HTMLElement {
   const f = estado.equipe.find((x) => x.papel === estado.agente);
-  if (!f || !estado.projeto) return h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Agente não encontrado.")));
-  const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Carregando…")));
+  if (!f || !estado.projeto) return paginaVazia(t("Agente não encontrado."));
   // A biblioteca e a prévia vêm do Rust; a tela aparece quando as duas chegam.
-  Promise.all([api.listarBiblioteca(), api.previaPrompt(pastaAtual(), f.papel)])
-    .then(([biblioteca, previa]) => {
-      // Outra tela já entrou no lugar: não leva para esta o que está em edição lá.
-      if (pagina.isConnected) trocar(pagina, ...conteudo(f, biblioteca.conceitos, previa));
-    })
-    .catch(avisarErro);
-  return pagina;
+  return paginaQueBusca(Promise.all([api.listarBiblioteca(), api.previaPrompt(pastaAtual(), f.papel)]), ([biblioteca, previa]) => conteudo(f, biblioteca.conceitos, previa));
 }
 
 /** Os artigos e os conceitos em edição, com o Salvar. */
@@ -71,87 +65,25 @@ function novaEdicao(f: VisaoAgente, chave: string, inicial: Conceito[]): Edicao 
     spellcheck: "false",
     placeholder: EXEMPLOS_DE_ARTIGO[f.papel],
     value: f.config.artigos.join("\n"),
+    oninput: form.mudou,
   });
   const blocoConceitos = h("div", { class: "coluna" });
-  artigos.addEventListener("input", form.mudou);
 
-  const desenharConceitos = () => {
-    const conceitos = lista();
-    const disponiveis = biblioteca.filter((c) => !conceitos.includes(c.id));
-    const escolha = h(
-      "select",
-      null,
-      disponiveis.map((c) => h("option", { value: c.id }, c.titulo)),
-    );
-    trocar(
-      blocoConceitos,
-      conceitos.length
-        ? h(
-            "div",
-            { class: "botoes" },
-            conceitos.map((id) => {
-              const c = biblioteca.find((x) => x.id === id);
-              return h(
-                "span",
-                { class: `chip ${c ? "" : "faltando"}`, title: c ? c.fonte : t("não existe mais na biblioteca") },
-                c ? c.titulo : id,
-                h(
-                  "button",
-                  {
-                    title: t("Tirar"),
-                    "aria-label": t("Tirar {v}", { v: c?.titulo ?? id }),
-                    onclick: () => mudarConceitos(conceitos.filter((x) => x !== id)),
-                  },
-                  t("×"),
-                ),
-              );
-            }),
-          )
-        : h("p", { class: "vazio" }, t("Nenhum conceito ainda.")),
-      disponiveis.length
-        ? h(
-            "div",
-            { class: "botoes" },
-            escolha,
-            h(
-              "button",
-              {
-                class: "botao secundario pequeno",
-                onclick: () => {
-                  if (escolha.value) mudarConceitos([...conceitos, escolha.value]);
-                },
-              },
-              t("Adicionar"),
-            ),
-          )
-        : h(
-            "p",
-            { class: "pequeno-texto" },
-            biblioteca.length ? t("Todos os conceitos da biblioteca já estão aqui. ") : t("Sua biblioteca está vazia. "),
-            h("a", { href: "#", onclick: (e: Event) => (e.preventDefault(), irPara("biblioteca")) }, t("Abrir a biblioteca")),
-            biblioteca.length ? "" : t(" (há exemplos de TDD, AAA, valores-limite…)."),
-          ),
-    );
-  };
+  const desenharConceitos = () => trocar(blocoConceitos, escolhaDeConceitos(biblioteca, lista(), mudarConceitos));
 
-  const salvar = async () => {
-    const projeto = estado.projeto;
-    if (!projeto) return;
-    const config: ConfigProjeto = structuredClone(projeto.config);
-    config.equipe[f.papel] = {
-      ...doProjeto(),
-      artigos: artigos.value.split("\n").map((l) => l.trim()).filter(Boolean),
-      conceitos: lista(),
-    };
-    try {
+  const salvar = () =>
+    tentar(async () => {
+      if (!estado.projeto) return;
+      const config = structuredClone(estado.projeto.config);
+      config.equipe[f.papel] = {
+        ...doProjeto(),
+        artigos: artigos.value.split("\n").map((l) => l.trim()).filter(Boolean),
+        conceitos: lista(),
+      };
       await form.gravar(() => api.salvarConfig(pastaAtual(), config));
-      await recarregarProjeto();
-      // recarregarProjeto redesenha a tela; a prévia nova vem com ela.
+      await recarregarProjeto(); // redesenha a tela, já com a prévia nova
       avisar(t("Constituição do {nome} salva.", { nome: traduzir(f.nome) }));
-    } catch (erro) {
-      avisarErro(erro);
-    }
-  };
+    });
 
   desenharConceitos();
   const coluna = h(
@@ -197,6 +129,34 @@ function novaEdicao(f: VisaoAgente, chave: string, inicial: Conceito[]): Edicao 
   return edicao;
 }
 
+/** Os conceitos escolhidos, que se tiram no ×, e um seletor com os que faltam. */
+function escolhaDeConceitos(biblioteca: Conceito[], escolhidos: string[], mudar: (nova: string[]) => void): Filho {
+  const disponiveis = biblioteca.filter((c) => !escolhidos.includes(c.id));
+  const escolha = h("select", null, disponiveis.map((c) => h("option", { value: c.id }, c.titulo)));
+  const chip = (id: string) => {
+    const c = biblioteca.find((x) => x.id === id);
+    const nome = c?.titulo ?? id;
+    return h(
+      "span",
+      { class: `chip ${c ? "" : "faltando"}`, title: c ? c.fonte : t("não existe mais na biblioteca") },
+      nome,
+      h("button", { title: t("Tirar"), "aria-label": t("Tirar {v}", { v: nome }), onclick: () => mudar(escolhidos.filter((x) => x !== id)) }, t("×")),
+    );
+  };
+  return [
+    escolhidos.length ? h("div", { class: "botoes" }, escolhidos.map(chip)) : h("p", { class: "vazio" }, t("Nenhum conceito ainda.")),
+    disponiveis.length
+      ? h("div", { class: "botoes" }, escolha, h("button", { class: "botao secundario pequeno", onclick: () => mudar([...escolhidos, escolha.value]) }, t("Adicionar")))
+      : h(
+          "p",
+          { class: "pequeno-texto" },
+          biblioteca.length ? t("Todos os conceitos da biblioteca já estão aqui. ") : t("Sua biblioteca está vazia. "),
+          h("a", { href: "#", onclick: (e: Event) => (e.preventDefault(), irPara("biblioteca")) }, t("Abrir a biblioteca")),
+          biblioteca.length ? "" : t(" (há exemplos de TDD, AAA, valores-limite…)."),
+        ),
+  ];
+}
+
 function conteudo(f: VisaoAgente, biblioteca: Conceito[], previa: PromptMontado): HTMLElement[] {
   const chave = `agente/${pastaAtual()}/${f.papel}`;
   const emEdicao = guardado<Edicao>(chave);
@@ -204,12 +164,10 @@ function conteudo(f: VisaoAgente, biblioteca: Conceito[], previa: PromptMontado)
   const { coluna } = emEdicao ?? novaEdicao(f, chave, biblioteca);
 
   return [
-    h(
-      "header",
-      { class: "cabecalho" },
-      h("span", { class: "rotulo" }, t("Agente")),
-      h("h1", null, traduzir(f.nome)),
-      h("p", { class: "suave-texto" }, traduzir(f.descricao)),
+    cabecalho(
+      t("Agente"),
+      traduzir(f.nome),
+      traduzir(f.descricao),
       h(
         "div",
         { class: "meta" },
@@ -231,12 +189,7 @@ function conteudo(f: VisaoAgente, biblioteca: Conceito[], previa: PromptMontado)
           { class: "cartao" },
           h("span", { class: "rotulo" }, t("Skill")),
           h("p", { class: "pequeno-texto" }, f.skill_personalizada ? t("Personalizada: {arquivo_skill}", { arquivo_skill: f.arquivo_skill }) : t("Padrão do app.")),
-          h(
-            "div",
-            { class: "botoes" },
-            h("button", { class: "botao fantasma pequeno", onclick: () => void personalizar(f.papel).then(redesenhar) }, f.skill_personalizada ? t("Editar skill") : t("Personalizar skill")),
-            f.skill_personalizada ? h("button", { class: "botao fantasma pequeno", onclick: () => void restaurar(f.papel).then(redesenhar) }, t("Voltar ao padrão")) : null,
-          ),
+          botoesDaSkill(f),
         ),
       ),
     ),

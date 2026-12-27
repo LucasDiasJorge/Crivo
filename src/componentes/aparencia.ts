@@ -9,7 +9,7 @@
 
 import { api } from "../api.js";
 import { h, porId, trocar } from "../dom.js";
-import { avisarErro } from "./avisos.js";
+import { tentar } from "./avisos.js";
 import { t } from "../i18n.js";
 
 /** A escolha atual. Começa pelo que o Rust injetou na página. */
@@ -65,14 +65,12 @@ async function mudar(parte: Partial<Aparencia>, redesenhar: () => void): Promise
   atual = { ...atual, ...parte };
   aplicarAparenciaNaPagina(atual); // as cores, na hora
   redesenhar();
-  try {
+  await tentar(async () => {
     await api.definirAparencia(atual); // grava e aplica o efeito da janela
     lembrarAparenciaNaSessao(atual); // vale também se a página recarregar
     // O idioma muda a tela inteira: recarrega (os widgets também, pelo evento "aparencia").
     if (trocouIdioma) location.reload();
-  } catch (erro) {
-    avisarErro(erro);
-  }
+  });
 }
 
 /** O idioma em uso. */

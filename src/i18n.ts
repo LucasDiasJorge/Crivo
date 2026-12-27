@@ -19,7 +19,7 @@
 export type Idioma = "pt" | "en" | "es" | "de";
 
 /** O idioma escolhido (vem com a aparência; o tema-inicial.ts guarda em `__IDIOMA__`). */
-export function idiomaAtual(): Idioma {
+function idiomaAtual(): Idioma {
   return (window.__IDIOMA__ as Idioma | undefined) ?? "pt";
 }
 

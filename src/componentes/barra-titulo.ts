@@ -6,16 +6,17 @@
  * A janela não tem a moldura do Windows (`decorations(false)` em main.rs).
  * - Arrastar e duplo clique (maximizar): o próprio Tauri cuida, pelo atributo
  *   `data-tauri-drag-region="deep"` do <header> no index.html.
- * - Os botões chamam comandos do Rust (comandos.rs → `janela_*`).
+ * - Os botões chamam comandos do Rust (comandos/ → `janela_*`).
  * - O ícone de maximizar troca para "restaurar" quando a janela está maximizada;
  *   o evento "tauri://resize" avisa quando isso muda por fora (Win+↑, duplo clique).
  */
 
-import { irPara } from "../acoes.js";
-import { aoEvento, api } from "../api.js";
+import { irPara } from "../acoes/projeto.js";
+import { api, ouvir } from "../api.js";
 import { h, porId, trocar } from "../dom.js";
 import { estado } from "../estado.js";
-import { avancarNoHistorico, podeAvancar, podeVoltar, voltarNoHistorico } from "../navegacao.js";
+import { podeAvancar, podeVoltar } from "../lugares.js";
+import { avancarNoHistorico, voltarNoHistorico } from "../navegacao.js";
 import { avisarErro } from "./avisos.js";
 import { confirmar } from "./dialogo.js";
 import { botaoDiff } from "./diff.js";
@@ -60,7 +61,7 @@ export async function iniciarBarraTitulo(): Promise<void> {
       // Fora do app (navegador comum) não há janela para perguntar.
     }
   };
-  await aoEvento("tauri://resize", () => void atualizar());
+  await ouvir("tauri://resize", () => void atualizar());
   await atualizar();
 }
 

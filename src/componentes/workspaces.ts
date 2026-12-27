@@ -7,13 +7,14 @@
  * que `estado.projeto.workspace` diz que é um.
  */
 
-import { abrirProjeto } from "../acoes.js";
+import { abrirProjeto } from "../acoes/projeto.js";
 import { api } from "../api.js";
 import { h, porId, trocar } from "../dom.js";
 import { definir, estado } from "../estado.js";
-import type { ItemWorkspace, ProjetoDaTask, ProjetoDoWorkspace, ResumoProjeto, ResumoWorkspace } from "../tipos.js";
-import { avisar, avisarErro } from "./avisos.js";
-import { confirmar } from "./dialogo.js";
+import type { ProjetoDaTask, ProjetoDoWorkspace, ResumoProjeto, ResumoWorkspace } from "../tipos.js";
+import { avisar, avisarErro, tentar } from "./avisos.js";
+import { campo } from "./campos.js";
+import { abrirFormulario, confirmar } from "./dialogo.js";
 import { editorDeProjetos, linhaAbrir } from "./lista-projetos.js";
 import { type ItemMenu, menu } from "./menu.js";
 import { t } from "../i18n.js";
@@ -23,14 +24,8 @@ import { t } from "../i18n.js";
 /** "Abrir workspace…": escolher um dos que existem, criar outro ou importar do VS Code. */
 export async function abrirListaDeWorkspaces(): Promise<void> {
   const dialogo = porId<HTMLDialogElement>("dialogo");
-  let lista: ItemWorkspace[];
-  try {
-    lista = await api.listarWorkspaces();
-  } catch (erro) {
-    // Ex.: um outro PC com o Crivo de antes dos workspaces.
-    avisarErro(erro);
-    return;
-  }
+  const lista = await tentar(api.listarWorkspaces);
+  if (!lista) return;
   const abrir = (pasta: string) => {
     dialogo.close();
     void abrirProjeto(pasta);
@@ -73,12 +68,10 @@ export async function abrirListaDeWorkspaces(): Promise<void> {
 }
 
 async function importar(): Promise<void> {
-  try {
+  await tentar(async () => {
     const i = await api.importarWorkspace();
     if (i) await abrirDialogo({ pasta: null, nome: i.nome, projetos: i.projetos, ignoradas: i.ignoradas });
-  } catch (erro) {
-    avisarErro(erro);
-  }
+  });
 }
 
 // --- Criar e editar ---------------------------------------------------------------
@@ -93,7 +86,6 @@ interface Rascunho {
 }
 
 async function abrirDialogo(r: Rascunho): Promise<void> {
-  const dialogo = porId<HTMLDialogElement>("dialogo");
   const editor = editorDeProjetos({
     inicial: r.projetos,
     sugestoes: await api.projetosRecentes().catch(() => [] as string[]),
@@ -101,44 +93,23 @@ async function abrirDialogo(r: Rascunho): Promise<void> {
     dicaPapel: t("O que ele é (ex.: API do backend)"),
   });
   const nome = h("input", { type: "text", value: r.nome, placeholder: t("Loja online") });
-
-  const salvar = async () => {
-    try {
-      const pasta = r.pasta ?? (await api.criarWorkspace(nome.value, editor.lista()));
-      if (r.pasta) await api.salvarWorkspace(r.pasta, nome.value, editor.lista());
-      dialogo.close();
-      avisar(r.pasta ? t("Workspace salvo.") : t("Workspace criado."));
-      await abrirProjeto(pasta);
-    } catch (erro) {
-      avisarErro(erro);
-    }
-  };
-
-  trocar(
-    dialogo,
-    h(
-      "form",
-      { method: "dialog", onsubmit: (e: Event) => (e.preventDefault(), void salvar()) },
-      h("h2", null, r.pasta ? t("Editar workspace") : t("Novo workspace")),
-      h(
-        "p",
-        { class: "suave-texto" },
-        t("Vários projetos com um escopo em comum. O workspace tem tasks, decisões, Constituição e ambiente próprios, guardados fora dos projetos. A pasta de cada projeto continua como está."),
-      ),
-      h("label", { class: "campo" }, h("span", null, t("Nome")), nome),
+  abrirFormulario({
+    titulo: r.pasta ? t("Editar workspace") : t("Novo workspace"),
+    texto: t("Vários projetos com um escopo em comum. O workspace tem tasks, decisões, Constituição e ambiente próprios, guardados fora dos projetos. A pasta de cada projeto continua como está."),
+    corpo: [
+      campo(t("Nome"), nome),
       h("span", { class: "rotulo" }, t("Projetos")),
       editor.elemento,
       r.ignoradas?.length ? h("p", { class: "pequeno-texto" }, t("Ficaram de fora, porque não existem neste PC: {pastas}", { pastas: r.ignoradas.join(", ") })) : null,
-      h(
-        "div",
-        { class: "botoes", style: "justify-content:flex-end" },
-        h("button", { type: "button", class: "botao secundario", onclick: () => dialogo.close() }, t("Cancelar")),
-        h("button", { type: "submit", class: "botao primario" }, r.pasta ? t("Salvar") : t("Criar")),
-      ),
-    ),
-  );
-  // Vindo de "Abrir workspace", o diálogo já está aberto: só o conteúdo muda.
-  if (!dialogo.open) dialogo.showModal();
+    ],
+    enviar: r.pasta ? t("Salvar") : t("Criar"),
+    aoEnviar: async () => {
+      const pasta = r.pasta ?? (await api.criarWorkspace(nome.value, editor.lista()));
+      if (r.pasta) await api.salvarWorkspace(r.pasta, nome.value, editor.lista());
+      avisar(r.pasta ? t("Workspace salvo.") : t("Workspace criado."));
+      void abrirProjeto(pasta);
+    },
+  });
   if (!r.nome) nome.focus();
 }
 
@@ -149,13 +120,11 @@ async function apagar(p: ResumoProjeto): Promise<void> {
     t("Apagar"),
   );
   if (!sim) return;
-  try {
+  await tentar(async () => {
     await api.apagarWorkspace(p.pasta);
     definir({ projeto: null, equipe: [], entrada: null, visao: null, etapaVista: null, tela: "inicio" });
     avisar(t("Workspace apagado."));
-  } catch (erro) {
-    avisarErro(erro);
-  }
+  });
 }
 
 // --- Visão geral de um workspace --------------------------------------------------

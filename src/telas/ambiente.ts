@@ -9,46 +9,28 @@
  * (componentes/ambiente-task.ts).
  */
 
-import { abrirArquivo } from "../acoes.js";
+import { abrirArquivo } from "../acoes/projeto.js";
 import { api } from "../api.js";
-import { avisar, avisarErro } from "../componentes/avisos.js";
+import { avisar, tentar } from "../componentes/avisos.js";
 import { confirmar } from "../componentes/dialogo.js";
 import { formulario, guardado } from "../componentes/nao-salvo.js";
-import { h, trocar } from "../dom.js";
+import { cabecalho, paginaQueBusca, paginaVazia } from "../componentes/pagina.js";
+import { h, tamanho, trocar } from "../dom.js";
 import { estado, noWorkspace, pastaAtual, rotuloDoEscopo } from "../estado.js";
 import type { ArquivoDado, Variavel, VisaoAmbiente } from "../tipos.js";
-import { numero, t } from "../i18n.js";
+import { t } from "../i18n.js";
 
 export function desenharAmbiente(): HTMLElement {
-  const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Carregando…")));
-  if (!estado.projeto?.preparado) {
-    trocar(pagina, h("p", { class: "vazio" }, t("Prepare o projeto primeiro (Visão do projeto).")));
-    return pagina;
-  }
-  api
-    .lerAmbiente(pastaAtual(), null)
-    // Outra tela já entrou no lugar: não leva para esta o que está em edição lá.
-    .then((a) => pagina.isConnected && trocar(pagina, ...conteudo(a)))
-    .catch(avisarErro);
-  return pagina;
-}
-
-function conteudo(a: VisaoAmbiente): HTMLElement[] {
-  return [
-    h(
-      "header",
-      { class: "cabecalho" },
-      h("span", { class: "rotulo" }, rotuloDoEscopo()),
-      h("h1", null, t("Ambiente e dados de teste")),
-      h(
-        "p",
-        { class: "suave-texto" },
-        t("O que o QA e o Desenvolvedor precisam para testar de verdade. Os valores nunca vão para o prompt: chegam como variáveis de ambiente do processo, e o que voltar com um segredo é mascarado."),
-      ),
+  if (!estado.projeto?.preparado) return paginaVazia(t("Prepare o projeto primeiro (Visão do projeto)."));
+  return paginaQueBusca(api.lerAmbiente(pastaAtual(), null), (a) => [
+    cabecalho(
+      rotuloDoEscopo(),
+      t("Ambiente e dados de teste"),
+      t("O que o QA e o Desenvolvedor precisam para testar de verdade. Os valores nunca vão para o prompt: chegam como variáveis de ambiente do processo, e o que voltar com um segredo é mascarado."),
       noWorkspace() ? h("p", { class: "suave-texto" }, t("Vale nas tasks do workspace. As tasks de cada projeto usam o ambiente dele.")) : null,
     ),
     h("div", { class: "grade-2" }, cartaoVariaveis(a), cartaoDados(a.dados, null)),
-  ];
+  ]);
 }
 
 /** O arquivo mudou desde que o editor abriu (outra tela, outro programa): gravar por cima? */
@@ -83,16 +65,13 @@ function cartaoVariaveis(inicial: VisaoAmbiente): HTMLElement {
   };
   const desenhar = () => {
     const area = h("textarea", { class: "editor", style: "min-height:240px", spellcheck: "false", value: atual.texto });
-    const salvar = async () => {
-      try {
+    const salvar = () =>
+      tentar(async () => {
         if ((await api.lerAmbiente(pastaAtual(), null)).texto !== atual.texto && !(await confirmarPorCima(".memoria/ambiente/comum.env"))) return;
         atual = await api.salvarAmbiente(pastaAtual(), null, area.value);
         fechar();
         avisar(t("Variáveis salvas (fora do Git)."));
-      } catch (erro) {
-        avisarErro(erro);
-      }
-    };
+      });
     trocar(
       cartao,
       h(
@@ -128,8 +107,10 @@ function cartaoVariaveis(inicial: VisaoAmbiente): HTMLElement {
   return cartao;
 }
 
+const ESCONDIDO = "••••••••";
+
 /** Tabela nome/valor; o valor de segredo fica escondido até clicar em "mostrar". */
-export function tabelaVariaveis(variaveis: Variavel[]): HTMLElement {
+function tabelaVariaveis(variaveis: Variavel[]): HTMLElement {
   if (!variaveis.length) return h("p", { class: "vazio" }, t("Nenhuma variável. Ex.: BASE_URL, USUARIO_QA, SENHA_QA."));
   return h(
     "div",
@@ -142,28 +123,19 @@ export function tabelaVariaveis(variaveis: Variavel[]): HTMLElement {
         "tbody",
         null,
         variaveis.map((v) => {
-          const valor = h("span", { class: "mono" }, v.segredo ? "••••••••" : v.valor);
-          const mostrar = v.segredo
-            ? h(
-                "button",
-                {
-                  class: "botao fantasma pequeno",
-                  onclick: (e: Event) => {
-                    const botao = e.currentTarget as HTMLButtonElement;
-                    const escondido = valor.textContent === "••••••••";
-                    valor.textContent = escondido ? v.valor : "••••••••";
-                    botao.textContent = escondido ? "esconder" : "mostrar";
-                  },
-                },
-                t("mostrar"),
-              )
-            : null;
+          const valor = h("span", { class: "mono" }, v.segredo ? ESCONDIDO : v.valor);
+          const alternar = () => {
+            const mostrando = valor.textContent !== ESCONDIDO;
+            valor.textContent = mostrando ? ESCONDIDO : v.valor;
+            mostrar.textContent = mostrando ? t("mostrar") : t("esconder");
+          };
+          const mostrar = h("button", { class: "botao fantasma pequeno", onclick: alternar }, t("mostrar"));
           return h(
             "tr",
             null,
             h("td", { class: "mono" }, v.nome, v.segredo ? h("span", { class: "selo aviso", style: "margin-left:8px" }, t("segredo")) : null),
             h("td", null, valor),
-            h("td", null, mostrar),
+            h("td", null, v.segredo ? mostrar : null),
           );
         }),
       ),
@@ -172,14 +144,8 @@ export function tabelaVariaveis(variaveis: Variavel[]): HTMLElement {
 }
 
 /** Lista de dados de teste com "Abrir" e "Abrir pasta". Usada também na task. */
-export function cartaoDados(dados: ArquivoDado[], taskId: string | null): HTMLElement {
-  const abrirPasta = async () => {
-    try {
-      await api.abrirPastaDados(pastaAtual(), taskId);
-    } catch (erro) {
-      avisarErro(erro);
-    }
-  };
+function cartaoDados(dados: ArquivoDado[], taskId: string | null): HTMLElement {
+  const abrirPasta = () => tentar(() => api.abrirPastaDados(pastaAtual(), taskId));
   const proprios = taskId ? dados : dados.filter((d) => !d.da_task);
   return h(
     "section",
@@ -211,10 +177,4 @@ export function cartaoDados(dados: ArquivoDado[], taskId: string | null): HTMLEl
       : h("p", { class: "vazio" }, t("Nenhum arquivo. Ponha aqui payloads, massas de dados e coleções .http (sem segredos: vão para o Git).")),
     h("div", { class: "botoes" }, h("button", { class: "botao secundario", onclick: abrirPasta }, t("Abrir pasta"))),
   );
-}
-
-/** 2048 → "2,0 KB". Usada também nos anexos da Constituição. */
-export function tamanho(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  return bytes < 1024 * 1024 ? `${numero(bytes / 1024, 1)} KB` : `${numero(bytes / 1024 / 1024, 1)} MB`;
 }
