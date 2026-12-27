@@ -22,8 +22,8 @@ Na [última release](https://github.com/LucasDiasJorge/crivo/releases/latest):
 
 | Arquivo | Para | Observação |
 |---|---|---|
-| `Crivo_1.7.0_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
-| `Crivo_1.7.0_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com notificações e três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
+| `Crivo_2.0.0_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
+| `Crivo_2.0.0_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com notificações e três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
 
 No Windows, o Crivo **avisa quando sai uma versão nova**, no pé da barra lateral. **Atualizar** baixa o instalador da release, confere o hash com o `SHA256SUMS.txt`, fecha o app e abre a instalação; **Ver o que mudou** abre a página da release. Ele confere ao abrir e a cada hora, consultando a API pública do GitHub; clicar no **número da versão**, no mesmo pé, à direita, confere na hora e mostra o erro, se houver. O aviso vale para quem instalou uma versão que já o tem, e o app do Android não o mostra.
 
@@ -180,7 +180,7 @@ No pé da task, **Reiniciar…** recomeça de onde você escolher: a etapa atual
 - **Voltar o código ao que era antes do Desenvolvedor**: só nos arquivos que ele mudou nesta task, com a lista à vista. O que você mudou neles depois também sai.
 - **Apagar a spec também**, para a task inteira: ela volta ao modelo em branco.
 
-**Desfazer**, no alto da task, traz tudo de volta, o código inclusive, enquanto a task não andar depois do reinício. Seu Git não é tocado. O código está em `reinicio.rs` e `voltar_atras.rs`.
+**Desfazer**, no alto da task, traz tudo de volta, o código inclusive, enquanto a task não andar depois do reinício. Seu Git não é tocado. O código está em `reinicio.rs` e `voltar_atras/`.
 
 ## Aprender com a IA
 
@@ -337,7 +337,7 @@ Quando uma entrega mexe em mais de um projeto (a API e o app, por exemplo): na t
 | Para manter o contexto entre eles | Onde |
 |---|---|
 | Todo agente recebe o bloco "Projetos desta task": pasta, branch, comando de teste e as **decisões** de cada projeto | `multiprojeto::bloco_para_prompt` |
-| Acesso às pastas (`--add-dir`); o Claude Code também lê o `CLAUDE.md` de cada uma | `claude.rs`, `copilot.rs` |
+| Acesso às pastas (`--add-dir`); o Claude Code também lê o `CLAUDE.md` de cada uma | `claude.rs`, `copilot/` |
 | O Planejador escreve os **contratos entre projetos** (quem produz, quem consome, como testar); o gate avisa se o plano não cita um projeto | skill `planejar.md`, `gates::gate_planejar` |
 | O Revisor recebe o diff de cada projeto e confere **os dois lados de cada contrato** | `multiprojeto::diff_combinado`, skill `revisar.md` |
 | A verificação roda o comando de teste **de cada projeto**; os gates conferem os protegidos (Constituição de cada um) e segredos em todos | `multiprojeto::verificar_todos`, `multiprojeto::fatos` |
@@ -393,7 +393,7 @@ No fim, a mesma lista diz o que aconteceu em cada um: atualizado (e quantos comm
 - O diff que o Revisor recebe continua só com o que é da task, mesmo com a `main` do PC atrasada.
 - Se há task em andamento e veio código da principal, o gate dela pede os testes e o QA de novo. A revisão continua valendo.
 
-O código está em `src-tauri/src/sincronizar.rs`. Só ele e o `copia.rs` (a branch e a cópia da task) escrevem no seu Git.
+O código está em `src-tauri/src/sincronizar/`. Só ele e o `copia.rs` (a branch e a cópia da task) escrevem no seu Git.
 
 ## A Constituição
 
@@ -508,7 +508,7 @@ Da Implementação em diante, a spec aparece num cartão recolhível "Spec da ta
 
 ## App do celular (Android)
 
-Controle o Crivo do PC pelo celular, **no mesmo Wi-Fi**. O PC continua fazendo o trabalho (roda o Claude, lê os projetos); o celular é o controle remoto.
+Controle o Crivo do PC pelo celular, **no mesmo Wi-Fi**. O PC continua fazendo o trabalho (roda o Claude, lê os projetos); o celular é o controle remoto. Os dois precisam estar na **mesma versão** do Crivo (2.0 com 2.0): com uma diferente, o app avisa qual atualizar. Vale também para [outro PC](#controlar-outro-pc).
 
 1. No PC: ícone de celular, no pé da barra lateral › **Ligar**. Aparecem um **QR code**, o endereço (ex.: `192.168.1.3:7420`) e um código (ex.: `UVVH-MK5A`). Na primeira vez, o Firewall do Windows pergunta: permita em redes privadas. Se a porta 7420 já estiver em uso (por exemplo, outra cópia do Crivo aberta), o app usa a próxima livre, até a 7429, e o endereço e o QR code já vêm com ela.
 2. No celular: instale o APK (veja abaixo), abra e toque em **Ler QR code**. Na primeira vez, ele pede a câmera. Também dá para digitar o endereço e o código.
@@ -639,15 +639,16 @@ O Crivo fica aberto o dia todo: parado, não pode custar nada.
 
 - **O Git, uma vez por operação.** Abrir uma task faz a mesma pergunta ao Git para o gate, o diff e a tela; `git::sem_repetir` roda um processo só por pergunta. A memória vale só naquela operação, então nada aparece velho.
 - **O widget só lê quando precisa.** Mudou algo no Crivo, ele se atualiza na hora; por fora (você editando o código), a cada 30 s; escondido, não lê nada. Se os do celular perguntam junto, a leitura é uma só (`painel::resumo_dividido`).
+- **O app abre sem carregar tudo.** O Início aparece primeiro, e só então vem o código das outras telas (`telas/sob-demanda.ts`).
 - **Ninguém acorda à toa.** A thread da Entrada dorme até a hora da próxima busca.
 - **Animação só quando diz algo.** Uma animação sem fim redesenha a janela o tempo todo, e com `backdrop-filter` por perto isso pesa: o desfoque fica só onde o fundo é translúcido (tema Vidro) e não há nada girando.
 - **Minimizado, devolve memória.** O app pede ao WebView2 o nível baixo de memória (`descanso.rs`) e volta ao normal ao restaurar. As execuções continuam.
 
-Medido no Chromium, sem placa de vídeo, em % de um núcleo: com um agente rodando, de 57% para 6%; com a Entrada na tela, de 5,5% para 0%. Processos do Git: ao abrir uma task, de 23 para 9; a cada atualização do widget com 6 tasks, de 90 para 8.
+Medido no Chromium, sem placa de vídeo, em % de um núcleo: com um agente rodando, de 57% para 6%; com a Entrada na tela, de 5,5% para 0%. Processos do Git: ao abrir uma task, de 23 para 10; a cada atualização do widget com 6 tasks, de 90 para 8. Da 1.7 para a 2.0: o Início carrega 228 KB de código em vez de 520 e aparece em 119 ms em vez de 132; o PC responde ao celular em 7 ms em vez de 25 (na mediana, sem contar o Wi-Fi); o APK tem 15 MB em vez de 129.
 
 ## Rodar
 
-Requisitos: Windows 10/11 (testado), [Rust](https://rustup.rs) 1.82+, Node.js 20+, WebView2 (já vem no Windows 11) e o **Claude Code** instalado e logado (`claude` no PATH, ou o caminho em *Ajustes do projeto › Equipe*).
+Requisitos: Windows 10/11 (testado), [Rust](https://rustup.rs) 1.82+, Node.js 22+, WebView2 (já vem no Windows 11) e o **Claude Code** instalado e logado (`claude` no PATH, ou o caminho em *Ajustes do projeto › Equipe*).
 
 ```powershell
 npm install          # TypeScript e o CLI do Tauri (só ferramentas de desenvolvimento)
@@ -661,7 +662,8 @@ npm run build        # gera o instalador em src-tauri/target/release/bundle/
 Testes:
 
 ```powershell
-npm run check                                                     # tsc + os testes do Rust
+npm run check                                                     # os tipos e todos os testes: os da tela e os do Rust
+npm test                                                          # só os da tela (testes/*.test.mjs)
 npm run i18n                                                      # frases sem tradução em ui/i18n/
 cargo test --manifest-path src-tauri/Cargo.toml                   # só o Rust
 cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 7 testes de ponta a ponta com o Claude real (centavos, haiku): Especificador, scripts do QA, script sob medida, máscara de segredo no QA, harness, regras de negócio e QA com navegador; 1 do QA com navegador no Copilot CLI (precisa dele logado); e 1 que baixa a última release. O do Playwright pede CRIVO_TESTE_PLAYWRIGHT=<pasta com o @playwright/test>
@@ -672,10 +674,11 @@ cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture   # 7 t
 ```text
 src/            TypeScript da tela (compilado para ui/js/ pelo tsc)
   main.ts         entrada: liga eventos e desenha a tela conforme o estado
-  api.ts          a ponte com o Rust (um invoke por comando)
-  acoes.ts        o que cada clique faz (chama api, atualiza estado, trata erro)
+  comandos.ts     os comandos do Rust que o PC e o celular usam, com os tipos
+  api.ts          os comandos só do PC e quem os leva ao Rust (invoke)
+  acoes/          o que cada clique faz; da-task.ts vale para o PC e o celular
   estado.ts       estado da tela + ouvintes
-  tipos.ts        espelho dos tipos do Rust
+  tipos/          espelho dos tipos do Rust; nomes.ts diz como a tela escreve cada um
   dom.ts          h() para montar HTML e formatadores (datas e números no formato do idioma)
   i18n.ts         t() e traduzir(): a tela em inglês, espanhol e alemão
   navegacao.ts    o histórico de navegação (‹ › da barra de título)
@@ -683,29 +686,21 @@ src/            TypeScript da tela (compilado para ui/js/ pelo tsc)
   tema-inicial.ts aplica o tema e carrega o idioma antes da primeira pintura (script comum, não módulo)
   telas/          início, projeto, equipe, task, barra lateral
   etapas/         um painel por etapa da task
-  componentes/    peças reutilizáveis (gate, verificação, editor, painel de execução…) e o guia (onboard.ts)
+  componentes/    peças reutilizáveis (gate, verificação, editor, diálogo, campos…) e o guia (onboard.ts)
   markdown.ts     o leitor de Markdown (spec formatada), usado também pelo celular
   markdown-escrever.ts  o caminho de volta: do documento editado na tela para o .md
+testes/         os testes da tela, que rodam sem abrir o app (node --test + happy-dom)
 ui/             o que a janela carrega: index.html, widget.html, styles/ (tokens, temas…),
                 i18n/ (en, es, de: os dicionários), js/ (gerado) e vendor/ (o Monaco, copiado do node_modules)
 mobile/         o app Android (Tauri mobile): controle remoto do PC pelo Wi-Fi
-  src/            TypeScript das telas do celular (reusa dom.ts, tipos.ts, markdown.ts… do PC)
+  src/            TypeScript das telas do celular (reusa os comandos, as ações e os componentes do PC)
   ui/             index.html e mobile.css (base/ é cópia gerada do CSS do PC)
   src-tauri/      Rust do celular: guarda a conexão e faz o HTTP até o PC (cliente.rs)
   plugins/widgets/  os widgets da tela inicial e as notificações do Android (Kotlin) e a ponte com o Rust
 src-tauri/      backend em Rust
-  src/            main, comandos (ponte), fluxo (casos de uso), regras e infraestrutura;
-                  gates.rs (as checagens) + conferido.rs (o código que cada conferência viu),
-                  remoto.rs (servidor do celular), ferramentas.rs + copilot.rs,
-                  multiprojeto.rs + workspace.rs (vários projetos), tags.rs (as categorias das tasks),
-                  integracoes.rs + entrada.rs (Jira/GitHub ao vivo), analises.rs + relatorio.rs,
-                  constituicao.rs + anexos.rs,
-                  rodando.rs (o projeto no ar para o QA), sincronizar.rs (atualizar com a branch principal), scripts.rs (o motor dos scripts) + scripts_qa.rs (os testes do QA) + scripts_da_task.rs (os que você pede) + exportar.rs (levar os do QA para o projeto),
-                  migracoes.rs + contrato.rs (checagens sem IA), piloto.rs (seguir sozinho), reinicio.rs (reiniciar a task), tentativas.rs (rede e limite),
-                  copia.rs (a branch e a cópia do código da task), copia_da_memoria.rs (cópia de segurança), avisos.rs (Slack, Teams e celular),
-                  aparelhos.rs (manter conectado),
-                  widget.rs + painel.rs (o widget), aviso_do_sistema.rs, outro_pc.rs, i18n.rs,
-                  rede.rs (HTTPS com os certificados do sistema), usuario.rs (o nome na saudação), atualizacao.rs (avisa e instala a versão nova)
+  src/            comandos/ (a tabela do que as telas podem pedir), fluxo/ (casos de uso), gates/ (as
+                  checagens), modelo/ (os tipos), prompts/ (o que vai para a IA) e um arquivo por
+                  assunto: o mapa completo está em docs/analise.html
   icons/          icone.svg (a fonte de todos os ícones: `npx tauri icon`)
   skills/         o prompt de cada agente (+ regras comuns)
   schemas/        o JSON Schema da resposta de cada agente
@@ -720,28 +715,27 @@ docs/analise.html  o mapa do projeto
 ## Como estender (receitas curtas)
 
 - **Toda funcionalidade nova (obrigatório):** além da receita dela, um item em `PASSOS` (`src/componentes/onboard.ts`), para aparecer no guia do Crivo, com as traduções.
-- **Nova checagem de gate:** uma linha em `gate_<etapa>()` de `src-tauri/src/gates.rs` + um teste no fim do arquivo. A tela mostra sozinha.
+- **Nova checagem de gate:** uma linha em `gate_<etapa>()`, em `src-tauri/src/gates/`, + um teste em `gates/testes.rs`. A tela mostra sozinha.
 - **Mudar o comportamento de um agente:** edite `src-tauri/skills/<nome>.md` (para todos) ou personalize pelo app (só no projeto).
-- **Mudar o que um agente devolve:** `src-tauri/schemas/<nome>.json` + o struct `Saida*` em `saidas.rs` + o tipo em `src/tipos.ts`. Quem trabalha numa etapa também devolve `perguntas` e `raciocinio` (um teste em `equipe.rs` confere).
-- **Novo comando do backend:** função em `fluxo.rs` → `#[tauri::command]` em `comandos.rs` → registrar em `main.rs` → função em `src/api.ts`.
+- **Mudar o que um agente devolve:** `src-tauri/schemas/<nome>.json` + o struct `Saida*` em `saidas.rs` + o tipo em `src/tipos/`. Quem trabalha numa etapa também devolve `perguntas` e `raciocinio` (um teste em `equipe.rs` confere).
+- **Novo comando do backend:** função em `fluxo/` → uma linha na tabela do assunto, em `src-tauri/src/comandos/` → uma linha em `src/comandos.ts` (PC e celular) ou `src/api.ts` (só PC). Um teste confere que os dois lados têm os mesmos nomes e argumentos. O que a rede não pode pedir leva `.so_no_pc("motivo")`.
 - **Nova linguagem de script:** um item em `TIPOS` (`src-tauri/src/scripts.rs`) e no `enum` de `schemas/qa.json` e `schemas/scripts.json` (um teste confere).
-- **Novo tipo de task:** uma variante em `TipoDaTask` (`modelo.rs`), as seções em `src-tauri/modelos/spec-<tipo>.md` e o nome em `NOME_TIPO` (`src/tipos.ts`).
+- **Novo tipo de task:** uma variante em `TipoDaTask` (`modelo/task.rs`), as seções em `src-tauri/modelos/spec-<tipo>.md` e o nome em `NOME_TIPO` (`src/nomes.ts`).
 - **Mais uma migração destrutiva:** um item em `CHAMADAS` (`src-tauri/src/migracoes.rs`) + um teste.
 - **Novo artigo fixo da Constituição:** um item em `ARTIGOS_FIXOS` (`src-tauri/src/constituicao.rs`). Se o app puder garantir, a garantia vai em `regras_de_bloqueio` ou em `gates::gate_constituicao`.
 - **Novo conceito ou artigo de agente:** pela tela (Biblioteca de conceitos; Equipe › Abrir). Para um exemplo novo que venha com o app: um `.md` em `src-tauri/modelos/conceitos/` e um item em `EXEMPLOS` (`src-tauri/src/biblioteca.rs`). Para um agente recebê-lo no pacote inicial, ponha o id também em `PACOTE`, no mesmo arquivo.
 - **Novo tema:** um bloco por modo em `ui/styles/temas.css`, a variante em `Tema` (`aparencia.rs`) e em `TemaApp` (`src/tema-inicial.ts`), e um item em `TEMAS` (`src/componentes/aparencia.ts`).
-- **Nova ferramenta de IA:** variante em `Ferramenta` (`modelo.rs`), item em `catalogo` e braço em `executar` (`ferramentas.rs`); o módulo dela segue o formato de `copilot.rs`.
+- **Nova ferramenta de IA:** variante em `Ferramenta` (`modelo/config.rs`), item em `catalogo` e braço em `executar` (`ferramentas.rs`); o módulo dela segue o formato de `copilot/`.
 - **Algo que o workspace passa para os projetos dele:** parta de `workspace::do_projeto` (`src-tauri/src/workspace.rs`), que diz de quais workspaces um projeto faz parte. O que olha o código numa task passa por `multiprojeto::com_codigo`, que pula a pasta do workspace.
-- **Novo comando pelo celular:** um braço em `remoto::despachar` (lista fechada) e a função em `mobile/src/api.ts`.
 - **Nova frase na tela:** em português, dentro de `t("…")`; depois `npm run i18n` e a tradução em `ui/i18n/en.json`, `es.json` e `de.json`.
 - **Novo idioma:** uma variante em `Idioma` (`src-tauri/src/i18n.rs`, com o dicionário no `include_str!`), em `IdiomaApp` (`src/tema-inicial.ts`) e em `IDIOMAS` (`src/componentes/aparencia.ts`), e o arquivo `ui/i18n/<código>.json`.
 - **Mais uma informação no widget do PC:** o dado em `painel.rs` (`ResumoPainel`) e o desenho em `src/widget.ts`.
 - **Mais uma ação no Ctrl+K:** uma linha em `acoes()` (`src/componentes/paleta.ts`).
 - **Trocar o ícone:** edite `src-tauri/icons/icone.svg` e rode `npx tauri icon src-tauri/icons/icone.svg -o src-tauri/icons`; no celular, `mobile/src-tauri/icons/icones.json` (o Android recorta o ícone: a frente vai menor, sobre fundo preto).
-- **Nova fonte de tasks (ex.: GitLab, Azure Boards):** uma função `buscar_<fonte>` em `integracoes.rs` que devolve `Vec<ItemExterno>`, uma variante em `OrigemExterna` (`modelo.rs`), os campos em `FontesDoProjeto` e a chamada em `entrada::buscar`.
+- **Nova fonte de tasks (ex.: GitLab, Azure Boards):** uma função `buscar_<fonte>` em `integracoes.rs` que devolve `Vec<ItemExterno>`, uma variante em `OrigemExterna` (`modelo/task.rs`), os campos em `FontesDoProjeto` e a chamada em `entrada::buscar`.
 - **Nova análise do projeto:** variante em `Analise` (`analises.rs`), um `Perfil` em `EQUIPE` com skill e schema, e o que fazer com a resposta em `analises::executar`.
-- **Mudar o desenho do relatório de regras:** só `relatorio.rs` (o CSS está no fim do arquivo). Não precisa rodar a IA de novo: o JSON guardado basta.
-- **Nova etapa:** variante em `Etapa` (`modelo.rs`), gate em `gates.rs`, item em `ETAPAS` (`src/tipos.ts`), painel em `src/etapas/` e um `case` em `src/telas/task.ts`.
+- **Mudar o desenho do relatório de regras:** só `relatorio.rs` e `src-tauri/modelos/relatorio.css`. Não precisa rodar a IA de novo: o JSON guardado basta.
+- **Nova etapa:** variante em `Etapa` (`modelo/task.rs`), gate em `gates/`, item em `ETAPAS` (`src/nomes.ts`), painel em `src/etapas/` e um `case` em `src/telas/task.ts`.
 
 Detalhes, com o caminho de cada clique pelo código: [`docs/analise.html`](docs/analise.html).
 
@@ -758,7 +752,7 @@ Detalhes, com o caminho de cada clique pelo código: [`docs/analise.html`](docs/
 - Rodar duas vezes pega script instável, mas não um script que confere a coisa errada: vale abrir o de um critério importante.
 - O leitor de Markdown cobre o que as specs usam (sem HTML embutido nem imagens).
 - Copilot CLI e Copilot no VS Code: sem custo por execução, sem JSON Schema (a resposta é pedida no formato e conferida pelo app) e não testados com uma assinatura de verdade.
-- App do celular: só no mesmo Wi-Fi, em HTTP; o APK gerado é de depuração (grande, ~137 MB). A leitura do QR code não foi testada com a câmera de um celular de verdade (só o QR gerado e o formato do convite, por teste).
+- App do celular: só no mesmo Wi-Fi, em HTTP; o APK gerado é de depuração. A leitura do QR code não foi testada com a câmera de um celular de verdade (só o QR gerado e o formato do convite, por teste).
 - Manter conectado guarda o endereço com a porta. Se o PC abrir o acesso em outra porta (porque outro programa pegou a 7420), conecte de novo.
 - Os widgets do Android foram instalados e registrados no celular, mas o desenho deles na tela inicial não foi conferido.
 - As traduções (inglês, espanhol e alemão) foram feitas por IA: revise as frases que importam para você.

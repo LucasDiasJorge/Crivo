@@ -24,6 +24,7 @@ function versao() {
     ...doCargo("mobile/src-tauri/Cargo.toml"),
     ...doLock("mobile/src-tauri/Cargo.lock", "crivo-mobile", "tauri-plugin-crivo-widgets"),
     ...doCargo("mobile/plugins/widgets/Cargo.toml"),
+    ["mobile/src/api.ts", /VERSAO = "(.+)"/.exec(ler("mobile/src/api.ts"))?.[1]],
     ...doJson("package.json"),
     ...doJson("package-lock.json"),
     ...[...ler("README.md").matchAll(/Crivo_(\d+\.\d+\.\d+)_/g)].map((m) => ["README.md (tabela de download)", m[1]]),
