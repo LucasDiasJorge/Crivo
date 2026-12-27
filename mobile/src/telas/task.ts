@@ -7,13 +7,16 @@
  */
 
 import { avisar, avisarErro } from "../../../src/componentes/avisos.js";
-import { perguntar, perguntarMais } from "../../../src/componentes/dialogo.js";
+import { confirmar, perguntar, perguntarMais } from "../../../src/componentes/dialogo.js";
 import { editorMarkdown } from "../../../src/componentes/editor-markdown.js";
 import { atalhosDaSpec } from "../../../src/componentes/editor-visual.js";
 import { barraEtapas } from "../../../src/componentes/etapas.js";
 import { cartaoGate } from "../../../src/componentes/gate.js";
 import { faixaPendencias } from "../../../src/componentes/pendencias.js";
 import { cartaoPerguntas } from "../../../src/componentes/perguntas.js";
+import { situacaoDaTask } from "../../../src/componentes/situacao-task.js";
+import { perguntarTeto } from "../../../src/componentes/teto.js";
+import { nomeDaAcao } from "../../../src/componentes/historico.js";
 import { avisoDosTestes, cartaoVerificacao } from "../../../src/componentes/verificacao.js";
 import { custo, h } from "../../../src/dom.js";
 import { renderizarMarkdown } from "../../../src/markdown.js";
@@ -163,6 +166,27 @@ async function verificar(): Promise<void> {
   }
 }
 
+/** O piloto automático do PC: segue enquanto os gates passam. */
+async function seguirSozinho(): Promise<void> {
+  const id = estado.visao!.task.id;
+  const ok = await confirmar(t("Seguir sozinho?"), t("O PC avança pelas etapas enquanto os gates passam e para quando precisa de você. Ele nunca conclui a task nem commita."), t("Seguir sozinho"));
+  if (!ok) return;
+  try {
+    await acompanhar(t("Seguindo sozinho"), () => pc.seguirSozinho(pasta(), id), async () => {
+      await recarregar();
+      const motivo = estado.visao?.task.historico.at(-1)?.texto;
+      return motivo ? { texto: traduzir(motivo), erro: false } : null;
+    });
+  } catch (erro) {
+    avisarErro(erro);
+  }
+}
+
+async function liberarTeto(v: VisaoTask): Promise<void> {
+  const valor = await perguntarTeto(v);
+  if (valor !== null) await trocarTask(() => pc.liberarTeto(pasta(), v.task.id, valor), t("Liberado. Peça de novo o que faltou."));
+}
+
 async function rodarScripts(): Promise<void> {
   const id = estado.visao!.task.id;
   try {
@@ -183,6 +207,16 @@ export function telaTask(): HTMLElement {
     // Os mesmos componentes do PC: barra de etapas, faixa de pendências e gate.
     barraEtapas(v.task),
     h("p", { class: "pequeno-texto" }, `${v.task.id} · ${custo(v.custo_usd)}${v.task.origem ? ` · ${v.task.origem.chave}` : ""}`),
+    situacaoDaTask(
+      v,
+      {
+        liberarTeto: () => void liberarTeto(v),
+        continuar: (acao) => void rodar(acao, nomeDaAcao(acao)),
+        esquecer: () => void trocarTask(() => pc.esquecerInterrompida(pasta(), v.task.id)),
+        abrir: (id) => void trocarTask(() => pc.abrirTask(pasta(), id)),
+      },
+      estado.acompanhando,
+    ),
     faixaPendencias(v, acoesPendencias, estado.acompanhando),
     cartaoPerguntas(v, { responder: (r, continuar) => void responderPerguntas(r, continuar), nomeDoAgente: (papel) => NOME_DO_AGENTE[papel] ?? papel }, estado.acompanhando),
     cartaoGate(v.gate, adiarChecagem),
@@ -240,6 +274,8 @@ function cartaoAgente(v: VisaoTask): HTMLElement {
     h("button", { class: "botao primario largo", disabled: estado.acompanhando, onclick: () => rodar(acao, rotulo, instrucao.value) }, rotulo),
     // Antes da spec, o Entrevistador pergunta o que falta decidir.
     v.task.etapa === "especificar" ? h("button", { class: "botao secundario largo", disabled: estado.acompanhando, onclick: () => rodar(...perguntar, instrucao.value) }, perguntar[1]) : null,
+    // Um PC com um Crivo anterior não conhece o piloto.
+    v.checagens && v.task.etapa !== "concluida" ? h("button", { class: "botao fantasma largo", disabled: estado.acompanhando, onclick: () => void seguirSozinho() }, t("Seguir sozinho…")) : null,
   );
 }
 

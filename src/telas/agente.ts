@@ -10,6 +10,7 @@
 import { irPara, recarregarProjeto } from "../acoes.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
+import { formulario, guardado, redesenhar } from "../componentes/nao-salvo.js";
 import { h, trocar } from "../dom.js";
 import { estado, pastaAtual } from "../estado.js";
 import type { Conceito, ConfigProjeto, Papel, PromptMontado, VisaoAgente } from "../tipos.js";
@@ -36,14 +37,34 @@ export function desenharAgente(): HTMLElement {
   const pagina = h("div", { class: "pagina" }, h("p", { class: "vazio" }, t("Carregando…")));
   // A biblioteca e a prévia vêm do Rust; a tela aparece quando as duas chegam.
   Promise.all([api.listarBiblioteca(), api.previaPrompt(pastaAtual(), f.papel)])
-    .then(([biblioteca, previa]) => trocar(pagina, ...conteudo(f, biblioteca.conceitos, previa)))
+    .then(([biblioteca, previa]) => {
+      // Outra tela já entrou no lugar: não leva para esta o que está em edição lá.
+      if (pagina.isConnected) trocar(pagina, ...conteudo(f, biblioteca.conceitos, previa));
+    })
     .catch(avisarErro);
   return pagina;
 }
 
-function conteudo(f: VisaoAgente, biblioteca: Conceito[], previaInicial: PromptMontado): HTMLElement[] {
-  // O rascunho desta tela: só vai para o projeto.json no "Salvar".
-  let conceitos = [...f.config.conceitos];
+/** Os artigos e os conceitos em edição, com o Salvar. */
+interface Edicao {
+  coluna: HTMLElement;
+  /** De volta à tela com algo não salvo: a biblioteca pode ter mudado. */
+  atualizar(biblioteca: Conceito[]): void;
+}
+
+function novaEdicao(f: VisaoAgente, chave: string, inicial: Conceito[]): Edicao {
+  let biblioteca = inicial;
+  const form = formulario(chave);
+  // O rascunho desta tela: só vai para o projeto.json no "Salvar". Enquanto você não
+  // mexe nos conceitos, valem os do projeto (a Biblioteca também os muda).
+  let mexidos: string[] | null = null;
+  const doProjeto = () => (estado.equipe.find((x) => x.papel === f.papel) ?? f).config;
+  const lista = () => mexidos ?? doProjeto().conceitos;
+  const mudarConceitos = (nova: string[]) => {
+    mexidos = nova;
+    form.mudou();
+    desenharConceitos();
+  };
   const artigos = h("textarea", {
     class: "editor",
     style: "min-height:150px",
@@ -51,12 +72,11 @@ function conteudo(f: VisaoAgente, biblioteca: Conceito[], previaInicial: PromptM
     placeholder: EXEMPLOS_DE_ARTIGO[f.papel],
     value: f.config.artigos.join("\n"),
   });
-  const situacao = h("span", { class: "pequeno-texto" });
   const blocoConceitos = h("div", { class: "coluna" });
-  const blocoPrevia = h("div");
-  artigos.addEventListener("input", () => (situacao.textContent = t("não salvo")));
+  artigos.addEventListener("input", form.mudou);
 
   const desenharConceitos = () => {
+    const conceitos = lista();
     const disponiveis = biblioteca.filter((c) => !conceitos.includes(c.id));
     const escolha = h(
       "select",
@@ -80,11 +100,7 @@ function conteudo(f: VisaoAgente, biblioteca: Conceito[], previaInicial: PromptM
                   {
                     title: t("Tirar"),
                     "aria-label": t("Tirar {v}", { v: c?.titulo ?? id }),
-                    onclick: () => {
-                      conceitos = conceitos.filter((x) => x !== id);
-                      situacao.textContent = t("não salvo");
-                      desenharConceitos();
-                    },
+                    onclick: () => mudarConceitos(conceitos.filter((x) => x !== id)),
                   },
                   t("×"),
                 ),
@@ -102,10 +118,7 @@ function conteudo(f: VisaoAgente, biblioteca: Conceito[], previaInicial: PromptM
               {
                 class: "botao secundario pequeno",
                 onclick: () => {
-                  if (!escolha.value) return;
-                  conceitos = [...conceitos, escolha.value];
-                  situacao.textContent = t("não salvo");
-                  desenharConceitos();
+                  if (escolha.value) mudarConceitos([...conceitos, escolha.value]);
                 },
               },
               t("Adicionar"),
@@ -126,12 +139,12 @@ function conteudo(f: VisaoAgente, biblioteca: Conceito[], previaInicial: PromptM
     if (!projeto) return;
     const config: ConfigProjeto = structuredClone(projeto.config);
     config.equipe[f.papel] = {
-      ...f.config,
+      ...doProjeto(),
       artigos: artigos.value.split("\n").map((l) => l.trim()).filter(Boolean),
-      conceitos,
+      conceitos: lista(),
     };
     try {
-      await api.salvarConfig(pastaAtual(), config);
+      await form.gravar(() => api.salvarConfig(pastaAtual(), config));
       await recarregarProjeto();
       // recarregarProjeto redesenha a tela; a prévia nova vem com ela.
       avisar(t("Constituição do {nome} salva.", { nome: traduzir(f.nome) }));
@@ -141,7 +154,54 @@ function conteudo(f: VisaoAgente, biblioteca: Conceito[], previaInicial: PromptM
   };
 
   desenharConceitos();
-  trocar(blocoPrevia, cartaoPrevia(previaInicial));
+  const coluna = h(
+    "div",
+    { class: "coluna" },
+    h(
+      "section",
+      { class: "cartao" },
+      h("div", { class: "cartao-topo" }, h("h2", null, t("Constituição do {nome}", { nome: traduzir(f.nome) })), form.situacao),
+      h(
+        "p",
+        { class: "suave-texto" },
+        t("Regras que só ele cumpre, um artigo por linha. Valem depois da Constituição do projeto e antes da skill. Bom lugar para o que você decidiu exigir dele."),
+      ),
+      artigos,
+    ),
+    h(
+      "section",
+      { class: "cartao" },
+      h("h2", null, t("Conceitos que aplica")),
+      h(
+        "p",
+        { class: "suave-texto" },
+        t("Da sua biblioteca pessoal: o que você estudou (TDD, padrões de teste, revisão…), escrito como instrução. O texto de cada um vai no prompt dele."),
+      ),
+      blocoConceitos,
+    ),
+    h(
+      "div",
+      { class: "botoes" },
+      h("button", { class: "botao primario", onclick: salvar }, t("Salvar")),
+      h("button", { class: "botao fantasma", onclick: () => irPara("equipe") }, t("Voltar para a equipe")),
+    ),
+  );
+  const edicao: Edicao = {
+    coluna,
+    atualizar(nova) {
+      biblioteca = nova;
+      desenharConceitos();
+    },
+  };
+  form.prender(coluna, edicao);
+  return edicao;
+}
+
+function conteudo(f: VisaoAgente, biblioteca: Conceito[], previa: PromptMontado): HTMLElement[] {
+  const chave = `agente/${pastaAtual()}/${f.papel}`;
+  const emEdicao = guardado<Edicao>(chave);
+  emEdicao?.atualizar(biblioteca);
+  const { coluna } = emEdicao ?? novaEdicao(f, chave, biblioteca);
 
   return [
     h(
@@ -161,42 +221,11 @@ function conteudo(f: VisaoAgente, biblioteca: Conceito[], previaInicial: PromptM
     h(
       "div",
       { class: "grade-task" },
-      h(
-        "div",
-        { class: "coluna" },
-        h(
-          "section",
-          { class: "cartao" },
-          h("div", { class: "cartao-topo" }, h("h2", null, t("Constituição do {nome}", { nome: traduzir(f.nome) })), situacao),
-          h(
-            "p",
-            { class: "suave-texto" },
-            t("Regras que só ele cumpre, um artigo por linha. Valem depois da Constituição do projeto e antes da skill. Bom lugar para o que você decidiu exigir dele."),
-          ),
-          artigos,
-        ),
-        h(
-          "section",
-          { class: "cartao" },
-          h("h2", null, t("Conceitos que aplica")),
-          h(
-            "p",
-            { class: "suave-texto" },
-            t("Da sua biblioteca pessoal: o que você estudou (TDD, padrões de teste, revisão…), escrito como instrução. O texto de cada um vai no prompt dele."),
-          ),
-          blocoConceitos,
-        ),
-        h(
-          "div",
-          { class: "botoes" },
-          h("button", { class: "botao primario", onclick: salvar }, t("Salvar")),
-          h("button", { class: "botao fantasma", onclick: () => irPara("equipe") }, t("Voltar para a equipe")),
-        ),
-      ),
+      coluna,
       h(
         "aside",
         { class: "coluna coluna-lateral" },
-        blocoPrevia,
+        cartaoPrevia(previa),
         h(
           "section",
           { class: "cartao" },
@@ -205,8 +234,8 @@ function conteudo(f: VisaoAgente, biblioteca: Conceito[], previaInicial: PromptM
           h(
             "div",
             { class: "botoes" },
-            h("button", { class: "botao fantasma pequeno", onclick: () => personalizar(f.papel) }, f.skill_personalizada ? t("Editar skill") : t("Personalizar skill")),
-            f.skill_personalizada ? h("button", { class: "botao fantasma pequeno", onclick: () => restaurar(f.papel) }, t("Voltar ao padrão")) : null,
+            h("button", { class: "botao fantasma pequeno", onclick: () => void personalizar(f.papel).then(redesenhar) }, f.skill_personalizada ? t("Editar skill") : t("Personalizar skill")),
+            f.skill_personalizada ? h("button", { class: "botao fantasma pequeno", onclick: () => void restaurar(f.papel).then(redesenhar) }, t("Voltar ao padrão")) : null,
           ),
         ),
       ),

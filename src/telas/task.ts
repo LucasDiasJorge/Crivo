@@ -8,11 +8,13 @@
  */
 
 import { api } from "../api.js";
-import { avancar, clicarEtapa, desativarNota, intervir, novaPendencia, resolverPendencia, responderPerguntas, rotuloAvancar, rotuloVoltar, voltar, voltarPara } from "../acoes.js";
+import { abrirTask, avancar, clicarEtapa, esquecerInterrompida, executarAcao, liberarTeto, seguirSozinho, desativarNota, intervir, novaPendencia, resolverPendencia, responderPerguntas, rotuloAvancar, rotuloVoltar, voltar, voltarPara } from "../acoes.js";
+import { codigoDaTask } from "../componentes/branch-task.js";
 import { barraEtapas } from "../componentes/etapas.js";
 import { faixaPendencias } from "../componentes/pendencias.js";
 import { cartaoPerguntas } from "../componentes/perguntas.js";
 import { barraProjetos } from "../componentes/projetos-task.js";
+import { situacaoDaTask } from "../componentes/situacao-task.js";
 import { custo, h, tokens } from "../dom.js";
 import { definir, estado, pastaAtual } from "../estado.js";
 import { desenharConcluida } from "../etapas/concluida.js";
@@ -43,7 +45,7 @@ export function desenharTask(): HTMLElement {
         "div",
         { class: "meta" },
         h("span", { class: "mono" }, v.task.id),
-        v.branch ? h("span", null, t("branch {branch}", { branch: v.branch })) : null,
+        codigoDaTask(v),
         v.task.origem
           ? h(
               "span",
@@ -55,6 +57,7 @@ export function desenharTask(): HTMLElement {
           "span",
           null,
           t("{custo} · {tokens} · {length} execução(ões)", { custo: custo(v.custo_usd), tokens: tokens(v.tokens), length: v.task.execucoes.length }),
+          v.teto_usd ? t(" · teto {teto}", { teto: custo(v.teto_usd) }) : null,
         ),
       ),
     ),
@@ -64,6 +67,7 @@ export function desenharTask(): HTMLElement {
       aoClicar: estado.executando ? undefined : (etapa) => void clicarEtapa(etapa),
     }),
     barraProjetos(v),
+    situacaoDaTask(v, { liberarTeto: () => void liberarTeto(), continuar: (acao) => void executarAcao(acao), esquecer: () => void esquecerInterrompida(), abrir: (id) => void abrirTask(id) }, estado.executando !== null),
     faixaPendencias(v, { intervir, novaPendencia, resolver: resolverPendencia, tirarNota: desativarNota }, estado.executando !== null),
     cartaoPerguntas(v, { responder: (r, continuar) => void responderPerguntas(r, continuar), nomeDoAgente: (papel) => estado.equipe.find((f) => f.papel === papel)?.nome ?? papel }, estado.executando !== null),
     vista
@@ -155,6 +159,14 @@ function rodape(v: VisaoTask): HTMLElement {
       { class: "direita" },
       avancarRotulo
         ? [
+            // Um passo por clique continua sendo o normal: o piloto só roda se você pedir.
+            v.checagens
+              ? h(
+                  "button",
+                  { class: "botao fantasma", disabled: ocupado, title: t("Faz os próximos passos enquanto os gates passam, e para no que precisa de você"), onclick: () => void seguirSozinho() },
+                  t("Seguir sozinho…"),
+                )
+              : null,
             h(
               "span",
               { class: "pequeno-texto" },

@@ -21,6 +21,7 @@ import { iniciarCelular } from "./componentes/celular.js";
 import { iniciarDiff } from "./componentes/diff.js";
 import { adicionarLinha } from "./componentes/execucao.js";
 import { iniciarOnboard } from "./componentes/onboard.js";
+import { manterTela } from "./componentes/nao-salvo.js";
 import { iniciarPrincipais } from "./componentes/principais.js";
 import { iniciarLateral } from "./componentes/recolher-lateral.js";
 import { h, porId, trocar } from "./dom.js";
@@ -50,7 +51,9 @@ function desenhar(): void {
   desenharLateral(lateral);
 
   // Mesma tela (ex.: a task foi atualizada): mantém a rolagem onde estava.
-  const chave = `${estado.tela}:${estado.visao?.task.id ?? estado.agente ?? ""}`;
+  const chave = `${estado.tela}:${estado.projeto?.pasta ?? ""}:${estado.visao?.task.id ?? estado.agente ?? ""}`;
+  // E, se você digitou algo que ainda não salvou, ela fica como está.
+  if (chave === ultimaTela && manterTela(conteudo)) return;
   const rolagem = chave === ultimaTela ? conteudo.scrollTop : 0;
   ultimaTela = chave;
 

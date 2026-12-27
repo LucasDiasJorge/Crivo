@@ -8,7 +8,8 @@
  * trava). Depois, "Testar de novo só esses" refaz só o que faltava.
  */
 
-import { abrirArquivo, adiarChecagem, ajustarCriterio, copiarEvidencias, executarAcao, orientar, rodarScriptsQa } from "../acoes.js";
+import { abrirArquivo, adiarChecagem, ajustarCriterio, copiarEvidencias, executarAcao, rodarScriptsQa } from "../acoes.js";
+import { campoDica } from "../componentes/dica.js";
 import { cartaoAmbienteTask } from "../componentes/ambiente-task.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
@@ -155,13 +156,7 @@ function acoesCriterio(r: ResultadoCriterio): HTMLElement | null {
   return h(
     "div",
     { class: "coluna", style: "gap:6px" },
-    h("input", {
-      type: "text",
-      class: "campo-dica",
-      value: r.orientacao,
-      placeholder: t("Dica para a correção (opcional)"),
-      onchange: (e: Event) => orientar(r.id, (e.target as HTMLInputElement).value),
-    }),
+    campoDica(r.id, r.orientacao, t("Dica para a correção (opcional)")),
     h(
       "div",
       { class: "botoes" },

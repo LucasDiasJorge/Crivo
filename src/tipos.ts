@@ -137,6 +137,19 @@ export interface ConfigAgente {
   artigos: string[];
   /** Ids dos conceitos da biblioteca que ele aplica. */
   conceitos: string[];
+  /** Outro modelo ou esforço numa ação só (vazio = o do agente). */
+  por_acao?: Partial<Record<Acao, ModeloDaAcao>>;
+}
+
+export interface ModeloDaAcao {
+  modelo: string;
+  esforco: string;
+}
+
+/** Lint, tipos, formatação: um comando que roda junto dos testes. */
+export interface ChecagemDoProjeto {
+  nome: string;
+  comando: string;
 }
 
 export interface ConfigProjeto {
@@ -149,6 +162,15 @@ export interface ConfigProjeto {
   executavel_copilot: string;
   fontes: FontesDoProjeto;
   qa_rodando: QaRodando;
+  checagens: ChecagemDoProjeto[];
+  /** O arquivo OpenAPI do projeto (vazio = não compara). */
+  contrato_api: string;
+  /** Quanto cada task pode gastar (0 = sem teto). */
+  teto_usd: number;
+  /** Quantas vezes tentar de novo quando a rede ou o limite de uso caem. */
+  tentativas: number;
+  /** O que rodar na cópia do código de uma task, logo depois de criada. */
+  comando_copia: string;
   /** `Partial<Record<...>>`: um objeto com as chaves de Papel, todas opcionais. */
   equipe: Partial<Record<Papel, ConfigAgente>>;
 }
@@ -162,6 +184,38 @@ export interface Verificacao {
   saida: string;
   em: string;
   duracao_ms: number;
+  /** Os testes e cada checagem, quando há checagens. */
+  partes?: ParteDaVerificacao[];
+}
+
+export interface ParteDaVerificacao {
+  nome: string;
+  comando: string;
+  ok: boolean;
+  codigo_saida: number | null;
+  duracao_ms: number;
+}
+
+/** O tipo da task: diz que seções e que provas a spec pede. */
+export type TipoDaTask = "geral" | "bug" | "tela" | "endpoint" | "refatoracao";
+
+export const NOME_TIPO: Record<TipoDaTask, string> = { geral: t("Geral"), bug: t("Bug"), tela: t("Tela"), endpoint: t("Endpoint"), refatoracao: t("Refatoração") };
+
+/** Uma execução que não terminou: a próxima da mesma ação continua dela. */
+export interface Interrompida {
+  acao: Acao;
+  em: string;
+  motivo: string;
+  passos: string[];
+  arquivos: string[];
+}
+
+/** O código de um projeto da task numa pasta só dela (copia.rs). */
+export interface CopiaDoCodigo {
+  projeto: string;
+  pasta: string;
+  raiz: string;
+  branch: string;
 }
 
 export interface RelatoImplementacao {
@@ -293,6 +347,12 @@ export interface Task {
   scripts: ScriptDaTask[];
   /** Um ajuste de poucas linhas: spec curta e sem a etapa Planejar. */
   pequena: boolean;
+  // Os campos abaixo faltam ao controlar um PC com um Crivo anterior a eles.
+  tipo?: TipoDaTask;
+  interrompida?: Interrompida | null;
+  /** A task que tem que terminar antes desta ir para o código. */
+  depende_de?: string | null;
+  copias?: CopiaDoCodigo[];
 }
 
 /** Um script que o Roteirista escreveu a seu pedido (scripts_da_task.rs). */
@@ -478,6 +538,26 @@ export interface TaskDeOutroProjeto {
 export interface Criterio {
   id: string;
   texto: string;
+  /** Como você quer que ele seja provado. */
+  prova?: Prova;
+}
+
+/** `livre` = o QA escolhe. */
+export type Prova = "livre" | "comando" | "http" | "tela" | "playwright";
+
+export const NOME_PROVA: Record<Prova, string> = {
+  livre: t("o QA escolhe"),
+  comando: t("comando"),
+  http: "HTTP",
+  tela: t("tela"),
+  playwright: "Playwright",
+};
+
+export interface CriterioEmCampos {
+  dado: string;
+  quando: string;
+  entao: string;
+  prova: Prova;
 }
 
 export interface Checagem {
@@ -520,6 +600,59 @@ export interface VisaoTask {
   erros_repetidos?: ErroRepetido[];
   /** Do Implementar ao QA: a última execução que mudou o código (voltar_atras.rs). */
   voltar_atras?: { acao: Acao; em: string; desfeito: boolean; total: number; arquivos: string[] } | null;
+  /** Quanto a task pode gastar (0 = sem teto). */
+  teto_usd?: number;
+  /** Os nomes das checagens que rodam junto dos testes. */
+  checagens?: string[];
+  /** As tasks que esperam esta terminar. */
+  partes_seguintes?: { id: string; titulo: string; etapa: Etapa }[];
+  branch_sugerida?: string;
+  branch_base?: string;
+}
+
+/** Uma parte de uma task dividida: a primeira continua na própria task. */
+export interface ParteDaTask {
+  titulo: string;
+  criterios: string[];
+}
+
+/** Os testes do QA levados para o projeto (exportar.rs). */
+export interface Exportados {
+  pasta: string;
+  arquivos: string[];
+  comando: string;
+}
+
+// --- Cópia de segurança da .memoria (copia_da_memoria.rs) --------------------------
+
+export interface ConfigCopia {
+  /** Onde as cópias ficam (vazio = desligado). */
+  pasta: string;
+  /** Uma por dia, ao abrir o projeto. */
+  automatica: boolean;
+}
+
+export interface VisaoCopias {
+  config: ConfigCopia;
+  /** As deste projeto, da mais nova para a mais antiga. */
+  copias: { arquivo: string; em: string; bytes: number }[];
+}
+
+// --- Avisos no Slack ou no Teams (avisos.rs) ----------------------------------------
+
+export interface ConfigAvisos {
+  perguntas: boolean;
+  falhas: boolean;
+  fins: boolean;
+  /** Só com o Crivo fora da frente. */
+  so_longe: boolean;
+}
+
+export interface VisaoAvisos {
+  config: ConfigAvisos;
+  /** "Slack" ou "Teams", se há um endereço guardado (ele nunca volta para a tela). */
+  canal: string | null;
+  ultimo_erro: string;
 }
 
 /** Um erro que já apareceu em várias tasks, com o artigo que o evitaria (erros_repetidos.rs). */
@@ -698,6 +831,15 @@ export interface IndiceDaBusca {
   tasks: { pasta: string; id: string; titulo: string; etapa: Etapa }[];
 }
 
+/** Por que o projeto.json não pôde ser lido (armazem.rs). */
+export interface ConfigIlegivel {
+  /** Linha e coluna do erro (0 = o arquivo nem é um texto que dê para ler). */
+  linha: number;
+  coluna: number;
+  /** O erro como o Rust o descreve, em inglês. */
+  detalhe: string;
+}
+
 export interface ResumoProjeto {
   nome: string;
   pasta: string;
@@ -707,6 +849,8 @@ export interface ResumoProjeto {
   arquivos_contexto: ArquivoContexto[];
   tasks: ItemTask[];
   config: ConfigProjeto;
+  /** O projeto.json tem um erro e não foi lido: a `config` acima é a padrão. */
+  config_ilegivel?: ConfigIlegivel | null;
   decisoes: number;
   a_criar: string[];
   /** Tasks de outros projetos que também mexem neste. */

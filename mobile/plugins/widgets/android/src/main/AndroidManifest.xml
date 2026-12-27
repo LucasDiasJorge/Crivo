@@ -1,7 +1,13 @@
-<!-- Os três widgets da tela inicial. O APPWIDGET_UPDATE vem do sistema; as ações
+<!-- Os três widgets da tela inicial e as notificações (Avisos.kt). O APPWIDGET_UPDATE vem do sistema; as ações
      ATUALIZAR e AVANCAR vêm dos botões do próprio widget. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Sem esta, o Android 14 recusa um JobScheduler que espera a rede. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application>
         <receiver
@@ -31,5 +37,13 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/crivo_widget_historico_info" />
         </receiver>
+        <service
+            android:name="dev.crivo.widgets.AcompanharServico"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <service
+            android:name="dev.crivo.widgets.ConferirAvisos"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

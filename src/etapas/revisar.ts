@@ -6,7 +6,8 @@
  * Depois de corrigir, uma nova rodada confirma.
  */
 
-import { abrirArquivo, abrirTask, adiarChecagem, decidirAchado, executarAcao, orientar } from "../acoes.js";
+import { abrirArquivo, abrirTask, adiarChecagem, decidirAchado, executarAcao } from "../acoes.js";
+import { campoDica } from "../componentes/dica.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoErroRepetido } from "../componentes/erros-repetidos.js";
@@ -126,16 +127,10 @@ function cartaoAchado(a: Achado, antiga: boolean): HTMLElement {
           botao(t("Adiar…"), "adiado"),
         )
       : h("div", { class: "botoes" }, a.decisao === "aceito" ? botao(t("Já corrigi"), "corrigido") : null, botao(t("Desfazer"), "pendente"));
-  // Aceito: a sua dica vai junto para o Desenvolvedor (salva ao sair do campo).
+  // Aceito: a sua dica vai junto para o Desenvolvedor.
   const dica =
     !antiga && a.decisao === "aceito"
-      ? h("input", {
-          type: "text",
-          class: "campo-dica",
-          value: a.orientacao,
-          placeholder: t("Dica para a correção (opcional): ex. \"use o validador que já existe em util/\""),
-          onchange: (e: Event) => orientar(a.id, (e.target as HTMLInputElement).value),
-        })
+      ? campoDica(a.id, a.orientacao, t("Dica para a correção (opcional): ex. \"use o validador que já existe em util/\""))
       : null;
 
   return h(

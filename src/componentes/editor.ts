@@ -17,6 +17,7 @@ import { avisarErro } from "./avisos.js";
 import { renderizarMarkdown } from "../markdown.js";
 import { editorMarkdown } from "./editor-markdown.js";
 import { atalhosDaSpec } from "./editor-visual.js";
+import { cartaoCriterios } from "./criterios.js";
 import { cartaoGate } from "./gate.js";
 import { t } from "../i18n.js";
 
@@ -86,24 +87,6 @@ export function editorSpec(visao: VisaoTask): HTMLElement {
     { class: "cartao" },
     h("div", { class: "cartao-topo" }, caminho, h("div", { class: "botoes" }, situacao, editor.alternador)),
     editor.corpo,
-  );
-}
-
-/** Os critérios que o app reconheceu na spec (para você conferir o formato). */
-export function cartaoCriterios(visao: VisaoTask): HTMLElement {
-  return h(
-    "section",
-    { class: "cartao suave", id: "cartao-criterios" },
-    h("span", { class: "rotulo" }, t("Critérios reconhecidos ({length})", { length: visao.criterios.length })),
-    visao.criterios.length
-      ? h(
-          "ul",
-          { class: "lista" },
-          visao.criterios.map((c) =>
-            h("li", null, h("span", null, h("strong", null, c.id), " ", c.texto || h("span", { class: "vazio" }, t("sem texto")))),
-          ),
-        )
-      : h("p", { class: "vazio" }, t("Nenhum ainda.")),
   );
 }
 

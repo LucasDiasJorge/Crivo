@@ -7,6 +7,9 @@
     <string name="crivo_widget_etapas_desc">A task aberta no app, o gate dela e o botão de avançar</string>
     <string name="crivo_widget_historico">Crivo · Histórico</string>
     <string name="crivo_widget_historico_desc">O que aconteceu em todas as tasks do projeto</string>
+    <string name="crivo_canal_avisos">O que espera você</string>
+    <string name="crivo_canal_acompanhar">Acompanhando o PC</string>
+    <string name="crivo_acompanhando">Acompanhando o Crivo do PC</string>
 
     <color name="crivo_fundo">#FAF9F5</color>
     <color name="crivo_cartao">#FFFFFF</color>

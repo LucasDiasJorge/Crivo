@@ -82,6 +82,23 @@ fn atualizar_widgets(_app: &AppHandle) {
     tauri_plugin_crivo_widgets::atualizar(_app);
 }
 
+/// As notificações deste celular: "situacao", "ligar", "desligar" ou "acompanhar" (o
+/// que você acabou de pedir ao PC). `null` onde não há (fora do Android).
+#[tauri::command(async, rename_all = "snake_case")]
+fn avisos(_app: AppHandle, acao: String) -> Result<Value, String> {
+    let _pedido = match acao.as_str() {
+        "situacao" => "avisosSituacao",
+        "ligar" => "avisosLigar",
+        "desligar" => "avisosDesligar",
+        "acompanhar" => "avisosAcompanhar",
+        _ => return Err("Pedido desconhecido.".into()),
+    };
+    #[cfg(mobile)]
+    return Ok(tauri_plugin_crivo_widgets::avisos(&_app, _pedido));
+    #[cfg(not(mobile))]
+    Ok(Value::Null)
+}
+
 /// Esquece a conexão (para conectar em outro PC ou com outro código).
 /// Com "Manter conectado", pede também ao PC que apague o token deste celular
 /// (se o PC não responder, o token fica lá até você desconectar pelo PC).
@@ -119,7 +136,7 @@ pub fn run() {
     #[cfg(mobile)]
     let construtor = construtor.plugin(tauri_plugin_barcode_scanner::init()).plugin(tauri_plugin_crivo_widgets::init());
     construtor
-        .invoke_handler(tauri::generate_handler![conexao_salva, conectar, esquecer, chamar, progresso, contexto_widget])
+        .invoke_handler(tauri::generate_handler![conexao_salva, conectar, esquecer, chamar, progresso, contexto_widget, avisos])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Crivo (celular)");
 }

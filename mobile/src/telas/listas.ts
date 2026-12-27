@@ -8,7 +8,7 @@ import { perguntar } from "../../../src/componentes/dialogo.js";
 import { dataCurta, h } from "../../../src/dom.js";
 import type { ItemDaEntrada, ResumoProjeto, VisaoAnalises } from "../../../src/tipos.js";
 import { nomeEtapa } from "../../../src/tipos.js";
-import { conectar, pc } from "../api.js";
+import { avisosDoCelular, conectar, pc, type SituacaoAvisos } from "../api.js";
 import { sincronizarAparencia } from "../aparencia.js";
 import { definir, estado, pasta } from "../estado.js";
 import { lerConviteQr, lerQr, temCamera } from "../qr.js";
@@ -109,7 +109,37 @@ export function telaProjetos(): HTMLElement {
     .catch(avisarErro);
   const workspaces = h("div");
   void desenharWorkspaces(workspaces);
-  return h("div", { class: "coluna" }, workspaces, h("section", { class: "cartao" }, h("span", { class: "rotulo" }, t("Projetos abertos no PC")), lista));
+  const avisos = h("div");
+  void avisosDoCelular("situacao").then((s) => mostrarAvisos(avisos, s));
+  return h("div", { class: "coluna" }, workspaces, h("section", { class: "cartao" }, h("span", { class: "rotulo" }, t("Projetos abertos no PC")), lista), avisos);
+}
+
+/** Liga e desliga as notificações deste celular. Fora do app do Android, não aparece. */
+function mostrarAvisos(alvo: HTMLElement, s: SituacaoAvisos | null): void {
+  if (!s) return alvo.replaceChildren();
+  const mudar = async (ligar: boolean) => {
+    mostrarAvisos(alvo, await avisosDoCelular(ligar ? "ligar" : "desligar"));
+    // A licença do Android abre por cima do app: na volta, confere a resposta.
+    if (ligar) window.addEventListener("focus", () => void avisosDoCelular("situacao").then((nova) => mostrarAvisos(alvo, nova)), { once: true });
+  };
+  alvo.replaceChildren(
+    h(
+      "section",
+      { class: "cartao" },
+      h(
+        "label",
+        { class: "marcar" },
+        h("input", { type: "checkbox", checked: s.ligado, onchange: (e: Event) => void mudar((e.target as HTMLInputElement).checked) }),
+        h(
+          "span",
+          null,
+          h("strong", null, t("Avisar neste celular")),
+          h("span", { class: "pequeno-texto" }, t("Uma notificação quando um agente termina, falha ou pergunta algo. O que você pede por aqui avisa na hora; o que começou no PC pode levar uns 15 minutos. Só no Wi-Fi do PC.")),
+          s.ligado && !s.permitido ? h("span", { class: "aviso-script" }, t("O Android está bloqueando as notificações do Crivo. Libere nas configurações do celular, em Apps › Crivo.")) : null,
+        ),
+      ),
+    ),
+  );
 }
 
 /** Os workspaces do PC (criar e mudar é lá; daqui, abrir e trabalhar neles). */

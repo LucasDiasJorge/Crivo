@@ -12,19 +12,27 @@ import { t } from "../i18n.js";
 import { avisar, avisarErro } from "./avisos.js";
 
 interface Opcoes {
-  /** Antes de gravar (a tela da Constituição salva o que está no editor). */
-  antes?: () => Promise<void>;
+  /** Antes de gravar (a tela da Constituição salva o que está no editor). `false` = não grava. */
+  antes?: () => Promise<boolean>;
   depois: (c: VisaoConstituicao) => unknown;
 }
 
+/** O artigo como você o deixou, por projeto e erro: a tela pode se redesenhar antes de você decidir. */
+const escritos = new Map<string, string>();
+
 export function cartaoErroRepetido(e: ErroRepetido, opcoes: Opcoes): HTMLElement {
-  const artigo = h("textarea", { rows: 2, value: e.regra, "aria-label": t("Artigo sugerido") });
+  const chave = `${pastaAtual()}/${e.tipo}`;
+  const artigo = h("textarea", { rows: 2, value: escritos.get(chave) ?? e.regra, "aria-label": t("Artigo sugerido"), oninput: () => escritos.set(chave, artigo.value) });
 
   const decidir = async (texto: string) => {
     botoes.forEach((b) => (b.disabled = true));
     try {
-      await opcoes.antes?.();
+      if (opcoes.antes && !(await opcoes.antes())) {
+        botoes.forEach((b) => (b.disabled = false));
+        return;
+      }
       const c = await api.decidirErroRepetido(pastaAtual(), e.tipo, texto);
+      escritos.delete(chave);
       if (texto) avisar(t("Virou artigo da Constituição. Vale a partir da próxima execução."));
       await opcoes.depois(c);
     } catch (erro) {

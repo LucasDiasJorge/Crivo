@@ -83,6 +83,7 @@ pub fn rodar_processo(mut cmd: Command, nome: &str, limite: Option<Duration>, ao
         saida: final_do_texto(&tudo, MAX_SAIDA),
         em: agora(),
         duracao_ms: inicio.elapsed().as_millis() as u64,
+        ..Default::default()
     })
 }
 

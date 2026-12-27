@@ -5,7 +5,7 @@
 
 import { dataCurta, duracao, type Filho, h } from "../dom.js";
 import type { VisaoTask } from "../tipos.js";
-import { t } from "../i18n.js";
+import { t, traduzir } from "../i18n.js";
 
 interface Opcoes {
   rodar: () => void;
@@ -18,7 +18,8 @@ interface Opcoes {
 export function cartaoVerificacao(v: VisaoTask, o: Opcoes): HTMLElement {
   const ver = v.task.verificacao;
   const falhou = ver?.ok === false;
-  const semComando = !v.comando_teste.trim();
+  const checagens = v.checagens ?? [];
+  const semComando = !v.comando_teste.trim() && !checagens.length;
   // O código mudou depois: nem o verde nem o vermelho falam dele.
   const velha = v.gate.verificacao_velha;
   // O próximo passo, se ela trava (adiada com "Não travar…", não trava). Em Implementar,
@@ -42,8 +43,23 @@ export function cartaoVerificacao(v: VisaoTask, o: Opcoes): HTMLElement {
       { class: "suave-texto" },
       semComando
         ? o.semComando
-        : [t("Roda "), h("code", null, v.comando_teste), t(" depois de cada trabalho do Desenvolvedor, sem IA e sem custo. Se o código mudar, o gate pede de novo.")],
+        : [
+            t("Roda "),
+            v.comando_teste.trim() ? h("code", null, v.comando_teste) : null,
+            v.comando_teste.trim() && checagens.length ? " + " : null,
+            checagens.join(" + "),
+            t(" depois de cada trabalho do Desenvolvedor, sem IA e sem custo. Se o código mudar, o gate pede de novo."),
+          ],
     ),
+    ver?.partes?.length
+      ? h(
+          "ul",
+          { class: "partes-verificacao" },
+          ver.partes.map((p) =>
+            h("li", { title: p.comando }, h("span", { class: `selo ${p.ok ? "ok" : "erro"}` }, p.ok ? t("passou") : t("falhou")), h("span", null, traduzir(p.nome)), h("span", { class: "pequeno-texto" }, duracao(p.duracao_ms))),
+          ),
+        )
+      : null,
     ver
       ? h(
           "details",

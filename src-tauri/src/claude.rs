@@ -22,6 +22,7 @@ use crate::erro::Resultado;
 use crate::processo::{ler_linhas, ler_tudo, sem_janela};
 use crate::regra;
 
+#[derive(Clone)]
 /// O pedido de uma execução. Montado em `fluxo.rs` a partir do perfil do agente.
 pub struct Pedido {
     pub pasta: PathBuf,

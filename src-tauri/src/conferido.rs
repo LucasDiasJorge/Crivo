@@ -77,7 +77,7 @@ impl Antes {
     /// A conferência terminou: anota para qual código ela vale. Chame depois de pôr o
     /// resultado na `task`, porque a data dele vai junto.
     pub fn guardar(self, membros: &[Membro], task: &Task, qual: Conferencia) {
-        let projeto = &membros[0].pasta;
+        let projeto = &membros[0].casa;
         let mut registros = ler(projeto, &task.id);
         match self.0.and_then(|antes| registrar(antes, membros, task, qual, &mut registros)) {
             Some(novo) => registros.insert(qual, novo),
@@ -128,7 +128,7 @@ fn acompanhar(foto: &mut Foto, arquivo: &str, antes: &Foto, depois: &Foto) {
 /// O que mudou no código desde cada conferência da task. Fica de fora aquela em que
 /// não há com o que comparar: nela vale a data.
 pub fn mudancas(membros: &[Membro], task: &Task) -> BTreeMap<Conferencia, Mudancas> {
-    let registros = ler(&membros[0].pasta, &task.id);
+    let registros = ler(&membros[0].casa, &task.id);
     if registros.is_empty() {
         return BTreeMap::new();
     }
@@ -240,7 +240,7 @@ fn chave(m: &Membro) -> String {
     if m.principal {
         ".".into()
     } else {
-        multiprojeto::normalizar(&m.pasta)
+        multiprojeto::normalizar(&m.casa)
     }
 }
 

@@ -11,13 +11,14 @@ import { avisar, avisarErro, mensagemDoErro } from "./componentes/avisos.js";
 import { confirmar, perguntar, perguntarMais } from "./componentes/dialogo.js";
 import { salvarSpecPendente } from "./componentes/editor.js";
 import { abrirPainel, fecharPainel } from "./componentes/execucao.js";
+import { perguntarTeto } from "./componentes/teto.js";
 import { avisoDosTestes } from "./componentes/verificacao.js";
 import { definir, estado, pastaAtual, type Tela, visaoAtual } from "./estado.js";
-import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Papel, ProjetoAtualizado, RespostaPergunta, ScriptDaTask, TipoPendencia, VisaoTask } from "./tipos.js";
+import type { Acao, AjusteCriterio, CriterioEmCampos, DecisaoAchado, Exportados, ItemMemoria, Papel, ParteDaTask, ProjetoAtualizado, RespostaPergunta, ScriptDaTask, TipoDaTask, TipoPendencia, VisaoTask } from "./tipos.js";
 import type { Etapa } from "./tipos.js";
-import { etapaVizinha, indiceEtapa, nomeEtapa } from "./tipos.js";
+import { etapaVizinha, indiceEtapa, NOME_TIPO, nomeEtapa } from "./tipos.js";
 import { esquecerTask } from "./navegacao.js";
-import { t } from "./i18n.js";
+import { t, traduzir } from "./i18n.js";
 
 /** Roda `fn` e mostra o erro, se houver. Devolve `undefined` em caso de erro. */
 async function tentar<T>(fn: () => Promise<T>): Promise<T | undefined> {
@@ -84,6 +85,7 @@ export async function novaTask(): Promise<void> {
     titulo: t("Nova task"),
     texto: t("Um título curto. Em seguida você rascunha a spec, e o Entrevistador pergunta o que falta decidir."),
     campo: t("Título"),
+    lista: { rotulo: t("Tipo"), opcoes: Object.entries(NOME_TIPO).map(([valor, texto]) => ({ valor, texto })) },
     escolha: {
       rotulo: t("Tamanho"),
       opcoes: [
@@ -107,9 +109,43 @@ export async function novaTask(): Promise<void> {
       visao = await api.definirProjetosDaTask(pastaAtual(), visao.task.id, escolhidos.map(({ pasta, papel }) => ({ pasta, papel })));
     }
     if (resposta.escolha === "pequena") visao = await api.definirPequena(pastaAtual(), visao.task.id, true);
+    if (resposta.lista !== "geral") visao = await api.definirTipo(pastaAtual(), visao.task.id, resposta.lista as TipoDaTask);
     mostrarTask(visao);
     await recarregarListaDeTasks();
   });
+}
+
+/** Troca o tipo da task em Especificar: muda as seções da spec em branco e o que o Especificador cobra. */
+export async function definirTipo(tipo: TipoDaTask): Promise<void> {
+  await tentar(async () => {
+    await salvarSpecPendente();
+    const antes = visaoAtual().spec_md;
+    const v = await api.definirTipo(pastaAtual(), visaoAtual().task.id, tipo);
+    mostrarTask(v);
+    if (v.spec_md === antes) avisar(t("Tipo trocado. A sua spec ficou como está: o Especificador completa o que faltar."));
+  });
+}
+
+/** Grava um critério escrito em campos (`id` vazio = novo). Devolve se gravou. */
+export async function gravarCriterio(id: string, campos: CriterioEmCampos): Promise<boolean> {
+  const v = await tentar(async () => {
+    await salvarSpecPendente();
+    return api.gravarCriterio(pastaAtual(), visaoAtual().task.id, visaoAtual().spec_md, id, campos);
+  });
+  if (v) mostrarTask(v);
+  return v !== undefined;
+}
+
+/** Divide a task em partes, em ordem. Devolve se dividiu. */
+export async function dividirTask(partes: ParteDaTask[]): Promise<boolean> {
+  const v = await tentar(async () => {
+    await salvarSpecPendente();
+    return api.dividirTask(pastaAtual(), visaoAtual().task.id, partes);
+  });
+  if (!v) return false;
+  mostrarTask(v);
+  await recarregarListaDeTasks();
+  return true;
 }
 
 /** Troca o tamanho da task em Especificar: a pequena não tem a etapa Planejar. */
@@ -314,6 +350,59 @@ export async function executarAcao(acao: Acao, instrucao = ""): Promise<boolean>
   return comPainel(TITULOS[acao], () => api.executar(pastaAtual(), visao.task.id, acao, instrucao));
 }
 
+/** O piloto automático: segue enquanto os gates passam e para no que precisa de você. */
+export async function seguirSozinho(): Promise<void> {
+  const v = visaoAtual();
+  const ok = await confirmar(
+    t("Seguir sozinho?"),
+    t("O Crivo avança pelas etapas enquanto os gates passam: planeja, implementa, roda os testes, revisa e chama o QA. Ele para quando precisa de você: uma pergunta, o plano para aprovar, um achado, um critério que falhou. Cada passo roda no máximo uma vez, e ele nunca conclui a task nem commita."),
+    t("Seguir sozinho"),
+  );
+  if (!ok) return;
+  await salvarSpecPendente();
+  await comPainel(t("Seguindo sozinho"), () => api.seguirSozinho(pastaAtual(), v.task.id), (depois) => {
+    const motivo = depois.task.historico.at(-1)?.texto ?? "";
+    return { texto: traduzir(motivo) || t("Pronto."), erro: false };
+  });
+}
+
+/** A próxima execução começa do zero, sem saber da que parou no meio. */
+export async function esquecerInterrompida(): Promise<void> {
+  await tentar(async () => mostrarTask(await api.esquecerInterrompida(pastaAtual(), visaoAtual().task.id)));
+}
+
+/** Um teto maior, só para esta task. */
+export async function liberarTeto(): Promise<void> {
+  const v = visaoAtual();
+  const valor = await perguntarTeto(v);
+  if (valor === null) return;
+  await tentar(async () => {
+    mostrarTask(await api.liberarTeto(pastaAtual(), v.task.id, valor));
+    avisar(t("Liberado. Peça de novo o que faltou."));
+  });
+}
+
+// --- A branch e a cópia do código ----------------------------------------------
+
+export async function criarBranch(nome: string, daPrincipal: boolean): Promise<void> {
+  await tentar(async () => {
+    mostrarTask(await api.criarBranch(pastaAtual(), visaoAtual().task.id, nome, daPrincipal));
+    avisar(t("Você está na branch {nome}.", { nome }));
+  });
+}
+
+export async function criarCopia(nome: string): Promise<void> {
+  const id = visaoAtual().task.id;
+  await comPainel(t("Criando a cópia do código"), () => api.criarCopia(pastaAtual(), id, nome), () => ({ texto: t("A task agora trabalha na cópia do código."), erro: false }));
+}
+
+export async function tirarCopia(): Promise<void> {
+  await tentar(async () => {
+    mostrarTask(await api.tirarCopia(pastaAtual(), visaoAtual().task.id));
+    avisar(t("A cópia saiu. A branch continua."));
+  });
+}
+
 /** A última execução de IA pedida (para "Intervir" rodar de novo a mesma coisa). */
 let ultimaExecucao: { acao: Acao; instrucao: string } | null = null;
 
@@ -408,6 +497,13 @@ export async function apagarScript(s: ScriptDaTask): Promise<void> {
   await tentar(async () => mostrarTask(await api.apagarScript(pastaAtual(), visaoAtual().task.id, s.nome)));
 }
 
+/** Leva os testes do QA para uma pasta do projeto. */
+export async function exportarScripts(destino: string): Promise<Exportados | undefined> {
+  const feito = await tentar(() => api.exportarScripts(pastaAtual(), visaoAtual().task.id, destino));
+  if (feito) avisar(t("{n} teste(s) em {pasta}.", { n: feito.arquivos.length, pasta: feito.pasta }));
+  return feito;
+}
+
 // --- Propostas, revisão, memória -------------------------------------------
 
 export async function aplicarProposta(): Promise<void> {
@@ -462,13 +558,17 @@ async function perguntarPendencia(titulo: string, texto: string): Promise<{ text
   return r ? { texto: r.texto, tipo: r.escolha as TipoPendencia } : null;
 }
 
-/** Sua dica para a correção de um achado ou critério (salva ao sair do campo). */
-export async function orientar(itemId: string, texto: string): Promise<void> {
-  await tentar(async () => {
-    const v = await api.orientar(pastaAtual(), visaoAtual().task.id, itemId, texto);
+/** Sua dica para a correção de um achado ou critério (componentes/dica.ts). Devolve se gravou. */
+export async function orientar(pasta: string, taskId: string, itemId: string, texto: string): Promise<boolean> {
+  try {
+    const v = await api.orientar(pasta, taskId, itemId, texto);
     // Sem redesenhar: o campo continua com o foco onde você está.
-    definir({ visao: v }, false);
-  });
+    if (estado.projeto?.pasta === pasta && estado.visao?.task.id === taskId) definir({ visao: v }, false);
+    return true;
+  } catch (erro) {
+    avisarErro(erro);
+    return false;
+  }
 }
 
 /** Ajusta um critério que o QA não aprovou: conferido à mão, adiado ou desfazer. */

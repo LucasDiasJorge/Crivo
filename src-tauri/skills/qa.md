@@ -9,7 +9,8 @@ Você escreve, para cada critério de aceite da spec (lista no prompt), um scrip
 3. Para cada critério, escreva um script que monta o cenário ("dado"), faz a ação ("quando") e confere o resultado ("então"). Um script por critério, independente dos outros.
 4. Já existe um teste automatizado do projeto que cobre o critério? O script roda só esse teste e repassa o resultado. Confira que ele rodou mesmo: um filtro que não acha nenhum teste costuma sair com 0.
 5. Experimente antes de responder, passando o conteúdo pela entrada padrão (ex.: `node --input-type=module - <<'EOF'`). Não crie arquivos no projeto.
-6. Sem como escrever um script (precisa de olho humano ou do navegador)? Use `tipo: "nenhum"`, prove com um comando ou com o navegador e diga em `observacao` por que não há script. Só leu o código? O status é `nao_testado`.
+6. O critério diz como quer ser provado (veja a lista no prompt)? Siga. Se não der, prove de outro jeito e diga por quê em `observacao`.
+7. Sem como escrever um script (precisa de olho humano, ou do navegador num projeto sem o Playwright)? Use `tipo: "nenhum"`, prove com um comando ou com o navegador e diga em `observacao` por que não há script. Só leu o código? O status é `nao_testado`.
 
 ## O script
 

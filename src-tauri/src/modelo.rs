@@ -131,6 +131,26 @@ pub struct ConfigAgente {
     pub artigos: Vec<String>,
     /// Ids dos conceitos da biblioteca pessoal que ele aplica (TDD, AAA…).
     pub conceitos: Vec<String>,
+    /// Outro modelo só para uma ação dele (`corrigir_verificacao` → haiku). A chave é
+    /// `Acao::id`; o que não está aqui usa o `modelo` e o `esforco` de cima.
+    pub por_acao: BTreeMap<String, ModeloDaAcao>,
+}
+
+/// O modelo de uma ação só. Campo vazio = o do agente.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct ModeloDaAcao {
+    pub modelo: String,
+    pub esforco: String,
+}
+
+impl ConfigAgente {
+    /// O modelo e o esforço que valem para uma ação.
+    pub fn para_a_acao(&self, acao: &str) -> (String, String) {
+        let dela = self.por_acao.get(acao);
+        let ou = |proprio: Option<&String>, geral: &String| proprio.map(|p| p.trim()).filter(|p| !p.is_empty()).unwrap_or(geral).to_string();
+        (ou(dela.map(|d| &d.modelo), &self.modelo), ou(dela.map(|d| &d.esforco), &self.esforco))
+    }
 }
 
 impl Default for ConfigAgente {
@@ -141,6 +161,7 @@ impl Default for ConfigAgente {
             esforco: String::new(),
             artigos: Vec::new(),
             conceitos: Vec::new(),
+            por_acao: BTreeMap::new(),
         }
     }
 }
@@ -157,6 +178,18 @@ pub struct ConfigProjeto {
     /// Comando que prova que o código está são (gate da etapa Implementar).
     /// Ex.: `cargo test`, `npm test`. Vazio = sem verificação automática.
     pub comando_teste: String,
+    /// Lint, tipos, formatação…: rodam junto do comando de teste, e o gate cobra todos.
+    pub checagens: Vec<ChecagemDoProjeto>,
+    /// O arquivo OpenAPI do projeto (`docs/openapi.yaml`): o gate mostra o que a task
+    /// quebrou no contrato. Vazio = não confere.
+    pub contrato_api: String,
+    /// Quanto cada task pode gastar, em dólares, antes de o app parar e perguntar a
+    /// você. 0 = sem teto.
+    pub teto_usd: f64,
+    /// Quantas vezes tentar de novo sozinho quando a rede cai ou o limite de uso acaba.
+    pub tentativas: u32,
+    /// O que rodar numa cópia nova do código (`npm ci`): ela vem sem o que o Git ignora.
+    pub comando_copia: String,
     /// Branch de onde a task saiu: o diff do Revisor é contra ela.
     pub branch_base: String,
     /// Nota mínima (0 a 10) do Revisor para passar no gate.
@@ -180,6 +213,11 @@ impl Default for ConfigProjeto {
         Self {
             versao: 1,
             comando_teste: String::new(),
+            checagens: Vec::new(),
+            contrato_api: String::new(),
+            teto_usd: 0.0,
+            tentativas: 2,
+            comando_copia: String::new(),
             branch_base: "main".into(),
             nota_minima: 7.0,
             limite_diff: 60_000,
@@ -189,6 +227,25 @@ impl Default for ConfigProjeto {
             qa_rodando: QaRodando::default(),
             equipe: BTreeMap::new(),
         }
+    }
+}
+
+/// Uma checagem do projeto além dos testes (`npx tsc --noEmit`, `cargo clippy`…).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct ChecagemDoProjeto {
+    /// Como ela aparece no gate: "Tipos", "Lint".
+    pub nome: String,
+    pub comando: String,
+}
+
+impl ConfigProjeto {
+    /// O que prova o código, na ordem em que roda: as checagens (que são rápidas) e, por
+    /// último, os testes. Só o que tem comando.
+    pub fn provas(&self) -> Vec<ChecagemDoProjeto> {
+        let testes = ChecagemDoProjeto { nome: "Testes".into(), comando: self.comando_teste.clone() };
+        let com_nome = |c: &ChecagemDoProjeto| ChecagemDoProjeto { nome: if c.nome.trim().is_empty() { c.comando.trim().to_string() } else { c.nome.trim().to_string() }, comando: c.comando.trim().to_string() };
+        self.checagens.iter().chain([&testes]).filter(|c| !c.comando.trim().is_empty()).map(com_nome).collect()
     }
 }
 
@@ -296,6 +353,91 @@ pub struct Task {
     pub scripts: Vec<ScriptDaTask>,
     /// Um ajuste de poucas linhas: spec curta e sem a etapa Planejar.
     pub pequena: bool,
+    /// O tipo da spec: muda o modelo dela e o que o Especificador cobra.
+    pub tipo: TipoDaTask,
+    /// O teto de gasto que você liberou só para esta task (senão, vale o do projeto).
+    pub teto_usd: Option<f64>,
+    /// A execução que parou no meio, para a próxima continuar de onde ela ficou.
+    pub interrompida: Option<Interrompida>,
+    /// A task (id) que precisa terminar antes desta ir para o código.
+    pub depende_de: Option<String>,
+    /// Há tasks que nasceram desta e esperam por ela.
+    pub dividida: bool,
+    /// As cópias do código só desta task (veja `copia.rs`). Vazio = a pasta de sempre.
+    pub copias: Vec<CopiaDoCodigo>,
+}
+
+/// O tipo da task: cada um tem o seu modelo de spec (`modelos/spec-<tipo>.md`).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TipoDaTask {
+    #[default]
+    Geral,
+    Bug,
+    Tela,
+    Endpoint,
+    Refatoracao,
+}
+
+impl TipoDaTask {
+    /// As seções a mais da spec deste tipo (com as dicas), ou `""`.
+    pub fn secoes(self) -> &'static str {
+        match self {
+            TipoDaTask::Geral => "",
+            TipoDaTask::Bug => include_str!("../modelos/spec-bug.md"),
+            TipoDaTask::Tela => include_str!("../modelos/spec-tela.md"),
+            TipoDaTask::Endpoint => include_str!("../modelos/spec-endpoint.md"),
+            TipoDaTask::Refatoracao => include_str!("../modelos/spec-refatoracao.md"),
+        }
+    }
+
+    /// O que cobrar de uma spec deste tipo (vai no pedido ao Especificador).
+    pub fn pedido(self) -> &'static str {
+        match self {
+            TipoDaTask::Geral => "",
+            TipoDaTask::Bug => "É a correção de um bug. Um critério é o próprio defeito: com os passos de \"Como reproduzir\", o resultado agora é o esperado. Outro cobre o que funcionava ao redor e tem que continuar funcionando.",
+            TipoDaTask::Tela => "É uma tela. Cada estado dela (carregando, vazio, com dados, erro, sem permissão) tem um critério, e a prova é `[tela]` ou `[playwright]`.",
+            TipoDaTask::Endpoint => "É um endpoint. Há um critério para o sucesso (status e corpo) e um para cada erro da seção \"Erros\", e a prova é `[http]`.",
+            TipoDaTask::Refatoracao => "É uma refatoração: quem usa não pode notar. Os critérios são os comportamentos que têm que continuar iguais, com a prova `[comando]` quando já há teste. Não invente comportamento novo.",
+        }
+    }
+
+    pub fn nome(self) -> &'static str {
+        match self {
+            TipoDaTask::Geral => "geral",
+            TipoDaTask::Bug => "bug",
+            TipoDaTask::Tela => "tela",
+            TipoDaTask::Endpoint => "endpoint",
+            TipoDaTask::Refatoracao => "refatoração",
+        }
+    }
+}
+
+/// O que se sabe de uma execução que não terminou (você parou, ou ela caiu).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct Interrompida {
+    /// `Acao::id` da que parou.
+    pub acao: String,
+    pub em: String,
+    pub motivo: String,
+    /// Os últimos passos que ela mostrou.
+    pub passos: Vec<String>,
+    /// Os arquivos que ela já tinha mudado.
+    pub arquivos: Vec<String>,
+}
+
+/// O código de um projeto da task numa pasta só dela (um `git worktree`).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct CopiaDoCodigo {
+    /// A pasta do projeto, como ela está na task.
+    pub projeto: String,
+    /// A mesma pasta, dentro da cópia.
+    pub pasta: String,
+    /// A raiz da cópia (o projeto pode ser uma subpasta do repositório).
+    pub raiz: String,
+    pub branch: String,
 }
 
 impl Task {
@@ -516,6 +658,20 @@ pub struct Verificacao {
     /// Final da saída (stdout + stderr), cortado para não pesar.
     pub saida: String,
     pub em: String,
+    pub duracao_ms: u64,
+    /// Cada comando que rodou, quando foi mais de um (testes, lint, tipos…).
+    pub partes: Vec<ParteDaVerificacao>,
+}
+
+/// Um dos comandos de uma verificação.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct ParteDaVerificacao {
+    /// "Tipos", "Lint"… (com mais de um projeto, o nome dele vem na frente).
+    pub nome: String,
+    pub comando: String,
+    pub ok: bool,
+    pub codigo_saida: Option<i32>,
     pub duracao_ms: u64,
 }
 

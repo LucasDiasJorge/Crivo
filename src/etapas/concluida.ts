@@ -3,11 +3,11 @@
  * que você pedir para rodar junto dela (componentes/scripts.ts) e o único lugar onde a memória do projeto pode crescer, se você pedir.
  */
 
-import { executarAcao, gravarMemoria } from "../acoes.js";
+import { executarAcao, exportarScripts, gravarMemoria } from "../acoes.js";
 import { custo, duracao, h, tokens } from "../dom.js";
 import { historicoRecolhido } from "../componentes/historico.js";
-import { estado, noWorkspace } from "../estado.js";
-import type { DestinoMemoria, ItemMemoria, TipoMemoria, VisaoTask } from "../tipos.js";
+import { definir, estado, noWorkspace, pastaAtual } from "../estado.js";
+import type { DestinoMemoria, Exportados, ItemMemoria, TipoMemoria, VisaoTask } from "../tipos.js";
 import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoScripts } from "../componentes/scripts.js";
 import { tabelaEvidencias } from "./qa.js";
@@ -47,11 +47,49 @@ export function desenharConcluida(v: VisaoTask): HTMLElement {
       ),
     ),
     cartaoScripts(v),
+    cartaoTestesNoProjeto(v),
     ultimoQa ? tabelaEvidencias(v) : null,
     cartaoSpecLeitura(v),
     cartaoMemoria(v),
     // Tudo o que aconteceu, com cada execução de IA: fechado, para não alongar a tela.
     historicoRecolhido(item),
+  );
+}
+
+// --- Os testes do QA no projeto ------------------------------------------------------
+
+/** A pasta e o que já foi levado, por task: a tela pode se redesenhar enquanto você digita. */
+const exportacoes = new Map<string, { destino: string; feito: Exportados | null }>();
+
+/** Leva os scripts do QA que passaram para a suíte do projeto. Só aparece se há algum. */
+function cartaoTestesNoProjeto(v: VisaoTask): HTMLElement | null {
+  const passaram = new Set(v.task.qa.flatMap((r) => r.resultados).filter((r) => r.script && r.status === "passou").map((r) => r.id));
+  // Os de uma task de workspace rodam na pasta dele, que não é um projeto.
+  if (!passaram.size || noWorkspace()) return null;
+  const chave = `${pastaAtual()}/${v.task.id}`;
+  const dados = exportacoes.get(chave) ?? { destino: "tests/crivo", feito: null };
+  exportacoes.set(chave, dados);
+  const levar = async () => {
+    dados.feito = (await exportarScripts(dados.destino)) ?? dados.feito;
+    definir({});
+  };
+  return h(
+    "section",
+    { class: "cartao" },
+    h("div", { class: "cartao-topo" }, h("h2", null, t("Testes do QA no projeto")), h("span", { class: "selo" }, t("opcional"))),
+    h("p", { class: "suave-texto" }, t("Os scripts que provaram os critérios viram testes do projeto, e a próxima mudança que quebrar um deles aparece na hora. Confira antes de commitar.")),
+    h(
+      "div",
+      { class: "botoes" },
+      h("input", { type: "text", class: "mono", "aria-label": t("Pasta dos testes"), value: dados.destino, oninput: (e: Event) => (dados.destino = (e.target as HTMLInputElement).value) }),
+      h("button", { class: "botao secundario", disabled: estado.executando !== null, onclick: () => void levar() }, t("Levar para o projeto")),
+    ),
+    dados.feito
+      ? [
+          h("p", { class: "pequeno-texto mono quebra" }, dados.feito.arquivos.join(" · ")),
+          h("p", { class: "pequeno-texto" }, t("Para rodar todos: "), h("code", null, dados.feito.comando), t(". Junte esse comando ao de teste, em Equipe, para o gate usar também.")),
+        ]
+      : null,
   );
 }
 

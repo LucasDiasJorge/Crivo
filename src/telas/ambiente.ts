@@ -12,6 +12,8 @@
 import { abrirArquivo } from "../acoes.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
+import { confirmar } from "../componentes/dialogo.js";
+import { formulario, guardado } from "../componentes/nao-salvo.js";
 import { h, trocar } from "../dom.js";
 import { estado, noWorkspace, pastaAtual, rotuloDoEscopo } from "../estado.js";
 import type { ArquivoDado, Variavel, VisaoAmbiente } from "../tipos.js";
@@ -25,7 +27,8 @@ export function desenharAmbiente(): HTMLElement {
   }
   api
     .lerAmbiente(pastaAtual(), null)
-    .then((a) => trocar(pagina, ...conteudo(a)))
+    // Outra tela já entrou no lugar: não leva para esta o que está em edição lá.
+    .then((a) => pagina.isConnected && trocar(pagina, ...conteudo(a)))
     .catch(avisarErro);
   return pagina;
 }
@@ -48,18 +51,43 @@ function conteudo(a: VisaoAmbiente): HTMLElement[] {
   ];
 }
 
+/** O arquivo mudou desde que o editor abriu (outra tela, outro programa): gravar por cima? */
+export function confirmarPorCima(arquivo: string): Promise<boolean> {
+  return confirmar(
+    t("Gravar por cima de {arquivo}?", { arquivo }),
+    t("O arquivo mudou depois que você começou a editar aqui. Gravar troca o que está nele pelo seu texto. Se cancelar, o seu texto continua no editor."),
+    t("Gravar por cima"),
+  );
+}
+
 function cartaoVariaveis(inicial: VisaoAmbiente): HTMLElement {
+  const chave = `ambiente/${pastaAtual()}`;
+  // Você estava editando: volta de onde parou.
+  const emEdicao = guardado<HTMLElement>(chave);
+  if (emEdicao) return emEdicao;
   const cartao = h("section", { class: "cartao" });
+  const form = formulario(chave);
+  form.prender(cartao, cartao);
   let editando = false;
   let atual = inicial;
 
+  const fechar = () => {
+    editando = false;
+    form.soltar();
+    desenhar();
+  };
+  const abrir = () => {
+    editando = true;
+    form.mudou();
+    desenhar();
+  };
   const desenhar = () => {
     const area = h("textarea", { class: "editor", style: "min-height:240px", spellcheck: "false", value: atual.texto });
     const salvar = async () => {
       try {
+        if ((await api.lerAmbiente(pastaAtual(), null)).texto !== atual.texto && !(await confirmarPorCima(".memoria/ambiente/comum.env"))) return;
         atual = await api.salvarAmbiente(pastaAtual(), null, area.value);
-        editando = false;
-        desenhar();
+        fechar();
         avisar(t("Variáveis salvas (fora do Git)."));
       } catch (erro) {
         avisarErro(erro);
@@ -81,12 +109,12 @@ function cartaoVariaveis(inicial: VisaoAmbiente): HTMLElement {
               "div",
               { class: "botoes" },
               h("button", { class: "botao primario", onclick: salvar }, t("Salvar")),
-              h("button", { class: "botao secundario", onclick: () => ((editando = false), desenhar()) }, t("Cancelar")),
+              h("button", { class: "botao secundario", onclick: fechar }, t("Cancelar")),
             ),
           ]
         : [
             tabelaVariaveis(atual.variaveis),
-            h("div", { class: "botoes" }, h("button", { class: "botao secundario", onclick: () => ((editando = true), desenhar()) }, t("Editar"))),
+            h("div", { class: "botoes" }, h("button", { class: "botao secundario", onclick: abrir }, t("Editar"))),
           ],
       atual.erros.length ? h("div", { class: "cartao suave" }, h("span", { class: "rotulo" }, t("Linhas ignoradas")), atual.erros.map((e) => h("div", { class: "pequeno-texto" }, e))) : null,
       h(

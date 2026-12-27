@@ -1,7 +1,7 @@
 //! As branches principais: como está cada repositório em relação à principal do
 //! remoto (`situacao`) e "Atualizar", que a traz para a branch em que ele está.
-//! É o **único** lugar em que o app escreve no Git (o resto é `git.rs`, só leitura;
-//! os agentes de IA continuam proibidos). Conferir só faz `git fetch`, que não toca
+//! Com o `copia.rs` (a branch e a cópia do código de uma task), é onde o app escreve
+//! no Git (o resto é `git.rs`, só leitura; os agentes de IA continuam proibidos). Conferir só faz `git fetch`, que não toca
 //! em branch nem em arquivo seu; juntar, só quando você clica.
 //!
 //! Os repositórios (`repositorios`) são a pasta aberta e os que estão **dentro**

@@ -72,6 +72,8 @@ pub struct ResumoProjeto {
     pub arquivos_contexto: Vec<ArquivoContexto>,
     pub tasks: Vec<ItemTask>,
     pub config: ConfigProjeto,
+    /// O `projeto.json` tem um erro e não foi lido: a `config` acima é a padrão.
+    pub config_ilegivel: Option<armazem::ConfigIlegivel>,
     /// Quantas decisões há em `decisoes.md`.
     pub decisoes: usize,
     /// O que "Preparar" criaria (para mostrar antes de criar).
@@ -223,6 +225,7 @@ fn montar_resumo(pasta: &Path) -> ResumoProjeto {
         arquivos_contexto: arquivos_contexto(pasta),
         tasks,
         config,
+        config_ilegivel: armazem::config_ilegivel(pasta),
         decisoes,
         a_criar: a_criar(pasta),
         tasks_de_outros: Vec::new(),

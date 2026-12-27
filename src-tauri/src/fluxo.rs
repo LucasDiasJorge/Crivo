@@ -6,10 +6,10 @@
 //!
 //! Padrão de quase toda função: **ler → validar → mudar → gravar → devolver a visão**.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::ambiente::{self, ArquivoDado, Variavel};
 use crate::anexos::{self, Anexo};
@@ -18,6 +18,8 @@ use crate::biblioteca::{self, Conceito};
 use crate::claude;
 use crate::conferido;
 use crate::constituicao::{self, Constituicao};
+use crate::copia;
+use crate::exportar;
 use crate::ferramentas;
 use crate::equipe::{self, VisaoAgente};
 use crate::erro::{Erro, Resultado};
@@ -28,15 +30,17 @@ use crate::memoria;
 use crate::multiprojeto::{self, Membro};
 use crate::modelo::{
     agora, AjusteCriterio, ConfigProjeto, DecisaoAchado, Etapa, Execucao, ItemMemoria, Nota, Papel, ProjetoDaTask, Proposta, RespostaPergunta, RodadaQa,
-    SituacaoPergunta, StatusCriterio, Task, TipoPendencia,
+    Interrompida, SituacaoPergunta, StatusCriterio, Task, TipoDaTask, TipoPendencia,
 };
 use crate::prompts::{self, Acao, Contexto, PartesDoSistema};
 use crate::regra;
 use crate::rodando;
 use crate::saidas;
-use crate::scripts::{self, Rodador};
+use crate::piloto::{self, Passo};
+use crate::scripts::{self, Playwright, Rodador};
 use crate::scripts_da_task;
-use crate::spec::{self, Criterio};
+use crate::spec::{self, Criterio, CriterioEmCampos};
+use crate::tentativas;
 use crate::projeto::MODELO_CONSTITUICAO;
 use crate::voltar_atras;
 use crate::workspace;
@@ -69,6 +73,32 @@ pub struct VisaoTask {
     pub erros_repetidos: Vec<ErroRepetido>,
     /// Do Implementar ao QA: a última execução que mudou o código, para desfazer.
     pub voltar_atras: Option<voltar_atras::Resumo>,
+    /// Quanto a task pode gastar (0 = sem teto).
+    pub teto_usd: f64,
+    /// Os nomes das checagens que rodam junto dos testes.
+    pub checagens: Vec<String>,
+    /// As tasks que esperam esta terminar.
+    pub partes_seguintes: Vec<TaskLigada>,
+    /// O nome proposto para a branch da task.
+    pub branch_sugerida: String,
+    pub branch_base: String,
+}
+
+/// Outra task ligada a esta pela ordem (esta depende dela, ou ela desta).
+#[derive(Serialize, Clone, Debug)]
+pub struct TaskLigada {
+    pub id: String,
+    pub titulo: String,
+    pub etapa: Etapa,
+}
+
+/// As tasks que dependem desta. Só numa task dividida: listar as outras tem um custo.
+fn partes_seguintes(projeto: &Path, task: &Task) -> Vec<TaskLigada> {
+    if !task.dividida {
+        return Vec::new();
+    }
+    let depende = |t: &Task| t.depende_de.as_deref() == Some(task.id.as_str());
+    armazem::listar_tasks(projeto).into_iter().filter(depende).map(|t| TaskLigada { id: t.id, titulo: t.titulo, etapa: t.etapa }).collect()
 }
 
 /// Um outro projeto da task, para a tela.
@@ -113,7 +143,7 @@ fn montar_visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
         .projetos
         .iter()
         .map(|p| {
-            let m = membros.iter().find(|m| !m.principal && m.pasta == std::path::Path::new(&p.pasta));
+            let m = membros.iter().find(|m| !m.principal && m.casa == std::path::Path::new(&p.pasta));
             VisaoProjetoDaTask {
                 pasta: p.pasta.clone(),
                 nome: workspace::nome(std::path::Path::new(&p.pasta)),
@@ -133,7 +163,7 @@ fn montar_visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
     let diff_estatistica = if so_memoria {
         projetos.iter().filter(|p| !p.diff_estatistica.trim().is_empty()).map(|p| format!("{}\n{}", p.nome, p.diff_estatistica.trim_end())).collect::<Vec<_>>().join("\n\n")
     } else if task.etapa >= Etapa::Implementar {
-        git::estatistica(projeto, &config.branch_base)
+        git::estatistica(&membros[0].pasta, &config.branch_base)
     } else {
         String::new()
     };
@@ -149,7 +179,17 @@ fn montar_visao(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
         destinos_da_memoria: destinos_da_memoria(projeto, &task),
         custo_usd: task.custo_total(),
         tokens: task.tokens_total(),
-        branch: if so_memoria { None } else { git::branch_atual(projeto) },
+        branch: if so_memoria { None } else { git::branch_atual(&membros[0].pasta) },
+        teto_usd: teto_da_task(&task, &config),
+        checagens: {
+            // Os testes, quando há, são sempre os últimos (`provas`).
+            let provas = config.provas();
+            let checagens = provas.len() - usize::from(!config.comando_teste.trim().is_empty());
+            provas.into_iter().take(checagens).map(|c| c.nome).collect()
+        },
+        partes_seguintes: partes_seguintes(projeto, &task),
+        branch_sugerida: copia::branch_sugerida(&task),
+        branch_base: config.branch_base.clone(),
         criterios: spec.criterios,
         comando_teste: config.comando_teste,
         task,
@@ -174,12 +214,20 @@ pub(crate) fn avaliar_gate(projeto: &Path, task: &Task, spec: &spec::Spec, confi
     } else {
         Fatos::default()
     };
+    fatos.dependencia = dependencia_aberta(projeto, task);
     // Numa task de workspace todos os projetos entram: não citar um é normal.
     if task.etapa == Etapa::Planejar && !membros[0].so_memoria {
         let plano = spec::normalizar(spec.texto_da_secao(spec::PLANO));
         fatos.projetos_fora_do_plano = membros.iter().filter(|m| !m.principal && !plano.contains(&spec::normalizar(&m.nome))).map(|m| m.nome.clone()).collect();
     }
     Ok(gates::avaliar(task, spec, config, &fatos))
+}
+
+/// "003-login (em Revisar)", se a task de que esta depende ainda não terminou. Uma que
+/// foi excluída não segura ninguém.
+fn dependencia_aberta(projeto: &Path, task: &Task) -> Option<String> {
+    let outra = armazem::ler_task(projeto, task.depende_de.as_deref()?).ok()?;
+    (outra.etapa != Etapa::Concluida).then(|| format!("{} (em {})", outra.id, outra.etapa.nome()))
 }
 
 /// A Constituição do projeto (vazia se o arquivo não existe).
@@ -213,7 +261,182 @@ pub fn criar_task(projeto: &Path, titulo: &str) -> Resultado<VisaoTask> {
 
 /// A spec em branco do tamanho da task.
 fn modelo_da_spec(task: &Task) -> String {
-    (if task.pequena { MODELO_SPEC_PEQUENA } else { MODELO_SPEC }).replace("{{titulo}}", &task.titulo)
+    let base = if task.pequena { MODELO_SPEC_PEQUENA } else { MODELO_SPEC };
+    // As seções do tipo vêm antes dos critérios, que são tirados delas.
+    let antes_dos_criterios = format!("{}## Critérios de aceite", task.tipo.secoes());
+    base.replacen("## Critérios de aceite", &antes_dos_criterios, 1).replace("{{titulo}}", &task.titulo)
+}
+
+/// Muda o tipo da task. Com a spec ainda em branco, o modelo acompanha; com texto seu,
+/// ela fica como está, e é o Especificador que passa a cobrar as seções do tipo.
+pub fn definir_tipo(projeto: &Path, id: &str, tipo: TipoDaTask) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if task.etapa != Etapa::Especificar {
+        return Err(regra!("O tipo da task só muda em Especificar: volte para lá."));
+    }
+    if task.tipo != tipo {
+        let em_branco = armazem::ler_spec(projeto, id)?.trim() == modelo_da_spec(&task).trim();
+        task.tipo = tipo;
+        task.registrar(format!("Tipo da task: {}.", tipo.nome()));
+        if em_branco {
+            armazem::gravar_spec(projeto, id, &modelo_da_spec(&task))?;
+        }
+        armazem::gravar_task(projeto, &task)?;
+    }
+    visao(projeto, task)
+}
+
+/// Grava um critério escrito em campos. `texto`: a spec como está no editor, para o que
+/// você ainda não salvou não se perder. `criterio_id` vazio = um critério novo.
+pub fn gravar_criterio(projeto: &Path, id: &str, texto: &str, criterio_id: &str, campos: &CriterioEmCampos) -> Resultado<VisaoTask> {
+    if [&campos.dado, &campos.quando, &campos.entao].iter().any(|c| c.trim().is_empty()) {
+        return Err(regra!("Preencha os três campos: dado, quando e então."));
+    }
+    let (nova, _) = spec::gravar_criterio(texto, criterio_id, campos);
+    salvar_spec(projeto, id, &nova)
+}
+
+/// Uma parte de uma task dividida.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct ParteDaTask {
+    pub titulo: String,
+    /// Os ids dos critérios que vão para ela.
+    pub criterios: Vec<String>,
+}
+
+/// Divide a task: a primeira parte continua aqui, e cada uma das outras vira uma task,
+/// que só vai para o código quando a anterior terminar. Sem IA: a spec é a mesma, e só
+/// os critérios se repartem.
+pub fn dividir_task(projeto: &Path, id: &str, partes: &[ParteDaTask]) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if task.etapa != Etapa::Especificar {
+        return Err(regra!("A task se divide em Especificar: volte para lá."));
+    }
+    let spec_md = armazem::ler_spec(projeto, id)?;
+    let spec = spec::analisar(&spec_md);
+    if partes.len() < 2 {
+        return Err(regra!("Divida em ao menos duas partes."));
+    }
+    for (i, p) in partes.iter().enumerate() {
+        if p.criterios.is_empty() {
+            return Err(regra!("A parte {} está sem critério.", i + 1));
+        }
+        if i > 0 && p.titulo.trim().is_empty() {
+            return Err(regra!("Dê um título à parte {}.", i + 1));
+        }
+    }
+    for c in &spec.criterios {
+        if partes.iter().filter(|p| p.criterios.contains(&c.id)).count() != 1 {
+            return Err(regra!("{} precisa estar em uma parte, e só uma.", c.id));
+        }
+    }
+    // As linhas de cada parte, numeradas de novo nas tasks novas (o QA e o plano de cada
+    // uma falam dos critérios dela).
+    let linhas = |p: &ParteDaTask, renumerar: bool| -> String {
+        let deles = spec.criterios.iter().filter(|c| p.criterios.contains(&c.id));
+        deles
+            .enumerate()
+            .map(|(i, c)| {
+                let marca = if c.prova == spec::Prova::Livre { String::new() } else { format!(" [{}]", c.prova.marca()) };
+                format!("- {}{marca}: {}", if renumerar { format!("CA-{:02}", i + 1) } else { c.id.clone() }, c.texto)
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let total = partes.len();
+    let mut anterior = id.to_string();
+    let mut fora = Vec::new();
+    for (i, parte) in partes.iter().enumerate().skip(1) {
+        let nova = criar_task(projeto, &parte.titulo)?.task;
+        let nota = format!("Parte {} de {total} de {id}. Vem depois de {anterior}.", i + 1);
+        let contexto = [spec.texto_da_secao("contexto"), nota.as_str()].iter().filter(|t| !t.is_empty()).copied().collect::<Vec<_>>().join("\n\n");
+        let titulo = format!("# {}", parte.titulo.trim());
+        let com_titulo = spec_md.lines().map(|l| if l.starts_with("# ") { titulo.as_str() } else { l }).collect::<Vec<_>>().join("\n");
+        let texto = spec::substituir_secao(&spec::substituir_secao(&com_titulo, "Contexto", &contexto), "Critérios de aceite", &linhas(parte, true));
+        armazem::gravar_spec(projeto, &nova.id, &texto)?;
+        let mut nova = Task { tipo: task.tipo, pequena: task.pequena, projetos: task.projetos.clone(), notas: task.notas.clone(), depende_de: Some(anterior), dividida: i + 1 < total, ..nova };
+        nova.registrar(format!("Criada ao dividir {id}: parte {} de {total}.", i + 1));
+        armazem::gravar_task(projeto, &nova)?;
+        fora.push(format!("- {} (fica para {})", parte.titulo.trim(), nova.id));
+        anterior = nova.id;
+    }
+    let mut texto = spec::substituir_secao(&spec_md, "Critérios de aceite", &linhas(&partes[0], false));
+    let ja_fora = spec.texto_da_secao(spec::FORA_DO_ESCOPO);
+    let ja_fora = if ja_fora.trim_matches(|c: char| c == '-' || c.is_whitespace()).is_empty() { "" } else { ja_fora };
+    texto = spec::substituir_secao(&texto, "Fora do escopo", format!("{ja_fora}\n{}", fora.join("\n")).trim());
+    armazem::gravar_spec(projeto, id, &texto)?;
+    task.dividida = true;
+    task.registrar(format!("Task dividida em {total}: o resto ficou em {} task(s) nova(s), em ordem.", total - 1));
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Cria a branch da task (ou volta para ela) nos projetos dela.
+pub fn criar_branch(projeto: &Path, id: &str, nome: &str, da_principal: bool) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    let feitos = copia::criar_branch(&multiprojeto::membros(projeto, &task), nome, da_principal)?;
+    task.registrar(format!("Branch {} em {}.", nome.trim(), feitos.join(", ")));
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// Dá à task uma cópia do código só dela e prepara a pasta com o `comando_copia` de
+/// cada projeto. Se a preparação falhar, a cópia fica: o erro diz o que rodar nela.
+pub fn criar_copia(projeto: &Path, id: &str, nome: &str, ao_iniciar: impl Fn(u32), deve_parar: impl Fn() -> bool, mut ao_progresso: impl FnMut(String)) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if task.etapa == Etapa::Concluida {
+        return Err(regra!("A task já terminou: não precisa mais de uma cópia do código."));
+    }
+    ao_progresso("Criando a cópia do código…".into());
+    task.copias = copia::criar(&multiprojeto::membros(projeto, &task), &task, nome)?;
+    // O código que os agentes veem agora é outro.
+    task.codigo_alterado_em = task.codigo_alterado_em.is_some().then(agora);
+    task.registrar(format!("A task tem uma cópia do código, na branch {}: {}.", nome.trim(), task.copias[0].raiz));
+    armazem::gravar_task(projeto, &task)?;
+    let vars = ambiente::carregar(projeto, id)?;
+    for m in multiprojeto::membros(projeto, &task).iter().filter(|m| m.casa != m.pasta && !m.config.comando_copia.trim().is_empty()) {
+        if deve_parar() {
+            break;
+        }
+        ao_progresso(format!("Preparando a cópia de {}: `{}`", m.nome, m.config.comando_copia));
+        let v = crate::verificacao::rodar(&m.pasta, &m.config.comando_copia, &pares(&vars), &ao_iniciar)?;
+        if !v.ok && !deve_parar() {
+            let saida = crate::verificacao::final_do_texto(&ambiente::mascarar(&v.saida, &vars), 600);
+            return Err(regra!("A cópia foi criada em {}, mas `{}` falhou nela. Rode de novo naquela pasta. Final da saída: {saida}", m.pasta.display(), m.config.comando_copia));
+        }
+    }
+    visao(projeto, armazem::ler_task(projeto, id)?)
+}
+
+/// Tira a cópia do código. A branch fica, com os commits dela.
+pub fn tirar_copia(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    copia::tirar(&task.copias)?;
+    if let Some(c) = task.copias.first() {
+        let texto = format!("A cópia do código saiu. A branch {} continua.", c.branch);
+        task.registrar(texto);
+    }
+    task.copias.clear();
+    armazem::gravar_task(projeto, &task)?;
+    voltar_atras::esquecer(projeto, id); // os retratos eram da pasta que saiu
+    visao(projeto, task)
+}
+
+/// Leva os scripts do QA que passaram para uma pasta de testes do projeto.
+pub fn exportar_scripts(projeto: &Path, id: &str, destino: &str) -> Resultado<exportar::Exportados> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if task.etapa != Etapa::Concluida {
+        return Err(regra!("Os testes vão para o projeto no fim da task (etapa Concluída): antes disso, seria mais código para o QA conferir."));
+    }
+    if workspace::eh_workspace(projeto) {
+        return Err(regra!("Os scripts de uma task de workspace rodam na pasta dele, e não na de um projeto: não dá para levá-los."));
+    }
+    copia::conferir(&task)?;
+    let feito = exportar::exportar(projeto, &copia::pasta_do_codigo(projeto, &task), &task, destino)?;
+    task.registrar(format!("{} teste(s) do QA levado(s) para {}.", feito.arquivos.len(), feito.pasta));
+    armazem::gravar_task(projeto, &task)?;
+    Ok(feito)
 }
 
 /// Marca (ou desmarca) a task como pequena: spec curta e sem a etapa Planejar.
@@ -368,6 +591,11 @@ pub fn executar(
     let spec_md = armazem::ler_spec(projeto, id)?;
     let spec = spec::analisar(&spec_md);
     conferir_pre_condicoes(acao, &task, &spec)?;
+    copia::conferir(&task)?;
+    let teto = teto_da_task(&task, &config);
+    if teto > 0.0 && task.custo_total() >= teto {
+        return Err(regra!("A task já gastou US$ {:.2}, e o teto dela é US$ {teto:.2}. Libere mais para continuar.", task.custo_total()));
+    }
     if acao == Acao::Scripts && instrucao.trim().is_empty() {
         return Err(regra!("Diga o que o script tem que fazer."));
     }
@@ -389,6 +617,8 @@ pub fn executar(
     let papel = acao.papel();
     let perfil = equipe::perfil(papel);
     let ajustes = equipe::config_de(papel, &config);
+    // Uma ação pode ter o seu modelo: um barato para corrigir teste, um forte para implementar.
+    let (modelo, esforco) = ajustes.para_a_acao(acao.id());
     let sistema = montar_sistema(projeto, dir_app, papel, &config);
     let decisoes = workspace::decisoes_em_vigor(projeto);
     // Ambiente: os nomes vão para o prompt; os valores, só para o processo de quem testa.
@@ -402,9 +632,11 @@ pub fn executar(
     let mut ao_progresso = ao_progresso;
     let qa = &config.qa_rodando;
     let testando = matches!(acao, Acao::Qa | Acao::RetestarQa);
-    let no_ar = if testando { subir_para_o_qa(projeto, &config, &vars, &deve_parar, &mut ao_progresso)? } else { None };
+    let codigo = &membros[0].pasta;
+    let no_ar = if testando { subir_para_o_qa(codigo, &config, &vars, &deve_parar, &mut ao_progresso)? } else { None };
+    let playwright = Playwright::achar(projeto, &membros, &qa.url);
     let scripts = match acao {
-        _ if testando => prompts::bloco_scripts(&task),
+        _ if testando => prompts::bloco_scripts(&task, playwright.is_some()),
         // Aqui os nomes vão sempre: quem recebe os valores é o script, rodado pelo app.
         Acao::Scripts => prompts::bloco_scripts_da_task(&task, &vars.iter().map(|v| v.nome.clone()).collect::<Vec<_>>()),
         _ => String::new(),
@@ -446,10 +678,10 @@ pub fn executar(
     }
 
     let pedido = claude::Pedido {
-        pasta: projeto.to_path_buf(),
+        pasta: codigo.clone(),
         executavel: config.executavel_claude.clone(),
-        modelo: ajustes.modelo.clone(),
-        esforco: ajustes.esforco.clone(),
+        modelo: modelo.clone(),
+        esforco,
         sistema: sistema.texto,
         mensagem: prompts::mensagem(acao, &ctx),
         ferramentas: perfil.ferramentas.iter().map(|s| s.to_string()).collect(),
@@ -475,26 +707,38 @@ pub fn executar(
     // Onde o chat do VS Code grava a resposta (as outras ferramentas não usam).
     let arquivo_resposta = armazem::pasta_task(projeto, id)?.join(format!(".resposta-{}.json", acao.id()));
     // Tudo o que volta passa pela máscara: o valor de um segredo vira ‹NOME›.
-    let resultado = ferramentas::executar(ajustes.ferramenta, pedido, &arquivo_resposta, &ao_iniciar, &deve_parar, |linha| {
-        ao_progresso(ambiente::mascarar(&linha, &vars))
-    });
-    let mut resultado = resultado.map(|mut s| {
-        if let Some(valor) = s.estruturado.as_mut() {
-            ambiente::mascarar_json(valor, &vars);
-        }
-        s.texto = ambiente::mascarar(&s.texto, &vars);
-        s.erro = ambiente::mascarar(&s.erro, &vars);
-        s
-    });
+    let mut passos = Passos::default();
+    let teto = teto_da_task(&task, &config);
+    let ja_gasto = task.custo_total();
+    let mut resultado = com_novas_tentativas(
+        config.tentativas,
+        pedido,
+        perfil.edita_codigo.then_some(acao),
+        &deve_parar,
+        &mut ao_progresso,
+        &mut passos,
+        |gasto| teto > 0.0 && ja_gasto + gasto >= teto,
+        |pedido, contar| {
+            let resultado = ferramentas::executar(ajustes.ferramenta, pedido, &arquivo_resposta, &ao_iniciar, &deve_parar, |linha| contar(ambiente::mascarar(&linha, &vars)));
+            resultado.map(|mut s| {
+                if let Some(valor) = s.estruturado.as_mut() {
+                    ambiente::mascarar_json(valor, &vars);
+                }
+                s.texto = ambiente::mascarar(&s.texto, &vars);
+                s.erro = ambiente::mascarar(&s.erro, &vars);
+                s
+            })
+        },
+    );
     // Quem dá o resultado do QA é o app, rodando os scripts com o projeto no ar.
     if let (true, Ok(claude::Saida { ok: true, estruturado: Some(valor), .. })) = (testando, &mut resultado) {
-        let rodador = Rodador { projeto, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
+        let rodador = Rodador { projeto, codigo, playwright, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
         rodador.conferir_resposta(valor, &spec, task.qa.last(), acao == Acao::RetestarQa, &mut ao_progresso);
     }
     // Os scripts pedidos viram arquivo. Se um não servir, nada entra na task.
     let mut problema_ao_gravar = None;
     if let (Acao::Scripts, Ok(claude::Saida { ok: true, estruturado: Some(valor), .. })) = (acao, &mut resultado) {
-        let rodador = Rodador { projeto, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
+        let rodador = Rodador { projeto, codigo, playwright: None, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
         problema_ao_gravar = scripts_da_task::gravar_resposta(&rodador, valor, &mut ao_progresso).err();
     }
     // O QA terminou: o projeto sai do ar agora.
@@ -511,12 +755,24 @@ pub fn executar(
     let relato_antes = task.implementacao.clone();
     let perguntas_antes = task.perguntas.len();
     // Vale também quando a execução falha ou é parada: ela pode ter mudado algo.
-    let guardar_retrato = |task: &Task| {
+    let em_antes = voltar_atras::ler(projeto, id).map(|p| p.em);
+    let guardar_retrato = |task: &Task, ao_progresso: &mut dyn FnMut(String)| {
         if let Some(r) = retrato {
             if let Err(e) = r.guardar(projeto, id, acao.id(), relato_antes, task.implementacao.clone()) {
                 ao_progresso(format!("Não vai dar para desfazer esta execução: {e}"));
             }
         }
+    };
+    // O que ela deixou pela metade, para a próxima continuar dali. Só de quem mexe no
+    // código: os outros não deixam nada na pasta.
+    let anotar_interrompida = |task: &mut Task, motivo: String| {
+        if !perfil.edita_codigo {
+            return Ok(());
+        }
+        let arquivos = voltar_atras::ler(projeto, id).filter(|p| Some(&p.em) != em_antes.as_ref()).map(|p| p.resumo().arquivos).unwrap_or_default();
+        let motivo = if deve_parar() { "o dev parou".to_string() } else { motivo };
+        task.interrompida = Some(Interrompida { acao: acao.id().into(), em: agora(), motivo, passos: passos.ultimos(), arquivos });
+        armazem::gravar_task(projeto, task)
     };
 
     let saida = match resultado {
@@ -524,7 +780,8 @@ pub fn executar(
         Err(e) => {
             task.registrar(format!("{} não rodou: {e}", perfil.nome));
             armazem::gravar_task(projeto, &task)?;
-            guardar_retrato(&task);
+            guardar_retrato(&task, &mut ao_progresso);
+            anotar_interrompida(&mut task, e.to_string())?;
             return Err(e);
         }
     };
@@ -534,7 +791,7 @@ pub fn executar(
         ferramenta: ajustes.ferramenta,
         acao: acao.id().into(),
         em: agora(),
-        modelo: ajustes.modelo,
+        modelo,
         ok: saida.ok,
         custo_usd: saida.custo_usd,
         tokens_entrada: saida.tokens_entrada,
@@ -572,16 +829,189 @@ pub fn executar(
     if let (Some((qual, antes)), None) = (conferencia, &falha) {
         antes.guardar(&membros, &task, qual);
     }
+    if falha.is_none() && perfil.edita_codigo {
+        task.interrompida = None;
+    }
     armazem::gravar_task(projeto, &task)?;
-    guardar_retrato(&task);
+    guardar_retrato(&task, &mut ao_progresso);
     if let Some(e) = falha {
+        // Terminou, mas respondeu errado: não há de onde continuar.
+        if !saida.ok {
+            anotar_interrompida(&mut task, saida.erro)?;
+        }
         return Err(e);
     }
     // Se ele parou para perguntar, a pergunta não espera os testes.
     let perguntou = task.perguntas.len() > perguntas_antes;
-    if perfil.edita_codigo && !perguntou && !config.comando_teste.trim().is_empty() {
-        task = conferir_o_desenvolvedor(projeto, task, &config.comando_teste, &vars, &ao_iniciar, &deve_parar, &mut ao_progresso)?;
+    let provas = config.provas();
+    if perfil.edita_codigo && !perguntou && !provas.is_empty() {
+        let comandos = provas.into_iter().map(|p| p.comando).collect::<Vec<_>>().join(" · ");
+        task = conferir_o_desenvolvedor(projeto, task, &comandos, &vars, &ao_iniciar, &deve_parar, &mut ao_progresso)?;
     }
+    visao(projeto, task)
+}
+
+/// O piloto automático: faz o próximo passo enquanto os gates passam e para no
+/// primeiro que precisa de você (piloto.rs diz qual é). O motivo fica no histórico.
+pub fn seguir_sozinho(projeto: &Path, dir_app: &Path, id: &str, ao_iniciar: impl Fn(u32), deve_parar: impl Fn() -> bool, mut ao_progresso: impl FnMut(String)) -> Resultado<VisaoTask> {
+    let mut feitos: Vec<Passo> = Vec::new();
+    let encerrar = |motivo: &str| -> Resultado<VisaoTask> {
+        let mut task = armazem::ler_task(projeto, id)?;
+        task.registrar(format!("Piloto automático parou: {motivo}."));
+        armazem::gravar_task(projeto, &task)?;
+        visao(projeto, task)
+    };
+    loop {
+        if deve_parar() {
+            return encerrar("você parou");
+        }
+        let task = armazem::ler_task(projeto, id)?;
+        let spec = spec::analisar(&armazem::ler_spec(projeto, id)?);
+        let gate = avaliar_gate(projeto, &task, &spec, &armazem::ler_config(projeto))?;
+        let passo = match piloto::proximo(&task, &gate, !spec.texto_da_secao(spec::PLANO).is_empty(), &feitos) {
+            Ok(p) => p,
+            Err(motivo) => {
+                ao_progresso(format!("Piloto automático parou: {motivo}."));
+                return encerrar(motivo);
+            }
+        };
+        let resultado = match passo {
+            Passo::Avancar => {
+                let v = avancar(projeto, id, "")?;
+                ao_progresso(format!("O gate passou: agora em {}.", v.task.etapa.nome()));
+                Ok(v)
+            }
+            Passo::Rodar(acao) => {
+                ao_progresso(format!("Próximo passo: {}.", equipe::perfil(acao.papel()).nome));
+                executar(projeto, dir_app, id, acao, "", &ao_iniciar, &deve_parar, &mut ao_progresso)
+            }
+            Passo::Verificar => {
+                ao_progresso("Próximo passo: rodar a verificação.".into());
+                rodar_verificacao(projeto, id, &ao_iniciar, &deve_parar)
+            }
+            Passo::RepetirScripts => {
+                ao_progresso("Próximo passo: rodar de novo os scripts do QA.".into());
+                rodar_scripts_qa(projeto, id, &ao_iniciar, &deve_parar, &mut ao_progresso)
+            }
+        };
+        if let Err(e) = resultado {
+            encerrar(if deve_parar() { "você parou" } else { "o último passo falhou" })?;
+            return Err(e);
+        }
+        if passo != Passo::Avancar {
+            feitos.push(passo);
+        }
+    }
+}
+
+/// Os últimos passos que o agente mostrou.
+#[derive(Default)]
+struct Passos(VecDeque<String>);
+
+impl Passos {
+    const GUARDA: usize = 12;
+
+    fn anotar(&mut self, linha: &str) {
+        if self.0.len() == Self::GUARDA {
+            self.0.pop_front();
+        }
+        self.0.push_back(linha.chars().take(200).collect::<String>().replace('\n', " "));
+    }
+
+    fn ultimos(&self) -> Vec<String> {
+        self.0.iter().cloned().collect()
+    }
+}
+
+/// Roda o pedido e, se ele cair por algo que passa com o tempo (tentativas.rs), espera
+/// e tenta de novo. O que as tentativas que falharam gastaram entra na conta. `retomar`:
+/// a ação, se o agente mexe no código e a próxima tentativa deve continuar dali.
+// Oito parâmetros: a política, o pedido e os ganchos da execução.
+#[allow(clippy::too_many_arguments)]
+fn com_novas_tentativas(
+    tentativas: u32,
+    pedido: claude::Pedido,
+    retomar: Option<Acao>,
+    deve_parar: &dyn Fn() -> bool,
+    ao_progresso: &mut dyn FnMut(String),
+    passos: &mut Passos,
+    passou_do_teto: impl Fn(f64) -> bool,
+    rodar: impl Fn(claude::Pedido, &mut dyn FnMut(String)) -> Resultado<claude::Saida>,
+) -> Resultado<claude::Saida> {
+    let mut perdido = claude::Saida::default();
+    let mut n = 0;
+    loop {
+        let mut desta_vez = pedido.clone();
+        if let (Some(acao), 1..) = (retomar, n) {
+            let i = Interrompida { acao: acao.id().into(), motivo: "a conexão com o serviço caiu".into(), passos: passos.ultimos(), ..Default::default() };
+            desta_vez.mensagem.push_str(&format!("\n{}", prompts::bloco_interrompida(&i)));
+        }
+        let mut contar = |linha: String| {
+            passos.anotar(&linha);
+            ao_progresso(linha);
+        };
+        let resultado = rodar(desta_vez, &mut contar).map(|mut s| {
+            s.custo_usd += perdido.custo_usd;
+            s.tokens_entrada += perdido.tokens_entrada;
+            s.tokens_saida += perdido.tokens_saida;
+            s.duracao_ms += perdido.duracao_ms;
+            s
+        });
+        let erro = match &resultado {
+            Ok(s) if s.ok => return resultado,
+            Ok(s) => format!("{}\n{}", s.erro, s.texto),
+            Err(e) => e.to_string(),
+        };
+        let Some(motivo) = tentativas::motivo(&erro) else { return resultado };
+        n += 1;
+        if n > tentativas.min(tentativas::MAXIMO) || deve_parar() {
+            return resultado;
+        }
+        if let Ok(s) = &resultado {
+            perdido = claude::Saida { estruturado: None, ..s.clone() };
+        }
+        if passou_do_teto(perdido.custo_usd) {
+            return resultado;
+        }
+        let Some(espera) = tentativas::espera(motivo, n, chrono::Local::now().timestamp()) else {
+            ao_progresso(format!("{}. Falta mais de uma hora para voltar: peça de novo depois.", motivo.texto()));
+            return resultado;
+        };
+        ao_progresso(format!("{}. Tento de novo em {} ({n} de {tentativas}).", motivo.texto(), tentativas::por_extenso(espera)));
+        // Os testes não esperam de verdade.
+        let espera = if cfg!(test) { std::time::Duration::from_millis(1) } else { espera };
+        if !tentativas::esperar(espera, deve_parar) {
+            return resultado;
+        }
+        ao_progresso("Tentando de novo.".into());
+    }
+}
+
+/// O teto de gasto que vale para a task (0 = sem teto).
+fn teto_da_task(task: &Task, config: &ConfigProjeto) -> f64 {
+    if config.teto_usd <= 0.0 {
+        return 0.0; // você tirou o teto do projeto: o que liberou aqui perde o sentido
+    }
+    task.teto_usd.unwrap_or(config.teto_usd).max(config.teto_usd)
+}
+
+/// Libera mais gasto só para esta task.
+pub fn liberar_teto(projeto: &Path, id: &str, teto_usd: f64) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    if !teto_usd.is_finite() || teto_usd <= task.custo_total() {
+        return Err(regra!("O novo teto precisa ser maior que o que a task já gastou (US$ {:.2}).", task.custo_total()));
+    }
+    task.teto_usd = Some(teto_usd);
+    task.registrar(format!("Teto de gasto da task: US$ {teto_usd:.2}."));
+    armazem::gravar_task(projeto, &task)?;
+    visao(projeto, task)
+}
+
+/// A próxima execução começa do zero, sem saber da que parou no meio.
+pub fn esquecer_interrompida(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
+    let mut task = armazem::ler_task(projeto, id)?;
+    task.interrompida = None;
+    armazem::gravar_task(projeto, &task)?;
     visao(projeto, task)
 }
 
@@ -627,16 +1057,18 @@ pub fn desfazer_execucao(projeto: &Path, id: &str, refazer: bool) -> Resultado<V
     task.registrar(if refazer { format!("Última execução do Desenvolvedor refeita: {n} arquivo(s).") } else { format!("Última execução do Desenvolvedor desfeita: {n} arquivo(s) voltaram ao que eram.") });
     task.implementacao = if refazer { ponto.relato_depois } else { ponto.relato_antes };
     task.codigo_alterado_em = Some(agora());
+    // Desfeita, ela não deixou nada de onde continuar.
+    task.interrompida = None;
     armazem::gravar_task(projeto, &task)?;
     visao(projeto, task)
 }
 
 /// O projeto no ar para o QA, se houver um comando configurado. Cai no `Drop`.
-fn subir_para_o_qa(projeto: &Path, config: &ConfigProjeto, vars: &[Variavel], deve_parar: &dyn Fn() -> bool, ao_progresso: &mut dyn FnMut(String)) -> Resultado<Option<rodando::ProjetoNoAr>> {
+fn subir_para_o_qa(codigo: &Path, config: &ConfigProjeto, vars: &[Variavel], deve_parar: &dyn Fn() -> bool, ao_progresso: &mut dyn FnMut(String)) -> Resultado<Option<rodando::ProjetoNoAr>> {
     if config.qa_rodando.comando.trim().is_empty() {
         return Ok(None);
     }
-    rodando::subir(projeto, &config.qa_rodando, &pares(vars), deve_parar, &mut |l| ao_progresso(ambiente::mascarar(&l, vars))).map(Some)
+    rodando::subir(codigo, &config.qa_rodando, &pares(vars), deve_parar, &mut |l| ao_progresso(ambiente::mascarar(&l, vars))).map(Some)
 }
 
 /// Roda de novo os scripts do último QA, sem IA e sem custo: uma rodada nova, com
@@ -653,9 +1085,12 @@ pub fn rodar_scripts_qa(projeto: &Path, id: &str, ao_iniciar: impl Fn(u32), deve
     let vars = ambiente::carregar(projeto, id)?;
     let codigo_mudou = avaliar_gate(projeto, &task, &spec, &config)?.qa_velho;
     let antes = conferido::antes(&membros);
+    copia::conferir(&task)?;
 
-    let no_ar = subir_para_o_qa(projeto, &config, &vars, &deve_parar, &mut ao_progresso)?;
-    let rodador = Rodador { projeto, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
+    let codigo = &membros[0].pasta;
+    let no_ar = subir_para_o_qa(codigo, &config, &vars, &deve_parar, &mut ao_progresso)?;
+    let playwright = Playwright::achar(projeto, &membros, &config.qa_rodando.url);
+    let rodador = Rodador { projeto, codigo, playwright, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
     let resultados = rodador.repetir_rodada(anterior, &spec, codigo_mudou, &mut ao_progresso);
     drop(no_ar);
     // Sem IA não há gasto a registrar: parar no meio não deixa uma rodada pela metade.
@@ -695,10 +1130,13 @@ pub fn rodar_script(
     deve_parar: impl Fn() -> bool,
     mut ao_progresso: impl FnMut(String),
 ) -> Resultado<VisaoTask> {
-    let script = script_da_task(&mut armazem::ler_task(projeto, id)?, nome)?.clone();
+    let mut task = armazem::ler_task(projeto, id)?;
+    let script = script_da_task(&mut task, nome)?.clone();
+    copia::conferir(&task)?;
+    let codigo = copia::pasta_do_codigo(projeto, &task);
     let vars = ambiente::carregar(projeto, id)?;
     ao_progresso(if simular { format!("Simulando o script {}", script.arquivo) } else { format!("Rodando o script {}", script.arquivo) });
-    let rodador = Rodador { projeto, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
+    let rodador = Rodador { projeto, codigo: &codigo, playwright: None, task_id: id, vars: &vars, ao_iniciar: &ao_iniciar, deve_parar: &deve_parar };
     let execucao = scripts_da_task::rodar(&rodador, &script, valores, simular)?;
 
     let mut task = armazem::ler_task(projeto, id)?;
@@ -732,7 +1170,9 @@ pub fn apagar_script(projeto: &Path, id: &str, nome: &str) -> Resultado<VisaoTas
 /// Exclui a task, sem volta: a pasta dela (spec, estado, dados, scripts do QA) e as
 /// variáveis de ambiente que só ela tinha. O código e as decisões já gravadas ficam.
 pub fn apagar_task(projeto: &Path, id: &str) -> Resultado<()> {
-    armazem::ler_task(projeto, id)?;
+    if !armazem::ler_task(projeto, id)?.copias.is_empty() {
+        return Err(regra!("A task tem uma cópia do código. Tire a cópia antes de excluir."));
+    }
     let pasta = armazem::pasta_task(projeto, id)?;
     // Primeiro sai da lista, de uma vez: com um arquivo aberto em outro programa, o
     // Windows recusa aqui, e a task continua inteira (e não pela metade).
@@ -919,7 +1359,9 @@ pub fn rodar_verificacao(projeto: &Path, id: &str, ao_iniciar: impl Fn(u32), dev
 /// Roda os testes do projeto e grava o resultado, com o código que eles viram.
 /// `None`: você parou no meio, e nada muda.
 fn verificar(projeto: &Path, id: &str, vars: &[Variavel], ao_iniciar: &impl Fn(u32), deve_parar: &impl Fn() -> bool) -> Resultado<Option<Task>> {
-    let membros = multiprojeto::membros(projeto, &armazem::ler_task(projeto, id)?);
+    let task = armazem::ler_task(projeto, id)?;
+    copia::conferir(&task)?;
+    let membros = multiprojeto::membros(projeto, &task);
     let antes = conferido::antes(&membros);
     let mut resultado = multiprojeto::verificar_todos(&membros, &pares(vars), ao_iniciar, deve_parar)?;
     // Parar mata o comando, e ele sai com erro: sem conferir, pareceria um teste quebrado.
@@ -1510,6 +1952,12 @@ pub fn salvar_config(projeto: &Path, config: ConfigProjeto) -> Resultado<ConfigP
     }
     if config.limite_diff < 2_000 {
         return Err(regra!("O limite do diff precisa ser de pelo menos 2000 caracteres."));
+    }
+    if !config.teto_usd.is_finite() || config.teto_usd < 0.0 {
+        return Err(regra!("O teto de gasto não pode ser negativo (0 = sem teto)."));
+    }
+    if config.tentativas > tentativas::MAXIMO {
+        return Err(regra!("O app tenta de novo no máximo {} vezes.", tentativas::MAXIMO));
     }
     armazem::gravar_config(projeto, &config)?;
     Ok(config)
@@ -2169,6 +2617,235 @@ mod testes {
         assert_eq!(avancar(&p.0, &id, "").unwrap().task.etapa, Etapa::Concluida);
     }
 
+    fn mudar_config(p: &ProjetoTeste, mudar: impl FnOnce(&mut ConfigProjeto)) {
+        let mut c = armazem::ler_config(&p.0);
+        mudar(&mut c);
+        salvar_config(&p.0, c).unwrap();
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn cada_acao_pode_ter_o_seu_modelo() {
+        let (p, id) = projeto_com_teste("modelo-acao");
+        mudar_config(&p, |c| {
+            let dev = c.equipe.entry(Papel::Desenvolvedor).or_default();
+            dev.modelo = "opus".into();
+            dev.por_acao.insert("corrigir_verificacao".into(), crate::modelo::ModeloDaAcao { modelo: "haiku".into(), esforco: String::new() });
+        });
+        let args = || std::fs::read_to_string(p.0.join(".memoria/args")).unwrap();
+        let v = agente(&p, &id, Acao::Implementar, "echo \"$@\" > .memoria/args; echo errado > soma.txt", relato());
+        assert!(args().contains("--model opus") && v.task.execucoes[0].modelo == "opus");
+        let v = agente(&p, &id, Acao::CorrigirVerificacao, "echo \"$@\" > .memoria/args; echo certo > soma.txt", relato());
+        assert!(args().contains("--model haiku") && v.task.execucoes[1].modelo == "haiku");
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn o_teto_para_antes_de_rodar_e_voce_libera() {
+        let (p, id) = projeto_com_teste("teto");
+        agente(&p, &id, Acao::Implementar, "", relato());
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.execucoes[0].custo_usd = 2.0;
+        armazem::gravar_task(&p.0, &t).unwrap();
+        assert_eq!(abrir_task(&p.0, &id).unwrap().teto_usd, 0.0, "sem teto, por padrão");
+
+        mudar_config(&p, |c| c.teto_usd = 1.5);
+        let rodar = || executar(&p.0, &p.0, &id, Acao::Implementar, "", |_| {}, || false, |_| {});
+        assert!(rodar().unwrap_err().to_string().contains("teto"));
+        assert!(liberar_teto(&p.0, &id, 1.9).is_err(), "menos do que já gastou");
+        assert_eq!(liberar_teto(&p.0, &id, 3.0).unwrap().teto_usd, 3.0);
+        rodar().unwrap();
+        mudar_config(&p, |c| c.teto_usd = 0.0);
+        assert_eq!(abrir_task(&p.0, &id).unwrap().teto_usd, 0.0, "sem teto no projeto, o da task não vale");
+        let mut c = armazem::ler_config(&p.0);
+        c.teto_usd = -1.0;
+        assert!(salvar_config(&p.0, c).is_err());
+    }
+
+    /// Uma queda de conexão é repetida, e o que já foi gasto entra na conta.
+    #[cfg(not(windows))]
+    #[test]
+    fn queda_de_rede_tenta_de_novo_sozinho() {
+        let (p, id) = projeto_com_teste("rede");
+        let queda = r#"{"type":"result","is_error":true,"result":"API Error: Connection error. (ECONNRESET)","total_cost_usd":0.5,"usage":{"input_tokens":10}}"#;
+        let faz = format!("n=$(cat .memoria/n 2>/dev/null || echo 0); echo $((n+1)) > .memoria/n\nif [ $n -lt 1 ]; then echo 'certo, pela metade' > soma.txt; echo '{queda}'; exit 1; fi");
+        let v = agente(&p, &id, Acao::Implementar, &faz, relato());
+        assert_eq!(v.task.execucoes.len(), 1);
+        assert!(v.task.execucoes[0].ok && v.task.execucoes[0].custo_usd == 0.5 && v.task.interrompida.is_none());
+
+        // Sem novas tentativas, a queda aparece, e a próxima execução continua dali.
+        mudar_config(&p, |c| c.tentativas = 0);
+        std::fs::remove_file(p.0.join(".memoria/n")).unwrap();
+        roteiro(&p, &faz, relato());
+        assert!(executar(&p.0, &p.0, &id, Acao::Implementar, "", |_| {}, || false, |_| {}).is_err());
+        let i = armazem::ler_task(&p.0, &id).unwrap().interrompida.unwrap();
+        assert_eq!((i.acao.as_str(), i.arquivos), ("implementar", vec![]), "o arquivo já estava assim: nada a retomar nele");
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_proxima_execucao_sabe_onde_a_outra_parou() {
+        let (p, id) = projeto_com_teste("retomar");
+        std::fs::write(p.0.join(".memoria/molde2.sh"), "#!/bin/sh\ncat > ./.memoria/entrada\n. ./.memoria/roteiro.sh\n").unwrap();
+        assert!(std::process::Command::new("install").args(["-m", "755", ".memoria/molde2.sh", ".memoria/claude"]).current_dir(&p.0).status().unwrap().success());
+        roteiro(&p, "echo 'certo, pela metade' > soma.txt; exit 1", relato());
+        assert!(executar(&p.0, &p.0, &id, Acao::Implementar, "", |_| {}, || true, |_| {}).is_err());
+        let i = abrir_task(&p.0, &id).unwrap().task.interrompida.unwrap();
+        assert_eq!((i.motivo.as_str(), i.arquivos.join(",").contains("soma.txt")), ("o dev parou", true), "{:?}", i.arquivos);
+
+        let entrada = || std::fs::read_to_string(p.0.join(".memoria/entrada")).unwrap();
+        let v = agente(&p, &id, Acao::Implementar, "", relato());
+        assert!(entrada().contains("Execução anterior interrompida") && entrada().contains("soma.txt"));
+        assert!(v.task.interrompida.is_none());
+        agente(&p, &id, Acao::Implementar, "", relato());
+        assert!(!entrada().contains("Execução anterior interrompida"));
+    }
+
+    /// Lint e tipos rodam junto dos testes, e o gate diz qual falhou.
+    #[cfg(not(windows))]
+    #[test]
+    fn checagens_do_projeto_travam_como_os_testes() {
+        let (p, id) = projeto_com_teste("checagens");
+        let checagem = |nome: &str, comando: &str| crate::modelo::ChecagemDoProjeto { nome: nome.into(), comando: comando.into() };
+        mudar_config(&p, |c| c.checagens = vec![checagem("Lint", "grep -q lint soma.txt"), checagem("Vazia", " ")]);
+        let v = rodar_verificacao(&p.0, &id, |_| {}, || false).unwrap();
+        let r = v.task.verificacao.as_ref().unwrap();
+        assert_eq!(r.partes.iter().map(|x| (x.nome.as_str(), x.ok)).collect::<Vec<_>>(), [("Lint", false), ("Testes", true)]);
+        assert!(!v.gate.passou && v.gate.checagens[0].detalhe == "Não passou: Lint.", "{:?}", v.gate.checagens);
+        // Sem comando de teste, só elas valem.
+        mudar_config(&p, |c| c.comando_teste.clear());
+        std::fs::write(p.0.join("soma.txt"), "lint\n").unwrap();
+        assert!(rodar_verificacao(&p.0, &id, |_| {}, || false).unwrap().gate.passou);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn migracao_que_apaga_e_contrato_quebrado_travam() {
+        let (p, id) = projeto_com_teste("riscos");
+        let git = |args: &[&str]| assert!(std::process::Command::new("git").args(args).current_dir(&p.0).status().unwrap().success());
+        let api = |campo: &str| format!("openapi: 3.0.0\npaths:\n  /a:\n    get:\n      responses:\n        \"200\":\n          content:\n            application/json:\n              schema: {{ type: object, properties: {{ {campo}: {{ type: string }}, id: {{ type: integer }} }} }}\n");
+        std::fs::write(p.0.join("openapi.yaml"), api("nome")).unwrap();
+        std::fs::create_dir_all(p.0.join("db")).unwrap();
+        std::fs::write(p.0.join("db/001.sql"), "DROP TABLE antiga;\n").unwrap();
+        git(&["add", "openapi.yaml", "db"]);
+        git(&["-c", "user.name=T", "-c", "user.email=t@exemplo.com", "commit", "-q", "-m", "2"]);
+        mudar_config(&p, |c| c.contrato_api = "./openapi.yaml".into());
+        let falhas = || {
+            let g = abrir_task(&p.0, &id).unwrap().gate;
+            g.checagens.into_iter().filter(|c| !c.ok).map(|c| format!("{}: {}", c.descricao, c.detalhe)).collect::<Vec<_>>().join("\n")
+        };
+        assert!(!falhas().contains("migração") && !falhas().contains("contrato"), "o que já estava no Git não conta");
+
+        std::fs::write(p.0.join("db/001.sql"), "DROP TABLE antiga;\nDELETE FROM logs;\n").unwrap();
+        std::fs::write(p.0.join("db/002.sql"), "DROP TABLE clientes;\n").unwrap();
+        std::fs::write(p.0.join("openapi.yaml"), api("titulo")).unwrap();
+        let f = falhas();
+        assert!(f.contains("db/002.sql (DROP TABLE clientes)") && f.contains("DELETE sem WHERE em logs") && !f.contains("antiga"), "{f}");
+        assert!(f.contains("GET /a: resposta 200.nome saiu"), "{f}");
+        std::fs::write(p.0.join("openapi.yaml"), "a: [").unwrap();
+        assert!(falhas().contains("O contrato da API foi comparado"));
+        // Foi de propósito: você diz por quê, e ela não trava mais.
+        adiar_checagem(&p.0, &id, "Nenhuma migração apaga dados", TipoPendencia::Externa, "Tabelas sem uso.").unwrap();
+        let g = abrir_task(&p.0, &id).unwrap().gate;
+        assert!(g.checagens.iter().any(|c| c.descricao == "Nenhuma migração apaga dados" && c.nivel == Nivel::Aviso));
+    }
+
+    #[test]
+    fn o_tipo_troca_o_modelo_da_spec_em_branco() {
+        let p = ProjetoTeste::novo("tipo");
+        let id = criar_task(&p.0, "Erro no total").unwrap().task.id;
+        let v = definir_tipo(&p.0, &id, TipoDaTask::Bug).unwrap();
+        assert!(v.spec_md.contains("## Como reproduzir") && v.spec_md.find("## Como reproduzir") < v.spec_md.find("## Critérios de aceite"));
+        let v = definir_tipo(&p.0, &id, TipoDaTask::Endpoint).unwrap();
+        assert!(v.spec_md.contains("## Contrato") && !v.spec_md.contains("## Como reproduzir"));
+        // Muda o tamanho e o tipo continua no modelo.
+        assert!(definir_pequena(&p.0, &id, true).unwrap().spec_md.contains("## Contrato"));
+        salvar_spec(&p.0, &id, "# Meu texto\n").unwrap();
+        assert_eq!(definir_tipo(&p.0, &id, TipoDaTask::Tela).unwrap().spec_md, "# Meu texto\n");
+    }
+
+    #[test]
+    fn dividir_reparte_os_criterios_e_a_segunda_espera_a_primeira() {
+        let p = ProjetoTeste::novo("dividir");
+        let id = criar_task(&p.0, "Cadastro").unwrap().task.id;
+        let texto = "# Cadastro\n\n## Contexto\nLoja.\n\n## Objetivo\nCadastrar.\n\n## Critérios de aceite\n- CA-01: Dado a, quando b, então c\n- CA-02 [http]: Dado d, quando e, então f\n- CA-03: Dado g, quando h, então i\n\n## Fora do escopo\n- \n\n## Plano\n";
+        salvar_spec(&p.0, &id, texto).unwrap();
+        let parte = |titulo: &str, criterios: &[&str]| ParteDaTask { titulo: titulo.into(), criterios: criterios.iter().map(|c| c.to_string()).collect() };
+        for ruim in [vec![parte("", &["CA-01", "CA-02", "CA-03"])], vec![parte("", &["CA-01"]), parte("B", &["CA-02"])], vec![parte("", &["CA-01", "CA-03"]), parte(" ", &["CA-02"])]] {
+            assert!(dividir_task(&p.0, &id, &ruim).is_err());
+        }
+        assert_eq!(armazem::listar_tasks(&p.0).len(), 1, "nada foi criado pela metade");
+
+        let v = dividir_task(&p.0, &id, &[parte("", &["CA-01"]), parte("API", &["CA-02"]), parte("Tela", &["CA-03"])]).unwrap();
+        assert_eq!(v.criterios.len(), 1);
+        assert!(v.spec_md.contains("- API (fica para 002-api)"), "{}", v.spec_md);
+        assert_eq!(v.partes_seguintes.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["002-api"]);
+        let api = abrir_task(&p.0, "002-api").unwrap();
+        assert!(api.spec_md.starts_with("# API\n") && api.spec_md.contains("- CA-01 [http]: Dado d") && api.spec_md.contains("Cadastrar."), "{}", api.spec_md);
+        assert_eq!(armazem::ler_task(&p.0, "003-tela").unwrap().depende_de.as_deref(), Some("002-api"));
+
+        // Só trava antes do código, e só enquanto a anterior não terminou.
+        let trava = || !abrir_task(&p.0, "002-api").unwrap().gate.checagens.iter().filter(|c| c.descricao == "A task anterior terminou").all(|c| c.ok);
+        assert!(!trava(), "em Especificar dá para seguir");
+        let mut t = armazem::ler_task(&p.0, "002-api").unwrap();
+        t.etapa = Etapa::Planejar;
+        armazem::gravar_task(&p.0, &t).unwrap();
+        assert!(trava());
+        let mut t = armazem::ler_task(&p.0, &id).unwrap();
+        t.etapa = Etapa::Concluida;
+        armazem::gravar_task(&p.0, &t).unwrap();
+        assert!(!trava());
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn piloto_segue_ate_precisar_de_voce() {
+        let (p, id) = projeto_com_teste("piloto");
+        // O mesmo agente falso serve a todos: cada um lê o que é seu da resposta.
+        let tudo = serde_json::json!({
+            "resumo": "Feito.", "arquivos_alterados": ["soma.txt"], "testes_rodados": "", "pendencias": [], "perguntas": [], "nota": 9, "achados": [],
+            "resultados": [{"id": "CA-01", "status": "passou", "como": "c", "evidencia": "e", "observacao": "", "script": {"tipo": "sh", "conteudo": "grep certo soma.txt"}}]
+        });
+        roteiro(&p, "echo 'certo, novo' > soma.txt", tudo);
+        let v = seguir_sozinho(&p.0, &p.0, &id, |_| {}, || false, |_| {}).unwrap();
+        assert_eq!(v.task.etapa, Etapa::Qa, "não conclui sozinho");
+        assert_eq!(v.task.execucoes.iter().map(|e| e.acao.as_str()).collect::<Vec<_>>(), ["implementar", "revisar", "qa"]);
+        assert!(v.gate.passou && v.task.historico.last().unwrap().texto.contains("Piloto automático parou: tudo passou"));
+
+        // Os testes quebram: ele tenta corrigir uma vez e para.
+        voltar_para(&p.0, &id, Etapa::Implementar).unwrap();
+        std::fs::write(p.0.join("soma.txt"), "x\n").unwrap();
+        roteiro(&p, "echo errado > soma.txt", relato());
+        let v = seguir_sozinho(&p.0, &p.0, &id, |_| {}, || false, |_| {}).unwrap();
+        assert_eq!((v.task.etapa, v.task.execucoes.len()), (Etapa::Implementar, 4));
+    }
+
+    /// Com a cópia, o agente, os testes e o diff são dela; a pasta do projeto não muda.
+    #[cfg(not(windows))]
+    #[test]
+    fn a_task_trabalha_na_copia_do_codigo() {
+        let (p, id) = projeto_com_teste("na-copia");
+        mudar_config(&p, |c| c.comando_copia = "echo pronto > preparada.txt; echo preparada.txt >> .git/info/exclude 2>/dev/null; true".into());
+        let v = criar_copia(&p.0, &id, "task/x", |_| {}, || false, |_| {}).unwrap();
+        let copia = PathBuf::from(&v.task.copias[0].pasta);
+        assert!(copia.join("preparada.txt").is_file() && v.branch.as_deref() == Some("task/x"));
+        std::fs::remove_file(copia.join("preparada.txt")).unwrap();
+
+        let v = agente(&p, &id, Acao::Implementar, "echo 'certo, na cópia' > soma.txt", relato());
+        assert!(v.gate.passou, "{:?}", v.gate.checagens);
+        assert_eq!(std::fs::read_to_string(p.0.join("soma.txt")).unwrap(), "certo\n");
+        assert_eq!(std::fs::read_to_string(copia.join("soma.txt")).unwrap(), "certo, na cópia\n");
+        assert!(v.diff_estatistica.contains("soma.txt"), "{}", v.diff_estatistica);
+        // Desfazer também é na cópia.
+        desfazer_execucao(&p.0, &id, false).unwrap();
+        assert_eq!(std::fs::read_to_string(copia.join("soma.txt")).unwrap(), "certo\n");
+
+        assert!(apagar_task(&p.0, &id).is_err());
+        let v = tirar_copia(&p.0, &id).unwrap();
+        assert!(v.task.copias.is_empty() && !copia.exists() && armazem::arquivo_config(&p.0).is_file());
+        apagar_task(&p.0, &id).unwrap();
+    }
+
     /// Você muda o código fora do app: o gate percebe pelo conteúdo e diz o arquivo.
     #[cfg(not(windows))]
     #[test]
@@ -2244,7 +2921,7 @@ mod testes {
         let escrever = |t: &mut Task, conteudo: &str, variavel: &str| {
             let mut v = serde_json::json!({"scripts": [{"nome": "Inserir Configuração", "titulo": "T", "descricao": "D", "tipo": "sh", "conteudo": conteudo, "variaveis": [variavel], "observacao": "",
                 "argumentos": [{"nome": "tela", "descricao": "", "tipo": "texto", "opcoes": [], "padrao": "clientes", "obrigatorio": true}]}]});
-            let r = Rodador { projeto: &p.0, task_id: &id, vars: &vars, ao_iniciar: &|_| {}, deve_parar: &|| false };
+            let r = Rodador { projeto: &p.0, codigo: &p.0, playwright: None, task_id: &id, vars: &vars, ao_iniciar: &|_| {}, deve_parar: &|| false };
             scripts_da_task::gravar_resposta(&r, &mut v, &mut |_| {}).unwrap();
             saidas::aplicar(Acao::Scripts, &v, t, &spec::analisar("")).unwrap();
             armazem::gravar_task(&p.0, t).unwrap();

@@ -173,6 +173,17 @@ export async function contextoWidget(pasta: string | null, taskId: string | null
   if (noApp()) await invocar("contexto_widget", { pasta, task_id: taskId }).catch(() => {});
 }
 
+/** As notificações deste celular (Avisos.kt). `null` = não há aqui (navegador, ou app antigo). */
+export interface SituacaoAvisos {
+  ligado: boolean;
+  /** O Android deixa o app notificar? */
+  permitido: boolean;
+}
+
+export async function avisosDoCelular(acao: "situacao" | "ligar" | "desligar" | "acompanhar"): Promise<SituacaoAvisos | null> {
+  return noApp() ? invocar<SituacaoAvisos | null>("avisos", { acao }).catch(() => null) : null;
+}
+
 export async function esquecer(): Promise<void> {
   if (noApp()) {
     await invocar("esquecer");
@@ -207,6 +218,9 @@ export const pc = {
   executar: (pasta: string, task_id: string, acao: Acao, instrucao: string) => chamar<{ iniciado: boolean }>("executar", { pasta, task_id, acao, instrucao }),
   rodarVerificacao: (pasta: string, task_id: string) => chamar<{ iniciado: boolean }>("rodar_verificacao", { pasta, task_id }),
   rodarScriptsQa: (pasta: string, task_id: string) => chamar<{ iniciado: boolean }>("rodar_scripts_qa", { pasta, task_id }),
+  seguirSozinho: (pasta: string, task_id: string) => chamar<{ iniciado: boolean }>("seguir_sozinho", { pasta, task_id }),
+  liberarTeto: (pasta: string, task_id: string, teto_usd: number) => chamar<VisaoTask>("liberar_teto", { pasta, task_id, teto_usd }),
+  esquecerInterrompida: (pasta: string, task_id: string) => chamar<VisaoTask>("esquecer_interrompida", { pasta, task_id }),
   pararExecucao: () => chamar<boolean>("parar_execucao"),
   aplicarProposta: (pasta: string, task_id: string) => chamar<VisaoTask>("aplicar_proposta", { pasta, task_id }),
   descartarProposta: (pasta: string, task_id: string) => chamar<VisaoTask>("descartar_proposta", { pasta, task_id }),
