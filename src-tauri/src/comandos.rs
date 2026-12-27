@@ -1031,7 +1031,7 @@ pub fn definir_contexto(app: AppHandle, contexto: State<'_, crate::widget::Conte
 #[tauri::command(async)]
 pub fn painel_do_projeto(app: AppHandle, pasta: String) -> Resultado<crate::painel::ResumoPainel> {
     let mut resumo = crate::painel::resumo_dividido(&armazem::validar_projeto(&pasta)?)?;
-    (resumo.executando, resumo.ultima_linha) = app.state::<Diario>().agora();
+    app.state::<Diario>().no_painel(&mut resumo);
     Ok(resumo)
 }
 

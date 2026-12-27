@@ -181,7 +181,7 @@ Em cada etapa, o cartão **Raciocínio e solução da IA** conta como o agente c
 - a solução;
 - o que estudar, com o ponto do seu código em que o conceito aparece.
 
-Uma etapa que já passou mostra o raciocínio dela, e a Concluída junta todos, do começo ao fim da task. O que você escreve no campo fica só na tela: não é gravado nem vai para os agentes. O raciocínio vem na própria resposta de cada agente, sem outra chamada, e só acrescenta um pouco de texto a ela.
+Uma etapa que já passou mostra o raciocínio dela, e a Concluída junta todos, do começo ao fim da task. O que você escreve no campo fica só na tela: não é gravado nem vai para os agentes. O raciocínio vem na própria resposta de cada agente, sem outra chamada, e só acrescenta um pouco de texto a ela. Para acompanhar **enquanto a etapa roda**, abra o [widget](#widget-no-pc).
 
 ## Checagens sem IA antes do Revisor
 
@@ -548,7 +548,9 @@ O ícone de **Widget**, no pé da barra lateral, mostra ou esconde uma janelinha
 
 - a **task atual**: a aberta no Crivo, ou outra que você escolher ali;
 - a **etapa** e o gate dela, com **Avançar** (se o gate não passou, ele pede o motivo) e **Abrir no Crivo**;
-- o que está **rodando agora**, com a última linha do progresso.
+- o que está **rodando agora**: o **raciocínio do agente, ao vivo** (o pensamento mais novo em cima, com os quatro anteriores), e a última coisa que ele fez.
+
+Os agentes pensam em voz alta: a cada descoberta, hipótese ou escolha, contam em uma ou duas frases o que viram, o que concluem e o que vão fazer. As mesmas frases se destacam no painel de execução do PC e do celular, e a mais nova aparece no widget **Progresso** do Android quando ele se atualiza. Isso vale com o Claude Code; no Copilot CLI, a saída dele aparece como veio.
 
 Arraste pelo topo; o alfinete deixa a janelinha **na frente** das outras. O app lembra onde ela estava e a reabre na próxima vez. Fechar o Crivo fecha o widget.
 

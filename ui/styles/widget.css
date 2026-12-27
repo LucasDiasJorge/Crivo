@@ -140,19 +140,50 @@ body.corpo-widget {
 
 .widget-rodando {
   display: flex;
-  gap: var(--e2);
-  align-items: flex-start;
+  flex-direction: column;
+  gap: var(--e1);
   padding: var(--e2) var(--e3);
   border-radius: var(--raio-m);
   background: var(--destaque-suave);
 }
 
-.widget-rodando .pequeno-texto {
+.widget-quem {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+}
+
+.widget-linha {
   overflow: hidden;
   text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
+}
+
+/* O que o agente está pensando: o de agora em destaque, os anteriores mais apagados. */
+.widget-pensamentos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+}
+
+.widget-pensamentos:empty,
+.widget-linha:empty {
+  display: none;
+}
+
+.widget-pensamentos p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+/* O fundo do cartão já é o do código: só a fonte o destaca. */
+.widget-pensamentos code {
+  padding: 0;
+  background: none;
+}
+
+.widget-pensamentos p + p {
+  color: var(--texto-3);
 }
 
 /* A task: o nome (ou a escolha, se há mais de uma) ocupa a largura toda. */

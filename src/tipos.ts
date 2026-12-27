@@ -78,6 +78,8 @@ export interface ResumoPainel {
   concluidas: number;
   executando: string | null;
   ultima_linha: string;
+  /** O que o agente está pensando, do mais novo para o mais antigo. Ausente num PC com um Crivo anterior. */
+  pensamentos?: string[];
   historico: LinhaHistorico[];
 }
 

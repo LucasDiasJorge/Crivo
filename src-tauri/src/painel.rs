@@ -25,10 +25,11 @@ pub struct ResumoPainel {
     /// As tasks em andamento, da mais recente para a mais antiga.
     pub tasks: Vec<TaskNoPainel>,
     pub concluidas: usize,
-    /// O título do que está rodando agora (preenchido por quem conhece o
-    /// diário das execuções: comandos.rs e remoto.rs).
+    /// O que está rodando agora: o título, a última linha e o que o agente está pensando,
+    /// do mais novo para o mais antigo (vêm do diário: `remoto::Diario::no_painel`).
     pub executando: Option<String>,
     pub ultima_linha: String,
+    pub pensamentos: Vec<String>,
     /// O histórico de todas as tasks, das mais novas para as mais antigas.
     pub historico: Vec<LinhaHistorico>,
 }
@@ -131,6 +132,7 @@ fn montar(projeto: &Path) -> Resultado<ResumoPainel> {
         concluidas,
         executando: None,
         ultima_linha: String::new(),
+        pensamentos: Vec::new(),
         historico,
     })
 }

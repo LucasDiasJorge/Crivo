@@ -1502,7 +1502,6 @@
  "Task": "Task",
  "Widget (mostrar ou esconder)": "Widget (ein- oder ausblenden)",
  "Não consegui reabrir o widget: {0}": "Das Widget konnte nicht wieder geöffnet werden: {0}",
- "Uma janelinha na área de trabalho com a task atual, a etapa, o botão de avançar e o que está rodando. O ícone no pé da barra lateral mostra e esconde.": "Ein kleines Fenster auf dem Desktop mit der aktuellen Task, der Stufe, dem Knopf zum Weitergehen und dem, was gerade läuft. Das Symbol unten in der Seitenleiste blendet es ein und aus.",
  "{titulo}: falhou. {erro}": "{titulo}: fehlgeschlagen. {erro}",
  "Avisos do Windows": "Windows-Benachrichtigungen",
  "O Windows não mostrou o aviso: {0}": "Windows hat die Benachrichtigung nicht angezeigt: {0}",
@@ -1952,10 +1951,10 @@
  "Aprenda com a IA": "Von der KI lernen",
  "Diga o que deveria acontecer: vira um critério de aceite novo.": "Sag, was passieren sollte: Daraus wird ein neues Akzeptanzkriterium.",
  "Diga o que o QA encontrou.": "Sag, was die QA gefunden hat.",
- "Em cada etapa, o cartão Raciocínio e solução da IA começa com uma pergunta, para você pensar antes. Depois ele mostra o caminho, o que ela deixou de lado e o que estudar.": "In jeder Phase beginnt die Karte „Gedankengang und Lösung der KI“ mit einer Frage, damit du zuerst selbst nachdenkst. Danach zeigt sie den Weg, was die KI verworfen hat und was sich zu lernen lohnt.",
+ "Em cada etapa, o cartão Raciocínio e solução da IA começa com uma pergunta, para você pensar antes. Depois ele mostra o caminho, o que ela deixou de lado e o que estudar.": "Auf jeder Stufe beginnt die Karte „Gedankengang und Lösung der KI“ mit einer Frage, damit du zuerst selbst nachdenkst. Danach zeigt sie den Weg, was die KI verworfen hat und was sich zu lernen lohnt.",
  "Filtrar por tag": "Nach Tag filtern",
  "Mostrar todas as tasks": "Alle Tasks anzeigen",
- "Nas etapas QA e Concluída, O QA rejeitou… registra o que voltou e qual critério falhou. A task volta para o QA, e o Desenvolvedor corrige a partir do relato.": "In den Phasen QA und Abgeschlossen hält „QA hat abgelehnt…“ fest, was zurückkam und welches Kriterium nicht erfüllt ist. Die Task geht zurück in die QA, und der Entwickler korrigiert anhand des Berichts.",
+ "Nas etapas QA e Concluída, O QA rejeitou… registra o que voltou e qual critério falhou. A task volta para o QA, e o Desenvolvedor corrige a partir do relato.": "Auf den Stufen QA und Abgeschlossen hält „QA hat abgelehnt…“ fest, was zurückkam und welches Kriterium nicht erfüllt ist. Die Task geht zurück in die QA, und der Entwickler korrigiert anhand des Berichts.",
  "Nenhum: a spec não previa este caso": "Keines: Die Spec hat diesen Fall nicht vorgesehen",
  "No topo da task, + tag cria as suas categorias. Na Visão geral, clique em uma para ver só as tasks dela.": "Oben in der Task legst du mit + Tag eigene Kategorien an. Im Überblick klickst du auf eine, um nur ihre Tasks zu sehen.",
  "nova tag": "neuer Tag",
@@ -1988,5 +1987,7 @@
  "Tirar a tag {tag}": "Tag {tag} entfernen",
  "Um reject é de uma task que já chegou ao QA; esta está em {0}.": "Eine Ablehnung gehört zu einer Task, die schon in der QA war; diese ist in {0}.",
  "Uma categoria sua, para achar e filtrar as tasks": "Eine eigene Kategorie, um Tasks zu finden und zu filtern",
- "Ver como a IA resolveu": "Sehen, wie die KI es gelöst hat"
+ "Ver como a IA resolveu": "Sehen, wie die KI es gelöst hat",
+ "Uma janelinha na área de trabalho com a task atual, a etapa e o botão de avançar. Enquanto um agente trabalha, ela mostra o que ele está pensando, ao vivo. O ícone no pé da barra lateral mostra e esconde.": "Ein kleines Fenster auf dem Desktop mit der aktuellen Task, der Stufe und dem Knopf zum Weitergehen. Während ein Agent arbeitet, zeigt es live, was er gerade denkt. Das Symbol unten in der Seitenleiste blendet es ein und aus.",
+ "O que o agente está pensando": "Was der Agent gerade denkt"
 }

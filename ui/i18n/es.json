@@ -1502,7 +1502,6 @@
  "Task": "Tarea",
  "Widget (mostrar ou esconder)": "Widget (mostrar u ocultar)",
  "Não consegui reabrir o widget: {0}": "No pude volver a abrir el widget: {0}",
- "Uma janelinha na área de trabalho com a task atual, a etapa, o botão de avançar e o que está rodando. O ícone no pé da barra lateral mostra e esconde.": "Una ventanita en el escritorio con la tarea actual, la etapa, el botón de avanzar y lo que se está ejecutando. El icono al pie de la barra lateral la muestra y la oculta.",
  "{titulo}: falhou. {erro}": "{titulo}: falló. {erro}",
  "Avisos do Windows": "Avisos de Windows",
  "O Windows não mostrou o aviso: {0}": "Windows no mostró el aviso: {0}",
@@ -1988,5 +1987,7 @@
  "Tirar a tag {tag}": "Quitar la etiqueta {tag}",
  "Um reject é de uma task que já chegou ao QA; esta está em {0}.": "Un rechazo es de una tarea que ya llegó al QA; esta está en {0}.",
  "Uma categoria sua, para achar e filtrar as tasks": "Una categoría tuya, para encontrar y filtrar las tareas",
- "Ver como a IA resolveu": "Ver cómo lo resolvió la IA"
+ "Ver como a IA resolveu": "Ver cómo lo resolvió la IA",
+ "Uma janelinha na área de trabalho com a task atual, a etapa e o botão de avançar. Enquanto um agente trabalha, ela mostra o que ele está pensando, ao vivo. O ícone no pé da barra lateral mostra e esconde.": "Una ventanita en el escritorio con la tarea actual, la etapa y el botón de avanzar. Mientras un agente trabaja, muestra lo que está pensando, en vivo. El icono al pie de la barra lateral la muestra y la oculta.",
+ "O que o agente está pensando": "Lo que el agente está pensando"
 }

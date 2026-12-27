@@ -70,7 +70,7 @@ pub fn linha_do_prompt() -> String {
     match atual() {
         Idioma::Pt => String::new(),
         idioma => format!(
-            "## Idioma das respostas\n\nEscreva todo o texto livre da resposta (spec, plano, achados, evidências, resumos, motivos) em {}. Os nomes de campos do JSON, os ids (CA-01, R1-02) e os nomes de etapas continuam como estão.",
+            "## Idioma das respostas\n\nEscreva todo o texto livre da resposta (spec, plano, achados, evidências, resumos, motivos) e o que você pensa em voz alta em {}. Os nomes de campos do JSON, os ids (CA-01, R1-02) e os nomes de etapas continuam como estão.",
             idioma.nome_em_portugues()
         ),
     }

@@ -29,8 +29,10 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 use tiny_http::{Header, Method, Request, Response, Server};
 
+use crate::claude::PENSAMENTO;
 use crate::erro::Resultado;
 use crate::modelo::{AjusteCriterio, DecisaoAchado, ItemMemoria, RespostaPergunta, TipoPendencia};
+use crate::painel::ResumoPainel;
 use crate::processo::ProcessoAtual;
 use crate::prompts::Acao;
 use crate::{aparelhos, armazem, comandos, fluxo, projeto, regra, workspace};
@@ -56,11 +58,17 @@ pub struct EstadoDiario {
     pub task_id: String,
     /// Todas as linhas da execução atual (ou da última).
     pub linhas: Vec<String>,
+    /// Os últimos pensamentos do agente, do mais novo para o mais antigo (já estão nas linhas).
+    #[serde(skip)]
+    pub pensamentos: Vec<String>,
     /// Erro da última execução, se falhou.
     pub erro: String,
     /// Conta as execuções: o celular sabe que começou outra.
     pub geracao: u64,
 }
+
+/// Quantos pensamentos ficam à mão para o widget.
+const PENSAMENTOS: usize = 5;
 
 #[derive(Default)]
 pub struct Diario {
@@ -77,6 +85,7 @@ impl Diario {
         d.executando = Some(titulo.to_string());
         d.task_id = task_id.to_string();
         d.linhas.clear();
+        d.pensamentos.clear();
         d.erro.clear();
         d.geracao += 1;
     }
@@ -85,6 +94,10 @@ impl Diario {
         let mut d = self.trava();
         if d.linhas.len() < 500 {
             d.linhas.push(linha.to_string());
+        }
+        if let Some(pensamento) = linha.strip_prefix(PENSAMENTO) {
+            d.pensamentos.insert(0, pensamento.to_string());
+            d.pensamentos.truncate(PENSAMENTOS);
         }
     }
 
@@ -103,13 +116,16 @@ impl Diario {
             linhas: d.linhas.iter().skip(desde).cloned().collect(),
             erro: d.erro.clone(),
             geracao: d.geracao,
+            ..Default::default()
         }
     }
 
-    /// O que está rodando e a última linha (para os widgets).
-    pub fn agora(&self) -> (Option<String>, String) {
+    /// Põe no resumo dos widgets o que está rodando agora.
+    pub fn no_painel(&self, resumo: &mut ResumoPainel) {
         let d = self.trava();
-        (d.executando.clone(), d.linhas.last().cloned().unwrap_or_default())
+        resumo.executando = d.executando.clone();
+        resumo.ultima_linha = d.linhas.last().cloned().unwrap_or_default();
+        resumo.pensamentos = d.pensamentos.clone();
     }
 }
 
@@ -539,11 +555,13 @@ fn despachar(app: &AppHandle, comando: &str, args: &Value) -> Resultado<Value> {
         "aplicar_harness" => json_de(crate::analises::aplicar_harness(&projeto_permitido(app, args)?, &arg(args, "partes")?)),
         "painel_do_projeto" => {
             let mut resumo = crate::painel::resumo_dividido(&projeto_permitido(app, args)?)?;
-            let diario = app.state::<Diario>().ler(0);
-            resumo.executando = diario.executando;
-            resumo.ultima_linha = diario.linhas.last().cloned().unwrap_or_default();
+            app.state::<Diario>().no_painel(&mut resumo);
             // Os widgets do Android mandam o idioma do celular (não têm a tradução da tela).
             if let Ok(codigo) = arg::<String>(args, "idioma") {
+                // Lá só cabe uma linha: melhor o que o agente pensa do que o arquivo que ele lê.
+                if let Some(pensamento) = resumo.pensamentos.first() {
+                    resumo.ultima_linha = pensamento.clone();
+                }
                 crate::painel::traduzir(&mut resumo, crate::i18n::Idioma::do_codigo(&codigo));
             }
             json_de(Ok(resumo))
@@ -701,10 +719,18 @@ mod testes {
         let parte = d.ler(1);
         assert_eq!(parte.linhas, vec!["dois"]);
         assert_eq!(parte.executando.as_deref(), Some("QA"));
+
+        // O que o agente pensa também fica à parte, o mais novo primeiro.
+        (1..=6).for_each(|i| d.linha(&format!("{PENSAMENTO}ideia {i}")));
+        d.linha("Read a.ts");
+        assert_eq!(d.trava().pensamentos, ["ideia 6", "ideia 5", "ideia 4", "ideia 3", "ideia 2"]);
+        assert_eq!(d.ler(8).linhas, ["Read a.ts"]);
         d.terminar(Some("falhou".into()));
         let fim = d.ler(0);
         assert!(fim.executando.is_none());
         assert_eq!(fim.erro, "falhou");
         assert_eq!(fim.geracao, 1);
+        d.comecar("QA", "001-a");
+        assert!(d.trava().pensamentos.is_empty());
     }
 }

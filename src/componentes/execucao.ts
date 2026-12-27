@@ -1,6 +1,6 @@
 /**
  * O painel do canto inferior direito que acompanha uma execução (Claude ou testes):
- * o que está rodando, há quanto tempo, cada passo e o botão Parar.
+ * o que está rodando, há quanto tempo, cada passo, o que o agente pensa e o botão Parar.
  *
  * As linhas chegam pelo evento "progresso" que o Rust emite (veja `main.ts`).
  */
@@ -12,7 +12,8 @@ import { estado } from "../estado.js";
 import type { EsperaVsCode } from "../tipos.js";
 import { avisar, avisarErro } from "./avisos.js";
 import { perguntar } from "./dialogo.js";
-import { t, traduzir } from "../i18n.js";
+import { linhaDaExecucao } from "./pensamento.js";
+import { t } from "../i18n.js";
 
 let inicio = 0;
 let relogio: number | undefined;
@@ -145,7 +146,7 @@ function mostrarPendentes(): void {
   const linhas = pendentes.slice(-MAXIMO_DE_LINHAS);
   pendentes = [];
   if (!log) return;
-  log.append(...linhas.map((linha) => h("li", null, traduzir(linha))));
+  log.append(...linhas.map(linhaDaExecucao));
   while (log.childElementCount > MAXIMO_DE_LINHAS) log.firstElementChild?.remove();
   log.scrollTop = log.scrollHeight;
 }

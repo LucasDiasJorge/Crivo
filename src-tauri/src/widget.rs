@@ -1,6 +1,6 @@
 //! O widget do desktop: uma janelinha solta, sem moldura, que fica na área de
 //! trabalho com a task aberta no Crivo: a etapa, o gate (com o botão de avançar)
-//! e o que está rodando agora.
+//! e o que o agente está pensando, ao vivo.
 //!
 //! Por que uma janela do próprio app (e não o painel de Widgets do Windows 11)?
 //! Aquele painel só aceita apps empacotados em MSIX com um provedor COM; uma
@@ -43,7 +43,7 @@ pub struct EstadoWidget {
 
 impl Default for EstadoWidget {
     fn default() -> Self {
-        EstadoWidget { aberto: false, x: None, y: None, largura: 340.0, altura: 230.0, sempre_na_frente: true }
+        EstadoWidget { aberto: false, x: None, y: None, largura: 340.0, altura: 300.0, sempre_na_frente: true }
     }
 }
 

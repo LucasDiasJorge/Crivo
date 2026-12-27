@@ -192,8 +192,8 @@ pub fn executar(p: Pedido, ao_iniciar: impl FnOnce(u32), mut ao_progresso: impl 
             let Ok(evento) = serde_json::from_str::<Value>(&linha) else { return };
             if let Some(s) = ler_resultado(&evento) {
                 saida = Some(s);
-            } else if let Some(frase) = descrever_evento(&evento) {
-                ao_progresso(frase);
+            } else {
+                descrever_evento(&evento).into_iter().for_each(&mut ao_progresso);
             }
         })?;
     }
@@ -249,16 +249,16 @@ pub fn ler_resultado(v: &Value) -> Option<Saida> {
     })
 }
 
-/// Uma frase curta para o painel de progresso, ou `None` se o evento não interessa.
-pub fn descrever_evento(v: &Value) -> Option<String> {
-    match v["type"].as_str()? {
-        "system" if v["subtype"] == "init" => Some(format!("Sessão iniciada · {}", v["model"].as_str().unwrap_or("?"))),
-        "assistant" => {
-            let partes = v["message"]["content"].as_array()?;
-            let frases: Vec<String> = partes.iter().filter_map(descrever_parte).collect();
-            (!frases.is_empty()).then(|| frases.join(" · "))
-        }
-        _ => None,
+/// O começo da linha em que o agente conta o que está pensando (regra 8 de
+/// `_regras.md`). As outras dizem o que ele fez ("Read src/main.rs").
+pub const PENSAMENTO: &str = "💭 ";
+
+/// As linhas do evento para o painel de progresso. Vazio se ele não interessa.
+pub fn descrever_evento(v: &Value) -> Vec<String> {
+    match v["type"].as_str().unwrap_or_default() {
+        "system" if v["subtype"] == "init" => vec![format!("Sessão iniciada · {}", v["model"].as_str().unwrap_or("?"))],
+        "assistant" => v["message"]["content"].as_array().into_iter().flatten().filter_map(descrever_parte).collect(),
+        _ => Vec::new(),
     }
 }
 
@@ -277,9 +277,11 @@ fn descrever_parte(parte: &Value) -> Option<String> {
                 .unwrap_or("");
             Some(format!("{nome} {}", encurtar(detalhe, 90)).trim().to_string())
         }
-        "text" => {
-            let t = parte["text"].as_str()?.trim();
-            (!t.is_empty()).then(|| encurtar(t, 140))
+        // O que ele escreve entre uma ferramenta e outra e, nos modelos que o mostram,
+        // o raciocínio interno (nos outros, vem vazio).
+        tipo @ ("text" | "thinking") => {
+            let t = parte[tipo].as_str()?.trim();
+            (!t.is_empty()).then(|| format!("{PENSAMENTO}{}", encurtar(t, 400)))
         }
         _ => None,
     }
@@ -325,7 +327,18 @@ mod testes {
         let v = json!({"type": "assistant", "message": {"content": [
             {"type": "tool_use", "name": "Read", "input": {"file_path": "src/main.rs"}}
         ]}});
-        assert_eq!(descrever_evento(&v).unwrap(), "Read src/main.rs");
+        assert_eq!(descrever_evento(&v), ["Read src/main.rs"]);
+    }
+
+    #[test]
+    fn separa_o_que_ele_pensa_do_que_ele_faz() {
+        let v = json!({"type": "assistant", "message": {"content": [
+            {"type": "thinking", "thinking": "", "signature": "x"},
+            {"type": "text", "text": "A data vem em UTC.\nVou seguir quem chama."},
+            {"type": "tool_use", "name": "Grep", "input": {"pattern": "hoje"}}
+        ]}});
+        assert_eq!(descrever_evento(&v), ["💭 A data vem em UTC. Vou seguir quem chama.", "Grep hoje"]);
+        assert!(descrever_evento(&json!({"type": "user"})).is_empty());
     }
 
     #[test]

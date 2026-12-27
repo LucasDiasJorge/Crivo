@@ -608,6 +608,15 @@ details > summary {
   gap: 4px;
 }
 
+/* O que o agente pensa, no meio do que ele faz. */
+.execucao-log .pensamento {
+  font-family: var(--fonte);
+  font-size: var(--tamanho-p);
+  line-height: 1.45;
+  color: var(--texto);
+  padding: var(--e1) 0;
+}
+
 .giro {
   width: 12px;
   height: 12px;
