@@ -1406,6 +1406,13 @@ details.cartao[open] > summary {
   color: var(--texto);
 }
 
+/* "não salvo" e o Descartar, ao lado do que você mudou (nao-salvo.ts). */
+.nao-salvo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e2);
+}
+
 /* Ajustes de um achado ou critério reprovado: dica para a correção. */
 .campo-dica {
   width: 100%;

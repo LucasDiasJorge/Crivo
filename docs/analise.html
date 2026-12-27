@@ -402,6 +402,9 @@
   <tr><td><code>src/componentes/menu.ts</code></td><td>O menu "⋯": as ações menos usadas atrás de um botão, com teclado (setas e Esc)</td><td><code>menu</code>, <code>ItemMenu</code></td><td>juntar ações em outra tela</td></tr>
   <tr><td><code>src/componentes/lista-projetos.ts</code></td><td>A lista editável de projetos (incluir, papel, tirar), usada pela task e pelo workspace, e a linha de abrir (recentes e workspaces)</td><td><code>editorDeProjetos</code>, <code>linhaAbrir</code></td><td>—</td></tr>
   <tr><td><code>src/componentes/perguntas.ts</code></td><td>As perguntas dos agentes sobre o escopo: opções prontas, resposta livre ou "O agente decide". Usado também pelo celular</td><td><code>cartaoPerguntas</code></td><td>mudar como se responde</td></tr>
+  <tr><td><code>src/componentes/nao-salvo.ts</code></td><td>Guarda o que você mudou numa tela de Ajustes e não salvou: a tela não se redesenha por cima e, ao voltar, continua de onde parou. Mostra "não salvo" e Descartar</td><td><code>formulario</code>, <code>guardado</code></td><td>uma tela nova com botão Salvar</td></tr>
+  <tr><td><code>src/componentes/dica.ts</code></td><td>A dica para corrigir um achado ou critério: salva sozinha</td><td><code>campoDica</code></td><td>mudar quando ela salva</td></tr>
+  <tr><td><code>src/componentes/config-ilegivel.ts</code></td><td>O aviso de que o <code>projeto.json</code> tem um erro (Visão do projeto e Equipe). O lado do Rust: <code>armazem.rs › gravar_config</code></td><td><code>cartaoConfigIlegivel</code></td><td>mudar o aviso</td></tr>
   <tr><td><code>src/componentes/pendencias.ts</code></td><td>A faixa "Pendências e intervenções" no topo da task (função pura, usada também no celular): Intervir, + pendência, Resolver, Tirar</td><td><code>faixaPendencias</code></td><td>outra ação na faixa</td></tr>
   <tr><td><code>src/componentes/icones.ts</code></td><td>Ícones de traço em SVG (biblioteca, celular, aparência…), montados com <code>createElementNS</code></td><td><code>icone</code></td><td>novo ícone</td></tr>
   <tr><td><code>src/componentes/celular.ts</code></td><td>Diálogo "Celular" (ligar, QR code, endereço, código) e a reação da janela ao que o celular faz</td><td><code>abrirCelular</code>, <code>iniciarCelular</code></td><td>—</td></tr>
@@ -503,6 +506,7 @@
     .gitignore            "*" (o app garante ao abrir e em toda gravação)
     README.md
     projeto.json          ConfigProjeto
+    projeto.ilegivel-*.json  cópia de um projeto.json com erro, guardada antes de gravar por cima
     decisoes.md           decisões (fim da task, a pedido)
     constituicao.md       artigos do projeto + arquivos protegidos
     erros-repetidos.json  as classes de erro já decididas (viraram artigo ou não são regra)

@@ -402,6 +402,7 @@ Ao abrir um projeto pela primeira vez, o app mostra o que vai criar e pede um cl
     .gitignore               "*": a pasta inteira fica fora do Git (o app garante)
     README.md                o que é a pasta
     projeto.json             comando de teste, branch base, nota mínima, modelos
+    projeto.ilegivel-*.json  cópia de um projeto.json com erro, feita antes de gravar por cima
     decisoes.md              decisões do projeto, com o porquê
     constituicao.md          artigos do projeto e arquivos protegidos
     erros-repetidos.json     as classes de erro que você já decidiu (viraram artigo ou não são regra)

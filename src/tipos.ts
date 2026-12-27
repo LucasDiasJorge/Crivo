@@ -698,6 +698,15 @@ export interface IndiceDaBusca {
   tasks: { pasta: string; id: string; titulo: string; etapa: Etapa }[];
 }
 
+/** Por que o projeto.json não pôde ser lido (armazem.rs). */
+export interface ConfigIlegivel {
+  /** Linha e coluna do erro (0 = o arquivo nem é um texto que dê para ler). */
+  linha: number;
+  coluna: number;
+  /** O erro como o Rust o descreve, em inglês. */
+  detalhe: string;
+}
+
 export interface ResumoProjeto {
   nome: string;
   pasta: string;
@@ -707,6 +716,8 @@ export interface ResumoProjeto {
   arquivos_contexto: ArquivoContexto[];
   tasks: ItemTask[];
   config: ConfigProjeto;
+  /** O projeto.json tem um erro e não foi lido: a `config` acima é a padrão. */
+  config_ilegivel?: ConfigIlegivel | null;
   decisoes: number;
   a_criar: string[];
   /** Tasks de outros projetos que também mexem neste. */

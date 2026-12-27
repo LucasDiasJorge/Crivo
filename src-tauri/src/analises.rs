@@ -296,20 +296,38 @@ pub fn executar(
 // Aplicar o harness
 // ---------------------------------------------------------------------------
 
+/// O `.claude/settings.json` do projeto. Sem arquivo, `{}`; com um erro, para: ele é
+/// seu, e gravar por cima apagaria o que há nele.
+fn ler_permissoes(caminho: &Path) -> Resultado<Value> {
+    let bytes = match std::fs::read(caminho) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(json!({})),
+        Err(e) => return Err(e.into()),
+    };
+    let texto = String::from_utf8_lossy(&bytes);
+    let texto = texto.trim_start_matches('\u{feff}').trim();
+    if texto.is_empty() {
+        return Ok(json!({}));
+    }
+    serde_json::from_str(texto).map_err(|e| regra!("O .claude/settings.json tem um erro e não foi mudado ({e}). Conserte o arquivo e aplique de novo, ou desmarque as permissões."))
+}
+
 /// Aplica as partes escolhidas da última proposta. Devolve o que mudou.
 pub fn aplicar_harness(projeto: &Path, partes: &PartesHarness) -> Resultado<Vec<String>> {
     let mut salvo: HarnessSalvo = serde_json::from_str(&armazem::ler_ou_vazio(&arquivo_harness(projeto))).map_err(|_| regra!("Não há proposta de harness. Gere uma primeiro."))?;
     let p = &salvo.proposta;
     let mut mudou = Vec::new();
+    // Antes de mudar qualquer arquivo: um settings.json que não dá para ler não é trocado por um novo.
+    let com_permissoes = partes.permissoes && !(p.permissoes.permitir.is_empty() && p.permissoes.negar.is_empty());
+    let arquivo_permissoes = projeto.join(".claude").join("settings.json");
+    let permissoes_atuais = if com_permissoes { ler_permissoes(&arquivo_permissoes)? } else { json!({}) };
 
     if partes.claude_md && !p.claude_md.trim().is_empty() {
         armazem::gravar(&projeto.join("CLAUDE.md"), &format!("{}\n", p.claude_md.trim_end()))?;
         mudou.push("CLAUDE.md".to_string());
     }
-    if partes.permissoes && !(p.permissoes.permitir.is_empty() && p.permissoes.negar.is_empty()) {
-        let caminho = projeto.join(".claude").join("settings.json");
-        let atual: Value = serde_json::from_str(&armazem::ler_ou_vazio(&caminho)).unwrap_or_else(|_| json!({}));
-        armazem::gravar(&caminho, &serde_json::to_string_pretty(&mesclar_permissoes(atual, &p.permissoes))?)?;
+    if com_permissoes {
+        armazem::gravar(&arquivo_permissoes, &serde_json::to_string_pretty(&mesclar_permissoes(permissoes_atuais, &p.permissoes))?)?;
         mudou.push(".claude/settings.json".to_string());
     }
     if partes.comando_teste && !p.comandos.testar.trim().is_empty() {
@@ -410,6 +428,33 @@ mod testes {
         assert_eq!(mudou, vec![".memoria/projeto.json (comando de teste)"]);
         assert_eq!(armazem::ler_config(&dir).comando_teste, "npm test");
         assert!(!dir.join("CLAUDE.md").exists(), "o CLAUDE.md não foi escolhido");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn aplicar_nao_apaga_um_settings_json_com_erro() {
+        let dir = std::env::temp_dir().join(format!("tfl-settings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join(".claude")).unwrap();
+        crate::projeto::preparar(&dir, false).unwrap();
+        let salvo = HarnessSalvo {
+            proposta: PropostaHarness { claude_md: "# novo".into(), permissoes: Permissoes { permitir: vec!["Bash(npm test)".into()], ..Default::default() }, ..Default::default() },
+            ..Default::default()
+        };
+        armazem::gravar(&arquivo_harness(&dir), &serde_json::to_string(&salvo).unwrap()).unwrap();
+        let settings = dir.join(".claude").join("settings.json");
+        let partes = PartesHarness { claude_md: true, permissoes: true, ..Default::default() };
+
+        let meu = "{\n  // minhas regras\n  \"env\": {\"A\": \"1\"}\n}";
+        std::fs::write(&settings, meu).unwrap();
+        assert!(aplicar_harness(&dir, &partes).unwrap_err().to_string().contains("não foi mudado"));
+        assert_eq!(std::fs::read_to_string(&settings).unwrap(), meu);
+        assert!(!dir.join("CLAUDE.md").exists(), "para antes de mudar qualquer arquivo");
+
+        std::fs::write(&settings, "{\"env\": {\"A\": \"1\"}}").unwrap();
+        aplicar_harness(&dir, &partes).unwrap();
+        let novo: Value = serde_json::from_str(&std::fs::read_to_string(&settings).unwrap()).unwrap();
+        assert_eq!((novo["env"]["A"].as_str(), novo["permissions"]["allow"][0].as_str()), (Some("1"), Some("Bash(npm test)")));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

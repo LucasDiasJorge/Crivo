@@ -17,6 +17,7 @@ import { abrirTask, recarregarProjeto } from "../acoes.js";
 import { aoEventoEntrada, api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
 import { icone } from "../componentes/icones.js";
+import { aplicarMudancas, formulario, guardado, redesenhar } from "../componentes/nao-salvo.js";
 import { dataCurta, h, trocar } from "../dom.js";
 import { definir, estado, pastaAtual } from "../estado.js";
 import { temTodasAsPalavras } from "../texto.js";
@@ -48,7 +49,8 @@ export function desenharIntegracoes(): HTMLElement {
   );
   api
     .lerIntegracoes()
-    .then((v) => trocar(pagina, ...conteudo(v)))
+    // Outra tela já entrou no lugar: não leva para esta o que está em edição lá.
+    .then((v) => pagina.isConnected && trocar(pagina, ...conteudo(v)))
     .catch(avisarErro);
   return pagina;
 }
@@ -63,7 +65,12 @@ function campo(rotulo: string, entrada: HTMLElement, dica = ""): HTMLElement {
   );
 }
 
-function conteudo(v: VisaoIntegracoes): HTMLElement[] {
+/** O Jira, o GitHub e o intervalo: valem para todos os projetos. */
+function cartaoConta(v: VisaoIntegracoes): HTMLElement {
+  const chave = "integracoes/conta";
+  const emEdicao = guardado<HTMLElement>(chave);
+  if (emEdicao) return emEdicao;
+  const form = formulario(chave);
   const c = { ...v.config };
   const url = h("input", {
     type: "url",
@@ -114,25 +121,74 @@ function conteudo(v: VisaoIntegracoes): HTMLElement[] {
 
   const salvar = async () => {
     try {
-      let nova = await api.salvarIntegracoes(c);
-      if (token.value.trim()) nova = await api.guardarTokenJira(token.value);
+      await form.gravar(async () => {
+        await api.salvarIntegracoes(c);
+        if (token.value.trim()) await api.guardarTokenJira(token.value);
+      });
       avisar(t("Integrações salvas."));
-      desenharDeNovo(nova);
+      // A tela relê tudo do Rust ao redesenhar (o token nunca volta para a tela).
+      redesenhar();
     } catch (erro) {
       avisarErro(erro);
     }
   };
   const esquecer = async () => {
     try {
-      desenharDeNovo(await api.esquecerTokenJira());
+      await api.esquecerTokenJira();
+      // Aqui mesmo: com algo por salvar, este cartão continua o mesmo.
+      token.placeholder = t("cole o token aqui");
+      apagar.remove();
+      redesenhar();
       avisar(t("Token apagado do cofre."));
     } catch (erro) {
       avisarErro(erro);
     }
   };
-  // A tela relê tudo do Rust ao redesenhar (o token nunca volta para a tela).
-  const desenharDeNovo = (_nova: VisaoIntegracoes) => definir({});
+  const apagar = h("button", { class: "botao fantasma", onclick: esquecer }, t("Apagar o token"));
 
+  const cartao = h(
+    "section",
+    { class: "cartao", oninput: form.mudou },
+    h(
+      "div",
+      { class: "cartao-topo" },
+      h("h2", null, t("Sua conta")),
+      h("span", { class: "pequeno-texto" }, t("vale para todos os projetos")),
+    ),
+    campo(t("Endereço do Jira"), url),
+    campo(t("Autenticação"), autenticacao),
+    campo(t("E-mail (Jira Cloud)"), email),
+    campo(
+      t("Token do Jira"),
+      token,
+      t("Fica no Gerenciador de Credenciais do Windows, nunca num arquivo."),
+    ),
+    campo(
+      t("Atualizar a cada (segundos)"),
+      intervalo,
+      t("Mínimo 15. Padrão 60."),
+    ),
+    h(
+      "p",
+      {
+        class: `selo ${v.github_pronto ? "ok" : "aviso"}`,
+        style: "align-self:flex-start",
+      },
+      v.github,
+    ),
+    h(
+      "div",
+      { class: "botoes" },
+      h("button", { class: "botao primario", onclick: salvar }, t("Salvar")),
+      v.jira_token_guardado ? apagar : null,
+      form.situacao,
+    ),
+  );
+  form.prender(cartao, cartao);
+  return cartao;
+}
+
+function conteudo(v: VisaoIntegracoes): HTMLElement[] {
   return [
     h(
       "header",
@@ -148,49 +204,7 @@ function conteudo(v: VisaoIntegracoes): HTMLElement[] {
     h(
       "div",
       { class: "grade-2" },
-      h(
-        "section",
-        { class: "cartao" },
-        h(
-          "div",
-          { class: "cartao-topo" },
-          h("h2", null, t("Sua conta")),
-          h("span", { class: "pequeno-texto" }, t("vale para todos os projetos")),
-        ),
-        campo(t("Endereço do Jira"), url),
-        campo(t("Autenticação"), autenticacao),
-        campo(t("E-mail (Jira Cloud)"), email),
-        campo(
-          t("Token do Jira"),
-          token,
-          t("Fica no Gerenciador de Credenciais do Windows, nunca num arquivo."),
-        ),
-        campo(
-          t("Atualizar a cada (segundos)"),
-          intervalo,
-          t("Mínimo 15. Padrão 60."),
-        ),
-        h(
-          "p",
-          {
-            class: `selo ${v.github_pronto ? "ok" : "aviso"}`,
-            style: "align-self:flex-start",
-          },
-          v.github,
-        ),
-        h(
-          "div",
-          { class: "botoes" },
-          h("button", { class: "botao primario", onclick: salvar }, t("Salvar")),
-          v.jira_token_guardado
-            ? h(
-                "button",
-                { class: "botao fantasma", onclick: esquecer },
-                t("Apagar o token"),
-              )
-            : null,
-        ),
-      ),
+      cartaoConta(v),
       estado.projeto?.preparado
         ? cartaoFontes(estado.projeto.config)
         : h(
@@ -206,6 +220,10 @@ type ConfigIntegracoesAuth = "bearer" | "basico";
 
 /** O quadro/JQL e o repositório deste projeto (gravados no projeto.json). */
 function cartaoFontes(config: ConfigProjeto): HTMLElement {
+  const chave = `integracoes/fontes/${pastaAtual()}`;
+  const emEdicao = guardado<HTMLElement>(chave);
+  if (emEdicao) return emEdicao;
+  const form = formulario(chave);
   const copia: ConfigProjeto = structuredClone(config);
   const f = copia.fontes;
   const texto = (valor: string, dica: string, mudar: (v: string) => void) =>
@@ -217,16 +235,18 @@ function cartaoFontes(config: ConfigProjeto): HTMLElement {
     });
   const salvar = async () => {
     try {
-      await api.salvarConfig(pastaAtual(), copia);
+      // Sobre a config de agora: a equipe pode ter mudado enquanto isto estava aberto.
+      const atual = estado.projeto?.config ?? config;
+      await form.gravar(() => api.salvarConfig(pastaAtual(), aplicarMudancas(config, copia, atual)));
       await recarregarProjeto();
       avisar(t("Fontes do projeto salvas. Buscando…"));
     } catch (erro) {
       avisarErro(erro);
     }
   };
-  return h(
+  const cartao = h(
     "section",
-    { class: "cartao" },
+    { class: "cartao", oninput: form.mudou },
     h(
       "div",
       { class: "cartao-topo" },
@@ -274,8 +294,11 @@ function cartaoFontes(config: ConfigProjeto): HTMLElement {
         { class: "botao primario", onclick: salvar },
         t("Salvar fontes"),
       ),
+      form.situacao,
     ),
   );
+  form.prender(cartao, cartao);
+  return cartao;
 }
 
 // --- A Entrada, na Visão do projeto ---------------------------------------------------

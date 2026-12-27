@@ -6,8 +6,10 @@
 import { abrirAgente, recarregarProjeto } from "../acoes.js";
 import { api } from "../api.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
+import { cartaoConfigIlegivel } from "../componentes/config-ilegivel.js";
+import { aplicarMudancas, formulario, guardado, redesenhar } from "../componentes/nao-salvo.js";
 import { h } from "../dom.js";
-import { definir, estado, noWorkspace, pastaAtual } from "../estado.js";
+import { estado, noWorkspace, pastaAtual } from "../estado.js";
 import type { ConfigProjeto, Ferramenta, InfoFerramenta, Papel, VisaoAgente } from "../tipos.js";
 import { t, traduzir } from "../i18n.js";
 
@@ -20,6 +22,27 @@ const ESFORCOS = [
   ["high", t("alto")],
 ];
 
+/** A ferramenta para a equipe toda (cartaoEquipeToda). */
+interface Escolha {
+  ferramenta: Ferramenta;
+  modelo: string;
+  esforco: string;
+}
+
+/** O que está nos campos: a config como era e com as suas mudanças. */
+interface Edicao {
+  antes: ConfigProjeto;
+  config: ConfigProjeto;
+  escolha: Escolha;
+}
+
+function novaEdicao(projeto: ConfigProjeto): Edicao {
+  const config = structuredClone(projeto);
+  // Garante uma entrada editável para cada papel.
+  for (const f of estado.equipe) (config.equipe[f.papel] ??= { ...f.config }).ferramenta ??= "claude_code";
+  return { antes: structuredClone(config), config, escolha: { ferramenta: "claude_code", modelo: "", esforco: "manter" } };
+}
+
 export function desenharEquipe(): HTMLElement {
   const projeto = estado.projeto;
   if (!projeto) return h("div");
@@ -27,13 +50,19 @@ export function desenharEquipe(): HTMLElement {
     return h("div", { class: "pagina pagina-estreita" }, h("p", { class: "vazio" }, t("Prepare o projeto primeiro (Visão do projeto).")));
   }
 
-  // O catálogo vem uma vez do Rust; quando chegar, a tela se redesenha.
+  // O catálogo vem uma vez do Rust; quando chegar, a tela se redesenha (o que você já mudou fica).
   if (!catalogo.length) {
-    api.listarFerramentas(projeto.pasta).then((c) => ((catalogo = c), definir({}))).catch(avisarErro);
+    api.listarFerramentas(projeto.pasta).then((c) => {
+      catalogo = c;
+      if (estado.tela === "equipe") redesenhar();
+    }).catch(avisarErro);
   }
 
   // Uma cópia da config para editar; só vai ao disco no "Salvar".
-  const config: ConfigProjeto = structuredClone(projeto.config);
+  const chave = `equipe/${projeto.pasta}`;
+  const form = formulario(chave);
+  const edicao = guardado<Edicao>(chave) ?? novaEdicao(projeto.config);
+  const { antes, config } = edicao;
 
   const campoTexto = (rotulo: string, valor: string, aoMudar: (v: string) => void, dica = "") =>
     h(
@@ -52,7 +81,9 @@ export function desenharEquipe(): HTMLElement {
 
   const salvar = async () => {
     try {
-      await api.salvarConfig(pastaAtual(), config);
+      // Sobre a config de agora: um conceito dado pela Biblioteca enquanto isso continua lá.
+      const atual = estado.projeto?.config ?? projeto.config;
+      await form.gravar(() => api.salvarConfig(pastaAtual(), aplicarMudancas(antes, config, atual)));
       avisar(t("Configuração salva em .memoria/projeto.json"));
       await recarregarProjeto();
     } catch (erro) {
@@ -60,9 +91,11 @@ export function desenharEquipe(): HTMLElement {
     }
   };
 
-  return h(
+  const pagina = h(
     "div",
-    { class: "pagina" },
+    // Todo campo desta tela está na config: mexer em qualquer um já é "não salvo".
+    { class: "pagina", oninput: form.mudou },
+    projeto.config_ilegivel ? cartaoConfigIlegivel(projeto.config_ilegivel) : null,
     h(
       "header",
       { class: "cabecalho" },
@@ -91,14 +124,16 @@ export function desenharEquipe(): HTMLElement {
         ),
     cartaoQaRodando(config),
     h("h2", { style: "margin-bottom:12px" }, t("Equipe")),
-    cartaoEquipeToda(config, salvar),
+    cartaoEquipeToda(edicao, salvar),
     h(
       "div",
       { class: "grade-cartoes" },
       estado.equipe.map((f) => cartaoMembro(f, config)),
     ),
-    h("div", { class: "rodape-etapa" }, h("span", { class: "pequeno-texto" }, t("As mudanças valem para as próximas execuções.")), h("button", { class: "botao primario", onclick: salvar }, t("Salvar"))),
+    h("div", { class: "rodape-etapa" }, h("span", { class: "pequeno-texto" }, t("As mudanças valem para as próximas execuções.")), h("div", { class: "botoes" }, form.situacao, h("button", { class: "botao primario", onclick: salvar }, t("Salvar")))),
   );
+  form.prender(pagina, edicao);
+  return pagina;
 }
 
 /**
@@ -106,8 +141,7 @@ export function desenharEquipe(): HTMLElement {
  * esforço) para todos os agentes. Aplica na cópia da config, junto com o
  * que mais você tiver mudado na tela, e salva.
  */
-function cartaoEquipeToda(config: ConfigProjeto, salvar: () => Promise<void>): HTMLElement {
-  const escolha = { ferramenta: "claude_code" as Ferramenta, modelo: "", esforco: "" };
+function cartaoEquipeToda({ config, escolha }: Edicao, salvar: () => Promise<void>): HTMLElement {
   const info = () => catalogo.find((c) => c.id === escolha.ferramenta);
   const lista = h("datalist", { id: "modelos-equipe" });
   const preencherLista = () =>
@@ -115,9 +149,15 @@ function cartaoEquipeToda(config: ConfigProjeto, salvar: () => Promise<void>): H
   const modelo = h("input", {
     type: "text",
     list: "modelos-equipe",
-    placeholder: t("o primeiro sugerido"),
+    value: escolha.modelo,
     oninput: (e: Event) => (escolha.modelo = (e.target as HTMLInputElement).value),
   }) as HTMLInputElement;
+  // No chat do VS Code o modelo é o que estiver escolhido lá.
+  const ajustarModelo = () => {
+    modelo.disabled = escolha.ferramenta === "copilot_vscode";
+    modelo.placeholder = modelo.disabled ? t("escolhido no VS Code") : t("o primeiro sugerido");
+  };
+  ajustarModelo();
   const ferramenta = h(
     "select",
     {
@@ -125,23 +165,20 @@ function cartaoEquipeToda(config: ConfigProjeto, salvar: () => Promise<void>): H
         escolha.ferramenta = (e.target as HTMLSelectElement).value as Ferramenta;
         escolha.modelo = "";
         modelo.value = "";
-        // No chat do VS Code o modelo é o que estiver escolhido lá.
-        modelo.disabled = escolha.ferramenta === "copilot_vscode";
-        modelo.placeholder = modelo.disabled ? t("escolhido no VS Code") : t("o primeiro sugerido");
+        ajustarModelo();
         preencherLista();
       },
     },
     (catalogo.length ? catalogo : [{ id: "claude_code", nome: t("Claude Code"), instalada: true } as InfoFerramenta]).map((c) =>
-      h("option", { value: c.id }, `${traduzir(c.nome)}${c.instalada ? "" : t(" (não instalado)")}`),
+      h("option", { value: c.id, selected: escolha.ferramenta === c.id }, `${traduzir(c.nome)}${c.instalada ? "" : t(" (não instalado)")}`),
     ),
   );
   const esforco = h(
     "select",
     { onchange: (e: Event) => (escolha.esforco = (e.target as HTMLSelectElement).value) },
     h("option", { value: "manter" }, t("manter o de cada um")),
-    ESFORCOS.map(([valor, rotulo]) => h("option", { value: valor }, rotulo)),
+    ESFORCOS.map(([valor, rotulo]) => h("option", { value: valor, selected: escolha.esforco === valor }, rotulo)),
   );
-  escolha.esforco = "manter";
   preencherLista();
 
   const aplicar = async () => {
@@ -241,8 +278,8 @@ function cartaoMembro(f: VisaoAgente, config: ConfigProjeto): HTMLElement {
       h(
         "div",
         { class: "botoes" },
-        h("button", { class: "botao fantasma pequeno", onclick: () => personalizar(f.papel) }, f.skill_personalizada ? t("Editar skill") : t("Personalizar skill")),
-        f.skill_personalizada ? h("button", { class: "botao fantasma pequeno", onclick: () => restaurar(f.papel) }, t("Voltar ao padrão")) : null,
+        h("button", { class: "botao fantasma pequeno", onclick: () => void personalizar(f.papel).then(redesenhar) }, f.skill_personalizada ? t("Editar skill") : t("Personalizar skill")),
+        f.skill_personalizada ? h("button", { class: "botao fantasma pequeno", onclick: () => void restaurar(f.papel).then(redesenhar) }, t("Voltar ao padrão")) : null,
       ),
     ),
   );

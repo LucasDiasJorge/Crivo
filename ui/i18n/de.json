@@ -1610,5 +1610,16 @@
  "Ir para o projeto": "Zum Projekt",
  "Neste projeto. Clique para dar ou tirar.": "In diesem Projekt. Klicke, um es zu geben oder zu entfernen.",
  "Até três conceitos por agente, escolhidos para o que cada um faz. Só acrescenta: o que você já escreveu ou escolheu fica como está. Clique em um para ler.": "Bis zu drei Konzepte pro Agent, ausgewählt für seine Aufgabe. Es wird nur ergänzt: Was du schon geschrieben oder gewählt hast, bleibt, wie es ist. Klicke auf eines, um es zu lesen.",
- "O que você estuda, escrito como instrução curta. Abra um conceito para ler e clique nos agentes que devem aplicá-lo. É o ícone de livro, no pé da barra lateral.": "Was du lernst, als kurze Anweisung geschrieben. Öffne ein Konzept, um es zu lesen, und klicke auf die Agenten, die es anwenden sollen. Es ist das Buchsymbol unten in der Seitenleiste."
+ "O que você estuda, escrito como instrução curta. Abra um conceito para ler e clique nos agentes que devem aplicá-lo. É o ícone de livro, no pé da barra lateral.": "Was du lernst, als kurze Anweisung geschrieben. Öffne ein Konzept, um es zu lesen, und klicke auf die Agenten, die es anwenden sollen. Es ist das Buchsymbol unten in der Seitenleiste.",
+ "O projeto.json tem um erro": "projeto.json enthält einen Fehler",
+ "O Crivo não conseguiu ler a configuração do projeto: o erro está perto da linha {linha}, coluna {coluna}.": "Crivo konnte die Projektkonfiguration nicht lesen: Der Fehler liegt nahe Zeile {linha}, Spalte {coluna}.",
+ "O Crivo não conseguiu ler a configuração do projeto.": "Crivo konnte die Projektkonfiguration nicht lesen.",
+ "Enquanto isso, vale a configuração padrão: sem comando de teste e com a equipe original. Conserte o arquivo e leia de novo. Se você salvar pelo Crivo antes, ele guarda uma cópia do seu ao lado, em projeto.ilegivel-….json.": "Bis dahin gilt die Standardkonfiguration: kein Testbefehl und das ursprüngliche Team. Korrigiere die Datei und lies sie erneut ein. Wenn du vorher in Crivo speicherst, legt es daneben eine Kopie deiner Datei ab: projeto.ilegivel-….json.",
+ "Abrir o projeto.json": "projeto.json öffnen",
+ "Ler de novo": "Erneut einlesen",
+ "O que você mudou aqui ainda não foi salvo.": "Was du hier geändert hast, ist noch nicht gespeichert.",
+ "Gravar por cima de {arquivo}?": "{arquivo} überschreiben?",
+ "O arquivo mudou depois que você começou a editar aqui. Gravar troca o que está nele pelo seu texto. Se cancelar, o seu texto continua no editor.": "Die Datei hat sich geändert, nachdem du hier mit dem Bearbeiten begonnen hast. Speichern ersetzt ihren Inhalt durch deinen Text. Wenn du abbrichst, bleibt dein Text im Editor.",
+ "Gravar por cima": "Überschreiben",
+ "O .claude/settings.json tem um erro e não foi mudado ({0}). Conserte o arquivo e aplique de novo, ou desmarque as permissões.": ".claude/settings.json enthält einen Fehler und wurde nicht geändert ({0}). Korrigiere die Datei und wende es erneut an, oder entferne das Häkchen bei den Berechtigungen."
 }

@@ -22,17 +22,22 @@
 //!       conferido.json            o código que a verificação, a revisão e o QA viram
 //! ```
 //!
-//! Três proteções:
+//! Quatro proteções:
 //! - **a `.memoria` fica fora do Git, sempre**: toda gravação lá dentro (e abrir
 //!   o projeto) garante o `.memoria/.gitignore` com `*`;
 //! - **ids validados**: o id de task vindo do front não pode ter `..` nem `/`,
 //!   então nunca aponta para fora de `.memoria/tasks`;
 //! - **gravação atômica**: grava num `.tmp` e renomeia. Se o app cair no meio,
-//!   o arquivo antigo continua inteiro.
+//!   o arquivo antigo continua inteiro;
+//! - **config ilegível nunca se perde**: um `projeto.json` com erro (ex.: uma vírgula
+//!   sobrando) vale como o padrão, a tela avisa onde está o erro, e a primeira
+//!   gravação por cima guarda antes uma cópia dele (`gravar_config`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+
+use serde::Serialize;
 
 use crate::erro::Resultado;
 use crate::modelo::{ConfigProjeto, Task};
@@ -180,14 +185,54 @@ pub fn ler_ou_vazio(caminho: &Path) -> String {
 
 // --- Configuração ----------------------------------------------------------
 
-pub fn ler_config(projeto: &Path) -> ConfigProjeto {
-    let texto = ler_ou_vazio(&arquivo_config(projeto));
-    // Config ilegível não pode travar o app: volta ao padrão (e o dev vê na tela).
-    serde_json::from_str(&texto).unwrap_or_default()
+/// Por que o `projeto.json` não pôde ser lido, e onde está o erro.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct ConfigIlegivel {
+    /// Linha e coluna do erro (0 = o arquivo nem é um texto que dê para ler).
+    pub linha: usize,
+    pub coluna: usize,
+    /// O erro como o leitor de JSON (ou o sistema) o descreve, em inglês.
+    pub detalhe: String,
 }
 
+/// O `projeto.json`, ou por que ele não pôde ser lido. Sem arquivo (ou com ele
+/// vazio), é o padrão.
+fn interpretar_config(projeto: &Path) -> Result<ConfigProjeto, ConfigIlegivel> {
+    let sem_lugar = |detalhe: String| ConfigIlegivel { linha: 0, coluna: 0, detalhe };
+    let bytes = match fs::read(arquivo_config(projeto)) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(ConfigProjeto::default()),
+        Err(e) => return Err(sem_lugar(e.to_string())),
+    };
+    let texto = String::from_utf8(bytes).map_err(|e| sem_lugar(e.to_string()))?;
+    // O Bloco de Notas e o PowerShell podem gravar uma marca (BOM) no começo.
+    let texto = texto.trim_start_matches('\u{feff}');
+    if texto.trim().is_empty() {
+        return Ok(ConfigProjeto::default());
+    }
+    serde_json::from_str(texto).map_err(|e| ConfigIlegivel { linha: e.line(), coluna: e.column(), detalhe: e.to_string() })
+}
+
+/// Config ilegível não pode travar o app: vale o padrão, e a tela avisa
+/// (`config_ilegivel`).
+pub fn ler_config(projeto: &Path) -> ConfigProjeto {
+    interpretar_config(projeto).unwrap_or_default()
+}
+
+/// O erro do `projeto.json`, se houver, para a tela mostrar.
+pub fn config_ilegivel(projeto: &Path) -> Option<ConfigIlegivel> {
+    interpretar_config(projeto).err()
+}
+
+/// Grava a config. Se a que está lá é ilegível, guarda antes uma cópia: o que se
+/// grava parte do padrão, e o que você tinha escrito sumiria.
 pub fn gravar_config(projeto: &Path, config: &ConfigProjeto) -> Resultado<()> {
-    gravar(&arquivo_config(projeto), &serde_json::to_string_pretty(config)?)
+    let arquivo = arquivo_config(projeto);
+    if config_ilegivel(projeto).is_some() {
+        let copia = format!("projeto.ilegivel-{}.json", chrono::Local::now().format("%Y%m%d-%H%M%S"));
+        fs::copy(&arquivo, arquivo.with_file_name(copia))?;
+    }
+    gravar(&arquivo, &serde_json::to_string_pretty(config)?)
 }
 
 // --- Tasks -----------------------------------------------------------------
@@ -306,6 +351,47 @@ mod testes {
         gravar(&arquivo_decisoes(&dir), "# Decisões").unwrap();
         assert!(fs::read_to_string(&ignore).unwrap().lines().any(|l| l == "*"));
         assert!(!garantir_fora_do_git(&pasta_memoria(&dir)).unwrap(), "já certo: não regrava");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn config_ilegivel_avisa_onde_e_nao_se_perde_ao_gravar() {
+        let dir = std::env::temp_dir().join(format!("tfl-config-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(pasta_memoria(&dir)).unwrap();
+        let copias = || -> Vec<String> {
+            let nomes = fs::read_dir(pasta_memoria(&dir)).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap());
+            nomes.filter(|n| n.starts_with("projeto.ilegivel-")).collect()
+        };
+        assert_eq!(config_ilegivel(&dir), None, "sem arquivo não é erro");
+
+        // Uma vírgula sobrando, como numa edição à mão.
+        let meu = "{\n  \"comando_teste\": \"npm test\",\n  \"nota_minima\": 9.5,\n}";
+        fs::write(arquivo_config(&dir), meu).unwrap();
+        assert_eq!(config_ilegivel(&dir).unwrap().linha, 4);
+        let mut config = ler_config(&dir);
+        assert_eq!(config, ConfigProjeto::default());
+
+        // Gravar por cima guarda o que estava lá; gravar de novo não faz outra cópia.
+        config.comando_teste = "cargo test".into();
+        gravar_config(&dir, &config).unwrap();
+        gravar_config(&dir, &config).unwrap();
+        assert_eq!(copias().len(), 1);
+        assert_eq!(fs::read_to_string(pasta_memoria(&dir).join(&copias()[0])).unwrap(), meu);
+        assert_eq!((config_ilegivel(&dir), ler_config(&dir).comando_teste.as_str()), (None, "cargo test"));
+
+        // UTF-16 (o ">" do PowerShell antigo): não é texto que dê para ler.
+        fs::write(arquivo_config(&dir), [0xff, 0xfe, b'{', 0, b'}', 0]).unwrap();
+        assert_eq!(config_ilegivel(&dir).unwrap().linha, 0);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn config_com_bom_e_lida() {
+        let dir = std::env::temp_dir().join(format!("tfl-bom-{}", std::process::id()));
+        fs::create_dir_all(pasta_memoria(&dir)).unwrap();
+        fs::write(arquivo_config(&dir), "\u{feff}{\"comando_teste\": \"npm test\"}").unwrap();
+        assert_eq!((config_ilegivel(&dir), ler_config(&dir).comando_teste.as_str()), (None, "npm test"));
         fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -1610,5 +1610,16 @@
  "Ir para o projeto": "Go to the project",
  "Neste projeto. Clique para dar ou tirar.": "In this project. Click to give or remove.",
  "Até três conceitos por agente, escolhidos para o que cada um faz. Só acrescenta: o que você já escreveu ou escolheu fica como está. Clique em um para ler.": "Up to three concepts per agent, chosen for what each one does. It only adds: what you already wrote or chose stays as it is. Click one to read it.",
- "O que você estuda, escrito como instrução curta. Abra um conceito para ler e clique nos agentes que devem aplicá-lo. É o ícone de livro, no pé da barra lateral.": "What you study, written as short instructions. Open a concept to read it and click the agents that should apply it. It is the book icon, at the bottom of the sidebar."
+ "O que você estuda, escrito como instrução curta. Abra um conceito para ler e clique nos agentes que devem aplicá-lo. É o ícone de livro, no pé da barra lateral.": "What you study, written as short instructions. Open a concept to read it and click the agents that should apply it. It is the book icon, at the bottom of the sidebar.",
+ "O projeto.json tem um erro": "projeto.json has an error",
+ "O Crivo não conseguiu ler a configuração do projeto: o erro está perto da linha {linha}, coluna {coluna}.": "Crivo couldn't read the project settings: the error is near line {linha}, column {coluna}.",
+ "O Crivo não conseguiu ler a configuração do projeto.": "Crivo couldn't read the project settings.",
+ "Enquanto isso, vale a configuração padrão: sem comando de teste e com a equipe original. Conserte o arquivo e leia de novo. Se você salvar pelo Crivo antes, ele guarda uma cópia do seu ao lado, em projeto.ilegivel-….json.": "Until then, the default settings apply: no test command, and the original team. Fix the file and read it again. If you save from Crivo first, it keeps a copy of yours next to it, in projeto.ilegivel-….json.",
+ "Abrir o projeto.json": "Open projeto.json",
+ "Ler de novo": "Read again",
+ "O que você mudou aqui ainda não foi salvo.": "What you changed here hasn't been saved yet.",
+ "Gravar por cima de {arquivo}?": "Overwrite {arquivo}?",
+ "O arquivo mudou depois que você começou a editar aqui. Gravar troca o que está nele pelo seu texto. Se cancelar, o seu texto continua no editor.": "The file changed after you started editing here. Saving replaces what's in it with your text. If you cancel, your text stays in the editor.",
+ "Gravar por cima": "Overwrite",
+ "O .claude/settings.json tem um erro e não foi mudado ({0}). Conserte o arquivo e aplique de novo, ou desmarque as permissões.": ".claude/settings.json has an error and wasn't changed ({0}). Fix the file and apply again, or uncheck the permissions."
 }

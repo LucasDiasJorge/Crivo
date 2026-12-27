@@ -1610,5 +1610,16 @@
  "Ir para o projeto": "Ir al proyecto",
  "Neste projeto. Clique para dar ou tirar.": "En este proyecto. Haz clic para dar o quitar.",
  "Até três conceitos por agente, escolhidos para o que cada um faz. Só acrescenta: o que você já escreveu ou escolheu fica como está. Clique em um para ler.": "Hasta tres conceptos por agente, elegidos para lo que hace cada uno. Solo añade: lo que ya escribiste o elegiste queda como está. Haz clic en uno para leerlo.",
- "O que você estuda, escrito como instrução curta. Abra um conceito para ler e clique nos agentes que devem aplicá-lo. É o ícone de livro, no pé da barra lateral.": "Lo que estudias, escrito como instrucción corta. Abre un concepto para leerlo y haz clic en los agentes que deben aplicarlo. Es el icono de libro, al pie de la barra lateral."
+ "O que você estuda, escrito como instrução curta. Abra um conceito para ler e clique nos agentes que devem aplicá-lo. É o ícone de livro, no pé da barra lateral.": "Lo que estudias, escrito como instrucción corta. Abre un concepto para leerlo y haz clic en los agentes que deben aplicarlo. Es el icono de libro, al pie de la barra lateral.",
+ "O projeto.json tem um erro": "projeto.json tiene un error",
+ "O Crivo não conseguiu ler a configuração do projeto: o erro está perto da linha {linha}, coluna {coluna}.": "Crivo no pudo leer la configuración del proyecto: el error está cerca de la línea {linha}, columna {coluna}.",
+ "O Crivo não conseguiu ler a configuração do projeto.": "Crivo no pudo leer la configuración del proyecto.",
+ "Enquanto isso, vale a configuração padrão: sem comando de teste e com a equipe original. Conserte o arquivo e leia de novo. Se você salvar pelo Crivo antes, ele guarda uma cópia do seu ao lado, em projeto.ilegivel-….json.": "Mientras tanto, vale la configuración predeterminada: sin comando de prueba y con el equipo original. Corrige el archivo y léelo de nuevo. Si guardas desde Crivo antes, este deja una copia del tuyo al lado, en projeto.ilegivel-….json.",
+ "Abrir o projeto.json": "Abrir projeto.json",
+ "Ler de novo": "Leer de nuevo",
+ "O que você mudou aqui ainda não foi salvo.": "Lo que cambiaste aquí aún no se ha guardado.",
+ "Gravar por cima de {arquivo}?": "¿Sobrescribir {arquivo}?",
+ "O arquivo mudou depois que você começou a editar aqui. Gravar troca o que está nele pelo seu texto. Se cancelar, o seu texto continua no editor.": "El archivo cambió después de que empezaste a editar aquí. Guardar reemplaza lo que contiene por tu texto. Si cancelas, tu texto sigue en el editor.",
+ "Gravar por cima": "Sobrescribir",
+ "O .claude/settings.json tem um erro e não foi mudado ({0}). Conserte o arquivo e aplique de novo, ou desmarque as permissões.": ".claude/settings.json tiene un error y no se cambió ({0}). Corrige el archivo y aplica de nuevo, o desmarca los permisos."
 }

@@ -462,13 +462,17 @@ async function perguntarPendencia(titulo: string, texto: string): Promise<{ text
   return r ? { texto: r.texto, tipo: r.escolha as TipoPendencia } : null;
 }
 
-/** Sua dica para a correção de um achado ou critério (salva ao sair do campo). */
-export async function orientar(itemId: string, texto: string): Promise<void> {
-  await tentar(async () => {
-    const v = await api.orientar(pastaAtual(), visaoAtual().task.id, itemId, texto);
+/** Sua dica para a correção de um achado ou critério (componentes/dica.ts). Devolve se gravou. */
+export async function orientar(pasta: string, taskId: string, itemId: string, texto: string): Promise<boolean> {
+  try {
+    const v = await api.orientar(pasta, taskId, itemId, texto);
     // Sem redesenhar: o campo continua com o foco onde você está.
-    definir({ visao: v }, false);
-  });
+    if (estado.projeto?.pasta === pasta && estado.visao?.task.id === taskId) definir({ visao: v }, false);
+    return true;
+  } catch (erro) {
+    avisarErro(erro);
+    return false;
+  }
 }
 
 /** Ajusta um critério que o QA não aprovou: conferido à mão, adiado ou desfazer. */

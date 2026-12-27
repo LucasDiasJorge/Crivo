@@ -13,11 +13,12 @@ import { avisar, avisarErro } from "../componentes/avisos.js";
 import { confirmar } from "../componentes/dialogo.js";
 import { cartaoErroRepetido } from "../componentes/erros-repetidos.js";
 import { editorMarkdown } from "../componentes/editor-markdown.js";
+import { formulario, guardado } from "../componentes/nao-salvo.js";
 import { h, trocar } from "../dom.js";
 import { estado, noWorkspace, pastaAtual, rotuloDoEscopo } from "../estado.js";
 import type { Anexo, VisaoConstituicao } from "../tipos.js";
 import { t, traduzir } from "../i18n.js";
-import { tamanho } from "./ambiente.js";
+import { confirmarPorCima, tamanho } from "./ambiente.js";
 
 /** Espelho de `MAXIMO_DE_BYTES` (anexos.rs): recusa aqui, antes de ler e enviar. */
 const MAXIMO_DE_BYTES = 10 * 1024 * 1024;
@@ -32,27 +33,42 @@ export function desenharConstituicao(): HTMLElement {
   const desenhar = (c: VisaoConstituicao): void => trocar(pagina, ...conteudo(c, desenhar));
   api
     .lerConstituicao(pastaAtual())
-    .then((c) => desenhar(c))
+    // Outra tela já entrou no lugar: não leva para esta o que está em edição lá.
+    .then((c) => pagina.isConnected && desenhar(c))
     .catch(avisarErro);
   return pagina;
 }
 
-function conteudo(c: VisaoConstituicao, redesenhar: (c: VisaoConstituicao) => void): HTMLElement[] {
-  const resumo = h("div", { class: "coluna" });
-  const situacao = h("span", { class: "pequeno-texto" }, c.existe ? "" : t("ainda não existe: salve para criar"));
+/** O editor do constituicao.md e o resumo do que o Rust entendeu dele. */
+interface Edicao {
+  secao: HTMLElement;
+  resumo: HTMLElement;
+  desenharResumo(c: VisaoConstituicao): void;
+  /** Salva o que estiver por salvar. `false` = você desistiu. */
+  salvarSeMudou(): Promise<boolean>;
+}
 
-  let mudou = false;
+function novaEdicao(c: VisaoConstituicao, chave: string): Edicao {
+  const resumo = h("div", { class: "coluna" });
+  const form = formulario(chave, c.existe ? "" : t("ainda não existe: salve para criar"));
+  /** O texto do arquivo quando o editor abriu (ou salvou). */
+  let noArquivo = c.texto;
 
   const desenharResumo = (atual: VisaoConstituicao) => trocar(resumo, cartaoDoProjeto(atual), cartaoHerdados(atual));
-  desenharResumo(c);
 
+  const gravar = async (): Promise<boolean> => {
+    // O editor pode estar aberto há um tempo: um erro repetido que virou artigo, ou você no editor de código.
+    if ((await api.lerConstituicao(pastaAtual())).texto !== noArquivo && !(await confirmarPorCima(".memoria/constituicao.md"))) return false;
+    await form.gravar(async () => {
+      const nova = await api.salvarConstituicao(pastaAtual(), editor.texto());
+      noArquivo = nova.texto;
+      desenharResumo(nova);
+    });
+    return true;
+  };
   const salvar = async () => {
     try {
-      const nova = await api.salvarConstituicao(pastaAtual(), editor.texto());
-      desenharResumo(nova);
-      mudou = false;
-      situacao.textContent = t("salvo");
-      avisar(t("Constituição salva. Vale a partir da próxima execução."));
+      if (await gravar()) avisar(t("Constituição salva. Vale a partir da próxima execução."));
     } catch (erro) {
       avisarErro(erro);
     }
@@ -60,12 +76,38 @@ function conteudo(c: VisaoConstituicao, redesenhar: (c: VisaoConstituicao) => vo
   const editor = editorMarkdown({
     texto: c.texto,
     rotulo: t("Constituição"),
-    aoMudar: () => {
-      mudou = true;
-      situacao.textContent = t("não salvo");
-    },
+    aoMudar: form.mudou,
     aoSalvar: () => void salvar(),
   });
+  const secao = h(
+    "section",
+    { class: "cartao" },
+    h("div", { class: "cartao-topo" }, h("span", { class: "caminho" }, t(".memoria/constituicao.md")), h("div", { class: "botoes" }, form.situacao, editor.alternador)),
+    editor.corpo,
+    h(
+      "div",
+      { class: "cartao-topo" },
+      h(
+        "span",
+        { class: "pequeno-texto" },
+        t("Itens de lista em "),
+        h("code", null, t("## Artigos")),
+        t(" e em "),
+        h("code", null, t("## Arquivos protegidos")),
+        t(" (padrões estilo .gitignore)."),
+      ),
+      h("button", { class: "botao primario", onclick: salvar }, t("Salvar")),
+    ),
+  );
+  const edicao: Edicao = { secao, resumo, desenharResumo, salvarSeMudou: async () => !form.sujo() || (await gravar()) };
+  form.prender(secao, edicao);
+  return edicao;
+}
+
+function conteudo(c: VisaoConstituicao, redesenhar: (c: VisaoConstituicao) => void): HTMLElement[] {
+  const chave = `constituicao/${pastaAtual()}`;
+  const { secao, resumo, desenharResumo, salvarSeMudou } = guardado<Edicao>(chave) ?? novaEdicao(c, chave);
+  desenharResumo(c);
 
   return [
     h(
@@ -89,31 +131,12 @@ function conteudo(c: VisaoConstituicao, redesenhar: (c: VisaoConstituicao) => vo
         (c.erros_repetidos ?? []).map((e) =>
           cartaoErroRepetido(e, {
             // O que está no editor e ainda não foi salvo vai primeiro.
-            antes: async () => void (mudou && (await api.salvarConstituicao(pastaAtual(), editor.texto()))),
+            antes: salvarSeMudou,
             depois: redesenhar,
           }),
         ),
         cartaoFixos(c),
-        h(
-          "section",
-          { class: "cartao" },
-          h("div", { class: "cartao-topo" }, h("span", { class: "caminho" }, t(".memoria/constituicao.md")), h("div", { class: "botoes" }, situacao, editor.alternador)),
-          editor.corpo,
-          h(
-            "div",
-            { class: "cartao-topo" },
-            h(
-              "span",
-              { class: "pequeno-texto" },
-              t("Itens de lista em "),
-              h("code", null, t("## Artigos")),
-              t(" e em "),
-              h("code", null, t("## Arquivos protegidos")),
-              t(" (padrões estilo .gitignore)."),
-            ),
-            h("button", { class: "botao primario", onclick: salvar }, t("Salvar")),
-          ),
-        ),
+        secao,
         cartaoAnexos(c.anexos ?? []),
       ),
       h("aside", { class: "coluna coluna-lateral" }, resumo),
@@ -219,6 +242,9 @@ function cartaoAnexos(iniciais: Anexo[]): HTMLElement {
       maxlength: 200,
       placeholder: t("Quando consultar. Ex.: ao criar ou mudar um endpoint"),
       "aria-label": t("Quando consultar {nome}", { nome: anexo.nome }),
+      // Salva ao sair do campo: até lá, a tela não se redesenha.
+      oninput: () => campo.toggleAttribute("data-nao-salvo", true),
+      onblur: () => campo.toggleAttribute("data-nao-salvo", false),
       onchange: () => void descrever(anexo, campo),
     });
     return h(

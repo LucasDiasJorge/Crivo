@@ -16,6 +16,7 @@ import {
   prepararProjeto,
 } from "../acoes.js";
 import { avisar, avisarErro } from "../componentes/avisos.js";
+import { cartaoConfigIlegivel } from "../componentes/config-ilegivel.js";
 import { icone } from "../componentes/icones.js";
 import { menuDoWorkspace, secaoProjetos } from "../componentes/workspaces.js";
 import { custo, dataCurta, h } from "../dom.js";
@@ -55,6 +56,7 @@ export function desenharProjeto(): HTMLElement {
         p.preparado ? h("button", { class: "botao primario", onclick: novaTask }, t("Nova task")) : null,
       ),
     ),
+    p.config_ilegivel ? cartaoConfigIlegivel(p.config_ilegivel) : null,
     p.memoria_no_git.length ? cartaoMemoriaNoGit(p) : null,
     p.preparado ? null : cartaoPreparar(p),
     tasks.length ? numeros(p, tasks) : null,
