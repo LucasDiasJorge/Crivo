@@ -61,11 +61,15 @@ interface Modelo {
 
 let modelos: Modelo[] | null = null;
 
-/** As chaves com marcadores ("Nota {0}, mínima {1}.") viram expressões regulares, uma vez. */
+/**
+ * As chaves com marcadores ("Nota {0}, mínima {1}.") viram expressões regulares, uma vez.
+ * Só as do Rust, que são numeradas: "{v} de {total}", da tela, casaria com qualquer frase
+ * que um agente escreveu, e ela sairia traduzida pela metade.
+ */
 function compilar(): Modelo[] {
   const lista: Modelo[] = [];
   for (const [chave, destino] of Object.entries(dicionario())) {
-    if (!/\{\w+\}/.test(chave)) continue;
+    if (!/\{\d+\}/.test(chave)) continue;
     const nomes: string[] = [];
     const fonte = chave
       .split(/(\{\w+\})/)
