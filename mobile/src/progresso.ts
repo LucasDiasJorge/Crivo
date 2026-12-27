@@ -11,7 +11,7 @@
 
 import { avisar } from "../../src/componentes/avisos.js";
 import { h, porId, trocar } from "../../src/dom.js";
-import { pc, progresso } from "./api.js";
+import { avisosDoCelular, pc, progresso } from "./api.js";
 import { definir } from "./estado.js";
 import { t, traduzir } from "../../src/i18n.js";
 
@@ -28,6 +28,8 @@ export async function acompanhar(titulo: string, pedir: () => Promise<unknown>, 
   const antes = (await progresso(0)).geracao;
   await pedir(); // erro aqui (ex.: já há execução) sobe para quem chamou
   definir({ acompanhando: true });
+  // O celular pode dormir ou você pode sair do app: a notificação avisa no fim.
+  void avisosDoCelular("acompanhar");
 
   const folha = porId("progresso");
   const log = h("ol", { class: "execucao-log" });

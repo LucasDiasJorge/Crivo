@@ -243,6 +243,11 @@ select {
   padding-top: 6px;
 }
 
+/* Dois botões não cabem ao lado do texto: vão para a linha de baixo. */
+#situacao-task li:has(.botoes > * + *) {
+  grid-template-columns: 1fr;
+}
+
 .lista-pendencias li + li {
   border-top: 1px solid var(--borda);
 }
