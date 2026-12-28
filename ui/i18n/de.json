@@ -1340,7 +1340,6 @@
  "Excluir uma task": "Eine Task löschen",
  "Não consegui excluir a task: feche os arquivos dela que estiverem abertos e tente de novo ({0}).": "Die Task konnte nicht gelöscht werden: schließe ihre geöffneten Dateien und versuche es erneut ({0}).",
  "{v} de {total}": "{v} von {total}",
- "Nada encontrado. A Entrada traz até 50 itens de cada fonte: para trazer outros, mude a JQL ou o filtro em Jira e GitHub.": "Nichts gefunden. Der Eingang holt bis zu 50 Einträge je Quelle: Für andere ändere die JQL oder den Filter unter Jira und GitHub.",
  "Pesquisar por chave, título, status, responsável…": "Nach Schlüssel, Titel, Status, Verantwortlichen suchen…",
  "Pesquisar na Entrada": "Im Eingang suchen",
  "A pasta .memoria/ é do app: não altere nada nela. Só .memoria/dados/, .memoria/anexos/ e os scripts das tasks (.memoria/tasks/<id>/testes/ e scripts/) podem ser lidos, e .memoria/ambiente/ nunca.": "Der Ordner .memoria/ gehört der App: Ändere nichts darin. Nur .memoria/dados/, .memoria/anexos/ und die Skripte der Tasks (.memoria/tasks/<id>/testes/ und scripts/) dürfen gelesen werden, .memoria/ambiente/ nie.",
@@ -1933,7 +1932,6 @@
  "O que o QA encontrou": "Was die QA gefunden hat",
  "O que você faria": "Was du tun würdest",
  "O que você faria? Escreva antes de ver, para comparar (fica só aqui).": "Was würdest du tun? Schreib es auf, bevor du nachsiehst, zum Vergleichen (bleibt nur hier).",
- "Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique, com as etiquetas como tags. O campo de pesquisa no topo dela acha um item pela chave, pelo título ou pelo responsável. O Crivo só lê.": "Board-Einträge und Issues landen im Eingang unter Überblick und werden mit einem Klick zur Task, mit ihren Labels als Tags. Das Suchfeld oben darin findet einen Eintrag über Schlüssel, Titel oder Verantwortliche. Crivo liest nur.",
  "Os passos, o que apareceu e o que era esperado. Dá para colar do ticket.": "Die Schritte, was erschien und was erwartet war. Du kannst es aus dem Ticket einfügen.",
  "Para estudar": "Zum Lernen",
  "Qual critério falhou": "Welches Kriterium nicht erfüllt ist",
@@ -2062,5 +2060,12 @@
  "regras": "Regeln",
  "O Crivo do PC é de uma versão antiga. Atualize o PC e o celular para a mesma versão.": "Das Crivo auf dem PC ist eine alte Version. Aktualisiere PC und Handy auf dieselbe Version.",
  "No Android, no mesmo Wi-Fi e com a mesma versão do Crivo, leia o QR code e faça quase tudo o que faz aqui. O app também tem widgets para a tela inicial.": "Scanne auf Android, im selben WLAN und mit derselben Crivo-Version, den QR-Code und mach fast alles, was du hier machst. Die App hat auch Widgets für den Startbildschirm.",
- "Na tela inicial, use este Crivo como controle remoto de outro, na mesma rede e na mesma versão.": "Nutze auf dem Startbildschirm dieses Crivo als Fernbedienung für ein anderes im selben Netzwerk und mit derselben Version."
+ "Na tela inicial, use este Crivo como controle remoto de outro, na mesma rede e na mesma versão.": "Nutze auf dem Startbildschirm dieses Crivo als Fernbedienung für ein anderes im selben Netzwerk und mit derselben Version.",
+ "Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique, com as etiquetas como tags. O campo no topo dela procura em todas as tasks do Jira e issues do repositório, pelo título ou pela chave, sem mexer na JQL. O Crivo só lê.": "Board-Einträge und Issues landen im Eingang unter Überblick und werden mit einem Klick zur Task, mit ihren Labels als Tags. Das Feld oben durchsucht alle Jira-Tasks und Issues des Repositorys nach Titel oder Schlüssel, ohne die JQL zu ändern. Crivo liest nur.",
+ "Procurando em todas as tasks…": "Alle Tasks werden durchsucht…",
+ "Fora da Entrada ({n})": "Außerhalb des Eingangs ({n})",
+ "Nenhuma task com essas palavras no título, nem com essa chave.": "Keine Task mit diesen Wörtern im Titel oder mit diesem Schlüssel.",
+ "Nada encontrado na Entrada.": "Nichts im Eingang gefunden.",
+ "Pesquisar por título ou chave": "Nach Titel oder Schlüssel suchen",
+ "Procura na Entrada e, pelo título ou pela chave, em todas as tasks do Jira e issues do repositório": "Durchsucht den Eingang und, nach Titel oder Schlüssel, alle Jira-Tasks und Issues des Repositorys"
 }

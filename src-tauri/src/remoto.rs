@@ -77,7 +77,7 @@ fn qr_svg(texto: &str) -> String {
     match qrcode::QrCode::new(texto.as_bytes()) {
         Ok(codigo) => {
             let desenho = codigo.render::<svg::Color>().min_dimensions(220, 220).quiet_zone(true).dark_color(svg::Color("#000000")).light_color(svg::Color("#ffffff")).build();
-            format!("data:image/svg+xml;base64,{}", crate::integracoes::base64(&desenho))
+            format!("data:image/svg+xml;base64,{}", crate::integracoes::jira::base64(&desenho))
         }
         Err(_) => String::new(),
     }

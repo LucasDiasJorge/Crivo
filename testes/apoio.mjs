@@ -5,7 +5,7 @@ import { Window } from "happy-dom";
 const janela = new Window({ url: "http://localhost/" });
 const daJanela = (nome) => janela[nome].bind(janela);
 Object.assign(globalThis, { window: janela, document: janela.document, localStorage: janela.localStorage, getSelection: daJanela("getSelection"), getComputedStyle: daJanela("getComputedStyle") });
-for (const nome of ["Node", "Element", "HTMLElement", "HTMLDialogElement", "NodeFilter", "Text", "DocumentFragment", "Range", "Event", "InputEvent", "MouseEvent"]) globalThis[nome] = janela[nome];
+for (const nome of ["Node", "Element", "HTMLElement", "HTMLInputElement", "HTMLDialogElement", "NodeFilter", "Text", "DocumentFragment", "Range", "Event", "InputEvent", "MouseEvent"]) globalThis[nome] = janela[nome];
 
 // Um aviso some sozinho em segundos: os testes não esperam por ele para acabar.
 const { setTimeout: daquiA } = globalThis;

@@ -24,7 +24,7 @@ export interface Conexao {
 
 const CHAVE_NAVEGADOR = "crivo-conexao";
 /** A versão desta tela: PC e celular só conversam na mesma (quem compara é o PC). No app, quem diz é o cliente.rs. */
-const VERSAO = "2.0.0";
+const VERSAO = "2.1.0";
 
 /** O que o PC responde quando o código não confere (remoto.rs, status 401). */
 const CODIGO_RECUSADO = "Código de pareamento errado."; // a mensagem do PC, em português: não traduzir

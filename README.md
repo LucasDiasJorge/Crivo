@@ -22,8 +22,8 @@ Na [última release](https://github.com/LucasDiasJorge/crivo/releases/latest):
 
 | Arquivo | Para | Observação |
 |---|---|---|
-| `Crivo_2.0.0_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
-| `Crivo_2.0.0_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com notificações e três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
+| `Crivo_2.1.0_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
+| `Crivo_2.1.0_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com notificações e três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
 
 No Windows, o Crivo **avisa quando sai uma versão nova**, no pé da barra lateral. **Atualizar** baixa o instalador da release, confere o hash com o `SHA256SUMS.txt`, fecha o app e abre a instalação; **Ver o que mudou** abre a página da release. Ele confere ao abrir e a cada hora, consultando a API pública do GitHub; clicar no **número da versão**, no mesmo pé, à direita, confere na hora e mostra o erro, se houver. O aviso vale para quem instalou uma versão que já o tem, e o app do Android não o mostra.
 
@@ -307,7 +307,7 @@ Traga as tasks de um quadro do Jira e as issues de um repositório do GitHub par
 1. **Ajustes do projeto** › **Jira e GitHub**. Na sua conta: o endereço do Jira, a autenticação (token pessoal no Jira Server/Data Center, ou e-mail + API token no Jira Cloud) e o intervalo de atualização (padrão 60 s, mínimo 15). O **token fica no Gerenciador de Credenciais do Windows**, nunca num arquivo. O GitHub usa o `gh` já logado (`gh auth login`).
 2. No mesmo lugar, as **fontes do projeto** (gravadas no `projeto.json`): o id do quadro e/ou uma JQL, e o `dono/repositorio` com um filtro (`is:open assignee:@me`).
 3. A **Entrada** aparece na Visão geral, com os primeiros itens (**Mostrar todos** abre o resto) e um campo de pesquisa que procura em todos: cada item com a chave, o status, o responsável e as etiquetas, e um selo **novo / mudou** quando alguma coisa mudou desde a última busca. **Criar task** cria a task com o título `CHAVE · título` e a descrição (Jira wiki e ADF viram Markdown) no Contexto da spec, com as etiquetas como tags da task. Depois, o botão vira **Abrir task**, e o cabeçalho da task mostra o status atual no Jira/GitHub.
-4. **Pesquisar na Entrada**: o campo no topo dela filtra enquanto você digita, por chave, título, status, tipo, responsável, etiqueta ou origem, em qualquer ordem e sem ligar para acentos (`Esc` limpa). A pesquisa é nos itens que já chegaram, até 50 de cada fonte; para trazer outros, mude a JQL ou o filtro.
+4. **Pesquisar na Entrada**: o campo no topo dela filtra enquanto você digita, por chave, título, status, tipo, responsável, etiqueta ou origem, em qualquer ordem e sem ligar para acentos (`Esc` limpa). A partir de 3 letras, procura também em **todas as tasks do Jira** que a sua conta vê e em todas as issues do repositório, abertas ou fechadas, pelo título ou pela chave (`FE-2755`), sem olhar o quadro, a JQL nem o filtro. Basta a conta do Jira conectada: o projeto não precisa ter fontes. O que não estava na Entrada aparece em **Fora da Entrada** (até 50 por fonte, os mexidos por último primeiro), também com **Criar task**. No Jira, os acentos contam nessa busca.
 
 Por que "de tempos em tempos" e não webhook: webhook exigiria expor este PC na internet. Com 60 s, na prática é ao vivo, e o evento `entrada` só troca o cartão da Entrada (o editor da spec não perde o cursor).
 
@@ -732,7 +732,7 @@ docs/analise.html  o mapa do projeto
 - **Mais uma informação no widget do PC:** o dado em `painel.rs` (`ResumoPainel`) e o desenho em `src/widget.ts`.
 - **Mais uma ação no Ctrl+K:** uma linha em `acoes()` (`src/componentes/paleta.ts`).
 - **Trocar o ícone:** edite `src-tauri/icons/icone.svg` e rode `npx tauri icon src-tauri/icons/icone.svg -o src-tauri/icons`; no celular, `mobile/src-tauri/icons/icones.json` (o Android recorta o ícone: a frente vai menor, sobre fundo preto).
-- **Nova fonte de tasks (ex.: GitLab, Azure Boards):** uma função `buscar_<fonte>` em `integracoes.rs` que devolve `Vec<ItemExterno>`, uma variante em `OrigemExterna` (`modelo/task.rs`), os campos em `FontesDoProjeto` e a chamada em `entrada::buscar`.
+- **Nova fonte de tasks (ex.: GitLab, Azure Boards):** as funções `buscar` e `procurar` num arquivo de `integracoes/`, que devolvem `Vec<ItemExterno>`, uma variante em `OrigemExterna` (`modelo/task.rs`), os campos em `FontesDoProjeto` e as chamadas em `entrada.rs` (`buscar_fontes` e `procurar`).
 - **Nova análise do projeto:** variante em `Analise` (`analises.rs`), um `Perfil` em `EQUIPE` com skill e schema, e o que fazer com a resposta em `analises::executar`.
 - **Mudar o desenho do relatório de regras:** só `relatorio.rs` e `src-tauri/modelos/relatorio.css`. Não precisa rodar a IA de novo: o JSON guardado basta.
 - **Nova etapa:** variante em `Etapa` (`modelo/task.rs`), gate em `gates/`, item em `ETAPAS` (`src/nomes.ts`), painel em `src/etapas/` e um `case` em `src/telas/task.ts`.

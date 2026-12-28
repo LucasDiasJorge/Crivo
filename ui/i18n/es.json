@@ -1340,7 +1340,6 @@
  "Excluir uma task": "Eliminar una tarea",
  "Não consegui excluir a task: feche os arquivos dela que estiverem abertos e tente de novo ({0}).": "No pude eliminar la tarea: cierra los archivos de ella que estén abiertos e inténtalo de nuevo ({0}).",
  "{v} de {total}": "{v} de {total}",
- "Nada encontrado. A Entrada traz até 50 itens de cada fonte: para trazer outros, mude a JQL ou o filtro em Jira e GitHub.": "No se encontró nada. La Entrada trae hasta 50 elementos de cada fuente: para traer otros, cambia la JQL o el filtro en Jira y GitHub.",
  "Pesquisar por chave, título, status, responsável…": "Buscar por clave, título, estado, responsable…",
  "Pesquisar na Entrada": "Buscar en la Entrada",
  "A pasta .memoria/ é do app: não altere nada nela. Só .memoria/dados/, .memoria/anexos/ e os scripts das tasks (.memoria/tasks/<id>/testes/ e scripts/) podem ser lidos, e .memoria/ambiente/ nunca.": "La carpeta .memoria/ es de la app: no cambies nada en ella. Solo se pueden leer .memoria/dados/, .memoria/anexos/ y los scripts de las tareas (.memoria/tasks/<id>/testes/ y scripts/), y .memoria/ambiente/ nunca.",
@@ -1933,7 +1932,6 @@
  "O que o QA encontrou": "Qué encontró el QA",
  "O que você faria": "Qué harías tú",
  "O que você faria? Escreva antes de ver, para comparar (fica só aqui).": "¿Qué harías tú? Escríbelo antes de ver, para comparar (se queda solo aquí).",
- "Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique, com as etiquetas como tags. O campo de pesquisa no topo dela acha um item pela chave, pelo título ou pelo responsável. O Crivo só lê.": "Los elementos del tablero y las issues llegan a la Entrada, en Vista general, y se vuelven tareas con un clic, con sus etiquetas. El campo de búsqueda de arriba encuentra un elemento por la clave, el título o el responsable. Crivo solo lee.",
  "Os passos, o que apareceu e o que era esperado. Dá para colar do ticket.": "Los pasos, qué apareció y qué se esperaba. Puedes pegarlo del ticket.",
  "Para estudar": "Para estudiar",
  "Qual critério falhou": "Qué criterio falló",
@@ -2062,5 +2060,12 @@
  "regras": "reglas",
  "O Crivo do PC é de uma versão antiga. Atualize o PC e o celular para a mesma versão.": "El Crivo del PC es de una versión antigua. Actualiza el PC y el celular a la misma versión.",
  "No Android, no mesmo Wi-Fi e com a mesma versão do Crivo, leia o QR code e faça quase tudo o que faz aqui. O app também tem widgets para a tela inicial.": "En Android, en la misma Wi-Fi y con la misma versión de Crivo, lee el código QR y haz casi todo lo que haces aquí. La app también tiene widgets para la pantalla de inicio.",
- "Na tela inicial, use este Crivo como controle remoto de outro, na mesma rede e na mesma versão.": "En la pantalla inicial, usa este Crivo como control remoto de otro, en la misma red y con la misma versión."
+ "Na tela inicial, use este Crivo como controle remoto de outro, na mesma rede e na mesma versão.": "En la pantalla inicial, usa este Crivo como control remoto de otro, en la misma red y con la misma versión.",
+ "Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique, com as etiquetas como tags. O campo no topo dela procura em todas as tasks do Jira e issues do repositório, pelo título ou pela chave, sem mexer na JQL. O Crivo só lê.": "Los elementos del tablero y las issues llegan a la Entrada, en Vista general, y se vuelven tareas con un clic, con sus etiquetas. El campo de arriba busca en todas las tareas de Jira e issues del repositorio, por título o clave, sin tocar la JQL. Crivo solo lee.",
+ "Procurando em todas as tasks…": "Buscando en todas las tareas…",
+ "Fora da Entrada ({n})": "Fuera de la Entrada ({n})",
+ "Nenhuma task com essas palavras no título, nem com essa chave.": "Ninguna tarea con esas palabras en el título ni con esa clave.",
+ "Nada encontrado na Entrada.": "No se encontró nada en la Entrada.",
+ "Pesquisar por título ou chave": "Buscar por título o clave",
+ "Procura na Entrada e, pelo título ou pela chave, em todas as tasks do Jira e issues do repositório": "Busca en la Entrada y, por título o clave, en todas las tareas de Jira e issues del repositorio"
 }

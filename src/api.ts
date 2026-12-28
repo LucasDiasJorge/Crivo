@@ -9,6 +9,7 @@
 import { comandoDaTask, comandos } from "./comandos.js";
 import { t } from "./i18n.js";
 import type {
+  Achados,
   Analise,
   AparelhoConectado,
   Conceito,
@@ -167,6 +168,8 @@ export const api = {
   salvarIntegracoes: (config: ConfigIntegracoes) => chamar<VisaoIntegracoes>("salvar_integracoes", { config }),
   guardarTokenJira: (token: string) => chamar<VisaoIntegracoes>("guardar_token_jira", { token }),
   esquecerTokenJira: () => chamar<VisaoIntegracoes>("esquecer_token_jira"),
+  /** No Jira inteiro e em todas as issues do repositório, sem a JQL nem o filtro do projeto. */
+  procurarItens: (pasta: string, texto: string) => chamar<Achados>("procurar_itens", { pasta, texto }),
   atualizarEntrada: () => chamar<void>("atualizar_entrada"),
   lerAvisos: () => chamar<VisaoAvisos>("ler_avisos"),
   salvarAvisos: (config: ConfigAvisos) => chamar<VisaoAvisos>("salvar_avisos", { config }),
