@@ -50,7 +50,7 @@ function notas(chave) {
 
 | Arquivo | Para |
 |---|---|
-| \`Crivo_${v}_x64-setup.exe\` | Windows 10/11. Não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do Claude Code instalado e logado |
+| \`Crivo_${v}_x64-setup.exe\` | Windows 10/11. Não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do Claude Code 2.1.38 ou mais novo, instalado e logado |
 | \`Crivo_${v}_android.apk\` | Android 7+. APK de depuração: instale permitindo "fontes desconhecidas".${assinatura} |
 | \`SHA256SUMS.txt\` | Os hashes dos dois |`;
 }

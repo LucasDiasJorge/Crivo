@@ -2098,6 +2098,7 @@
  "A branch {branch} já tem {n} arquivo(s) mudado(s).": "Der Branch {branch} hat schon {n} geänderte Datei(en).",
  "A branch já tem código?": "Hat der Branch schon Code?",
  "A task vai para Implementar, se os gates passarem.": "Die Task geht zu Implementieren, wenn die Gates bestehen.",
+ "A versão {0} do Claude Code não conhece a opção {1}, que o Crivo usa. Rode `claude update` no terminal para ter a {2} ou mais nova. Se já atualizou, sobrou uma instalação antiga em {3}: informe o caminho da nova em Ajustes do projeto › Equipe.": "Version {0} von Claude Code kennt die Option {1} nicht, die Crivo verwendet. Führe `claude update` im Terminal aus, um {2} oder neuer zu bekommen. Falls du schon aktualisiert hast, liegt noch eine alte Installation unter {3}: Gib den Pfad der neuen unter Projekteinstellungen › Team an.",
  "Aplicar e aprovar o plano": "Übernehmen und Plan freigeben",
  "Atualizar pelo código": "Aus dem Code aktualisieren",
  "Conferente": "Prüfer",

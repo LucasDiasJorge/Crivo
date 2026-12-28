@@ -26,7 +26,8 @@ export function topoDaExecucao(titulo: string, tempo: HTMLElement, parar: () => 
   return h(
     "div",
     { class: "execucao-topo" },
-    h("div", { class: "botoes" }, h("span", { class: "giro" }), h("strong", null, titulo), tempo),
+    h("span", { class: "giro" }),
+    h("div", { class: "execucao-titulo" }, h("strong", null, titulo), tempo),
     h(
       "div",
       { class: "botoes" },

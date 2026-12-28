@@ -2098,6 +2098,7 @@
  "A branch {branch} já tem {n} arquivo(s) mudado(s).": "La rama {branch} ya tiene {n} archivo(s) cambiado(s).",
  "A branch já tem código?": "¿La rama ya tiene código?",
  "A task vai para Implementar, se os gates passarem.": "La tarea pasa a Implementar si los gates pasan.",
+ "A versão {0} do Claude Code não conhece a opção {1}, que o Crivo usa. Rode `claude update` no terminal para ter a {2} ou mais nova. Se já atualizou, sobrou uma instalação antiga em {3}: informe o caminho da nova em Ajustes do projeto › Equipe.": "La versión {0} de Claude Code no conoce la opción {1}, que Crivo usa. Ejecuta `claude update` en la terminal para tener la {2} o una más nueva. Si ya actualizaste, quedó una instalación antigua en {3}: indica la ruta de la nueva en Ajustes del proyecto › Equipo.",
  "Aplicar e aprovar o plano": "Aplicar y aprobar el plan",
  "Atualizar pelo código": "Actualizar desde el código",
  "Conferente": "Verificador",
