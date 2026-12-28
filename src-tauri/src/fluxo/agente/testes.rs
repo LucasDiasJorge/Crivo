@@ -107,6 +107,27 @@ fn queda_de_rede_tenta_de_novo_sozinho() {
     assert_eq!((i.acao.as_str(), i.arquivos), ("implementar", vec![]), "o arquivo já estava assim: nada a retomar nele");
 }
 
+/// O aviso do filtro vem no lugar da resposta, às vezes sem erro nenhum.
+#[cfg(not(windows))]
+#[test]
+fn resposta_barrada_pelo_filtro_e_pedida_de_outro_jeito() {
+    let (p, id) = projeto_com_teste("filtro");
+    std::fs::write(p.0.join(".memoria/molde2.sh"), "#!/bin/sh\ncat >> ./.memoria/entrada\n. ./.memoria/roteiro.sh\n").unwrap();
+    assert!(std::process::Command::new("install").args(["-m", "755", ".memoria/molde2.sh", ".memoria/claude"]).current_dir(&p.0).status().unwrap().success());
+    p.mudar(&id, |t| t.etapa = Etapa::Especificar);
+    let barrada = r#"{"type":"result","is_error":false,"result":"The model returned no content because the response was blocked by content filtering.","total_cost_usd":0,"usage":{}}"#;
+    let faz = format!("if [ ! -f .memoria/n ]; then touch .memoria/n; echo '{barrada}'; exit 0; fi");
+    let v = agente(&p, &id, Acao::Perguntar, &faz, serde_json::json!({"entendimento": "Somar dois números.", "perguntas": []}));
+    assert_eq!(v.task.entendimento, "Somar dois números.");
+    let entrada = std::fs::read_to_string(p.0.join(".memoria/entrada")).unwrap();
+    assert_eq!(entrada.matches("A resposta anterior foi barrada").count(), 1, "só na segunda vez");
+
+    // Se continua barrada, o erro diz o que fazer.
+    roteiro(&p, &format!("echo '{barrada}'; exit 0"), relato());
+    let erro = executar(&p.0, &p.0, &id, Acao::Perguntar, "", &Mudo).unwrap_err().to_string();
+    assert!(erro.contains("filtro de conteúdo") && erro.contains("Equipe") && !erro.contains("fora do formato"), "{erro}");
+}
+
 #[cfg(not(windows))]
 #[test]
 fn a_proxima_execucao_sabe_onde_a_outra_parou() {
