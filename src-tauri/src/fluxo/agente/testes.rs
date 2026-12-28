@@ -112,15 +112,19 @@ fn queda_de_rede_tenta_de_novo_sozinho() {
 #[test]
 fn resposta_barrada_pelo_filtro_e_pedida_de_outro_jeito() {
     let (p, id) = projeto_com_teste("filtro");
-    std::fs::write(p.0.join(".memoria/molde2.sh"), "#!/bin/sh\ncat >> ./.memoria/entrada\n. ./.memoria/roteiro.sh\n").unwrap();
+    std::fs::write(p.0.join(".memoria/molde2.sh"), "#!/bin/sh\n(cat; for a in \"$@\"; do echo \"$a\"; [ -f \"$a\" ] && cat \"$a\"; done) > ./.memoria/entrada$(ls .memoria | grep -c ^entrada)\n. ./.memoria/roteiro.sh\n").unwrap();
     assert!(std::process::Command::new("install").args(["-m", "755", ".memoria/molde2.sh", ".memoria/claude"]).current_dir(&p.0).status().unwrap().success());
     p.mudar(&id, |t| t.etapa = Etapa::Especificar);
     let barrada = r#"{"type":"result","is_error":false,"result":"The model returned no content because the response was blocked by content filtering.","total_cost_usd":0,"usage":{}}"#;
     let faz = format!("if [ ! -f .memoria/n ]; then touch .memoria/n; echo '{barrada}'; exit 0; fi");
     let v = agente(&p, &id, Acao::Perguntar, &faz, serde_json::json!({"entendimento": "Somar dois números.", "perguntas": []}));
     assert_eq!(v.task.entendimento, "Somar dois números.");
-    let entrada = std::fs::read_to_string(p.0.join(".memoria/entrada")).unwrap();
-    assert_eq!(entrada.matches("A resposta anterior foi barrada").count(), 1, "só na segunda vez");
+    let pede_explicacao = |n: u32| {
+        let pedido = std::fs::read_to_string(p.0.join(format!(".memoria/entrada{n}"))).unwrap();
+        assert!(pedido.contains("entendimento") && pedido.contains("6. Dúvida de escopo"), "o trabalho é o mesmo");
+        pedido.contains("explicacao") || pedido.contains("andamento, porque")
+    };
+    assert!(pede_explicacao(0) && !pede_explicacao(1));
 
     // Se continua barrada, o erro diz o que fazer.
     roteiro(&p, &format!("echo '{barrada}'; exit 0"), relato());

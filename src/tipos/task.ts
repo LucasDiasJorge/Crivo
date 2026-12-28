@@ -259,7 +259,7 @@ export interface RespostaPergunta {
   delegar: boolean;
 }
 
-/** Como um agente chegou à solução, para você aprender com ela (regra 7 de skills/_regras.md). */
+/** Como um agente chegou à solução, para você aprender com ela (regra 7 de skills/_estudo.md). */
 export interface Raciocinio {
   em: string;
   papel: Papel;

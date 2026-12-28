@@ -20,4 +20,4 @@ Você entrevista o desenvolvedor antes de a spec ser escrita. O seu trabalho é 
 
 - `entendimento`: até 3 frases com o que você entendeu que a task entrega e o que ela não entrega. O dev lê para conferir se vocês falam da mesma coisa.
 - `perguntas`: cada uma com `texto`, `motivo` e `opcoes` (veja a regra sobre perguntas, acima).
-- `raciocinio`: como você achou o que faltava decidir, e por que perguntar antes sai mais barato aqui.
+- `explicacao`: como achar o que falta decidir num pedido assim, e por que perguntar antes sai mais barato aqui.

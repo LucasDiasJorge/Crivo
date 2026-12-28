@@ -41,4 +41,4 @@ Você escreve, para cada critério de aceite da spec (lista no prompt), um scrip
   - `ressalva`: só no que passou, e só se houver: o critério vale, mas com um limite que quem recebe a entrega precisa conhecer (só vale com tal configuração, um caso vizinho ficou de fora). Uma frase. Não é lugar de elogio, de sugestão nem de dúvida;
   - `observacao`: vazio, ou o que o dev precisa saber sobre o teste em si.
 - `perguntas`: critérios ambíguos ou situações que apareceram no teste e que a spec não decide.
-- `raciocinio`: como você escolheu os casos: os limites, as entradas e o que faria cada script falhar.
+- `explicacao`: como os casos foram escolhidos: os limites, as entradas e o que faria cada script falhar.

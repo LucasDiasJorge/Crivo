@@ -225,7 +225,7 @@ impl Cena<'_> {
 
 pub(crate) fn por_que_nao_entregou(saida: &Saida) -> String {
     if tentativas::barrada(saida) {
-        "o filtro de conteúdo do serviço de IA barrou o que o modelo escreveu. Não é um erro da sua task: peça de novo ou troque o modelo dele em Equipe".to_string()
+        "o filtro de conteúdo do serviço de IA barrou o que o modelo escreveu. Troque o modelo dele em Equipe. Se continuar, tire da spec os trechos longos colados e confira o CLAUDE.md e os anexos".to_string()
     } else if !saida.erro.is_empty() {
         saida.erro.clone()
     } else if !saida.texto.trim().is_empty() {

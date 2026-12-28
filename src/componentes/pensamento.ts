@@ -1,6 +1,6 @@
 /**
  * O raciocínio do agente ao vivo: enquanto trabalha, ele conta o que viu, o que conclui
- * e o que vai fazer (regra 8 de skills/_regras.md). Essas linhas chegam com uma marca
+ * e o que vai fazer (regra 8 de skills/_estudo.md). Essas linhas chegam com uma marca
  * (claude.rs › PENSAMENTO), no meio das que dizem o que ele fez ("Read src/main.rs").
  *
  * Serve ao widget, ao painel de execução do PC e ao celular, que dividem também o topo dele.

@@ -1,6 +1,6 @@
 //! Tentar de novo sozinho quando o problema passa com o tempo: a rede caiu, o serviço
 //! está sobrecarregado, o limite de uso acabou ou o filtro de conteúdo do serviço barrou a
-//! resposta (o modelo não escreve duas vezes a mesma coisa). Um erro de verdade (modelo que não
+//! resposta (aí o pedido vai de novo só com o trabalho, sem a explicação para o dev). Um erro de verdade (modelo que não
 //! existe, login, resposta fora do formato) não é repetido: só gastaria de novo.
 
 use std::time::{Duration, Instant};
@@ -49,10 +49,6 @@ const LIMITE: &[&str] = &["usage limit", "rate limit", "rate_limit", "api error:
 
 const FILTRO: &[&str] = &["blocked by content filter", "blocked by our content filter", "blocked by the content filter"];
 
-/// O que muda no pedido depois do filtro: repetir tudo igual tende a dar no mesmo. Ele barra
-/// mais quem copia texto alheio ou narra o próprio raciocínio.
-const DEPOIS_DO_FILTRO: &str = "\n\n## A resposta anterior foi barrada\n\nO filtro de conteúdo do serviço barrou a sua resposta anterior a este mesmo pedido. Desta vez, não narre o que está pensando enquanto trabalha, não copie trechos longos de arquivos (cite o caminho) e entregue só o JSON, com textos curtos e nas suas palavras.\n";
-
 /// O filtro barrou? O Copilot não dá erro: a resposta inteira é o aviso dele.
 pub fn barrada(s: &Saida) -> bool {
     s.estruturado.is_none() && [&s.erro, &s.texto].iter().any(|t| motivo(t) == Some(Motivo::Filtro))
@@ -98,7 +94,8 @@ pub fn repetir(politica: &Politica, pedido: Pedido, passos: &Passos, rodar: impl
     loop {
         let mut desta_vez = pedido.clone();
         if filtrada {
-            desta_vez.mensagem.push_str(DEPOIS_DO_FILTRO);
+            // Igual, daria no mesmo: explicar e narrar é o que sobra para tirar.
+            desta_vez = desta_vez.sem_o_estudo();
         }
         if let (Some(acao), 1..) = (politica.retomar, n) {
             let i = Interrompida { acao: acao.id().into(), motivo: if filtrada { "a resposta foi barrada" } else { "a conexão com o serviço caiu" }.into(), passos: passos.ultimos(), ..Default::default() };
@@ -131,7 +128,7 @@ pub fn repetir(politica: &Politica, pedido: Pedido, passos: &Passos, rodar: impl
         if !esperar(if cfg!(test) { Duration::from_millis(1) } else { quanto }, passos) {
             return resultado;
         }
-        passos.so_mostra("Tentando de novo.".into());
+        passos.so_mostra(if filtrada { "Tentando de novo, sem pedir a explicação para estudo." } else { "Tentando de novo." }.into());
     }
 }
 
@@ -141,8 +138,8 @@ fn espera(motivo: Motivo, n: u32, agora: i64) -> Option<Duration> {
     let segundos: u64 = match motivo {
         Motivo::Rede => 15 * 4u64.pow(n.min(4) - 1),
         Motivo::Sobrecarga => 30 * 3u64.pow(n.min(4) - 1),
+        Motivo::Filtro => 2,
         // Uma folga: na hora exata, o limite pode ainda não ter voltado.
-        Motivo::Filtro => 5,
         Motivo::Limite(Some(volta)) => (volta - agora).max(0) as u64 + 30,
         Motivo::Limite(None) => 300 * u64::from(n.min(6)),
     };

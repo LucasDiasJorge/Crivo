@@ -1,6 +1,6 @@
 /**
  * "Raciocínio e solução da IA": em cada etapa, como o agente chegou ao que entregou,
- * para você aprender com ele e resolver a próxima sozinho (regra 7 de skills/_regras.md).
+ * para você aprender com ele e resolver a próxima sozinho (regra 7 de skills/_estudo.md).
  *
  * Primeiro a pergunta e o que você faria; só depois, um clique mostra o que a IA fez.
  * O que você escreve é só para comparar: não vai para nenhum agente nem para o disco.

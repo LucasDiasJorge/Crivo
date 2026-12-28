@@ -81,7 +81,7 @@ pub struct Raciocinio {
     pub explicacao: Explicacao,
 }
 
-/// O campo `raciocinio` da resposta dos agentes das etapas (regra 7 de `_regras.md`).
+/// O campo `explicacao` da resposta dos agentes das etapas (regra 7 de `_estudo.md`).
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Explicacao {

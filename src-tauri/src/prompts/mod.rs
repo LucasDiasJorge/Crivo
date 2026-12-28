@@ -13,7 +13,7 @@ mod acao;
 mod blocos;
 mod pedidos;
 
-use crate::equipe::REGRAS;
+use crate::equipe::{ESTUDO, REGRAS};
 use crate::git::Diff;
 use crate::modelo::{ConfigProjeto, Papel, Task};
 use crate::spec::{self, Spec};
@@ -70,7 +70,8 @@ pub struct PartesDoSistema<'a> {
 pub fn sistema(p: &PartesDoSistema) -> String {
     // No fim: em que idioma responder (vazio em português).
     let idioma = crate::i18n::linha_do_prompt();
-    [p.constituicao, p.do_agente, REGRAS, p.skill, p.conceitos, idioma.as_str()]
+    let regras = [REGRAS.trim(), ESTUDO.trim()].join("\n");
+    [p.constituicao, p.do_agente, regras.as_str(), p.skill, p.conceitos, idioma.as_str()]
         .iter()
         .map(|parte| parte.trim())
         .filter(|parte| !parte.is_empty())

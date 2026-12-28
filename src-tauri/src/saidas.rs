@@ -152,9 +152,9 @@ pub fn aplicar(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> Resul
 }
 
 /// O raciocínio é um extra: sem ele, ou fora do formato (o Copilot não valida o
-/// schema), a resposta continua valendo.
+/// schema), a resposta continua valendo. Uma skill personalizada antes da 2.1 ainda pede `raciocinio`.
 fn guardar_raciocinio(acao: Acao, valor: &Value, task: &mut Task) {
-    let Some(explicacao) = valor.get("raciocinio").and_then(|v| serde_json::from_value::<Explicacao>(v.clone()).ok()) else { return };
+    let Some(explicacao) = valor.get(equipe::CAMPO_DO_ESTUDO).or_else(|| valor.get("raciocinio")).and_then(|v| serde_json::from_value::<Explicacao>(v.clone()).ok()) else { return };
     if explicacao.caminho.is_empty() && explicacao.solucao.trim().is_empty() {
         return;
     }

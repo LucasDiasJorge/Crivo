@@ -16,13 +16,13 @@
         "additionalProperties": false
       }
     },
-    "raciocinio": {
+    "explicacao": {
       "type": "object",
-      "description": "Como você chegou à solução, para o dev aprender (regra 7)",
+      "description": "A solução explicada, para o dev aprender (regra 7)",
       "properties": {
-        "pergunta": { "type": "string", "description": "Faz o dev pensar na decisão principal antes de ver a sua, sem entregar a resposta" },
+        "pergunta": { "type": "string", "description": "Uma pergunta de estudo sobre a decisão principal, sem entregar a resposta" },
         "problema": { "type": "string", "description": "O que tornava isto um problema de engenharia: a restrição, o risco ou a causa" },
-        "caminho": { "type": "array", "items": { "type": "string" }, "maxItems": 5, "description": "Os passos, na ordem em que você pensou: o que olhou, o que viu e o que concluiu" },
+        "caminho": { "type": "array", "items": { "type": "string" }, "maxItems": 5, "description": "Os passos que o dev pode repetir: o que olhar, o que se vê ali e o que isso indica" },
         "alternativas": {
           "type": "array",
           "maxItems": 3,
@@ -33,7 +33,7 @@
             "additionalProperties": false
           }
         },
-        "solucao": { "type": "string", "description": "O que você fez, por que resolve e o que se perde com isso" },
+        "solucao": { "type": "string", "description": "O que foi feito, por que resolve e o que se perde com isso" },
         "estudar": {
           "type": "array",
           "maxItems": 3,
@@ -49,6 +49,6 @@
       "additionalProperties": false
     }
   },
-  "required": ["plano", "perguntas", "raciocinio"],
+  "required": ["plano", "perguntas", "explicacao"],
   "additionalProperties": false
 }
