@@ -43,6 +43,7 @@ fn da_task() -> Vec<Comando> {
         muda_task("definir_tipo", |p, projeto, id| fluxo::definir_tipo(projeto, id, p.arg("tipo")?)),
         muda_task("definir_pequena", |p, projeto, id| fluxo::definir_pequena(projeto, id, p.arg("pequena")?)),
         muda_task("definir_tags", |p, projeto, id| fluxo::definir_tags(projeto, id, &p.arg::<Vec<_>>("tags")?)),
+        muda_task("carregar_anexos", |p, projeto, id| fluxo::carregar_anexos(&p.dir, projeto, id)),
         muda_task("definir_projetos_da_task", |p, projeto, id| fluxo::definir_projetos_da_task(projeto, id, p.arg("projetos")?)),
         muda_task("dividir_task", |p, projeto, id| fluxo::dividir_task(projeto, id, &p.arg::<Vec<_>>("partes")?)).ocupando("dividindo a task"),
         muda_task("salvar_spec", |p, projeto, id| fluxo::salvar_spec(projeto, id, p.arg("texto")?)),

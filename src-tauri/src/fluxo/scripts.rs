@@ -169,7 +169,7 @@ mod testes {
         // O Desenvolvedor recebe o comando do script que reprova.
         let s = spec::analisar(&armazem::ler_spec(&p.0, &id).unwrap());
         let config = ConfigProjeto::default();
-        let ctx = Contexto { task: &t, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
+        let ctx = Contexto { task: &t, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], anexos: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
         assert!(prompts::mensagem(Acao::CorrigirQa, &ctx).contains(&format!("`bash .memoria/tasks/{id}/testes/ca-01.sh`")));
 
         // Ainda com o defeito: outra rodada, e continua reprovado.

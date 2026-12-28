@@ -8,7 +8,9 @@
  */
 
 import { api } from "../api.js";
-import { abrirTask, avancar, clicarEtapa, definirTags, desativarNota, desfazerReinicio, esquecerInterrompida, executar, intervir, liberarTeto, novaPendencia, reiniciar, resolverPendencia, responderPerguntas, rotuloAvancar, rotuloVoltar, seguirSozinho, voltar, voltarPara } from "../acoes/task.js";
+import { abrirArquivo } from "../acoes/projeto.js";
+import { abrirTask, avancar, carregarAnexos, clicarEtapa, definirTags, desativarNota, desfazerReinicio, esquecerInterrompida, executar, intervir, liberarTeto, novaPendencia, reiniciar, resolverPendencia, responderPerguntas, rotuloAvancar, rotuloVoltar, seguirSozinho, voltar, voltarPara } from "../acoes/task.js";
+import { cartaoAnexosDaTask } from "../componentes/anexos-task.js";
 import { codigoDaTask } from "../componentes/branch-task.js";
 import { barraEtapas } from "../componentes/etapas.js";
 import { faixaPendencias } from "../componentes/pendencias.js";
@@ -72,6 +74,7 @@ export function desenharTask(): HTMLElement {
     barraProjetos(v),
     situacaoDaTask(v, { liberarTeto, continuar: executar, esquecer: esquecerInterrompida, desfazerReinicio, abrir: abrirTask }, estado.executando !== null),
     faixaPendencias(v, { intervir, novaPendencia, resolver: resolverPendencia, tirarNota: desativarNota }, estado.executando !== null),
+    cartaoAnexosDaTask(v, { carregar: carregarAnexos, abrir: (a) => void abrirArquivo(a.caminho) }),
     cartaoPerguntas(v, { responder: responderPerguntas, nomeDoAgente: (papel) => estado.equipe.find((f) => f.papel === papel)?.nome ?? papel }, estado.executando !== null),
     cartaoRaciocinio((vista ?? v).task),
     vista

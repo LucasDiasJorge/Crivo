@@ -249,7 +249,7 @@ mod testes {
         let spec_md = armazem::ler_spec(&p.0, &id).unwrap();
         let s = spec::analisar(&spec_md);
         let config = ConfigProjeto::default();
-        let ctx = Contexto { task: &task, spec_md: &spec_md, spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
+        let ctx = Contexto { task: &task, spec_md: &spec_md, spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], anexos: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
         let m = prompts::mensagem(Acao::Especificar, &ctx);
         assert!(m.contains("[N2] Use a lib de datas"));
 

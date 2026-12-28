@@ -16,7 +16,7 @@ use crate::prompts::{self, Acao, Contexto};
 use crate::rodando::{self, Navegador, ProjetoNoAr};
 use crate::scripts::{Playwright, AMBIENTE_FIXO};
 use crate::spec::{self, Spec};
-use crate::{analises, armazem, copia, erros_repetidos, regra, workspace};
+use crate::{analises, anexos_da_task, armazem, copia, erros_repetidos, regra, workspace};
 
 /// O que uma execução precisa saber antes de chamar a IA.
 pub(super) struct Cena<'a> {
@@ -126,6 +126,7 @@ impl<'a> Cena<'a> {
                 instrucao: self.instrucao,
                 variaveis: if self.no_vscode() { &[] } else { &todas },
                 dados: &ambiente::listar_dados(projeto, Some(id))?.into_iter().map(|d| d.caminho).collect::<Vec<_>>(),
+                anexos: &anexos_da_task::para_o_prompt(projeto, id)?,
                 projetos: &multiprojeto::bloco_para_prompt(membros),
                 // No máximo 40 linhas: vão em toda execução.
                 regras_de_negocio: &regras_de_negocio(membros, 40),

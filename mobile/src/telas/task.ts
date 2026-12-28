@@ -5,6 +5,7 @@
  * embaixo, chamar o agente e voltar/avançar. O que cada botão faz está em ../acoes.ts.
  */
 
+import { cartaoAnexosDaTask } from "../../../src/componentes/anexos-task.js";
 import { barraEtapas } from "../../../src/componentes/etapas.js";
 import { cartaoGate } from "../../../src/componentes/gate.js";
 import { faixaPendencias } from "../../../src/componentes/pendencias.js";
@@ -55,6 +56,7 @@ export function telaTask(): HTMLElement {
       ocupado,
     ),
     faixaPendencias(v, { intervir: acoes.intervir, novaPendencia: acoes.novaPendencia, resolver: acoes.resolverPendencia, tirarNota: acoes.desativarNota }, ocupado),
+    cartaoAnexosDaTask(v, { carregar: acoes.carregarAnexos }),
     cartaoPerguntas(v, { responder: acoes.responderPerguntas, nomeDoAgente: (papel) => NOME_DO_AGENTE[papel] ?? papel }, ocupado),
     cartaoGate(v.gate, acoes.adiarChecagem),
     cartaoRaciocinio(v.task),

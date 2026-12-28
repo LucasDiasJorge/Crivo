@@ -13,6 +13,7 @@
 //!
 //! Aqui só se busca e se converte. Quem atualiza ao vivo é `entrada.rs`.
 
+pub mod anexos;
 pub mod jira;
 
 use std::path::Path;

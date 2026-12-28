@@ -358,6 +358,23 @@ fieldset.somente-leitura :is(button, input, textarea, select):disabled {
   font-size: var(--tamanho-p);
 }
 
+/* Os anexos do Jira ou do GitHub (componentes/anexos-task.ts). */
+.pagina > .anexos-da-task {
+  margin-bottom: var(--e4);
+}
+
+.anexos-da-task > * + * {
+  margin-top: var(--e3);
+}
+
+.anexos-da-task .mono {
+  overflow-wrap: anywhere;
+}
+
+.anexos-da-task .selo {
+  margin-left: var(--e2);
+}
+
 /* O raciocínio da IA (componentes/raciocinio.ts). */
 .pagina > .raciocinio {
   margin-bottom: var(--e4);

@@ -474,7 +474,7 @@ mod testes {
         armazem::gravar_task(&p.0, &t).unwrap();
         let mensagem = |task: &Task, acao| {
             let (s, config) = (spec_atual(), ConfigProjeto::default());
-            prompts::mensagem(acao, &Contexto { task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] })
+            prompts::mensagem(acao, &Contexto { task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], anexos: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] })
         };
 
         for (texto, criterio) in [("  ", "CA-02"), ("x", "CA-09"), ("x", "")] {

@@ -17,6 +17,7 @@ const daTask = acoesDaTask({
   comandos: api,
   pasta: pastaAtual,
   visao: visaoAtual,
+  aberta: () => estado.visao?.task.id,
   mostrar: mostrarTask,
   guardar: guardarTask,
   executando: () => estado.executando,
@@ -65,7 +66,7 @@ const daTask = acoesDaTask({
 });
 
 export const { mudar, mudarCodigo, executar, avancar, voltar, aprovarPlano, reiniciar, desfazerReinicio, seguirSozinho, rodarVerificacao, rodarScriptsQa, esquecerInterrompida } = daTask;
-export const { liberarTeto, aplicarProposta, descartarProposta, responderPerguntas, definirTags, decidirAchado, ajustarCriterio, marcarCriterio, registrarReject, dicaPara } = daTask;
+export const { liberarTeto, aplicarProposta, descartarProposta, responderPerguntas, definirTags, carregarAnexos, decidirAchado, ajustarCriterio, marcarCriterio, registrarReject, dicaPara } = daTask;
 export const { adiarChecagem, novaPendencia, resolverPendencia, desativarNota, intervir } = daTask;
 
 export async function gravarMemoria(itens: ItemMemoria[]): Promise<boolean> {

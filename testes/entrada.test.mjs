@@ -31,34 +31,34 @@ beforeEach(() => {
 });
 
 test("acha fora da Entrada, sem repetir o que já está nela", async () => {
-  abrir({ itens: [item("FE-1", "Cupom vencido")] });
-  responder = async () => ({ itens: [item("FE-1", "Cupom vencido"), item("FE-9", "Cupom em dobro")], erros: [] });
+  abrir({ itens: [item("LOJA-1", "Cupom vencido")] });
+  responder = async () => ({ itens: [item("LOJA-1", "Cupom vencido"), item("LOJA-9", "Cupom em dobro")], erros: [] });
   for (const parte of ["cup", "cupo", "cupom"]) pesquisar(parte);
   assert.match(tela().textContent, /Procurando em todas/);
   await pausa();
   assert.deepEqual(procurados, ["cupom"], "só depois da pausa, e uma vez");
-  assert.deepEqual([...tela().querySelectorAll("li .mono")].map((c) => c.textContent), ["FE-1", "FE-9"]);
+  assert.deepEqual([...tela().querySelectorAll("li .mono")].map((c) => c.textContent), ["LOJA-1", "LOJA-9"]);
   assert.match(tela().textContent, /Fora da Entrada \(1\)/);
 
   tela().replaceWith(secaoEntrada()); // a atualização de cada minuto não procura de novo
   await pausa();
   assert.equal(procurados.length, 1);
   pesquisar("");
-  assert.doesNotMatch(tela().textContent, /FE-9/);
+  assert.doesNotMatch(tela().textContent, /LOJA-9/);
 });
 
 test("uma resposta atrasada não aparece na pesquisa seguinte", async () => {
   abrir({});
   let soltar;
-  responder = (texto) => (texto === "velha" ? new Promise((ok) => (soltar = ok)) : Promise.resolve({ itens: [item("FE-2", "Nova")], erros: [] }));
+  responder = (texto) => (texto === "velha" ? new Promise((ok) => (soltar = ok)) : Promise.resolve({ itens: [item("LOJA-2", "Nova")], erros: [] }));
   pesquisar("velha");
   await pausa();
   pesquisar("nova");
   await pausa();
-  soltar({ itens: [item("FE-3", "Velha")], erros: [] });
+  soltar({ itens: [item("LOJA-3", "Velha")], erros: [] });
   await pausa();
-  assert.match(tela().textContent, /FE-2/);
-  assert.doesNotMatch(tela().textContent, /FE-3/);
+  assert.match(tela().textContent, /LOJA-2/);
+  assert.doesNotMatch(tela().textContent, /LOJA-3/);
 });
 
 test("sem fontes no projeto, procura assim mesmo; e diz quando falha ou não acha", async () => {

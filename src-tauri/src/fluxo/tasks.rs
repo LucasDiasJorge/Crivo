@@ -4,10 +4,10 @@ use std::path::{Path, PathBuf};
 
 use super::{gravar, visao, VisaoTask};
 use crate::erro::Resultado;
-use crate::integracoes::ItemExterno;
+use crate::integracoes::{anexos, ItemExterno};
 use crate::modelo::{agora, Etapa, ProjetoDaTask, Task, TipoDaTask, VinculoExterno};
 use crate::spec::{self, CriterioEmCampos};
-use crate::{ambiente, armazem, regra, tags, workspace};
+use crate::{ambiente, anexos_da_task, armazem, regra, tags, workspace};
 
 const MODELO_SPEC: &str = include_str!("../../modelos/spec.md");
 
@@ -53,6 +53,14 @@ pub fn criar_task_de_item(projeto: &Path, item: &ItemExterno) -> Resultado<Visao
     task.tags = tags::arrumar(projeto, &item.etiquetas);
     task.registrar(format!("Criada a partir de {} ({}).", item.chave, item.url));
     gravar(projeto, task)
+}
+
+/// Baixa os anexos da task do Jira ou da issue de onde esta nasceu.
+pub fn carregar_anexos(dir_app: &Path, projeto: &Path, id: &str) -> Resultado<VisaoTask> {
+    let origem = armazem::ler_task(projeto, id)?.origem.ok_or_else(|| regra!("Esta task não veio do Jira nem do GitHub."))?;
+    anexos_da_task::guardar(projeto, id, anexos::listar(dir_app, &origem)?, anexos::baixar)?;
+    // Relê: a task pode ter andado enquanto os arquivos baixavam.
+    visao(projeto, armazem::ler_task(projeto, id)?)
 }
 
 /// A spec em branco do tamanho da task.

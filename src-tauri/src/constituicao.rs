@@ -49,7 +49,7 @@ pub const ARTIGOS_FIXOS: &[(&str, &str, bool)] = &[
     ),
     (
         "F5",
-        "A pasta .memoria/ é do app: não altere nada nela. Só .memoria/dados/, .memoria/anexos/ e os scripts das tasks (.memoria/tasks/<id>/testes/ e scripts/) podem ser lidos, e .memoria/ambiente/ nunca.",
+        "A pasta .memoria/ é do app: não altere nada nela. Só .memoria/dados/, .memoria/anexos/ e, das tasks, os anexos e os scripts (.memoria/tasks/<id>/anexos/, testes/ e scripts/) podem ser lidos, e .memoria/ambiente/ nunca.",
         true,
     ),
     ("F6", "Nada de documentação, resumo, relatório ou changelog que não foi pedido.", false),
