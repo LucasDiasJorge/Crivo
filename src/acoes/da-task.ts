@@ -13,13 +13,15 @@ import { abrirReiniciar } from "../componentes/reiniciar.js";
 import { abrirReject } from "../componentes/reject.js";
 import { perguntarTeto } from "../componentes/teto.js";
 import { t, traduzir } from "../i18n.js";
-import type { Acao, AjusteCriterio, DecisaoAchado, ItemMemoria, Marca, ProvaDaMarca, RespostaPergunta, TipoPendencia, VisaoTask } from "../tipos.js";
+import type { Acao, AjusteCriterio, AnexosDaTask, DecisaoAchado, ItemMemoria, Marca, ProvaDaMarca, RespostaPergunta, TipoPendencia, VisaoTask } from "../tipos.js";
 
 export interface TelaDaTask {
   comandos: Comandos;
   pasta: () => string;
   /** A task aberta. */
   visao: () => VisaoTask;
+  /** O id dela, ou `undefined` se nenhuma está aberta. */
+  aberta: () => string | undefined;
   mostrar: (visao: VisaoTask) => void;
   /** Se a task ainda é a aberta, guarda sem redesenhar: o que você está escrevendo não perde o foco. */
   guardar: (visao: VisaoTask, pasta: string) => void;
@@ -171,6 +173,15 @@ export function acoesDaTask(tela: TelaDaTask) {
       const v = await tentar(pedido(c.definirTags, [tags]));
       if (v) tela.guardar(v, tela.pasta());
       return v?.task.tags ?? null;
+    },
+
+    /** Traz os anexos do Jira ou do GitHub, sem redesenhar a tela: o cartão deles se redesenha sozinho. */
+    async carregarAnexos(): Promise<AnexosDaTask | null> {
+      const [pasta, id] = [tela.pasta(), tela.visao().task.id];
+      const v = await tentar(() => c.carregarAnexos(pasta, id));
+      // Baixar demora: só os anexos entram, porque o resto da tela pode ter mudado.
+      if (v && tela.pasta() === pasta && tela.aberta() === id) tela.guardar({ ...tela.visao(), anexos: v.anexos }, pasta);
+      return v?.anexos ?? null;
     },
 
     // --- Revisão e QA ----------------------------------------------------------------------

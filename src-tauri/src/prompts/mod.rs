@@ -20,7 +20,7 @@ use crate::spec::{self, Spec};
 
 pub use acao::Acao;
 pub use blocos::{bloco_interrompida, bloco_scripts, bloco_scripts_da_task};
-use blocos::{bloco_intervencoes, bloco_respostas};
+use blocos::{bloco_anexos, bloco_intervencoes, bloco_respostas};
 
 /// Tudo o que um prompt pode usar. `'a` = as referências vivem enquanto o
 /// chamador mantiver os dados; nada é copiado para montar o contexto.
@@ -38,6 +38,8 @@ pub struct Contexto<'a> {
     pub variaveis: &'a [String],
     /// Caminhos dos dados de teste (`.memoria/dados/…`).
     pub dados: &'a [String],
+    /// Caminhos dos anexos da task do Jira ou da issue (`.memoria/tasks/<id>/anexos/…`).
+    pub anexos: &'a [String],
     /// O bloco "Projetos desta task" (vazio com um projeto só; veja multiprojeto/).
     pub projetos: &'a str,
     /// As regras de negócio mapeadas pelo Analista (uma por linha; vazio se não houver).
@@ -93,6 +95,9 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
     m.push_str(ctx.projetos);
     bloco_respostas(&mut m, ctx.task);
     bloco_intervencoes(&mut m, ctx.task);
+    if usa_anexos(acao) {
+        bloco_anexos(&mut m, ctx.anexos);
+    }
 
     match acao {
         Acao::Perguntar => pedidos::perguntar(&mut m, ctx),
@@ -116,6 +121,11 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
         m.push_str(&format!("\n## Pedido do dev\n\n{}\n", ctx.instrucao.trim()));
     }
     m
+}
+
+/// Quem precisa entender o pedido lê os anexos; quem corrige um item ou arquiva a task, não.
+fn usa_anexos(acao: Acao) -> bool {
+    matches!(acao, Acao::Perguntar | Acao::Especificar | Acao::Planejar | Acao::Implementar | Acao::Qa | Acao::RetestarQa | Acao::CorrigirQa)
 }
 
 #[cfg(test)]
@@ -151,7 +161,7 @@ mod testes {
         });
         let s = spec::analisar("");
         let config = ConfigProjeto::default();
-        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
+        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], anexos: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
         let m = mensagem(Acao::CorrigirRevisao, &ctx);
         assert!(m.contains("problema R1-01"));
         assert!(m.contains("a.rs:3"));
@@ -170,7 +180,7 @@ mod testes {
         task.perguntas[1].situacao = SituacaoPergunta::Delegada;
         let s = spec::analisar("");
         let config = ConfigProjeto::default();
-        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
+        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], anexos: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
         for acao in [Acao::Perguntar, Acao::Especificar, Acao::Planejar, Acao::Implementar, Acao::Revisar, Acao::Qa] {
             let m = mensagem(acao, &ctx);
             assert!(m.contains("[Q1] (nova: ajuste o que ela muda no que já foi feito) Quem aprova? → Só o admin"), "{acao:?}: {m}");
@@ -195,12 +205,24 @@ mod testes {
         let config = ConfigProjeto::default();
         let nomes = vec!["BASE_URL".to_string(), "SENHA_QA".to_string()];
         let dados = vec![".memoria/dados/pedido.json".to_string()];
-        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &nomes, dados: &dados, projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
+        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &nomes, dados: &dados, anexos: &[], projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
         let m = mensagem(Acao::Qa, &ctx);
         assert!(m.contains("`$SENHA_QA`"));
         assert!(m.contains(".memoria/dados/pedido.json"));
         // O Especificador não precisa de ambiente.
         assert!(!mensagem(Acao::Especificar, &ctx).contains("Ambiente de teste"));
+    }
+
+    #[test]
+    fn os_anexos_vao_como_lista_para_quem_precisa_deles() {
+        let task = Task { id: "001-a".into(), titulo: "A".into(), ..Default::default() };
+        let s = spec::analisar("");
+        let config = ConfigProjeto::default();
+        let anexos = vec![".memoria/tasks/001-a/anexos/tela.png".to_string()];
+        let ctx = Contexto { task: &task, spec_md: "", spec: &s, config: &config, decisoes: "", diff: None, instrucao: "", variaveis: &[], dados: &[], anexos: &anexos, projetos: "", regras_de_negocio: "", qa_rodando: "", scripts: "", tipos_de_erro: &[] };
+        assert!(mensagem(Acao::Especificar, &ctx).contains("- `.memoria/tasks/001-a/anexos/tela.png`\n"));
+        assert!(!mensagem(Acao::CorrigirRevisao, &ctx).contains("tela.png"));
+        assert!(!mensagem(Acao::Especificar, &Contexto { anexos: &[], ..ctx }).contains("Anexos"));
     }
 
     #[test]

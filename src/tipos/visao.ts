@@ -79,6 +79,23 @@ export interface Exportados {
   comando: string;
 }
 
+/** Um arquivo que veio da task do Jira ou da issue (anexos_da_task.rs). */
+export interface AnexoDaTask {
+  nome: string;
+  caminho: string;
+  bytes: number;
+  /** Os agentes conseguem ler? */
+  legivel: boolean;
+}
+
+export interface AnexosDaTask {
+  arquivos: AnexoDaTask[];
+  /** `null`: ainda não buscou. */
+  buscados_em: string | null;
+  /** O que não veio na última busca, e por quê. */
+  faltam: { nome: string; motivo: string }[];
+}
+
 export interface VisaoTask {
   task: Task;
   spec_md: string;
@@ -90,6 +107,8 @@ export interface VisaoTask {
   comando_teste: string;
   ambiente: NomeVariavel[];
   dados: ArquivoDado[];
+  /** Os que vieram da task do Jira ou da issue. */
+  anexos: AnexosDaTask;
   projetos: VisaoProjetoDaTask[];
   destinos_da_memoria: DestinoMemoria[];
   /** Em Revisar: os erros desta task que já se repetiram em outras. */

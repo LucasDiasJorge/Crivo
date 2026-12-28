@@ -27,6 +27,7 @@ mod ambiente;
 mod analises;
 mod andamento;
 mod anexos;
+mod anexos_da_task;
 mod aparelhos;
 mod aparencia;
 mod armazem;

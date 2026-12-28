@@ -33,7 +33,7 @@ mod tasks;
 mod visao;
 
 #[cfg(test)]
-mod apoio;
+pub(crate) mod apoio;
 #[cfg(test)]
 mod de_verdade;
 

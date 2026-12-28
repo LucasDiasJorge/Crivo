@@ -41,6 +41,7 @@ export const acoes = acoesDaTask({
   comandos: pc,
   pasta,
   visao,
+  aberta: () => estado.visao?.task.id,
   mostrar: (v) => definir({ visao: v }),
   guardar: (v) => {
     if (estado.visao?.task.id !== v.task.id) return;

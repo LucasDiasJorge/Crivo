@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use super::{destinos_da_memoria, teto_da_task, DestinoMemoria};
 use crate::ambiente::{self, ArquivoDado};
+use crate::anexos_da_task::{self, AnexosDaTask};
 use crate::diff::{self, ListaDiff};
 use crate::erro::Resultado;
 use crate::erros_repetidos::{self, ErroRepetido};
@@ -42,6 +43,8 @@ pub struct VisaoTask {
     pub codigo_inicial: Option<voltar_atras::Resumo>,
     /// Dados de teste da task e do projeto.
     pub dados: Vec<ArquivoDado>,
+    /// Os que vieram da task do Jira ou da issue.
+    pub anexos: AnexosDaTask,
     /// Os outros projetos da task, com a branch de cada um.
     pub projetos: Vec<VisaoProjetoDaTask>,
     /// Onde mais a memória desta task pode ser gravada, no fim.
@@ -151,6 +154,7 @@ fn montar(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
         comando_teste: config.comando_teste,
         ambiente: nomes_do_ambiente(projeto, &task.id)?,
         dados: ambiente::listar_dados(projeto, Some(&task.id))?,
+        anexos: anexos_da_task::ler(projeto, &task.id)?,
         projetos: task.projetos.iter().map(|p| projeto_da_task(p, &membros)).collect(),
         criterios: spec.criterios,
         spec_md,

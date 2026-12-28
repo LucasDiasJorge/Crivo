@@ -56,6 +56,8 @@ export function comandos(chamar: Chamar) {
 
     // A task e as etapas dela
     abrirTask: daTask("abrir_task"),
+    /** Baixa os anexos da task do Jira ou da issue de onde ela veio. */
+    carregarAnexos: daTask("carregar_anexos"),
     definirTags: daTask<[tags: string[]]>("definir_tags", "tags"),
     salvarSpec: daTask<[texto: string]>("salvar_spec", "texto"),
     aprovarPlano: daTask<[aprovado: boolean]>("aprovar_plano", "aprovado"),

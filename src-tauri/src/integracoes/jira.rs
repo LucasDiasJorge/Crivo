@@ -5,9 +5,10 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use super::anexos::AnexoExterno;
 use super::{ler_config, ler_token, AutenticacaoJira, ItemExterno, Origem};
 use crate::erro::Resultado;
-use crate::modelo::FontesDoProjeto;
+use crate::modelo::{FontesDoProjeto, VinculoExterno};
 use crate::regra;
 
 const CAMPOS_JIRA: &str = "summary,status,assignee,updated,description,issuetype,labels";
@@ -99,7 +100,34 @@ fn procurar_na(conta: &Conta, texto: &str) -> Resultado<Vec<ItemExterno>> {
     jql_do_titulo(texto).map_or(Ok(Vec::new()), |jql| conta.consultar(&jql))
 }
 
-/// "fe-2755" → "FE-2755", se for uma chave do Jira.
+/// Os anexos de uma task, inclusive os dos comentários, do mais antigo ao mais novo.
+pub fn anexos(dir_app: &Path, vinculo: &VinculoExterno) -> Resultado<Vec<AnexoExterno>> {
+    anexos_na(&Conta::abrir(dir_app)?, vinculo)
+}
+
+fn anexos_na(conta: &Conta, vinculo: &VinculoExterno) -> Resultado<Vec<AnexoExterno>> {
+    // A mesma chave em outro Jira é outra task.
+    if !vinculo.url.starts_with(&(conta.base.clone() + "/")) {
+        return Err(regra!("A task {} é de outro Jira, e não do que está conectado.", vinculo.chave));
+    }
+    let issue = conta.pedir(&format!("/rest/api/2/issue/{}?fields=attachment", codificar_url(&vinculo.chave)))?;
+    let mut lista: Vec<&Value> = issue["fields"]["attachment"].as_array().into_iter().flatten().collect();
+    lista.sort_by_key(|a| a["created"].as_str().unwrap_or_default());
+    // O token só vai para o servidor configurado, seja qual for o endereço que a resposta traga.
+    let servidor: String = conta.base.splitn(4, '/').take(3).collect::<Vec<_>>().join("/");
+    let converter = |a: &&Value| {
+        let caminho = a["content"].as_str()?.splitn(4, '/').nth(3)?;
+        Some(AnexoExterno {
+            nome: a["filename"].as_str().unwrap_or_default().to_string(),
+            url: format!("{servidor}/{caminho}"),
+            autorizacao: Some(conta.autorizacao.clone()),
+            bytes: a["size"].as_u64(),
+        })
+    };
+    Ok(lista.iter().filter_map(converter).collect())
+}
+
+/// "loja-2755" → "LOJA-2755", se for uma chave do Jira.
 fn como_chave(texto: &str) -> Option<String> {
     let (projeto, numero) = texto.trim().split_once('-')?;
     let certa = projeto.starts_with(|c: char| c.is_ascii_alphabetic())
@@ -276,8 +304,8 @@ mod testes {
 
     #[test]
     fn chave_do_jira_em_qualquer_caixa() {
-        assert_eq!(como_chave(" fe-2755 "), Some("FE-2755".into()));
-        for outro in ["2755", "FE-", "FE-27a", "mastersaf-worker", "-12", "FE-1/../x"] {
+        assert_eq!(como_chave(" loja-2755 "), Some("LOJA-2755".into()));
+        for outro in ["2755", "LOJA-", "LOJA-27a", "api-worker", "-12", "LOJA-1/../x"] {
             assert_eq!(como_chave(outro), None, "{outro}");
         }
     }
@@ -291,6 +319,12 @@ mod testes {
 
     /// Um Jira que responde, em ordem, `(status, corpo)`; devolve os caminhos pedidos.
     fn jira_de_mentira(respostas: Vec<(&'static str, String)>) -> (Conta, std::thread::JoinHandle<Vec<String>>) {
+        let (conta, pedidos) = jira_de_mentira_cru(respostas);
+        (conta, std::thread::spawn(move || pedidos.join().unwrap().iter().map(|p| p.split(' ').nth(1).unwrap().to_string()).collect()))
+    }
+
+    /// Como `jira_de_mentira`, com os pedidos inteiros.
+    fn jira_de_mentira_cru(respostas: Vec<(&'static str, String)>) -> (Conta, std::thread::JoinHandle<Vec<String>>) {
         use std::io::{Read, Write};
         let porta = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let conta = Conta { agente: ureq::agent(), base: format!("http://{}", porta.local_addr().unwrap()), autorizacao: "Bearer t".into() };
@@ -300,18 +334,40 @@ mod testes {
                 let mut pedido = [0; 4096];
                 let n = canal.read(&mut pedido).unwrap();
                 write!(canal, "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{corpo}", corpo.len()).unwrap();
-                String::from_utf8_lossy(&pedido[..n]).split(' ').nth(1).unwrap().to_string()
+                String::from_utf8_lossy(&pedido[..n]).to_string()
             }).collect()
         });
         (conta, pedidos)
     }
 
     #[test]
+    fn anexos_da_task_com_o_token_so_para_o_jira() {
+        let vinculo = |url: String| VinculoExterno { origem: Origem::Jira, chave: "LOJA-1".into(), url };
+        let resposta = json!({"fields":{"attachment":[
+            {"filename":"b.png","content":"http://interno:8080/secure/attachment/2/b.png","size":3,"created":"2026-12-21"},
+            {"filename":"a.pdf","content":"https://mau.com/secure/attachment/1/a.pdf","size":3,"created":"2026-12-20"}
+        ]}}).to_string();
+        // O arquivo mora em outro servidor, que não pode receber o token.
+        let (deposito, no_deposito) = jira_de_mentira_cru(vec![("200 OK", "PDF".into())]);
+        let desvio: &'static str = Box::leak(format!("302 Found\r\nLocation: {}/arquivo", deposito.base.replace("127.0.0.1", "localhost")).into_boxed_str());
+        let (conta, pedidos) = jira_de_mentira_cru(vec![("200 OK", resposta), (desvio, String::new())]);
+        let lista = anexos_na(&conta, &vinculo(format!("{}/browse/LOJA-1", conta.base))).unwrap();
+        assert_eq!(lista.iter().map(|a| a.nome.as_str()).collect::<Vec<_>>(), ["a.pdf", "b.png"]);
+        assert_eq!(lista[0].url, format!("{}/secure/attachment/1/a.pdf", conta.base));
+        assert_eq!(crate::integracoes::anexos::baixar_com(&conta.agente, &lista[0]).unwrap().conteudo, b"PDF");
+        assert!(pedidos.join().unwrap()[1].contains("Bearer t"));
+        let recebido = no_deposito.join().unwrap();
+        assert!(recebido[0].starts_with("GET /arquivo") && !recebido[0].to_lowercase().contains("authorization"), "{}", recebido[0]);
+
+        assert!(anexos_na(&conta, &vinculo("https://outro/browse/LOJA-1".into())).is_err());
+    }
+
+    #[test]
     fn procura_pela_chave_e_se_ela_nao_existe_pelo_titulo() {
-        let issue = json!({"key":"FE-2755","fields":{"summary":"Cupom"}});
+        let issue = json!({"key":"LOJA-2755","fields":{"summary":"Cupom"}});
         let (conta, pedidos) = jira_de_mentira(vec![("200 OK", issue.to_string())]);
-        assert_eq!(procurar_na(&conta, "fe-2755").unwrap()[0].titulo, "Cupom");
-        assert!(pedidos.join().unwrap()[0].starts_with("/rest/api/2/issue/FE-2755?"));
+        assert_eq!(procurar_na(&conta, "loja-2755").unwrap()[0].titulo, "Cupom");
+        assert!(pedidos.join().unwrap()[0].starts_with("/rest/api/2/issue/LOJA-2755?"));
 
         let lista = json!({"issues":[issue]}).to_string();
         // Sem /search/jql (Jira Server), a busca cai na /search.
@@ -320,6 +376,6 @@ mod testes {
         assert!(pedidos.join().unwrap()[2].starts_with("/rest/api/2/search?jql=%28summary"));
 
         let (conta, _pedidos) = jira_de_mentira(vec![("401 Unauthorized", "{}".into())]);
-        assert!(procurar_na(&conta, "FE-1").unwrap_err().to_string().contains("recusou o token"));
+        assert!(procurar_na(&conta, "LOJA-1").unwrap_err().to_string().contains("recusou o token"));
     }
 }
