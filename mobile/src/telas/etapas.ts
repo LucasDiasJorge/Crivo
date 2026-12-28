@@ -5,6 +5,7 @@ import { linhasDoQa, oQueFalta, passou, placar, rotuloRetestar, tabelaCriterios 
 import { campoDica } from "../../../src/componentes/dica.js";
 import { editorMarkdown } from "../../../src/componentes/editor-markdown.js";
 import { atalhosDaSpec } from "../../../src/componentes/editor-visual/secoes.js";
+import { tituloDoRelato } from "../../../src/componentes/progresso-da-branch.js";
 import { cartaoVerificacao } from "../../../src/componentes/verificacao.js";
 import { avisar } from "../../../src/componentes/avisos.js";
 import { custoDaTask, h } from "../../../src/dom.js";
@@ -81,10 +82,11 @@ function cartaoRelato(v: VisaoTask): HTMLElement | null {
   return h(
     "section",
     { class: "cartao" },
-    h("span", { class: "rotulo" }, r.correcao ? t("Última correção") : t("Última implementação")),
+    h("span", { class: "rotulo" }, tituloDoRelato(r)),
     h("p", null, r.resumo),
     r.arquivos_alterados.length ? h("p", { class: "pequeno-texto mono" }, r.arquivos_alterados.join(" · ")) : null,
     r.pendencias.length ? h("ul", null, r.pendencias.map((p) => h("li", null, p))) : null,
+    pedir("atualizar", t("Reler o código da branch"), "fantasma"),
   );
 }
 

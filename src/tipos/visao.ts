@@ -125,6 +125,8 @@ export interface VisaoTask {
   branch_base: string;
   /** O que mudou no código, em todos os projetos da task, arquivo por arquivo. */
   mudancas: ListaDiff;
+  /** Enquanto ninguém implementou pelo app: quantos arquivos a branch já mudou. */
+  arquivos_na_branch: number;
   /** O comando que roda à mão o script de cada critério do último QA, e em que pasta. */
   comandos_qa: Record<string, string>;
   pasta_dos_testes: string;

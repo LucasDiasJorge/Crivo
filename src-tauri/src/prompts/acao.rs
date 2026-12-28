@@ -13,6 +13,8 @@ pub enum Acao {
     Perguntar,
     Especificar,
     Planejar,
+    /// Põe a task em dia com o código que a branch já tem.
+    Atualizar,
     Implementar,
     CorrigirVerificacao,
     Revisar,
@@ -33,6 +35,7 @@ impl Acao {
             Acao::Perguntar => Papel::Entrevistador,
             Acao::Especificar => Papel::Especificador,
             Acao::Planejar => Papel::Planejador,
+            Acao::Atualizar => Papel::Conferente,
             Acao::Implementar | Acao::CorrigirVerificacao | Acao::CorrigirRevisao | Acao::CorrigirQa => Papel::Desenvolvedor,
             Acao::Revisar => Papel::Revisor,
             Acao::Qa | Acao::RetestarQa => Papel::Qa,
@@ -44,7 +47,7 @@ impl Acao {
     /// Em que etapa a ação é permitida. A memória e os scripts só no fim (pedido do dev).
     pub fn etapa(self) -> Etapa {
         match self {
-            Acao::Perguntar | Acao::Especificar => Etapa::Especificar,
+            Acao::Perguntar | Acao::Especificar | Acao::Atualizar => Etapa::Especificar,
             Acao::Planejar => Etapa::Planejar,
             Acao::Implementar | Acao::CorrigirVerificacao => Etapa::Implementar,
             Acao::Revisar | Acao::CorrigirRevisao => Etapa::Revisar,
@@ -54,9 +57,14 @@ impl Acao {
     }
 
     /// A ação pode rodar nesta etapa? Os testes do projeto podem falhar depois de uma
-    /// correção em Revisar ou no QA: corrigir não obriga a voltar para Implementar.
+    /// correção em Revisar ou no QA: corrigir não obriga a voltar para Implementar. E o
+    /// código da branch pode crescer até o fim do Implementar.
     pub fn vale_em(self, etapa: Etapa) -> bool {
-        etapa == self.etapa() || (self == Acao::CorrigirVerificacao && (Etapa::Implementar..=Etapa::Qa).contains(&etapa))
+        match self {
+            Acao::Atualizar => etapa <= Etapa::Implementar,
+            Acao::CorrigirVerificacao => (Etapa::Implementar..=Etapa::Qa).contains(&etapa),
+            _ => etapa == self.etapa(),
+        }
     }
 
     /// Identificador gravado no registro de execuções.
@@ -65,6 +73,7 @@ impl Acao {
             Acao::Perguntar => "perguntar",
             Acao::Especificar => "especificar",
             Acao::Planejar => "planejar",
+            Acao::Atualizar => "atualizar",
             Acao::Implementar => "implementar",
             Acao::CorrigirVerificacao => "corrigir_verificacao",
             Acao::Revisar => "revisar",
@@ -79,6 +88,6 @@ impl Acao {
 
     /// O diff entra no prompt?
     pub fn precisa_diff(self) -> bool {
-        matches!(self, Acao::Revisar | Acao::Memoria)
+        matches!(self, Acao::Atualizar | Acao::Revisar | Acao::Memoria)
     }
 }

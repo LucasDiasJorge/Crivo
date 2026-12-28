@@ -14,6 +14,7 @@
 //! | `criterios` | a tabela do QA: marcas, ajustes, rejects e evidências |
 //! | `scripts` | rodar de novo os scripts do QA e os pedidos por você |
 //! | `decisoes` | propostas, achados, perguntas, pendências e intervenções |
+//! | `progresso` | põe a task em dia com o código que a branch já tem |
 //! | `memoria` | o que a task ensinou, gravado no fim |
 //! | `configuracao` | Constituição, ambiente, equipe e prompt do projeto |
 //! | `visao` | o que a tela mostra de uma task, com o gate avaliado |
@@ -28,6 +29,7 @@ mod decisoes;
 mod dividir;
 mod etapas;
 mod memoria;
+mod progresso;
 mod scripts;
 mod tasks;
 mod visao;

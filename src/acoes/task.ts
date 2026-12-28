@@ -27,13 +27,14 @@ const daTask = acoesDaTask({
   // A primeira implementação mexe no código: vale um "tem certeza?".
   podeExecutar: async (acao) =>
     acao !== "implementar" ||
-    visaoAtual().task.implementacao !== null ||
+    visaoAtual().task.implementacao?.da_branch === false ||
     confirmar(t("Implementar com o Desenvolvedor?"), t("Ele vai editar arquivos do projeto (nunca commita). Confira que o Git está limpo para ver o diff depois."), t("Implementar")),
   frases: {
     titulos: {
       perguntar: t("Entrevistador lendo o rascunho"),
       especificar: t("Especificador revisando a spec"),
       planejar: t("Planejador escrevendo o plano"),
+      atualizar: t("Conferente lendo o código da branch"),
       implementar: t("Desenvolvedor implementando"),
       corrigir_verificacao: t("Desenvolvedor corrigindo a verificação"),
       revisar: t("Revisor fazendo o code review"),

@@ -3,6 +3,7 @@
  * - ela gastou o que o teto deixa: "Liberar mais…";
  * - a última execução parou no meio: "Continuar" ou "Começar do zero";
  * - você a reiniciou, e ainda dá para desfazer;
+ * - o código já existe na branch, e a task ainda não sabe: "Atualizar pelo código";
  * - ela é parte de uma task dividida: a que vem antes e as que vêm depois.
  *
  * Quem usa diz o que cada botão faz, para servir ao PC e ao celular.
@@ -19,6 +20,7 @@ export interface AcoesSituacao {
   continuar: (acao: Acao) => unknown;
   esquecer: () => unknown;
   desfazerReinicio: () => unknown;
+  atualizar: () => unknown;
   abrir: (taskId: string) => unknown;
 }
 
@@ -70,6 +72,21 @@ export function situacaoDaTask(v: VisaoTask, a: AcoesSituacao, ocupado: boolean)
             h("button", { class: "botao secundario pequeno", onclick: () => a.continuar(i.acao), title: t("O agente recebe até onde a outra foi e segue dali") }, t("Continuar")),
             h("button", { class: "botao fantasma pequeno", onclick: a.esquecer, title: t("A próxima execução não fica sabendo desta. O código continua como está.") }, t("Começar do zero")),
           ),
+        )
+      : null,
+    v.arquivos_na_branch > 0 && v.task.proposta?.tipo !== "progresso"
+      ? h(
+          "li",
+          { class: "linha-codigo" },
+          h("span", { class: "selo" }, t("código")),
+          h(
+            "span",
+            { class: "texto" },
+            v.branch ? t("A branch {branch} já tem {n} arquivo(s) mudado(s).", { branch: v.branch, n: v.arquivos_na_branch }) : t("O projeto já tem {n} arquivo(s) mudado(s).", { n: v.arquivos_na_branch }),
+            " ",
+            h("span", { class: "pequeno-texto" }, t("Já desenvolveu esta task? Um pedido só monta a spec, o plano e o que falta.")),
+          ),
+          h("div", { class: "botoes" }, h("button", { class: "botao secundario pequeno", disabled: ocupado, onclick: a.atualizar, title: t("O Conferente lê o diff e propõe. Nada muda até você aplicar.") }, t("Atualizar pelo código"))),
         )
       : null,
     antes

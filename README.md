@@ -22,8 +22,8 @@ Na [última release](https://github.com/LucasDiasJorge/crivo/releases/latest):
 
 | Arquivo | Para | Observação |
 |---|---|---|
-| `Crivo_2.1.2_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
-| `Crivo_2.1.2_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com notificações e três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
+| `Crivo_2.2.0_x64-setup.exe` | Windows 10/11 | Instala só para o seu usuário, sem pedir administrador. O instalador não é assinado: o SmartScreen avisa ("Mais informações" › "Executar assim mesmo"). Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) instalado e logado |
+| `Crivo_2.2.0_android.apk` | Android 7+ | O controle remoto do Crivo do PC, no mesmo Wi-Fi, com notificações e três widgets para a tela inicial. É um APK de depuração: instale permitindo "fontes desconhecidas" |
 
 No Windows, o Crivo **avisa quando sai uma versão nova**, no pé da barra lateral. **Atualizar** baixa o instalador da release, confere o hash com o `SHA256SUMS.txt`, fecha o app e abre a instalação; **Ver o que mudou** abre a página da release. Ele confere ao abrir e a cada hora, consultando a API pública do GitHub; clicar no **número da versão**, no mesmo pé, à direita, confere na hora e mostra o erro, se houver. O aviso vale para quem instalou uma versão que já o tem, e o app do Android não o mostra.
 
@@ -86,6 +86,12 @@ Especificar ──▶ Planejar ──▶ Implementar ──▶ Revisar ──▶
 | **Revisar** | Revisor | **Os testes do projeto continuam passando** · revisão feita · nenhum achado `bloqueia` em aberto · achados aceitos já corrigidos (rodada nova) · nota mínima · revisão mais nova que a última correção · *(aviso)* o que você mudou depois dela |
 | **QA** | QA | **Os testes do projeto continuam passando** · todo critério testado · todos passaram · toda linha com evidência · QA feito no código de agora |
 | **Concluída** | Você | — O commit e o PR são seus. Aqui, e só aqui, a memória do projeto pode crescer |
+
+**A branch já tem código?** Quando a pasta do projeto tem mudanças em relação à branch principal (com ou sem commit), a faixa abaixo das etapas mostra **Atualizar pelo código**, do Especificar ao Implementar. Uma execução só: o **Conferente** lê o diff, a spec, as respostas e os anexos e propõe a spec, o plano com um teste por critério e a situação de cada critério (*no código*, *em parte*, *falta*), dizendo onde. Nada muda até você clicar em **Aplicar e aprovar o plano**. Aí a task avança enquanto os gates passam, no máximo até Implementar.
+- **Ler não é provar**: os testes do projeto, a revisão e o QA continuam os mesmos. Um critério que o código não cumpre fica na spec, como o que falta.
+- **O que falta** vai para o Desenvolvedor em **Implementar o que falta** (e no Seguir sozinho), com a ordem de partir do que já existe.
+- **Mexeu no código por fora depois?** Em Implementar, **Reler o código da branch** faz a leitura de novo.
+- O app compara a branch que está aberta na pasta: se a task foi feita em outra, troque de branch antes.
 
 **Task pequena.** Para um ajuste de poucas linhas (um texto, uma cor, uma validação), escolha **Pequena** ao criar a task, ou marque **Task pequena** em Especificar (vale também para as que vêm da Entrada). A spec fica só com o objetivo e um critério de aceite, sem Entrevistador, e a task vai de Especificar direto para Implementar. O Desenvolvedor recebe a ordem de fazer a menor mudança possível. A revisão e o QA continuam iguais. Com mais de três critérios, o gate avisa que talvez ela precise de um plano; basta desmarcar.
 
@@ -265,6 +271,7 @@ Testado de ponta a ponta com o Claude Code (haiku, US$ 0,0044): o app subiu um s
 | Entrevistador | Pergunta o que falta decidir no escopo, antes da spec | Read, Glob, Grep | não | sonnet |
 | Especificador | Reescreve o rascunho em spec SDD | Read, Glob, Grep | não | sonnet |
 | Planejador | Abordagem, arquivos, um teste por critério | Read, Glob, Grep | não | sonnet |
+| Conferente | Quando a branch já tem código: lê o diff e propõe a spec, o plano e o que falta | Read, Glob, Grep | não | sonnet |
 | Desenvolvedor | Implementa e corrige | Read, Glob, Grep, Edit, Write, Bash | **sim** | sonnet |
 | Revisor | Code review do diff | Read, Glob, Grep | não | opus |
 | QA | Escreve um script de teste por critério; o app roda | Read, Glob, Grep, Bash | não | sonnet |
@@ -431,6 +438,7 @@ Além da Constituição do projeto, cada agente pode ter regras e conhecimentos 
   | Entrevistador | requisito por exemplos |
   | Especificador | requisito por exemplos; um termo, um significado |
   | Planejador | projetar duas vezes; mudar contrato sem quebrar quem usa; quando o outro lado falha |
+  | Conferente | requisito por exemplos |
   | Desenvolvedor | cada erro, uma reação; teste o resultado, não o caminho; depurar é reduzir a busca |
   | Revisor | revisão orientada a risco; duas execuções ao mesmo tempo; segurança nas fronteiras |
   | QA | partição de equivalência e valores-limite |
@@ -720,7 +728,7 @@ docs/analise.html  o mapa do projeto
 - **Toda funcionalidade nova (obrigatório):** além da receita dela, um item em `PASSOS` (`src/componentes/onboard.ts`), para aparecer no guia do Crivo, com as traduções.
 - **Nova checagem de gate:** uma linha em `gate_<etapa>()`, em `src-tauri/src/gates/`, + um teste em `gates/testes.rs`. A tela mostra sozinha.
 - **Mudar o comportamento de um agente:** edite `src-tauri/skills/<nome>.md` (para todos) ou personalize pelo app (só no projeto).
-- **Mudar o que um agente devolve:** `src-tauri/schemas/<nome>.json` + o struct `Saida*` em `saidas.rs` + o tipo em `src/tipos/`. Quem trabalha numa etapa também devolve `perguntas` e `raciocinio` (um teste em `equipe.rs` confere).
+- **Mudar o que um agente devolve:** `src-tauri/schemas/<nome>.json` + o struct `Saida*` em `saidas.rs` + o tipo em `src/tipos/`. Quem trabalha numa etapa também devolve `perguntas` e `explicacao` (um teste em `equipe.rs` confere).
 - **Novo comando do backend:** função em `fluxo/` → uma linha na tabela do assunto, em `src-tauri/src/comandos/` → uma linha em `src/comandos.ts` (PC e celular) ou `src/api.ts` (só PC). Um teste confere que os dois lados têm os mesmos nomes e argumentos. O que a rede não pode pedir leva `.so_no_pc("motivo")`.
 - **Nova linguagem de script:** um item em `TIPOS` (`src-tauri/src/scripts.rs`) e no `enum` de `schemas/qa.json` e `schemas/scripts.json` (um teste confere).
 - **Novo tipo de task:** uma variante em `TipoDaTask` (`modelo/task.rs`), as seções em `src-tauri/modelos/spec-<tipo>.md` e o nome em `NOME_TIPO` (`src/nomes.ts`).

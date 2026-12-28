@@ -23,6 +23,7 @@ export const TITULOS: Record<Acao, string> = {
   perguntar: t("Perguntar sobre o escopo"),
   especificar: t("Pedir ao Especificador"),
   planejar: t("Pedir plano ao Planejador"),
+  atualizar: t("Atualizar pelo código"),
   implementar: t("Implementar"),
   corrigir_verificacao: t("Corrigindo a verificação"),
   revisar: t("Revisar"),

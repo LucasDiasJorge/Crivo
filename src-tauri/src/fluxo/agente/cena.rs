@@ -59,8 +59,12 @@ impl<'a> Cena<'a> {
             return Err(regra!("Nenhuma pasta dos projetos desta task existe neste PC: confira em Projetos › Gerenciar."));
         }
         let diff = if acao.precisa_diff() { Some(multiprojeto::diff_combinado(&membros, config.limite_diff)?) } else { None };
-        if acao == Acao::Revisar && diff.as_ref().is_none_or(|d| d.texto.trim().is_empty() && d.novos.is_empty()) {
-            return Err(regra!("Não há mudanças para revisar (diff vazio contra `{}`).", config.branch_base));
+        if diff.as_ref().is_some_and(|d| d.texto.trim().is_empty() && d.novos.is_empty()) {
+            match acao {
+                Acao::Revisar => return Err(regra!("Não há mudanças para revisar (diff vazio contra `{}`).", config.branch_base)),
+                Acao::Atualizar => return Err(regra!("Não há código novo em relação a `{}`. Confira se a pasta do projeto está na branch desta task.", config.branch_base)),
+                _ => {}
+            }
         }
         Ok(Cena {
             perfil: equipe::perfil(acao.papel()),

@@ -65,6 +65,7 @@ const PACOTE: &[(Papel, &[&str])] = &[
     (Papel::Entrevistador, &["exemplos-concretos"]),
     (Papel::Especificador, &["exemplos-concretos", "linguagem-do-negocio"]),
     (Papel::Planejador, &["projetar-duas-vezes", "mudanca-em-fases", "falha-externa"]),
+    (Papel::Conferente, &["exemplos-concretos"]),
     (Papel::Desenvolvedor, &["tratamento-de-erros", "testes-de-comportamento", "depurar-por-hipotese"]),
     (Papel::Revisor, &["revisao-risco", "concorrencia-dados", "seguranca-fronteiras"]),
     (Papel::Qa, &["valores-limite"]),

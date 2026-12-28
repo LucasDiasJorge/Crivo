@@ -9,6 +9,7 @@ import { cartaoAnexosDaTask } from "../../../src/componentes/anexos-task.js";
 import { barraEtapas } from "../../../src/componentes/etapas.js";
 import { cartaoGate } from "../../../src/componentes/gate.js";
 import { faixaPendencias } from "../../../src/componentes/pendencias.js";
+import { progressoDaBranch } from "../../../src/componentes/progresso-da-branch.js";
 import { cartaoPerguntas } from "../../../src/componentes/perguntas.js";
 import { cartaoRaciocinio } from "../../../src/componentes/raciocinio.js";
 import { situacaoDaTask } from "../../../src/componentes/situacao-task.js";
@@ -28,6 +29,7 @@ const NOME_DO_AGENTE: Partial<Record<Pergunta["papel"], string>> = {
   entrevistador: t("Entrevistador"),
   especificador: t("Especificador"),
   planejador: t("Planejador"),
+  conferente: t("Conferente"),
   desenvolvedor: t("Desenvolvedor"),
   revisor: t("Revisor"),
   qa: t("QA"),
@@ -51,6 +53,7 @@ export function telaTask(): HTMLElement {
         continuar: acoes.executar,
         esquecer: acoes.esquecerInterrompida,
         desfazerReinicio: acoes.desfazerReinicio,
+        atualizar: () => acoes.executar("atualizar"),
         abrir: (id) => acoes.mudar((pasta) => pc.abrirTask(pasta, id)),
       },
       ocupado,
@@ -83,6 +86,7 @@ function cartaoProposta(v: VisaoTask): HTMLElement | null {
       h("div", { class: "botoes" }, p.itens.length ? h("button", { class: "botao primario", onclick: () => acoes.gravarMemoria(p.itens) }, t("Gravar todos")) : null, descartar),
     );
   }
+  if (p.tipo === "progresso") return progressoDaBranch(p, { aplicar: acoes.aplicarProposta, descartar: acoes.descartarProposta }, estado.acompanhando);
   return h(
     "section",
     { class: "cartao destaque" },

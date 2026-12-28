@@ -39,6 +39,9 @@ pub struct RelatoImplementacao {
     pub pendencias: Vec<String>,
     /// `true` quando foi uma correção (de verificação, revisão ou QA).
     pub correcao: bool,
+    /// `true` quando não é o relato do Desenvolvedor, e sim o que o Conferente leu no
+    /// código que a branch já tinha. As pendências são o que falta nos critérios.
+    pub da_branch: bool,
     pub em: String,
 }
 

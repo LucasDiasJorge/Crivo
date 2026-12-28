@@ -1,0 +1,71 @@
+{
+  "type": "object",
+  "properties": {
+    "spec": { "type": "string", "description": "Markdown completo da spec, sem a seção ## Plano" },
+    "mudancas": { "type": "array", "items": { "type": "string" }, "maxItems": 5 },
+    "plano": { "type": "string", "description": "Markdown do plano, sem o título ## Plano (vazio numa task pequena)" },
+    "resumo": { "type": "string", "description": "O que o código do diff já faz, em 2 a 4 frases" },
+    "criterios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "description": "CA-01, CA-02…, como na spec" },
+          "situacao": { "enum": ["feito", "parcial", "falta"] },
+          "onde": { "type": "string", "description": "Arquivo e função ou linha que cumpre o critério (vazio se falta)" },
+          "falta": { "type": "string", "description": "O que ainda falta, em uma frase (vazio se feito)" }
+        },
+        "required": ["id", "situacao", "onde", "falta"],
+        "additionalProperties": false
+      }
+    },
+    "perguntas": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "properties": {
+          "texto": { "type": "string", "description": "Uma dúvida só, em uma frase" },
+          "motivo": { "type": "string", "description": "O que muda na entrega conforme a resposta" },
+          "opcoes": { "type": "array", "items": { "type": "string" }, "maxItems": 4, "description": "Respostas prontas, a recomendada primeiro" }
+        },
+        "required": ["texto", "motivo", "opcoes"],
+        "additionalProperties": false
+      }
+    },
+    "explicacao": {
+      "type": "object",
+      "description": "A solução explicada, para o dev aprender (regra 7)",
+      "properties": {
+        "pergunta": { "type": "string", "description": "Uma pergunta de estudo sobre a decisão principal, sem entregar a resposta" },
+        "problema": { "type": "string", "description": "O que tornava isto um problema de engenharia: a restrição, o risco ou a causa" },
+        "caminho": { "type": "array", "items": { "type": "string" }, "maxItems": 5, "description": "Os passos que o dev pode repetir: o que olhar, o que se vê ali e o que isso indica" },
+        "alternativas": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "properties": { "opcao": { "type": "string" }, "por_que_nao": { "type": "string" } },
+            "required": ["opcao", "por_que_nao"],
+            "additionalProperties": false
+          }
+        },
+        "solucao": { "type": "string", "description": "O que foi feito, por que resolve e o que se perde com isso" },
+        "estudar": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "properties": { "conceito": { "type": "string" }, "onde": { "type": "string", "description": "Onde ele aparece nesta task" } },
+            "required": ["conceito", "onde"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["pergunta", "problema", "caminho", "alternativas", "solucao", "estudar"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["spec", "mudancas", "plano", "resumo", "criterios", "perguntas", "explicacao"],
+  "additionalProperties": false
+}

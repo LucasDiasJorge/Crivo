@@ -34,6 +34,9 @@ pub(super) fn gate_implementar(task: &Task, config: &ConfigProjeto) -> Vec<Checa
         task.implementacao.is_some(),
         "O Desenvolvedor ainda não rodou. Se você implementou à mão, tudo bem: siga pela verificação.",
     ));
+    if let Some(i) = task.implementacao.as_ref().filter(|i| i.da_branch && !i.pendencias.is_empty()) {
+        c.push(aviso("O código da branch cumpre todos os critérios", false, format!("Falta: {}.", juntar(i.pendencias.iter()))));
+    }
     c
 }
 

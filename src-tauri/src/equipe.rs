@@ -6,7 +6,7 @@
 //! - as **ferramentas** que ele pode usar (o Revisor não edita código, por exemplo);
 //! - o **modelo** padrão (ajustável por projeto, como a ferramenta).
 //!
-//! Os oito primeiros trabalham nas etapas da task. Os dois últimos trabalham no
+//! Os nove primeiros trabalham nas etapas da task. Os dois últimos trabalham no
 //! projeto (tela "Análises do projeto", em `analises.rs`).
 //!
 //! Os arquivos de skill e schema são embutidos no binário com `include_str!`:
@@ -64,7 +64,7 @@ pub const PROIBIDOS: &[&str] = &[
 ];
 
 /// A equipe inteira, na ordem em que aparece no fluxo.
-pub const EQUIPE: [Perfil; 10] = [
+pub const EQUIPE: [Perfil; 11] = [
     Perfil {
         papel: Papel::Entrevistador,
         nome: "Entrevistador",
@@ -99,6 +99,19 @@ pub const EQUIPE: [Perfil; 10] = [
         skill: "planejar",
         skill_padrao: include_str!("../skills/planejar.md"),
         schema: include_str!("../schemas/planejar.json"),
+        ferramentas: &["Read", "Glob", "Grep"],
+        edita_codigo: false,
+        modelo_padrao: "sonnet",
+        recebe_ambiente: false,
+    },
+    Perfil {
+        papel: Papel::Conferente,
+        nome: "Conferente",
+        prefixo: "CON",
+        descricao: "Quando já há código na branch: lê o diff e propõe, de uma vez, a spec, o plano e o que falta em cada critério.",
+        skill: "atualizar",
+        skill_padrao: include_str!("../skills/atualizar.md"),
+        schema: include_str!("../schemas/atualizar.json"),
         ferramentas: &["Read", "Glob", "Grep"],
         edita_codigo: false,
         modelo_padrao: "sonnet",
@@ -271,7 +284,7 @@ mod testes {
 
     #[test]
     fn o_raciocinio_pede_o_que_a_task_guarda() {
-        // O mesmo campo nos seis schemas, com os nomes de `modelo::Explicacao`.
+        // O mesmo campo em todos os schemas que o têm, com os nomes de `modelo::Explicacao`.
         let campo = |p: &Perfil| serde_json::from_str::<serde_json::Value>(p.schema).unwrap()["properties"][CAMPO_DO_ESTUDO].clone();
         let guardado = serde_json::to_value(crate::modelo::Explicacao { alternativas: vec![Default::default()], estudar: vec![Default::default()], ..Default::default() }).unwrap();
         let nomes = |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();

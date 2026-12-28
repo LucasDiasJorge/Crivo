@@ -247,18 +247,15 @@ select {
   padding-top: 6px;
 }
 
-/* Dois botões não cabem ao lado do texto: vão para a linha de baixo. */
+/* Dois botões, ou um de texto longo, não cabem ao lado do texto: vão para a linha de baixo. */
+#progresso-da-branch .lista-pendencias li,
+#situacao-task .linha-codigo,
 #situacao-task li:has(.botoes > * + *) {
   grid-template-columns: 1fr;
 }
 
 .lista-pendencias li + li {
   border-top: 1px solid var(--borda);
-}
-
-.lista-pendencias li .selo {
-  grid-column: 1 / -1;
-  justify-self: start;
 }
 
 .lista-pendencias li .selo {

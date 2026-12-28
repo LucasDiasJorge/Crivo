@@ -13,11 +13,11 @@ use serde_json::Value;
 
 use crate::erro::Resultado;
 use crate::modelo::{
-    agora, Achado, DecisaoAchado, Explicacao, ItemMemoria, Proposta, Raciocinio, RelatoImplementacao, ResultadoCriterio, Revisao,
-    ScriptDaTask, Severidade, StatusCriterio, Task,
+    agora, Achado, CriterioNoCodigo, DecisaoAchado, Explicacao, ItemMemoria, ProgressoDaBranch, Proposta, Raciocinio, RelatoImplementacao, ResultadoCriterio, Revisao,
+    ScriptDaTask, Severidade, SituacaoNoCodigo, StatusCriterio, Task,
 };
 use crate::prompts::Acao;
-use crate::spec::Spec;
+use crate::spec::{self, Spec};
 use crate::{equipe, erros_repetidos, regra};
 
 /// Uma pergunta de escopo, como o agente mandou (`perguntas` no schema de todos
@@ -47,6 +47,19 @@ struct SaidaEspecificador {
 #[derive(Deserialize)]
 struct SaidaPlanejador {
     plano: String,
+}
+
+#[derive(Deserialize)]
+struct SaidaConferente {
+    spec: String,
+    #[serde(default)]
+    mudancas: Vec<String>,
+    #[serde(default)]
+    plano: String,
+    #[serde(default)]
+    resumo: String,
+    #[serde(default)]
+    criterios: Vec<CriterioNoCodigo>,
 }
 
 #[derive(Deserialize)]
@@ -183,6 +196,7 @@ fn aplicar_resposta(acao: Acao, valor: &Value, task: &mut Task, spec: &Spec) -> 
             task.proposta = Some(Proposta::Plano { texto: ler::<SaidaPlanejador>(valor, quem)?.plano });
             Ok("Planejador propôs um plano.".into())
         }
+        Acao::Atualizar => ler::<SaidaConferente>(valor, quem)?.propor(task),
         Acao::Implementar | Acao::CorrigirVerificacao | Acao::CorrigirRevisao | Acao::CorrigirQa => Ok(ler::<SaidaDesenvolvedor>(valor, quem)?.relatar(task, acao != Acao::Implementar)),
         Acao::Revisar => Ok(ler::<SaidaRevisor>(valor, quem)?.abrir_rodada(task)),
         Acao::Qa | Acao::RetestarQa => Ok(ler::<SaidaQa>(valor, quem)?.abrir_rodada(task, spec, acao == Acao::RetestarQa)),
@@ -206,6 +220,28 @@ impl SaidaEspecificador {
     }
 }
 
+impl SaidaConferente {
+    fn propor(self, task: &mut Task) -> Resultado<String> {
+        if self.spec.trim().is_empty() || (self.plano.trim().is_empty() && !task.pequena) {
+            return Err(regra!("O Conferente devolveu a spec ou o plano em branco."));
+        }
+        let texto = if task.pequena { self.spec } else { spec::substituir_secao(&self.spec, "Plano", &self.plano) };
+        // Um por critério da spec proposta: do que ele não falou, o app não supõe que está feito.
+        let mut criterios: Vec<CriterioNoCodigo> = Vec::new();
+        for k in spec::analisar(&texto).criterios {
+            let lido = self.criterios.iter().find(|c| c.id == k.id).cloned();
+            let lido = lido.unwrap_or_else(|| CriterioNoCodigo { falta: "O Conferente não disse se está no código.".into(), ..Default::default() });
+            criterios.push(CriterioNoCodigo { id: k.id, criterio: k.texto, ..lido });
+        }
+        if criterios.is_empty() {
+            return Err(regra!("O Conferente devolveu uma spec sem critérios de aceite."));
+        }
+        let (feitos, total) = (criterios.iter().filter(|c| c.situacao == SituacaoNoCodigo::Feito).count(), criterios.len());
+        task.proposta = Some(Proposta::Progresso(ProgressoDaBranch { texto, mudancas: self.mudancas, resumo: self.resumo, criterios }));
+        Ok(format!("Conferente leu o código da branch: {feitos} de {total} critério(s) já feitos."))
+    }
+}
+
 impl SaidaDesenvolvedor {
     fn relatar(self, task: &mut Task, correcao: bool) -> String {
         task.implementacao = Some(RelatoImplementacao {
@@ -214,6 +250,7 @@ impl SaidaDesenvolvedor {
             testes_rodados: self.testes_rodados,
             pendencias: self.pendencias,
             correcao,
+            da_branch: false,
             em: agora(),
         });
         // O código mudou: verificação, revisão e QA anteriores ficam velhos.

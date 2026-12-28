@@ -33,6 +33,9 @@ pub struct VisaoTask {
     pub ambiente: Vec<NomeVariavel>,
     /// O que mudou no código, em todos os projetos (vazio antes de Implementar).
     pub mudancas: ListaDiff,
+    /// Enquanto ninguém implementou pelo app: quantos arquivos a branch já mudou. Com algum,
+    /// dá para pôr a task em dia pelo código (progresso.rs).
+    pub arquivos_na_branch: usize,
     /// Como rodar à mão o script de cada critério do último QA (`CA-01` → comando)…
     pub comandos_qa: BTreeMap<String, String>,
     /// …e em que pasta.
@@ -130,10 +133,16 @@ fn montar(projeto: &Path, task: Task) -> Resultado<VisaoTask> {
     let spec = spec::analisar(&spec_md);
     let reinicio = reinicio::ultimo(projeto, &task, &spec_md);
     let mexe_no_codigo = (Etapa::Implementar..=Etapa::Qa).contains(&task.etapa);
+    // O diff só interessa depois que há código.
+    let mudancas = if task.etapa >= Etapa::Implementar { diff::da_task(&membros, &voltar_atras::mudados_pelo_agente(projeto, &task.id)) } else { ListaDiff::default() };
     Ok(VisaoTask {
         gate: avaliar(projeto, &task, &spec, &membros, &config)?,
-        // O diff só interessa depois que há código.
-        mudancas: if task.etapa >= Etapa::Implementar { diff::da_task(&membros, &voltar_atras::mudados_pelo_agente(projeto, &task.id)) } else { ListaDiff::default() },
+        arquivos_na_branch: match task.etapa {
+            Etapa::Especificar | Etapa::Planejar => diff::quantos(&membros),
+            Etapa::Implementar if task.implementacao.is_none() => mudancas.arquivos.len() + mudancas.omitidos,
+            _ => 0,
+        },
+        mudancas,
         // O ponto de um reinício se desfaz junto dele, enquanto ele ainda puder.
         voltar_atras: if mexe_no_codigo && reinicio.is_none() { voltar_atras::ler(projeto, &task.id).map(|p| p.resumo()) } else { None },
         reinicio,
