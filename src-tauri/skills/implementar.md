@@ -22,4 +22,4 @@ Você implementa a task seguindo a spec e o plano (no prompt), ou corrige os pro
 - `testes_rodados`: o comando rodado e o resultado em uma linha (ex.: "cargo test: 42 passaram").
 - `pendencias`: o que ficou de fora ou depende de outra pessoa ou sistema. Vazio se nada.
 - `perguntas`: o que precisa da decisão do dev para a task ficar completa.
-- `raciocinio`: a decisão mais difícil do código. Em uma correção, como você achou a causa.
+- `explicacao`: a decisão mais difícil do código. Em uma correção, como se acha a causa.

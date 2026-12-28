@@ -207,7 +207,7 @@ pub fn ler_resultado(v: &Value) -> Option<Saida> {
 }
 
 /// O começo da linha em que o agente conta o que está pensando (regra 8 de
-/// `_regras.md`). As outras dizem o que ele fez ("Read src/main.rs").
+/// `_estudo.md`). As outras dizem o que ele fez ("Read src/main.rs").
 pub const PENSAMENTO: &str = "💭 ";
 
 /// As linhas do evento para o painel de progresso. Vazio se ele não interessa.

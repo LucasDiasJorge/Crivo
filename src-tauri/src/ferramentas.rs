@@ -54,6 +54,24 @@ pub struct Pedido {
 }
 
 impl Pedido {
+    /// O mesmo pedido, só com o trabalho: sem a explicação para o dev e sem contar o andamento.
+    pub fn sem_o_estudo(mut self) -> Self {
+        let campo = equipe::CAMPO_DO_ESTUDO;
+        self.sistema = self.sistema.replace(equipe::ESTUDO.trim(), "");
+        let da_skill = |l: &&str| !["- `explicacao`:", "- `raciocinio`:"].iter().any(|c| l.starts_with(c));
+        self.sistema = self.sistema.lines().filter(da_skill).collect::<Vec<_>>().join("\n");
+        if let Ok(mut schema) = serde_json::from_str::<serde_json::Value>(&self.schema) {
+            if let Some(campos) = schema["properties"].as_object_mut() {
+                campos.remove(campo);
+            }
+            if let Some(obrigatorios) = schema["required"].as_array_mut() {
+                obrigatorios.retain(|c| c != campo);
+            }
+            self.schema = schema.to_string();
+        }
+        self
+    }
+
     /// O que toda execução tem: o perfil do agente, os ajustes dele e o que o CLI recusa
     /// (os comandos de Git proibidos e o que a Constituição protege).
     pub fn novo(perfil: &Perfil, ajustes: &ConfigAgente, config: &ConfigProjeto, pasta: &Path, constituicao: &Constituicao) -> Resultado<Self> {

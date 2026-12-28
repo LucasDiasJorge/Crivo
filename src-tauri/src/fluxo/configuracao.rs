@@ -237,10 +237,11 @@ pub fn montar_sistema(projeto: &Path, dir_app: &Path, papel: Papel, config: &Con
     let conceitos = biblioteca::texto_para_prompt(&conceitos);
 
     let texto = prompts::sistema(&PartesDoSistema { constituicao: &constituicao, do_agente: &do_agente, skill: &skill, conceitos: &conceitos });
+    let regras = [equipe::REGRAS, equipe::ESTUDO].concat();
     let partes = [
         ("Constituição do projeto", constituicao.as_str()),
         ("Constituição do agente", do_agente.as_str()),
-        ("Regras comuns", equipe::REGRAS),
+        ("Regras comuns", regras.as_str()),
         ("Skill", skill.as_str()),
         ("Conceitos", conceitos.as_str()),
     ]

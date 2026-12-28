@@ -2091,6 +2091,7 @@
  "Passa de 10 MB.": "It is over 10 MB.",
  "São no máximo {0} anexos por task.": "At most {0} attachments per task.",
  "Veio uma página no lugar do arquivo: confira o seu acesso.": "A page came instead of the file: check your access.",
- "o filtro de conteúdo do serviço de IA barrou o que o modelo escreveu. Não é um erro da sua task: peça de novo ou troque o modelo dele em Equipe": "the AI service's content filter blocked what the model wrote. It isn't an error in your task: ask again or change its model in Team",
- "O filtro de conteúdo do serviço de IA barrou a resposta": "The AI service's content filter blocked the answer"
+ "O filtro de conteúdo do serviço de IA barrou a resposta": "The AI service's content filter blocked the answer",
+ "o filtro de conteúdo do serviço de IA barrou o que o modelo escreveu. Troque o modelo dele em Equipe. Se continuar, tire da spec os trechos longos colados e confira o CLAUDE.md e os anexos": "the AI service's content filter blocked what the model wrote. Change its model in Team. If it continues, remove long pasted passages from the spec and check CLAUDE.md and the attachments",
+ "Tentando de novo, sem pedir a explicação para estudo.": "Trying again, without asking for the study explanation."
 }

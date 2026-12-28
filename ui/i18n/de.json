@@ -2091,6 +2091,7 @@
  "Passa de 10 MB.": "Größer als 10 MB.",
  "São no máximo {0} anexos por task.": "Höchstens {0} Anhänge pro Task.",
  "Veio uma página no lugar do arquivo: confira o seu acesso.": "Statt der Datei kam eine Seite: Prüfe deinen Zugriff.",
- "o filtro de conteúdo do serviço de IA barrou o que o modelo escreveu. Não é um erro da sua task: peça de novo ou troque o modelo dele em Equipe": "der Inhaltsfilter des KI-Dienstes hat blockiert, was das Modell geschrieben hat. Das ist kein Fehler deiner Task: Versuche es erneut oder ändere sein Modell unter Team",
- "O filtro de conteúdo do serviço de IA barrou a resposta": "Der Inhaltsfilter des KI-Dienstes hat die Antwort blockiert"
+ "O filtro de conteúdo do serviço de IA barrou a resposta": "Der Inhaltsfilter des KI-Dienstes hat die Antwort blockiert",
+ "o filtro de conteúdo do serviço de IA barrou o que o modelo escreveu. Troque o modelo dele em Equipe. Se continuar, tire da spec os trechos longos colados e confira o CLAUDE.md e os anexos": "der Inhaltsfilter des KI-Dienstes hat blockiert, was das Modell geschrieben hat. Ändere sein Modell unter Team. Falls es weiter passiert, entferne lange eingefügte Passagen aus der Spec und prüfe CLAUDE.md und die Anhänge",
+ "Tentando de novo, sem pedir a explicação para estudo.": "Neuer Versuch, ohne die Erklärung zum Lernen anzufordern."
 }

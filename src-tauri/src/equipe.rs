@@ -19,6 +19,11 @@ use crate::modelo::{ConfigAgente, ConfigProjeto, Papel};
 
 /// Regras que valem para todos os agentes (anti-"AI slop").
 pub const REGRAS: &str = include_str!("../skills/_regras.md");
+/// As regras 7 e 8: explicar a solução e contar o andamento. À parte porque o trabalho sai
+/// sem elas (`Pedido::sem_o_estudo`).
+pub const ESTUDO: &str = include_str!("../skills/_estudo.md");
+/// O campo da resposta que a regra 7 pede.
+pub const CAMPO_DO_ESTUDO: &str = "explicacao";
 
 /// Perfil fixo de um agente. `&'static str` = texto que vive o programa
 /// inteiro (está dentro do binário), então não precisa de `String`.
@@ -250,24 +255,24 @@ mod testes {
 
     #[test]
     fn quem_trabalha_nas_etapas_pergunta_e_conta_como_pensou() {
-        // Do Entrevistador ao QA, a resposta tem os campos `perguntas` e `raciocinio`,
+        // Do Entrevistador ao QA, a resposta tem os campos `perguntas` e `explicacao`,
         // obrigatórios (o agente precisa pensar neles). O Arquivista, o Roteirista
         // (a dúvida dele vira argumento) e as análises não têm.
-        for campo in ["perguntas", "raciocinio"] {
+        for campo in ["perguntas", CAMPO_DO_ESTUDO] {
             for p in &EQUIPE {
                 let v: serde_json::Value = serde_json::from_str(p.schema).unwrap();
                 let tem = !matches!(p.papel, Papel::Arquivista | Papel::Roteirista | Papel::Harness | Papel::Analista);
                 assert_eq!(v["properties"][campo].is_object(), tem, "{campo}: {}", p.nome);
                 assert_eq!(v["required"].as_array().unwrap().iter().any(|r| r == campo), tem, "{campo}: {}", p.nome);
             }
-            assert!(REGRAS.contains(&format!("`{campo}`")));
+            assert!([REGRAS, ESTUDO].concat().contains(&format!("`{campo}`")));
         }
     }
 
     #[test]
     fn o_raciocinio_pede_o_que_a_task_guarda() {
         // O mesmo campo nos seis schemas, com os nomes de `modelo::Explicacao`.
-        let campo = |p: &Perfil| serde_json::from_str::<serde_json::Value>(p.schema).unwrap()["properties"]["raciocinio"].clone();
+        let campo = |p: &Perfil| serde_json::from_str::<serde_json::Value>(p.schema).unwrap()["properties"][CAMPO_DO_ESTUDO].clone();
         let guardado = serde_json::to_value(crate::modelo::Explicacao { alternativas: vec![Default::default()], estudar: vec![Default::default()], ..Default::default() }).unwrap();
         let nomes = |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
         let primeiro = campo(&EQUIPE[0]);
