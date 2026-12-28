@@ -1,6 +1,6 @@
 [package]
 name = "crivo"
-version = "2.1.1"
+version = "2.1.2"
 description = "Crivo: SDD, gates de qualidade, QA e code review por IA"
 edition = "2021"
 license = "MIT"
