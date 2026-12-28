@@ -2090,5 +2090,7 @@
  "O servidor respondeu {0}.": "El servidor respondió {0}.",
  "Passa de 10 MB.": "Supera los 10 MB.",
  "São no máximo {0} anexos por task.": "Máximo {0} adjuntos por task.",
- "Veio uma página no lugar do arquivo: confira o seu acesso.": "Llegó una página en lugar del archivo: revisa tu acceso."
+ "Veio uma página no lugar do arquivo: confira o seu acesso.": "Llegó una página en lugar del archivo: revisa tu acceso.",
+ "o filtro de conteúdo do serviço de IA barrou o que o modelo escreveu. Não é um erro da sua task: peça de novo ou troque o modelo dele em Equipe": "el filtro de contenido del servicio de IA bloqueó lo que escribió el modelo. No es un error de tu task: pídelo de nuevo o cambia su modelo en Equipo",
+ "O filtro de conteúdo do serviço de IA barrou a resposta": "El filtro de contenido del servicio de IA bloqueó la respuesta"
 }

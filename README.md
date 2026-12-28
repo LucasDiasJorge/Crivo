@@ -276,7 +276,7 @@ Testado de ponta a ponta com o Claude Code (haiku, US$ 0,0044): o app subiu um s
 **Gasto e quedas** (em **Ajustes do projeto** › **Equipe**):
 
 - **Teto de gasto por task**: vem desligado (0). Ligado, os agentes param quando a task chega nele, e você decide se libera mais só para ela. Ele é conferido entre uma execução e outra: a que já começou vai até o fim. O Copilot não informa o custo, então com ele o teto não conta. O custo e os tokens de cada execução continuam visíveis.
-- **Tentar de novo**: numa queda de rede, sobrecarga do serviço ou limite de uso, o app espera e tenta outra vez (padrão: 2 vezes; 0 desliga). Se o limite só volta depois de uma hora, ele para e diz. Um erro de verdade não é repetido.
+- **Tentar de novo**: numa queda de rede, sobrecarga do serviço ou limite de uso, o app espera e tenta outra vez (padrão: 2 vezes; 0 desliga). Se o filtro de conteúdo do serviço de IA barra a resposta, ele também tenta de novo, com um pedido mais contido. Se o limite só volta depois de uma hora, ele para e diz. Um erro de verdade não é repetido.
 - **Outro modelo em cada trabalho**: no cartão do Desenvolvedor e no do QA, um modelo e um esforço por ação. Corrigir um teste ou testar de novo costuma caber num modelo menor.
 
 - Ninguém pode `git commit/push/checkout/reset/stash/...` (bloqueado na linha de comando, não só no prompt). O próprio app só **lê** o Git, com duas exceções que são um clique seu: [Atualizar com a branch principal](#atualizar-com-a-branch-principal) e [a branch e a cópia do código da task](#a-branch-e-a-cópia-do-código-da-task).

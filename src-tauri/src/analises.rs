@@ -26,6 +26,7 @@ use crate::andamento::{Andamento, Mascarado};
 use crate::constituicao;
 use crate::equipe;
 use crate::erro::Resultado;
+use crate::fluxo::por_que_nao_entregou;
 use crate::ferramentas::{self, Pedido};
 use crate::modelo::{agora, Ferramenta, Papel};
 use crate::projeto::MODELO_CONSTITUICAO;
@@ -243,9 +244,8 @@ pub fn executar(
     }
     let arquivo_resposta = armazem::pasta_memoria(projeto).join(format!(".resposta-{}.json", analise.id()));
     let saida = ferramentas::executar(ajustes.ferramenta, pedido, &arquivo_resposta, &Mascarado { dentro: andamento, vars: &vars })?;
-    let mut valor = match (saida.estruturado, saida.ok) {
-        (Some(v), true) => v,
-        _ => return Err(regra!("O {} não entregou a resposta: {}", perfil.nome, if saida.erro.is_empty() { "fora do formato pedido" } else { &saida.erro })),
+    let Some(mut valor) = saida.estruturado.clone().filter(|_| saida.ok) else {
+        return Err(regra!("O {} não entregou a resposta: {}", perfil.nome, por_que_nao_entregou(&saida)));
     };
     ambiente::mascarar_json(&mut valor, &vars);
     let registro = Registro {

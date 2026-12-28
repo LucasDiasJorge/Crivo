@@ -223,8 +223,10 @@ impl Cena<'_> {
     }
 }
 
-fn por_que_nao_entregou(saida: &Saida) -> String {
-    if !saida.erro.is_empty() {
+pub(crate) fn por_que_nao_entregou(saida: &Saida) -> String {
+    if tentativas::barrada(saida) {
+        "o filtro de conteúdo do serviço de IA barrou o que o modelo escreveu. Não é um erro da sua task: peça de novo ou troque o modelo dele em Equipe".to_string()
+    } else if !saida.erro.is_empty() {
         saida.erro.clone()
     } else if !saida.texto.trim().is_empty() {
         // Respondeu em texto livre em vez do JSON: mostra o começo.
