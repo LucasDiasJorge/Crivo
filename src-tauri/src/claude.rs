@@ -24,6 +24,10 @@ use crate::ferramentas::{Pedido, Saida};
 use crate::processo::{ler_linhas, ler_tudo, sem_janela};
 use crate::regra;
 
+/// A primeira versão do Claude Code que conhece todas as opções de `argumentos()`
+/// (a última a chegar foi `--effort`). Usou uma opção mais nova? Suba aqui e no README.
+const VERSAO_MINIMA: &str = "2.1.38";
+
 /// Acha o executável do Claude Code.
 ///
 /// No Windows, o `npm install -g` cria um `claude.cmd` que chama o `claude.exe`
@@ -133,9 +137,13 @@ pub fn executar(p: Pedido, andamento: &dyn Andamento) -> Resultado<Saida> {
     let mut filho = sem_janela(&mut cmd).spawn().map_err(|e| regra!("Não consegui iniciar o Claude ({}): {e}", exe.display()))?;
     andamento.iniciou(filho.id());
 
-    // Manda o prompt pela entrada padrão e fecha (o `drop` fecha o pipe).
+    // Manda o prompt pela entrada padrão e fecha (o `drop` fecha o pipe). Numa linha
+    // à parte e sem `?`: se ele sair antes de ler tudo, a saída dele é que explica.
     if let Some(mut entrada) = filho.stdin.take() {
-        entrada.write_all(p.mensagem.as_bytes())?;
+        let mensagem = p.mensagem;
+        std::thread::spawn(move || {
+            let _ = entrada.write_all(mensagem.as_bytes());
+        });
     }
 
     // O stderr é lido em outra thread: se o buffer dele enchesse enquanto lemos o
@@ -159,14 +167,28 @@ pub fn executar(p: Pedido, andamento: &dyn Andamento) -> Resultado<Saida> {
     let stderr = leitor_erro.join().unwrap_or_default();
     let _ = std::fs::remove_file(&arquivo_sistema);
 
-    match saida {
-        Some(s) => Ok(s),
-        None => Err(regra!(
-            "O Claude terminou sem resultado (código {:?}). {}",
-            status.code(),
-            ultimas_linhas(&stderr, 8)
-        )),
+    if let Some(s) = saida {
+        return Ok(s);
     }
+    if let Some(opcao) = opcao_desconhecida(&stderr) {
+        return Err(regra!(
+            "A versão {} do Claude Code não conhece a opção {opcao}, que o Crivo usa. Rode `claude update` no terminal para ter a {VERSAO_MINIMA} ou mais nova. Se já atualizou, sobrou uma instalação antiga em {}: informe o caminho da nova em Ajustes do projeto › Equipe.",
+            versao(&exe).unwrap_or_else(|| "?".into()),
+            exe.display()
+        ));
+    }
+    Err(regra!("O Claude terminou sem resultado (código {:?}). {}", status.code(), ultimas_linhas(&stderr, 8)))
+}
+
+/// A opção que o CLI recusou ("error: unknown option '--x'"): sinal de versão antiga.
+fn opcao_desconhecida(stderr: &str) -> Option<&str> {
+    stderr.split_once("error: unknown option '")?.1.split_once('\'').map(|(opcao, _)| opcao)
+}
+
+/// "2.0.30 (Claude Code)" → "2.0.30".
+fn versao(exe: &Path) -> Option<String> {
+    let saida = sem_janela(Command::new(exe).arg("--version").stdin(Stdio::null())).output().ok()?;
+    String::from_utf8_lossy(&saida.stdout).split_whitespace().next().map(str::to_string)
 }
 
 /// Um caminho único na pasta temporária do sistema.
@@ -257,6 +279,7 @@ fn encurtar(texto: &str, max: usize) -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+    use crate::andamento::Mudo;
     use serde_json::json;
 
     #[test]
@@ -298,9 +321,8 @@ mod testes {
         assert!(descrever_evento(&json!({"type": "user"})).is_empty());
     }
 
-    #[test]
-    fn argumentos_de_quem_so_le_nao_aceitam_edicao() {
-        let p = Pedido {
+    fn pedido() -> Pedido {
+        Pedido {
             pasta: ".".into(),
             executavel: String::new(),
             modelo: "opus".into(),
@@ -315,12 +337,45 @@ mod testes {
             mcp: None,
             permitir_extra: vec![],
             diretorios_extras: vec![],
-        };
+        }
+    }
+
+    #[test]
+    fn argumentos_de_quem_so_le_nao_aceitam_edicao() {
+        let p = pedido();
         let a = argumentos(&p, Path::new("s.md"));
         let i = a.iter().position(|x| x == "--permission-mode").unwrap();
         assert_eq!(a[i + 1], "default");
         assert!(a.contains(&"Read,Grep".to_string()));
         assert!(!a.contains(&"--max-budget-usd".to_string()), "sem teto de gasto");
+    }
+
+    #[test]
+    fn reconhece_a_opcao_que_o_cli_antigo_recusa() {
+        assert_eq!(opcao_desconhecida("error: unknown option '--append-system-prompt-file'\n"), Some("--append-system-prompt-file"));
+        assert_eq!(opcao_desconhecida("Invalid API key"), None);
+    }
+
+    /// Um `claude` de mentira que, como o antigo, sai sem ler o prompt.
+    #[cfg(unix)]
+    #[test]
+    fn cli_antigo_diz_a_versao_e_como_atualizar() {
+        use std::os::unix::fs::PermissionsExt;
+        let pasta = std::env::temp_dir().join(format!("crivo-cli-antigo-{}", std::process::id()));
+        std::fs::create_dir_all(&pasta).unwrap();
+        let exe = pasta.join("claude");
+        let script = "#!/bin/sh\n[ \"$1\" = --version ] && echo '2.0.30 (Claude Code)' && exit\necho \"error: unknown option '--append-system-prompt-file'\" >&2\nexit 1\n";
+        std::fs::write(&exe, script).unwrap();
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let mut p = pedido();
+        p.executavel = exe.display().to_string();
+        p.mensagem = "x".repeat(1_000_000); // maior que o pipe: a escrita falha no meio
+        let erro = executar(p, &Mudo).unwrap_err().to_string();
+        std::fs::remove_dir_all(&pasta).unwrap();
+
+        assert!(erro.contains("--append-system-prompt-file"), "{erro}");
+        assert!(erro.contains("2.0.30") && erro.contains(VERSAO_MINIMA) && erro.contains("claude update"), "{erro}");
     }
 
     #[test]

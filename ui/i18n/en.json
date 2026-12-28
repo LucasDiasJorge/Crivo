@@ -2098,6 +2098,7 @@
  "A branch {branch} já tem {n} arquivo(s) mudado(s).": "Branch {branch} already has {n} changed file(s).",
  "A branch já tem código?": "Does the branch already have code?",
  "A task vai para Implementar, se os gates passarem.": "The task moves to Implement if the gates pass.",
+ "A versão {0} do Claude Code não conhece a opção {1}, que o Crivo usa. Rode `claude update` no terminal para ter a {2} ou mais nova. Se já atualizou, sobrou uma instalação antiga em {3}: informe o caminho da nova em Ajustes do projeto › Equipe.": "Claude Code version {0} doesn't know the option {1}, which Crivo uses. Run `claude update` in the terminal to get {2} or newer. If you have already updated, an old installation is left at {3}: set the path of the new one in Project settings › Team.",
  "Aplicar e aprovar o plano": "Apply and approve the plan",
  "Atualizar pelo código": "Update from the code",
  "Conferente": "Checker",

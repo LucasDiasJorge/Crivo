@@ -560,7 +560,7 @@ Gerenciador de Credenciais do Windows    "Crivo · Jira": o token (nunca em arqu
   <tr><td>sem <code>--max-budget-usd</code></td><td>Sem teto de gasto, de propósito: o custo de cada execução aparece na tela, e quem interrompe é você (Parar)</td></tr>
   <tr><td>stdin + arquivo de sistema</td><td>Nada de texto longo na linha de comando (aspas e quebras de linha quebram no Windows)</td></tr>
 </table>
-<div class="nota"><p>No Windows o <code>npm</code> instala um <code>claude.cmd</code>; o app prefere o <code>claude.exe</code> de dentro de <code>node_modules</code> (<code>claude::localizar</code>), porque passar o JSON Schema por um <code>.cmd</code> é frágil.</p></div>
+<div class="nota"><p>No Windows o <code>npm</code> instala um <code>claude.cmd</code>; o app prefere o <code>claude.exe</code> de dentro de <code>node_modules</code> (<code>claude::localizar</code>), porque passar o JSON Schema por um <code>.cmd</code> é frágil. As opções acima pedem o Claude Code <code>claude::VERSAO_MINIMA</code> ou mais novo; se o CLI recusa uma delas (<code>unknown option</code>), o erro diz a versão encontrada, o caminho dela e como atualizar.</p></div>
 
 <h3>Constituição e segredos: as camadas</h3>
 <table>
