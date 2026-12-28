@@ -285,10 +285,23 @@ fieldset.somente-leitura :is(button, input, textarea, select):disabled {
 .execucao-topo {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--e3);
   padding: var(--e3) var(--e4);
   border-bottom: 1px solid var(--borda);
+}
+
+/* Um título longo quebra linha; o giro e os botões não cedem espaço. */
+.execucao-titulo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.execucao-topo > :is(.giro, .botoes) {
+  flex: none;
 }
 
 .execucao-log {
