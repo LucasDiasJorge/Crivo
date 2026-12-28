@@ -435,6 +435,16 @@ fieldset.somente-leitura :is(button, input, textarea, select):disabled {
   align-items: center;
 }
 
+/* A situação de cada critério no código (componentes/progresso-da-branch.ts): os textos alinhados. */
+#progresso-da-branch .lista-pendencias li {
+  grid-template-columns: 92px 1fr;
+  align-items: start;
+}
+
+#progresso-da-branch .selo {
+  justify-self: start;
+}
+
 /* Cartão "Perguntas sobre o escopo" (componentes/perguntas.ts) */
 .perguntas {
   margin: 0 0 var(--e4);

@@ -107,6 +107,20 @@ pub fn da_task(membros: &[Membro], do_agente: &[PathBuf]) -> ListaDiff {
     lista
 }
 
+/// Quantos arquivos já mudaram, somando os projetos. Um processo por projeto, ao mesmo
+/// tempo: a tela pergunta isso a cada gravação da spec.
+pub fn quantos(membros: &[Membro]) -> usize {
+    let contar = |m: &Membro| {
+        let mut lista = ListaDiff::default();
+        let _ = do_projeto(m, MAX_NA_TASK, &mut lista);
+        lista.arquivos.len() + lista.omitidos
+    };
+    std::thread::scope(|s| {
+        let contas: Vec<_> = membros.iter().filter(|m| !m.so_memoria && git::eh_repositorio(&m.pasta)).map(|m| s.spawn(move || contar(m))).collect();
+        contas.into_iter().map(|c| c.join().unwrap_or(0)).sum()
+    })
+}
+
 fn do_projeto(m: &Membro, limite: usize, lista: &mut ListaDiff) -> Resultado<()> {
     let ponto = git::ponto_de_partida(&m.pasta, &m.config.branch_base);
     let fora = ":(exclude).memoria";

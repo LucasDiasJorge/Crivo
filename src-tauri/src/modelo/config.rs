@@ -13,6 +13,8 @@ pub enum Papel {
     Entrevistador,
     Especificador,
     Planejador,
+    /// Quando já há código na branch: lê o diff e atualiza a task por ele (fluxo/progresso.rs).
+    Conferente,
     Desenvolvedor,
     Revisor,
     Qa,

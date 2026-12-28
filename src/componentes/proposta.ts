@@ -1,17 +1,20 @@
 /**
- * O cartão de uma proposta de agente (nova spec ou plano): o que mudou,
+ * O cartão de uma proposta de agente (nova spec, plano ou o progresso lido na branch): o que mudou,
  * o texto proposto e os botões Aplicar / Descartar. Nada muda no spec.md sem
  * o seu clique.
  */
 
 import { aplicarProposta, descartarProposta } from "../acoes/task.js";
 import { h } from "../dom.js";
+import { estado } from "../estado.js";
 import { renderizarMarkdown } from "../markdown.js";
 import type { Proposta } from "../tipos.js";
 import { t } from "../i18n.js";
+import { progressoDaBranch } from "./progresso-da-branch.js";
 
 export function cartaoProposta(proposta: Proposta): HTMLElement | null {
   if (proposta.tipo === "memoria") return null; // a memória tem tela própria (Concluída)
+  if (proposta.tipo === "progresso") return progressoDaBranch(proposta, { aplicar: aplicarProposta, descartar: descartarProposta }, estado.executando !== null);
 
   const titulo = proposta.tipo === "spec" ? t("Proposta do Especificador") : t("Plano proposto pelo Planejador");
   const mudancas =

@@ -11,6 +11,8 @@ import { cartaoSpecLeitura } from "../componentes/editor.js";
 import { cartaoAgente } from "../componentes/agente.js";
 import { cartaoGate } from "../componentes/gate.js";
 import { cartaoMudancas } from "../componentes/mudancas.js";
+import { tituloDoRelato } from "../componentes/progresso-da-branch.js";
+import { cartaoProposta } from "../componentes/proposta.js";
 import { cartaoVerificacao } from "../componentes/verificacao.js";
 import { dataCurta, h } from "../dom.js";
 import { estado, noWorkspace } from "../estado.js";
@@ -19,21 +21,23 @@ import { t } from "../i18n.js";
 
 export function desenharImplementar(v: VisaoTask): HTMLElement {
   const item = v.task;
+  const faltaNaBranch = Boolean(item.implementacao?.da_branch && item.implementacao.pendencias.length);
   return h(
     "div",
     { class: "grade-task" },
     h(
       "div",
       { class: "coluna" },
+      item.proposta ? cartaoProposta(item.proposta) : null,
       cartaoSpecLeitura(v),
       cartaoAgente({
         papel: "desenvolvedor",
         acao: "implementar",
-        rotulo: item.implementacao ? t("Implementar de novo") : t("Implementar"),
+        rotulo: faltaNaBranch ? t("Implementar o que falta") : item.implementacao ? t("Implementar de novo") : t("Implementar"),
         descricao: v.task.pequena
           ? t("Segue a spec, com a menor mudança possível, e roda o comando de teste. Nunca commita.")
           : t("Segue a spec e o plano, escreve os testes dos critérios e roda o comando de teste. Nunca commita."),
-        principal: !item.implementacao,
+        principal: !item.implementacao || faltaNaBranch,
       }),
       item.implementacao ? cartaoRelato(v) : null,
       lugarDaVerificacao(v),
@@ -53,7 +57,7 @@ export function cartaoRelato(v: VisaoTask): HTMLElement {
     h(
       "div",
       { class: "cartao-topo" },
-      h("span", { class: "rotulo" }, r.correcao ? t("Última correção") : t("Última implementação")),
+      h("span", { class: "rotulo" }, tituloDoRelato(r)),
       h("span", { class: "pequeno-texto" }, dataCurta(r.em)),
     ),
     h("p", null, r.resumo),
@@ -63,11 +67,23 @@ export function cartaoRelato(v: VisaoTask): HTMLElement {
       ? h(
           "div",
           { class: "cartao suave" },
-          h("span", { class: "rotulo" }, t("Pendências para você")),
+          h("span", { class: "rotulo" }, r.da_branch ? t("Falta no código") : t("Pendências para você")),
           h(
             "ul",
             null,
             r.pendencias.map((p) => h("li", null, p)),
+          ),
+        )
+      : null,
+    // Só aqui: em Revisar e no QA, quem confere o código são eles.
+    v.task.etapa === "implementar"
+      ? h(
+          "div",
+          { class: "botoes" },
+          h(
+            "button",
+            { class: "botao fantasma pequeno", disabled: estado.executando !== null, title: t("Mexeu no código por fora? O Conferente relê o diff e diz o que já está feito em cada critério."), onclick: () => void executar("atualizar") },
+            t("Reler o código da branch"),
           ),
         )
       : null,

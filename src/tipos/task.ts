@@ -9,6 +9,7 @@ export type Papel =
   | "entrevistador"
   | "especificador"
   | "planejador"
+  | "conferente"
   | "desenvolvedor"
   | "revisor"
   | "qa"
@@ -21,6 +22,7 @@ export type Acao =
   | "perguntar"
   | "especificar"
   | "planejar"
+  | "atualizar"
   | "implementar"
   | "corrigir_verificacao"
   | "revisar"
@@ -150,6 +152,8 @@ export interface RelatoImplementacao {
   testes_rodados: string;
   pendencias: string[];
   correcao: boolean;
+  /** Não é o relato do Desenvolvedor: é o que o Conferente leu no código que a branch já tinha. */
+  da_branch: boolean;
   em: string;
 }
 
@@ -310,7 +314,24 @@ export interface Nota {
 export type Proposta =
   | { tipo: "spec"; texto: string; mudancas: string[] }
   | { tipo: "plano"; texto: string }
+  | ({ tipo: "progresso" } & ProgressoDaBranch)
   | { tipo: "memoria"; itens: ItemMemoria[] };
+
+/** A task em dia com o código que a branch já tem: a spec com o plano e a situação de cada critério. */
+export interface ProgressoDaBranch {
+  texto: string;
+  mudancas: string[];
+  resumo: string;
+  criterios: CriterioNoCodigo[];
+}
+
+export interface CriterioNoCodigo {
+  id: string;
+  criterio: string;
+  situacao: "feito" | "parcial" | "falta";
+  onde: string;
+  falta: string;
+}
 
 export type TipoMemoria = "decisao" | "aprendizado";
 

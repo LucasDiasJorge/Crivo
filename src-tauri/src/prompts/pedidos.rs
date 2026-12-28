@@ -40,8 +40,25 @@ pub fn planejar(m: &mut String, ctx: &Contexto) {
     m.push_str("## Pedido\n\nEscreva o plano de implementação.\n");
 }
 
+pub fn atualizar(m: &mut String, ctx: &Contexto) {
+    bloco_decisoes(m, ctx.decisoes);
+    bloco_regras(m, ctx.regras_de_negocio);
+    bloco_diff(m, ctx.diff);
+    m.push_str("## Pedido\n\nAtualize a task pelo código do diff, seguindo a sua skill.\n");
+    if ctx.task.pequena {
+        m.push_str("\nEsta é uma task pequena: a spec tem só `# <título>`, `## Objetivo` e `## Critérios de aceite` (um; no máximo três), e `plano` vai vazio.\n");
+    }
+}
+
 pub fn implementar(m: &mut String, ctx: &Contexto) {
     bloco_ambiente(m, ctx, true);
+    if let Some(i) = ctx.task.implementacao.as_ref().filter(|i| i.da_branch) {
+        m.push_str(&format!("## O que a branch já tem\n\n{}\n\n", i.resumo.trim()));
+        if !i.pendencias.is_empty() {
+            m.push_str(&format!("Falta:\n{}\n\n", i.pendencias.iter().map(|p| format!("- {p}")).collect::<Vec<_>>().join("\n")));
+        }
+        m.push_str("Parta desse código: complete o que falta e não refaça o que já cumpre a spec.\n\n");
+    }
     m.push_str(if ctx.task.pequena {
         "## Pedido\n\nImplemente a task conforme a spec. É uma task pequena, sem plano: faça a menor mudança que cumpre os critérios. Se o código mostrar que ela é maior do que isso, não amplie: faça a parte segura e diga o que falta em `pendencias`.\n"
     } else {

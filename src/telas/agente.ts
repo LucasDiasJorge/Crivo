@@ -23,6 +23,7 @@ const EXEMPLOS_DE_ARTIGO: Record<Papel, string> = {
   entrevistador: t("Sempre pergunte o que acontece com os dados que já existem."),
   especificador: t("Todo critério traz um exemplo com valores concretos."),
   planejador: t("Todo plano diz qual teste será escrito primeiro."),
+  conferente: t("Critério sem teste no diff nunca conta como feito."),
   desenvolvedor: t("Escreva o teste antes do código e mostre-o falhando.\nSem unwrap() ou expect() fora dos testes."),
   revisor: t("Função com mais de 40 linhas é achado importante."),
   qa: t("Teste sempre os valores-limite de toda entrada numérica."),

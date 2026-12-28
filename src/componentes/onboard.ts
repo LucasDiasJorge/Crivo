@@ -45,6 +45,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     itens: [
       { nome: t("Visão geral"), texto: t("O resumo do projeto: as tasks em andamento, as perguntas esperando você e o custo. Cada linha mostra em que etapa a task está e quanto ela custou, e um clique nela abre a task.") },
       { nome: t("Perguntas sobre o escopo"), texto: t("Em Especificar, o Entrevistador pergunta o que falta decidir antes da spec. Os outros agentes também perguntam em vez de supor: escolha uma resposta, escreva a sua ou deixe com o agente, no cartão logo abaixo das etapas.") },
+      { nome: t("A branch já tem código?"), texto: t("Se você começou o código antes da task, a faixa abaixo das etapas mostra Atualizar pelo código. Um pedido só lê o diff da branch e propõe a spec, o plano e o que falta em cada critério. Ao aplicar, a task vai para Implementar.") },
       { nome: t("Task pequena"), texto: t("Para um ajuste de poucas linhas, escolha Pequena ao criar a task, ou marque Task pequena em Especificar: um critério basta e ela pula o Planejar. A revisão e o QA continuam.") },
       { nome: t("Tipo da task"), texto: t("Bug, tela, endpoint ou refatoração: escolha ao criar a task ou em Especificar. A spec já vem com as seções certas, e o Especificador cobra as provas daquele tipo.") },
       { nome: t("Dividir uma task grande"), texto: t("No cartão dos critérios, em Especificar, Dividir a task reparte os critérios em tasks menores, em ordem. Uma parte só vai para o código quando a anterior termina.") },

@@ -177,8 +177,47 @@ pub enum Proposta {
     Spec { texto: String, mudancas: Vec<String> },
     /// Conteúdo da seção `## Plano` do `spec.md`.
     Plano { texto: String },
+    /// A task em dia com o código que a branch já tem.
+    Progresso(ProgressoDaBranch),
     /// Itens para gravar na memória do projeto (só na etapa Concluída).
     Memoria { itens: Vec<ItemMemoria> },
+}
+
+/// O que o Conferente leu no diff, numa execução só: a spec, o plano e quanto de cada
+/// critério já está no código.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct ProgressoDaBranch {
+    /// O `spec.md` inteiro, já com o `## Plano`.
+    pub texto: String,
+    pub mudancas: Vec<String>,
+    /// O que o código já faz.
+    pub resumo: String,
+    pub criterios: Vec<CriterioNoCodigo>,
+}
+
+/// Quanto de um critério de aceite já está no código. É leitura, não prova: quem prova
+/// são os testes e o QA.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct CriterioNoCodigo {
+    pub id: String,
+    /// O texto do critério (o app preenche).
+    pub criterio: String,
+    pub situacao: SituacaoNoCodigo,
+    /// Arquivo e função, ou linha.
+    pub onde: String,
+    /// O que falta, quando não está feito.
+    pub falta: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SituacaoNoCodigo {
+    Feito,
+    Parcial,
+    #[default]
+    Falta,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]

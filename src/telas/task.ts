@@ -72,7 +72,7 @@ export function desenharTask(): HTMLElement {
       aoClicar: estado.executando ? undefined : (etapa) => void clicarEtapa(etapa),
     }),
     barraProjetos(v),
-    situacaoDaTask(v, { liberarTeto, continuar: executar, esquecer: esquecerInterrompida, desfazerReinicio, abrir: abrirTask }, estado.executando !== null),
+    situacaoDaTask(v, { liberarTeto, continuar: executar, esquecer: esquecerInterrompida, desfazerReinicio, abrir: abrirTask, atualizar: () => executar("atualizar") }, estado.executando !== null),
     faixaPendencias(v, { intervir, novaPendencia, resolver: resolverPendencia, tirarNota: desativarNota }, estado.executando !== null),
     cartaoAnexosDaTask(v, { carregar: carregarAnexos, abrir: (a) => void abrirArquivo(a.caminho) }),
     cartaoPerguntas(v, { responder: responderPerguntas, nomeDoAgente: (papel) => estado.equipe.find((f) => f.papel === papel)?.nome ?? papel }, estado.executando !== null),

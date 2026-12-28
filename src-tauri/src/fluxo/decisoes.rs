@@ -3,12 +3,12 @@
 
 use std::path::Path;
 
-use super::{gravar, visao, VisaoTask};
+use super::{gravar, progresso, visao, VisaoTask};
 use crate::erro::Resultado;
 use crate::modelo::{agora, AjusteCriterio, DecisaoAchado, Nota, Proposta, RespostaPergunta, SituacaoPergunta, Task, TipoPendencia};
 use crate::{armazem, gates, regra, spec};
 
-/// Aplica a proposta de spec ou de plano no `spec.md`.
+/// Aplica a proposta de spec, de plano ou de progresso.
 pub fn aplicar_proposta(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
     let mut task = armazem::ler_task(projeto, id)?;
     match task.proposta.take() {
@@ -23,6 +23,7 @@ pub fn aplicar_proposta(projeto: &Path, id: &str) -> Resultado<VisaoTask> {
             task.plano_aprovado = false;
             task.registrar("Plano proposto aplicado (aguarda sua aprovação).");
         }
+        Some(Proposta::Progresso(p)) => progresso::aplicar(projeto, &mut task, p)?,
         Some(p @ Proposta::Memoria { .. }) => {
             task.proposta = Some(p); // devolve: a memória é gravada por gravar_memoria
             return Err(regra!("Revise os itens e use \"Gravar na memória\"."));
@@ -193,7 +194,7 @@ pub fn responder_perguntas(projeto: &Path, id: &str, respostas: &[RespostaPergun
 }
 
 /// A spec com todas as perguntas já respondidas anotadas em "Perguntas em aberto".
-fn com_respostas(spec_md: &str, task: &Task) -> String {
+pub(super) fn com_respostas(spec_md: &str, task: &Task) -> String {
     task.perguntas
         .iter()
         .filter(|p| !p.aberta())

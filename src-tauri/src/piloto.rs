@@ -28,6 +28,10 @@ pub fn proximo(task: &Task, gate: &Gate, tem_plano: bool, feitos: &[Passo]) -> R
     if task.proposta.is_some() {
         return Err("há uma proposta esperando você");
     }
+    // A branch já tinha uma parte: os testes passarem não diz que os critérios estão todos lá.
+    if task.etapa == Etapa::Implementar && task.implementacao.as_ref().is_some_and(|i| i.da_branch && !i.pendencias.is_empty()) {
+        return Ok(Passo::Rodar(Acao::Implementar));
+    }
     if gate.passou {
         return match task.etapa {
             Etapa::Qa => Err("tudo passou: confira as evidências e conclua a task"),
@@ -100,6 +104,15 @@ mod testes {
         let corrigir = Passo::Rodar(Acao::CorrigirVerificacao);
         assert_eq!(proximo(&t, &g, true, &[]), Ok(corrigir));
         assert!(proximo(&t, &g, true, &[corrigir]).is_err());
+    }
+
+    #[test]
+    fn o_que_falta_na_branch_vem_antes_dos_testes() {
+        let relato = |pendencias| Some(RelatoImplementacao { da_branch: true, pendencias, ..Default::default() });
+        let mut t = Task { implementacao: relato(vec!["CA-02: falta".into()]), ..task(Etapa::Implementar) };
+        assert_eq!(proximo(&t, &gate(Etapa::Implementar, true, false), true, &[]), Ok(Passo::Rodar(Acao::Implementar)));
+        t.implementacao = relato(vec![]);
+        assert_eq!(proximo(&t, &gate(Etapa::Implementar, false, true), true, &[]), Ok(Passo::Verificar));
     }
 
     #[test]

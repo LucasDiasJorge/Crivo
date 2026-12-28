@@ -21,6 +21,7 @@ const NOME_DA_ACAO: Record<string, string> = {
   perguntar: t("Perguntar"),
   especificar: t("Especificar"),
   planejar: t("Planejar"),
+  atualizar: t("Atualizar pelo código"),
   implementar: t("Implementar"),
   corrigir_verificacao: t("Corrigir a verificação"),
   revisar: t("Revisar"),

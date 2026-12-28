@@ -104,6 +104,7 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
         Acao::Perguntar => pedidos::perguntar(&mut m, ctx),
         Acao::Especificar => pedidos::especificar(&mut m, ctx),
         Acao::Planejar => pedidos::planejar(&mut m, ctx),
+        Acao::Atualizar => pedidos::atualizar(&mut m, ctx),
         Acao::Implementar => pedidos::implementar(&mut m, ctx),
         Acao::CorrigirVerificacao => pedidos::corrigir_verificacao(&mut m, ctx),
         Acao::CorrigirRevisao => pedidos::corrigir_revisao(&mut m, ctx),
@@ -126,7 +127,7 @@ pub fn mensagem(acao: Acao, ctx: &Contexto) -> String {
 
 /// Quem precisa entender o pedido lê os anexos; quem corrige um item ou arquiva a task, não.
 fn usa_anexos(acao: Acao) -> bool {
-    matches!(acao, Acao::Perguntar | Acao::Especificar | Acao::Planejar | Acao::Implementar | Acao::Qa | Acao::RetestarQa | Acao::CorrigirQa)
+    matches!(acao, Acao::Perguntar | Acao::Especificar | Acao::Planejar | Acao::Atualizar | Acao::Implementar | Acao::Qa | Acao::RetestarQa | Acao::CorrigirQa)
 }
 
 #[cfg(test)]
