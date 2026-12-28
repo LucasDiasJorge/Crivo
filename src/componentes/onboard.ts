@@ -105,7 +105,7 @@ const PASSOS: ReadonlyArray<Passo> = [
     itens: [
       { nome: t("Ambiente e dados"), texto: t("Variáveis e dados de teste. Os valores nunca vão para o prompt nem para o Git, e os segredos voltam mascarados.") },
       { nome: t("QA com o projeto rodando"), texto: t("Em Equipe, diga o comando e o endereço: o app sobe o projeto antes do QA e pode dar um navegador isolado a ele, com o Claude Code ou com o Copilot CLI.") },
-      { nome: t("Jira e GitHub"), texto: t("Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique, com as etiquetas como tags. O campo de pesquisa no topo dela acha um item pela chave, pelo título ou pelo responsável. O Crivo só lê.") },
+      { nome: t("Jira e GitHub"), texto: t("Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique, com as etiquetas como tags. O campo no topo dela procura em todas as tasks do Jira e issues do repositório, pelo título ou pela chave, sem mexer na JQL. O Crivo só lê.") },
       { nome: t("Harness e regras"), texto: t("Dois agentes olham o projeto inteiro: um prepara o CLAUDE.md e as permissões; o outro desenha os fluxos e as regras de negócio.") },
       { nome: t("Branches principais em dia"), texto: t("À direita da barra de título, um ponto verde, amarelo ou vermelho e um texto curto resumem os repositórios do projeto ou do workspace, até os que estão em subpastas. Clique para ver cada um e atualizar um ou todos. Conflito é desfeito e avisado, e nada é enviado ao remoto.") },
       { nome: t("Vários projetos na mesma task"), texto: t("Na task, inclua outro projeto (a API e o app, por exemplo). O plano, a revisão e os testes passam a olhar os dois.") },

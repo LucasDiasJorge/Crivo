@@ -1340,7 +1340,6 @@
  "Excluir uma task": "Deleting a task",
  "Não consegui excluir a task: feche os arquivos dela que estiverem abertos e tente de novo ({0}).": "Couldn't delete the task: close any of its files that are open and try again ({0}).",
  "{v} de {total}": "{v} of {total}",
- "Nada encontrado. A Entrada traz até 50 itens de cada fonte: para trazer outros, mude a JQL ou o filtro em Jira e GitHub.": "Nothing found. The Inbox brings up to 50 items from each source: to bring others, change the JQL or the filter in Jira and GitHub.",
  "Pesquisar por chave, título, status, responsável…": "Search by key, title, status, assignee…",
  "Pesquisar na Entrada": "Search the Inbox",
  "A pasta .memoria/ é do app: não altere nada nela. Só .memoria/dados/, .memoria/anexos/ e os scripts das tasks (.memoria/tasks/<id>/testes/ e scripts/) podem ser lidos, e .memoria/ambiente/ nunca.": "The .memoria/ folder belongs to the app: don't change anything in it. Only .memoria/dados/, .memoria/anexos/ and the tasks' scripts (.memoria/tasks/<id>/testes/ and scripts/) may be read, and .memoria/ambiente/ never.",
@@ -1933,7 +1932,6 @@
  "O que o QA encontrou": "What QA found",
  "O que você faria": "What you would do",
  "O que você faria? Escreva antes de ver, para comparar (fica só aqui).": "What would you do? Write it before you look, to compare (it stays only here).",
- "Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique, com as etiquetas como tags. O campo de pesquisa no topo dela acha um item pela chave, pelo título ou pelo responsável. O Crivo só lê.": "Board items and issues arrive in the Inbox, in Overview, and become tasks with one click, with their labels as tags. The search field at the top of it finds an item by key, title or assignee. Crivo only reads.",
  "Os passos, o que apareceu e o que era esperado. Dá para colar do ticket.": "The steps, what showed up and what was expected. You can paste it from the ticket.",
  "Para estudar": "To study",
  "Qual critério falhou": "Which criterion failed",
@@ -2062,5 +2060,12 @@
  "regras": "rules",
  "O Crivo do PC é de uma versão antiga. Atualize o PC e o celular para a mesma versão.": "The Crivo on the PC is an old version. Update the PC and the phone to the same version.",
  "No Android, no mesmo Wi-Fi e com a mesma versão do Crivo, leia o QR code e faça quase tudo o que faz aqui. O app também tem widgets para a tela inicial.": "On Android, on the same Wi-Fi and with the same version of Crivo, scan the QR code and do almost everything you do here. The app also has home screen widgets.",
- "Na tela inicial, use este Crivo como controle remoto de outro, na mesma rede e na mesma versão.": "On the home screen, use this Crivo as a remote control for another one on the same network and the same version."
+ "Na tela inicial, use este Crivo como controle remoto de outro, na mesma rede e na mesma versão.": "On the home screen, use this Crivo as a remote control for another one on the same network and the same version.",
+ "Os itens do quadro e as issues chegam à Entrada, na Visão geral, e viram task com um clique, com as etiquetas como tags. O campo no topo dela procura em todas as tasks do Jira e issues do repositório, pelo título ou pela chave, sem mexer na JQL. O Crivo só lê.": "Board items and issues arrive in the Inbox, in Overview, and become tasks with one click, with their labels as tags. The field at the top searches every Jira task and repository issue, by title or key, without touching the JQL. Crivo only reads.",
+ "Procurando em todas as tasks…": "Searching all tasks…",
+ "Fora da Entrada ({n})": "Outside the Inbox ({n})",
+ "Nenhuma task com essas palavras no título, nem com essa chave.": "No task with those words in the title, or with that key.",
+ "Nada encontrado na Entrada.": "Nothing found in the Inbox.",
+ "Pesquisar por título ou chave": "Search by title or key",
+ "Procura na Entrada e, pelo título ou pela chave, em todas as tasks do Jira e issues do repositório": "Searches the Inbox and, by title or key, every Jira task and repository issue"
 }

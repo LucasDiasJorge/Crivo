@@ -9,7 +9,7 @@
 //! curto (padrão 60 s), na prática é ao vivo.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -46,6 +46,8 @@ pub struct VisaoEntrada {
     pub atualizado_em: String,
     /// O projeto tem alguma fonte configurada?
     pub configurada: bool,
+    /// Há onde procurar (a conta do Jira ou o repositório), mesmo sem fonte no projeto?
+    pub procura: bool,
     pub intervalo_segundos: u64,
 }
 
@@ -125,7 +127,7 @@ impl Entrada {
     /// diferente do que está na janela do PC). Se for o acompanhado, devolve o
     /// que já está em memória; se não, busca uma vez agora, sem mexer no que a
     /// janela do PC acompanha (por isso nada vem marcado como "mudou").
-    pub fn ver_projeto(&self, dir_app: &std::path::Path, pasta: &std::path::Path) -> VisaoEntrada {
+    pub fn ver_projeto(&self, dir_app: &Path, pasta: &Path) -> VisaoEntrada {
         if self.trava().pasta.as_deref() == Some(pasta) {
             return self.ler();
         }
@@ -136,19 +138,19 @@ impl Entrada {
             .into_iter()
             .map(|item| ItemDaEntrada { task_id: task_do_item(&tasks, &item.chave), mudou: false, item })
             .collect();
-        VisaoEntrada { pasta: pasta.display().to_string(), itens, erros, atualizado_em: agora(), configurada, intervalo_segundos: intervalo }
+        VisaoEntrada { pasta: pasta.display().to_string(), itens, erros, atualizado_em: agora(), configurada, procura: tem_onde_procurar(dir_app, pasta), intervalo_segundos: intervalo }
     }
 }
 
 /// Busca o Jira e o GitHub configurados no projeto.
 /// Devolve os itens, os erros de cada fonte e se há alguma fonte configurada.
-fn buscar_fontes(dir_app: &std::path::Path, pasta: &std::path::Path) -> (Vec<ItemExterno>, Vec<String>, bool) {
+fn buscar_fontes(dir_app: &Path, pasta: &Path) -> (Vec<ItemExterno>, Vec<String>, bool) {
     let fontes = armazem::ler_config(pasta).fontes;
     let configurada = !(fontes.jira_quadro.trim().is_empty() && fontes.jira_jql.trim().is_empty() && fontes.github_repositorio.trim().is_empty());
     let mut itens: Vec<ItemExterno> = Vec::new();
     let mut erros = Vec::new();
     if !fontes.jira_quadro.trim().is_empty() || !fontes.jira_jql.trim().is_empty() {
-        match integracoes::buscar_jira(dir_app, &fontes) {
+        match integracoes::jira::buscar(dir_app, &fontes) {
             Ok(lista) => itens.extend(lista),
             Err(e) => erros.push(format!("Jira: {e}")),
         }
@@ -158,6 +160,35 @@ fn buscar_fontes(dir_app: &std::path::Path, pasta: &std::path::Path) -> (Vec<Ite
         Err(e) => erros.push(format!("GitHub: {e}")),
     }
     (itens, erros, configurada)
+}
+
+fn tem_onde_procurar(dir_app: &Path, pasta: &Path) -> bool {
+    !integracoes::ler_config(dir_app).jira_url.trim().is_empty() || !armazem::ler_config(pasta).fontes.github_repositorio.trim().is_empty()
+}
+
+/// O que a pesquisa achou fora da Entrada.
+#[derive(Serialize, Clone, Debug)]
+pub struct Achados {
+    pub itens: Vec<ItemDaEntrada>,
+    /// Uma mensagem por fonte que falhou.
+    pub erros: Vec<String>,
+}
+
+/// Procura no Jira inteiro e em todas as issues do repositório, sem olhar o quadro, a JQL
+/// nem o filtro do projeto.
+pub fn procurar(dir_app: &Path, pasta: &Path, texto: &str) -> Achados {
+    let fontes = armazem::ler_config(pasta).fontes;
+    let tem_jira = !integracoes::ler_config(dir_app).jira_url.trim().is_empty();
+    let jira = if tem_jira { integracoes::jira::procurar(dir_app, texto) } else { Ok(Vec::new()) };
+    let tasks = armazem::listar_tasks(pasta);
+    let mut achados = Achados { itens: Vec::new(), erros: Vec::new() };
+    for (fonte, resposta) in [("Jira", jira), ("GitHub", integracoes::procurar_github(&fontes, texto))] {
+        match resposta {
+            Ok(lista) => achados.itens.extend(lista.into_iter().map(|item| ItemDaEntrada { task_id: task_do_item(&tasks, &item.chave), mudou: false, item })),
+            Err(e) => achados.erros.push(format!("{fonte}: {e}")),
+        }
+    }
+    achados
 }
 
 /// Qual task já nasceu deste item (pelo vínculo gravado na task), se alguma.
@@ -181,7 +212,7 @@ pub fn iniciar(app: AppHandle) {
 }
 
 /// Busca as duas fontes do projeto e monta a visão (guardando-a no estado).
-fn buscar(dir_app: &std::path::Path, pasta: &std::path::Path, entrada: &Entrada, intervalo: u64) -> VisaoEntrada {
+fn buscar(dir_app: &Path, pasta: &Path, entrada: &Entrada, intervalo: u64) -> VisaoEntrada {
     let (itens, erros, configurada) = buscar_fontes(dir_app, pasta);
     // Quais itens já viraram task (pelo vínculo gravado na task).
     let tasks = armazem::listar_tasks(pasta);
@@ -204,7 +235,7 @@ fn buscar(dir_app: &std::path::Path, pasta: &std::path::Path, entrada: &Entrada,
         i.vistos = itens.iter().map(|x| (x.item.chave.clone(), x.item.atualizado_em.clone())).collect();
     }
     i.ultima = Some(Instant::now());
-    i.visao = VisaoEntrada { pasta: pasta.display().to_string(), itens, erros, atualizado_em: agora(), configurada, intervalo_segundos: intervalo };
+    i.visao = VisaoEntrada { pasta: pasta.display().to_string(), itens, erros, atualizado_em: agora(), configurada, procura: tem_onde_procurar(dir_app, pasta), intervalo_segundos: intervalo };
     i.visao.clone()
 }
 

@@ -41,7 +41,15 @@ export interface VisaoEntrada {
   erros: string[];
   atualizado_em: string;
   configurada: boolean;
+  /** Dá para procurar no Jira inteiro ou no repositório, mesmo sem fonte no projeto. */
+  procura: boolean;
   intervalo_segundos: number;
+}
+
+/** O que a pesquisa achou fora da Entrada (entrada.rs › Achados). */
+export interface Achados {
+  itens: ItemDaEntrada[];
+  erros: string[];
 }
 
 export interface ConfigAvisos {

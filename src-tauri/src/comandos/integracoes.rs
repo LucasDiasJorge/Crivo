@@ -4,9 +4,9 @@
 use serde_json::json;
 use tauri::Manager;
 
-use super::comando::{comando, Comando, Pedido};
+use super::comando::{comando, do_projeto, Comando, Pedido};
 use super::projeto::SEGREDOS;
-use crate::entrada::Entrada;
+use crate::entrada::{self, Entrada};
 use crate::erro::Resultado;
 use crate::i18n::Idioma;
 use crate::integracoes::{self, VisaoIntegracoes};
@@ -47,6 +47,7 @@ fn jira_e_github() -> Vec<Comando> {
                 None => entrada.ler(),
             })
         }),
+        do_projeto("procurar_itens", |p, projeto| Ok(entrada::procurar(&p.dir, projeto, p.arg("texto")?))),
         comando("atualizar_entrada", |p| {
             p.app.state::<Entrada>().atualizar_agora();
             Ok(())
